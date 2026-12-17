@@ -11,6 +11,11 @@ describe('MySqlIdentifier', function (): void {
         expect(MySqlIdentifier::quote('users'))->toBe('`users`');
     });
 
+    it('quotes a whole name with a dot or a backtick as one identifier', function (): void {
+        expect(MySqlIdentifier::quoteWhole('app.test'))->toBe('`app.test`')
+            ->and(MySqlIdentifier::quoteWhole('we`ird.db'))->toBe('`we``ird.db`');
+    });
+
     it('quotes each part of a table.column name', function (): void {
         expect(MySqlIdentifier::quote('users.email'))->toBe('`users`.`email`');
     });

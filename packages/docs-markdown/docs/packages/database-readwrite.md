@@ -244,6 +244,10 @@ class JobWorker
 }
 ```
 
+## Parallel Test Runs
+
+In a `pest --parallel` run, `marko/testing` gives each worker its own databases (see [Parallel runs](/docs/packages/testing/#parallel-runs)). With the `readwrite` driver, the write node and every read node get the worker name, `<database>_test_<token>`. A read node on another server or database is created too. The creator of the underlying driver (pgsql or mysql) does the creating.
+
 ## Multi-Driver Limitation
 
 `ReadWriteConnection` binds `ConnectionInterface` as a container instance. This is the same interface binding used by all other database drivers, so only one driver can be active at a time. You cannot, for example, have a PostgreSQL read/write split alongside a MySQL connection in the same container.

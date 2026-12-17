@@ -265,6 +265,29 @@ it('ships a root phpunit.xml in the skeleton', function (): void {
     expect(file_exists($phpunitPath))->toBeTrue();
 });
 
+it('runs the tests of a new project in the testing environment', function (): void {
+    $xml = simplexml_load_string(file_get_contents(__DIR__ . '/../phpunit.xml'));
+    $environment = [];
+
+    foreach ($xml->php->env ?? [] as $variable) {
+        $environment[(string) $variable['name']] = (string) $variable['value'];
+    }
+
+    expect($environment)->toHaveKey('APP_ENV')
+        ->and($environment['APP_ENV'])->toBe('testing');
+});
+
+it('keeps the testing environment when APP_ENV is exported', function (): void {
+    $xml = simplexml_load_string(file_get_contents(__DIR__ . '/../phpunit.xml'));
+    $forced = array_filter(
+        iterator_to_array($xml->php->env ?? [], false),
+        fn (SimpleXMLElement $variable): bool => (string) $variable['name'] === 'APP_ENV'
+            && (string) $variable['force'] === 'true',
+    );
+
+    expect($forced)->toHaveCount(1);
+});
+
 it('configures testsuites that discover app and modules test directories', function (): void {
     $phpunitPath = __DIR__ . '/../phpunit.xml';
     $xml = simplexml_load_string(file_get_contents($phpunitPath));

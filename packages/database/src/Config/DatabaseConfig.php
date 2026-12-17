@@ -124,6 +124,15 @@ readonly class DatabaseConfig
     }
 
     /**
+     * A copy that connects to another database on the same server, with every other setting unchanged.
+     */
+    public function withDatabase(
+        string $database,
+    ): self {
+        return clone($this, ['database' => $database]);
+    }
+
+    /**
      * The timezone as a fixed UTC offset such as `+00:00` or `+05:30`, or null for a region zone such as
      * `America/New_York`, whose offset changes with daylight saving time and which the database has to
      * resolve by name. UTC, numeric offsets and abbreviations (`CEST`) have a fixed offset: PHP formats

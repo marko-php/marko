@@ -15,6 +15,8 @@ use Marko\Database\PgSql\Connection\PgSqlConnection;
 use Marko\Database\PgSql\Connection\PgSqlConnectionFactory;
 use Marko\Database\PgSql\Introspection\PgSqlIntrospector;
 use Marko\Database\PgSql\Sql\PgSqlGenerator;
+use Marko\Database\PgSql\Testing\PgSqlDatabaseCreator;
+use Marko\Database\Testing\DatabaseCreatorInterface;
 
 describe('PostgreSQL module.php bindings', function (): void {
     it('binds ConnectionInterface to PgSqlConnection class', function (): void {
@@ -49,6 +51,13 @@ describe('PostgreSQL module.php bindings', function (): void {
 
         expect($moduleConfig['bindings'])->toHaveKey(ConnectionFactoryInterface::class)
             ->and($moduleConfig['bindings'][ConnectionFactoryInterface::class])->toBe(PgSqlConnectionFactory::class);
+    });
+
+    it('binds the database creator of the driver', function (): void {
+        $moduleConfig = require dirname(__DIR__, 2) . '/module.php';
+
+        expect($moduleConfig['bindings'])->toHaveKey(DatabaseCreatorInterface::class)
+            ->and($moduleConfig['bindings'][DatabaseCreatorInterface::class])->toBe(PgSqlDatabaseCreator::class);
     });
 
     it('throws ConfigurationException when config file missing', function (): void {

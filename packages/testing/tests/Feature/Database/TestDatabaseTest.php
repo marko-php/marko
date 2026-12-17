@@ -13,6 +13,7 @@ use Marko\Testing\Tests\DatabaseApp\RecordingConnection;
 use function Marko\Testing\Tests\databaseAppPath;
 use function Marko\Testing\Tests\httpAppPath;
 use function Marko\Testing\Tests\removeHttpAppSessions;
+use function Marko\Testing\Tests\setTestToken;
 use function Marko\Testing\Tests\withAppEnv;
 
 class TestDatabaseWithoutDatabasePackage extends TestDatabase
@@ -22,6 +23,15 @@ class TestDatabaseWithoutDatabasePackage extends TestDatabase
 
 afterAll(function (): void {
     removeHttpAppSessions();
+});
+
+// The fixture driver has no database creator, so a paratest token would make every boot of it fail.
+beforeEach(function (): void {
+    $this->savedTestToken = setTestToken(null);
+});
+
+afterEach(function (): void {
+    setTestToken($this->savedTestToken);
 });
 
 describe('TestDatabase', function (): void {

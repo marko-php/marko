@@ -20,6 +20,15 @@ describe('DatabaseTestException', function (): void {
             ->toContain('dedicated test database');
     });
 
+    it('shows the phpunit.xml line that wins over an exported APP_ENV', function (): void {
+        $line = '<env name="APP_ENV" value="testing" force="true"/>';
+
+        expect(DatabaseTestException::productionEnvironment('production')->getSuggestion())
+            ->toContain($line)
+            ->and(DatabaseTestException::workerDatabaseOutsideTesting('local')->getSuggestion())
+            ->toContain($line);
+    });
+
     it(
         'makes TruncateDatabase\'s unsupported driver exception a DatabaseTestException and an UnsupportedFeatureExceptionInterface',
         function (): void {

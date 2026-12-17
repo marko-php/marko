@@ -18,6 +18,7 @@ use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\MySql\Connection\MySqlConnection;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\Testing\Database\WorkerDatabaseName;
 use PHPUnit\Framework\TestCase;
 
 require_once dirname(__DIR__, 2) . '/Support/app-project.php';
@@ -367,14 +368,33 @@ const DATABASE_TESTING_MODULES = [
 /**
  * The database the database-testing fixture uses: separate from the main
  * fixture's, which is dropped before every integration test, because
- * TestDatabase keeps one connection open for the whole process.
+ * TestDatabase keeps one connection open for the whole process. The name has
+ * no worker token: under a parallel run TestDatabase adds `_test_<token>`
+ * itself (see databaseTestingWorkerDatabaseName()).
  *
  * @param array<string, string> $env
  */
 function databaseTestingDatabaseName(
     array $env,
 ): string {
-    return integrationDatabaseName($env) . '_dbtesting';
+    return integrationDatabaseName([...$env, 'TEST_TOKEN' => '']) . '_dbtesting';
+}
+
+/**
+ * The database TestDatabase really uses for the database-testing fixture: the
+ * configured one, or under a parallel run (TEST_TOKEN) the worker's own.
+ *
+ * @param array<string, string> $env
+ */
+function databaseTestingWorkerDatabaseName(
+    array $env,
+): string {
+    $database = databaseTestingDatabaseName($env);
+    $token = $env['TEST_TOKEN'] ?? '';
+
+    return $token !== ''
+        ? WorkerDatabaseName::of($database, 'pgsql', $token)
+        : $database;
 }
 
 /**
@@ -390,7 +410,7 @@ function databaseTestingProject(): string
     static $project = null;
 
     if ($project === null) {
-        resetIntegrationDatabase(databaseTestingDatabaseName(getenv()));
+        resetIntegrationDatabase(databaseTestingWorkerDatabaseName(getenv()));
         $project = buildIntegrationProject(__DIR__ . '/DatabaseTestingFixture', DATABASE_TESTING_MODULES);
         register_shutdown_function(static fn () => removeIntegrationProject($project));
     }

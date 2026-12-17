@@ -17,6 +17,8 @@ Sibling modules are packages that implement the same interface for different bac
 
 A driver binds its interface under `bindings` in `module.php`, because the app chooses one driver. A base package that ships its own backup implementation declares it under `fallbacks`, so any driver binding replaces it. Never use `#[Preference]` on an interface.
 
+A database driver (`marko/database-pgsql`, `-mysql`, `-sqlite`) also binds `Marko\Database\Testing\DatabaseCreatorInterface` to a `{Driver}DatabaseCreator` that extends `AbstractDatabaseCreator`. `marko/testing` needs it to create the per-worker databases of a `pest --parallel` run, and `TestDatabase` throws under a parallel run when a driver has none.
+
 ## Core Principle
 
 **Sibling modules must read as if written by the same person.** Users switching between drivers should find identical patterns, naming conventions, and code organization. The only differences should be driver-specific implementation details.

@@ -423,6 +423,10 @@ Implements `ConnectionFactoryInterface`. Creates `MySqlConnection` instances fro
 
 The factory hands every connection it makes the container-bound `TransactionBackoff`, so the write primary and the replicas wait between `transaction()` retries the same way as the default connection.
 
+### MySqlDatabaseCreator
+
+Implements `DatabaseCreatorInterface` (through `AbstractDatabaseCreator`), and is bound to it by the driver. For each worker of a `pest --parallel` run, `marko/testing` calls `createIfMissing(DatabaseConfig $config): bool`, which connects to `information_schema`, looks for the database, and runs `CREATE DATABASE` with `CHARACTER SET utf8mb4` when it is missing. It works on MySQL and MariaDB. It runs in a testing environment only, and the database user needs the right to create databases. See [Parallel runs](/docs/packages/testing/#parallel-runs).
+
 ### MySqlIdentifier
 
 `MySqlIdentifier` is the driver's one identifier-quoting rule. `MySqlConnection::quoteIdentifier()`, `MySqlGenerator`, `MySqlQueryBuilder` and `MySqlIntrospector` all quote through it, so a name is quoted the same way in migrations, queries and repository SQL.

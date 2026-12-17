@@ -34,6 +34,11 @@ describe('PgSqlIdentifier', function (): void {
         expect(PgSqlIdentifier::quote('a`b$$c'))->toBe('"a`b$$c"');
     });
 
+    it('quotes a whole name with a dot or a double quote as one identifier', function (): void {
+        expect(PgSqlIdentifier::quoteWhole('app.test'))->toBe('"app.test"')
+            ->and(PgSqlIdentifier::quoteWhole('we"ird.db'))->toBe('"we""ird.db"');
+    });
+
     it('unquotes a quoted name and undoubles its embedded quotes', function (): void {
         expect(PgSqlIdentifier::unquote('"group"'))->toBe('group')
             ->and(PgSqlIdentifier::unquote('"createdAt"'))->toBe('createdAt')

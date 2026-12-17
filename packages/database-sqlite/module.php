@@ -17,6 +17,8 @@ use Marko\Database\Sqlite\Introspection\SqliteIntrospector;
 use Marko\Database\Sqlite\Query\SqliteQueryBuilder;
 use Marko\Database\Sqlite\Query\SqliteQueryBuilderFactory;
 use Marko\Database\Sqlite\Sql\SqliteGenerator;
+use Marko\Database\Sqlite\Testing\SqliteDatabaseCreator;
+use Marko\Database\Testing\DatabaseCreatorInterface;
 
 // Marko-specific configuration for this module.
 // Name and version come from composer.json.
@@ -29,6 +31,7 @@ return [
         IntrospectorInterface::class => SqliteIntrospector::class,
         QueryBuilderInterface::class => SqliteQueryBuilder::class,
         QueryBuilderFactoryInterface::class => SqliteQueryBuilderFactory::class,
+        DatabaseCreatorInterface::class => SqliteDatabaseCreator::class,
         // Transactions run on the shared connection, so they cover every
         // repository, query builder and service that injects ConnectionInterface.
         TransactionInterface::class => static function (ContainerInterface $container): TransactionInterface {

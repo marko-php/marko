@@ -66,6 +66,27 @@ class GoneResponder implements HttpExceptionResponderInterface
     }
 }
 
+readonly class ResponderMessage
+{
+    public function __construct(
+        public string $text = 'original',
+    ) {}
+}
+
+readonly class MessageResponder implements HttpExceptionResponderInterface
+{
+    public function __construct(
+        private ResponderMessage $message,
+    ) {}
+
+    public function respond(
+        HttpExceptionInterface $exception,
+        Request $request,
+    ): ?Response {
+        return new Response($this->message->text);
+    }
+}
+
 class ConflictException extends HttpException {}
 
 class MissingPostController
@@ -483,6 +504,39 @@ describe('HttpExceptionResponderRegistry', function (): void {
         expect($registry->responders())->toHaveCount(1)
             ->and($registry->responders()[0])->toBe($registry->responders()[0])
             ->and($registry->responders()[0])->toBeInstanceOf(TeapotResponder::class);
+    });
+
+    it('rebuilds responders from the container after reset', function (): void {
+        $container = new Container(new PreferenceRegistry());
+        $registry = new HttpExceptionResponderRegistry(
+            $container,
+            [new HttpExceptionResponderDefinition(TeapotResponder::class, 0)],
+        );
+        $first = new TeapotResponder();
+        $second = new TeapotResponder();
+        $container->instance(TeapotResponder::class, $first);
+        $before = $registry->responders()[0];
+
+        $container->instance(TeapotResponder::class, $second);
+        $registry->reset();
+
+        expect($before)->toBe($first)
+            ->and($registry->responders()[0])->toBe($second);
+    });
+
+    it('gives a responder a dependency that was replaced in the container after reset', function (): void {
+        $container = new Container(new PreferenceRegistry());
+        $registry = new HttpExceptionResponderRegistry(
+            $container,
+            [new HttpExceptionResponderDefinition(MessageResponder::class, 0)],
+        );
+        $container->instance(ResponderMessage::class, new ResponderMessage('before'));
+        $registry->respond(HttpException::notFound(), responderRequest());
+
+        $container->instance(ResponderMessage::class, new ResponderMessage('after'));
+        $registry->reset();
+
+        expect($registry->respond(HttpException::notFound(), responderRequest())?->body())->toBe('after');
     });
 });
 

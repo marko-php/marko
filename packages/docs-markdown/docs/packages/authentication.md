@@ -466,7 +466,7 @@ class User implements AuthenticatableInterface
 
 ## Guards
 
-Guards define how users are authenticated. `AuthManager::guard($name)` builds the guard configured under `authentication.guards.{name}` with its `driver`, and caches it for the rest of the request. Called without a name, it builds `authentication.default.guard`.
+Guards define how users are authenticated. `AuthManager::guard($name)` builds the guard configured under `authentication.guards.{name}` with its `driver`, and caches it for the rest of the request. Called without a name, it builds `authentication.default.guard`. `forgetGuard($name)` drops the cached guard, or one put in place with `useGuard()`, so the next `guard($name)` builds it from the configuration again. A name with no guard is ignored.
 
 A guard name that isn't a key of `authentication.guards` throws an `AuthException` naming the guard and listing the configured ones. A misspelt `authentication.default.guard` (or a name passed to `guard()`) never falls back to a session guard. A guard entry without a `driver` throws too:
 
@@ -1809,6 +1809,7 @@ public function useGuard(
     string $name,
     GuardInterface $guard,
 ): void;
+public function forgetGuard(string $name): void; // the next guard($name) builds it again
 public function check(): bool;
 public function user(): ?AuthenticatableInterface;
 public function id(): int|string|null;

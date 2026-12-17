@@ -112,6 +112,16 @@ class AuthManager implements ResettableInterface
     }
 
     /**
+     * Drop the guard built or put in place for a name, so the next guard($name)
+     * builds it from the configuration again. A name with no guard is ignored.
+     */
+    public function forgetGuard(
+        string $name,
+    ): void {
+        unset($this->guards[$name]);
+    }
+
+    /**
      * Build a guard: a driver registered in GuardDriverRegistry wins, then
      * the built-in session driver. Anything else fails loudly. Each guard
      * gets the user provider its config names (UserProviderResolver).

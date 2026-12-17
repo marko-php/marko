@@ -584,9 +584,23 @@ Booting runs every module's `boot` callback, and [marko/errors-simple](/docs/pac
 `marko/testing` owns the boot, so it owns the teardown. Every application booted by `TestClient::boot()` or `TestDatabase::boot()` is tracked in `Marko\Testing\BootedApplications`, and after each test it calls [`Application::shutdown()`](/docs/packages/core/#shutting-down) on each one. That runs the modules' `shutdown` callbacks, which remove the handlers, so the test leaves the global error and exception handler stacks exactly as it found them. This happens automatically:
 
 - **Pest**: `marko/testing` declares a second Pest plugin, `Marko\Testing\Pest\ShutdownApplicationsPlugin`, which runs the shutdown after every test, plain `it()` tests included. There is nothing to add to `Pest.php`.
-- **PHPUnit**: `Marko\Testing\TestCase::tearDown()` runs it. If you override `tearDown()`, call `parent::tearDown()`.
+- **PHPUnit**: `Marko\Testing\TestCase::tearDown()` runs it. If you override `tearDown()`, call `parent::tearDown()`. A test class that extends PHPUnit's own `TestCase` gets neither the shutdown nor the undo of `swap()` and `actingAs()`: call `BootedApplications::shutdownAll()` in its `tearDown()`.
 
 An application you boot yourself, with `Application::boot()` or for `TestClient::forApplication()`, is not tracked. Call `$app->shutdown()` when the test is done with it.
+
+To undo a change you made to a shared application, register a closure with `BootedApplications::afterTest()`. It runs when the test ends, before the applications are shut down, and the newest closure runs first. `TestDatabase::swap()` and `actingAs()` use it. Every closure runs even if one throws, and the first error is rethrown afterwards.
+
+```php
+use Marko\Core\Container\Container;
+use Marko\Mail\Contracts\MailerInterface;
+use Marko\Testing\BootedApplications;
+use Marko\Testing\Fake\FakeMailer;
+
+$container = $application->container->get(Container::class);
+
+// Container::swap() returns a closure that puts the old entry back
+BootedApplications::afterTest($container->swap(MailerInterface::class, new FakeMailer()));
+```
 
 ### Asking a guard after a request
 
@@ -726,11 +740,15 @@ $this->http->actingAs(new FakeAuthenticatable(id: 7))
 $this->http->actingAs($apiUser, 'api')->getJson('/api/me')->assertOk();
 ```
 
+The user lasts until the test ends (with Pest or `Marko\Testing\TestCase`, see [Shutdown after each test](#shutdown-after-each-test)). This also holds for a client on a shared application (`$database->client()` or `TestClient::forApplication()`): a user set in `beforeAll()` is gone after the first test, and the next test starts without one. Of two `actingAs()` calls in one test the last one wins, and both are undone at the end.
+
 `actingAs()` needs the `marko/authentication` module loaded by the application.
 
 ### Request-scoped state and exceptions
 
 Before each request, the client calls `reset()` on every resolved `ResettableInterface` service, including one a plugin proxy wraps (`Marko\Core\RequestStateResetter`, the same code the RoadRunner worker runs), so the session, the session guard and similar request-scoped state never leak from one request to the next.
+
+`HttpExceptionResponderRegistry` is one of those services, so each request gets freshly built [HTTP exception responders](/docs/packages/routing/#http-exception-responders), and a responder never keeps state from an earlier request.
 
 Values in `marko/cache-array` are not cleared between `TestClient` requests, so rate limits and login lockouts carry over from one request to the next. To start clean, build a new application, or call `clear()` on `CacheInterface`.
 
@@ -874,16 +892,56 @@ The helpers refuse to run in production, and an unset `APP_ENV` counts as produc
 
 ```xml title="phpunit.xml"
 <php>
-    <env name="APP_ENV" value="testing"/>
+    <env name="APP_ENV" value="testing" force="true"/>
     <env name="DB_DATABASE" value="myapp_test"/>
 </php>
 ```
 
-Migrating the database (`TestDatabase::boot()`) and `RefreshDatabase` run in any environment except production, because they leave existing data in place. Operations that delete data (`TruncateDatabase::truncate()` and `fresh: true`) run only when the environment is `testing` or `test`. Production, development (`development`, `dev`, `local`), `staging`, `qa` and any other name, including a typo, are refused, because only a testing environment shows that the database is disposable. If `MARKO_ENV` is set, it takes precedence over `APP_ENV`.
+`force="true"` makes the line win over an `APP_ENV` that your shell or container already exports. Apps from `marko/skeleton` have it in their `phpunit.xml`.
+
+Migrating the database (`TestDatabase::boot()`) and `RefreshDatabase` run in any environment except production, because they leave existing data in place. Operations that delete data (`TruncateDatabase::truncate()` and `fresh: true`) and the [per-worker databases](#parallel-runs) of a parallel run run only when the environment is `testing` or `test`. Production, development (`development`, `dev`, `local`), `staging`, `qa` and any other name, including a typo, are refused, because only a testing environment shows that the database is disposable. If `MARKO_ENV` is set, it takes precedence over `APP_ENV`.
 
 This follows the [destructive-command policy](/docs/packages/database/#environment-behaviour) of the `db:*` commands, but is stricter: development is refused too, and there is no `--force` to override it.
 
+### Default keys
+
+When `marko/testing` boots an application (`TestClient::boot()` or `TestDatabase::boot()`) in a testing environment and `encryption.key` or `routing.signing.key` is empty, it uses a fixed test key for that setting. A fresh checkout can then run its tests without any key set up. A key you have configured is never replaced, and outside a testing environment no key is added. An application you boot yourself, or wrap with `TestClient::forApplication()`, gets no default keys.
+
 ### RefreshDatabase
+
+One line in `tests/Pest.php` boots the database, opens a transaction before each test and rolls it back after, for every test in `tests/Feature`:
+
+```php title="tests/Pest.php"
+use Marko\Testing\Database\RefreshDatabase;
+
+RefreshDatabase::perTest(dirname(__DIR__))->in('Feature');
+```
+
+The same line works at the top of a single test file. It sets `$this->database` (the `TestDatabase`) and `$this->refresh` (the `RefreshDatabase`) on the test:
+
+```php title="tests/Feature/ShowTest.php"
+use App\Shows\Repository\ShowRepository;
+
+it('publishes a show', function () {
+    $http = $this->database->client();
+
+    $http->postJson('/api/v1/shows', ['slug' => 'opening-night'])->assertCreated();
+
+    $shows = $this->database->application()->container->get(ShowRepository::class);
+
+    expect($shows->findOneBy(['slug' => 'opening-night']))->not->toBeNull();
+});
+```
+
+Pass `fresh: true` as the second argument to rebuild the schema first (see [Fresh schema](#fresh-schema)). `perTest()` needs Pest and throws `DatabaseTestException` without it.
+
+- Pest runs the hooks of `perTest()` before the hooks the test file declares itself. A `beforeEach()` in the file already sees `$this->database`, and an `afterEach()` runs after the rollback, so it no longer sees the rows the test wrote.
+- `$basePath` is read when the file is loaded.
+- If the boot fails, nothing was set and the `afterEach()` has nothing to roll back.
+
+#### Setting it up by hand
+
+Write the hooks yourself when the file must skip tests or set the environment before the application boots. This is also the form for PHPUnit:
 
 ```php title="tests/Pest.php"
 use Marko\Testing\Database\RefreshDatabase;
@@ -902,17 +960,7 @@ uses()
     ->in('Feature');
 ```
 
-```php title="tests/Feature/ShowTest.php"
-use App\Shows\Repository\ShowRepository;
-
-it('publishes a show', function () {
-    $this->http->postJson('/api/v1/shows', ['slug' => 'opening-night'])->assertCreated();
-
-    $shows = $this->database->application()->container->get(ShowRepository::class);
-
-    expect($shows->findOneBy(['slug' => 'opening-night']))->not->toBeNull();
-});
-```
+#### What the transaction covers
 
 - Every repository, query builder and service shares one connection, so the test transaction covers all of their writes.
 - Code under test that calls `transaction()` gets a savepoint and behaves as in production: an inner rollback undoes only its own work.
@@ -926,7 +974,7 @@ PHPUnit test cases call the same methods from `setUp()` and `tearDown()`:
 ```php
 use Marko\Testing\Database\RefreshDatabase;
 use Marko\Testing\Database\TestDatabase;
-use PHPUnit\Framework\TestCase;
+use Marko\Testing\TestCase;
 
 class ShowRepositoryTest extends TestCase
 {
@@ -934,6 +982,8 @@ class ShowRepositoryTest extends TestCase
 
     protected function setUp(): void
     {
+        parent::setUp();
+
         $this->refresh = new RefreshDatabase(TestDatabase::boot(dirname(__DIR__, 2)));
         $this->refresh->begin();
     }
@@ -941,6 +991,8 @@ class ShowRepositoryTest extends TestCase
     protected function tearDown(): void
     {
         $this->refresh->rollback();
+
+        parent::tearDown();
     }
 }
 ```
@@ -998,6 +1050,46 @@ expect($this->database->getTableRowCount('venues'))->toBe(1);
 ```
 
 To build entities, use [entity factories](/docs/packages/database/#entity-factories) or plain `new`.
+
+### Parallel runs
+
+`pest --parallel` runs your tests in several processes, and gives each one a `TEST_TOKEN`. When that variable is set, `TestDatabase::boot()` gives the worker a database of its own, so the workers never write to the same tables:
+
+- The name is the configured name plus `_test_<token>`: `myapp` becomes `myapp_test_3` for worker 3, and `myapp_test` becomes `myapp_test_test_3`. The token may hold only letters, digits and underscores.
+- For a SQLite file the token goes before the extension: `storage/app.sqlite` becomes `storage/app_test_3.sqlite`. An in-memory database keeps its name, because each process has its own.
+- With the `readwrite` driver, the write node and every read node get the worker name.
+- A name that would be too long for the server is shortened, and a hash keeps it unique.
+- The database is created when it is missing, and then migrated. It is kept between runs, so later runs only apply new migrations.
+
+This needs a testing environment (`testing` or `test`; see [Test environment](#test-environment)). In any other environment `TestDatabase::boot()` throws before it connects to anything. The installed driver must bind `Marko\Database\Testing\DatabaseCreatorInterface`: `marko/database-pgsql`, `marko/database-mysql` and `marko/database-sqlite` do. A driver package of your own extends `AbstractDatabaseCreator` and binds it, or `TestDatabase` throws during a parallel run.
+
+The database user needs the right to create databases. If it does not have it, create `<database>_test_<token>` by hand for every worker before the run.
+
+Without a `TEST_TOKEN` (a plain `pest` run), `TestDatabase` uses the configured database as it is and does not create it. `TestClient::boot()` always uses the configured database, and so does a package with a database setting of its own outside `config/database.php`, such as `PUBSUB_PGSQL_DATABASE` of [`marko/pubsub-pgsql`](/docs/packages/pubsub-pgsql/).
+
+If your `config/database.php` already adds `TEST_TOKEN` to the database name, remove that: `TestDatabase` adds it now, and the name would carry the token twice.
+
+### Replacing a service for one test
+
+`$this->database->swap($id, $instance)` puts `$instance` in the shared application under `$id` until the test ends:
+
+```php title="tests/Feature/WelcomeMailTest.php"
+use Marko\Mail\Contracts\MailerInterface;
+use Marko\Testing\Fake\FakeMailer;
+
+it('sends a welcome mail', function () {
+    $mailer = new FakeMailer();
+    $this->database->swap(MailerInterface::class, $mailer);
+
+    $this->database->client()->post('/register', ['email' => 'a@b.c'])->assertRedirect('/welcome');
+
+    $mailer->assertSent();
+});
+```
+
+The service is put back with Pest or `Marko\Testing\TestCase` (see [Shutdown after each test](#shutdown-after-each-test)).
+
+A singleton that was already built keeps the old object. Swap before the service is first used, and swap the singleton itself when it has been built. The reverse can happen too: a singleton built before the swap that creates its helpers later, as a manager does with its drivers, keeps a helper it first created during the swap. Do not swap `ConnectionInterface` or `TransactionInterface` while `RefreshDatabase` is active: its rollback runs before the swap is undone, so it would roll back the replacement and not the real connection.
 
 ## Pest Expectations
 
@@ -1833,6 +1925,10 @@ public function transaction(): TransactionInterface;
 public function environment(): AppEnvironment;
 public function appliedMigrations(): array;
 public function client(): TestClient;
+public function swap(
+    string $id,
+    object $instance,
+): void; // until the test ends
 public function seedTable(
     string $tableName,
     array $rows,
@@ -1846,6 +1942,7 @@ public function assertDisposable(string $operation): void;
 
 ```php
 public static function track(Application $application): void;
+public static function afterTest(Closure $restore): void; // runs before the shutdown, newest first
 public static function shutdownAll(): void;
 ```
 
@@ -1857,6 +1954,10 @@ public function begin(): void;
 public function rollback(): void;
 public function runAfterCommitCallbacks(): void;
 public function database(): TestDatabase;
+public static function perTest(
+    string $basePath,
+    bool $fresh = false,
+): UsesCall; // Pest only
 ```
 
 ### TruncateDatabase
