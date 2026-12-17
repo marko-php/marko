@@ -41,10 +41,7 @@ use Marko\Authentication\Tests\Fixtures\RecordingResetLinkNotifier;
 use Marko\Authentication\Tests\Fixtures\ResettableUser;
 use Marko\Authentication\Throttle\NullLoginThrottle;
 use Marko\Authentication\Token\RememberTokenManager;
-use Marko\Cache\CacheOperations;
-use Marko\Cache\Config\CacheConfig;
 use Marko\Cache\Contracts\CacheInterface;
-use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
@@ -54,11 +51,11 @@ use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModuleRepository;
 use Marko\Core\Module\ModuleRepositoryInterface;
-use Marko\Core\Path\ProjectPaths;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\Exceptions\NoDriverException;
 use Marko\Testing\Fake\FakeAuthenticatable;
+use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeCookieJar;
@@ -303,17 +300,12 @@ it('stores reset tokens in the cache when no module binds a repository', functio
     );
 
     $clock = new FakeClock('2026-06-01 12:00:00');
-    $configRepository = new FakeConfigRepository([
-        'cache.path' => sys_get_temp_dir(),
-        'cache.default_ttl' => 3600,
-        'cache.driver' => 'array',
-    ]);
     $container = new Container();
     $container->instance(ContainerInterface::class, $container);
-    $container->instance(ConfigRepositoryInterface::class, $configRepository);
+    $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository());
     $container->instance(
         CacheInterface::class,
-        new ArrayCacheDriver(new CacheConfig($configRepository, new ProjectPaths()), $clock, new CacheOperations()),
+        new FakeCache($clock),
     );
 
     $registry = new BindingRegistry($container);

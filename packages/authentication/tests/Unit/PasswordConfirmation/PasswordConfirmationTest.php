@@ -9,12 +9,9 @@ use Marko\Authentication\Exceptions\TooManyPasswordConfirmationAttemptsException
 use Marko\Authentication\Hashing\BcryptPasswordHasher;
 use Marko\Authentication\Hashing\PasswordVerifier;
 use Marko\Authentication\PasswordConfirmation\PasswordConfirmation;
-use Marko\Cache\CacheOperations;
-use Marko\Cache\Config\CacheConfig;
-use Marko\Cache\Memory\Driver\ArrayCacheDriver;
-use Marko\Core\Path\ProjectPaths;
 use Marko\RateLimiter\RateLimiter;
 use Marko\Testing\Fake\FakeAuthenticatable;
+use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeSession;
@@ -56,14 +53,7 @@ class PasswordConfirmationHarness
             'authentication.password_confirmation.throttle.decay_seconds' => 60,
             ...$this->config,
         ]));
-        $cache = new ArrayCacheDriver(new CacheConfig(
-            new FakeConfigRepository([
-                'cache.path' => sys_get_temp_dir(),
-                'cache.default_ttl' => 3600,
-                'cache.driver' => 'array',
-            ]),
-            new ProjectPaths(),
-        ), $this->clock, new CacheOperations());
+        $cache = new FakeCache($this->clock);
 
         return new PasswordConfirmation(
             passwordVerifier: new PasswordVerifier($this->hasher),
