@@ -6,6 +6,7 @@ namespace Marko\Database\Query;
 
 use Marko\Core\Exceptions\UnsupportedFeatureException;
 use Marko\Database\Exceptions\InvalidAggregateException;
+use Marko\Database\Exceptions\InvalidBindingException;
 use Marko\Database\Exceptions\InvalidColumnException;
 use Marko\Database\Exceptions\InvalidJsonPathException;
 use Marko\Database\Exceptions\LockException;
@@ -15,6 +16,9 @@ use SortDirection;
 
 /**
  * Interface for building SQL queries with a fluent API.
+ *
+ * A DateTimeInterface value or binding is written in `database.timezone` and a BackedEnum as its backing
+ * value, in every implementation. A pure enum is refused with an InvalidBindingException.
  */
 interface QueryBuilderInterface
 {
@@ -66,7 +70,7 @@ interface QueryBuilderInterface
      * @param string $expression Raw SQL select expression (e.g. "COALESCE(a, b) AS resolved")
      * @param array  $bindings   Positional bindings for ? placeholders in the expression
      * @return static For fluent chaining
-     * @throws InvalidColumnException When the expression contains dangerous patterns
+     * @throws InvalidBindingException|InvalidColumnException When the expression contains dangerous patterns
      */
     public function selectRaw(
         string $expression,
@@ -93,7 +97,7 @@ interface QueryBuilderInterface
      * @param string $operator The comparison operator
      * @param mixed $value The value to compare against
      * @return static For fluent chaining
-     * @throws InvalidColumnException
+     * @throws InvalidBindingException|InvalidColumnException
      */
     public function where(
         string $column,
@@ -107,7 +111,7 @@ interface QueryBuilderInterface
      * @param string $column The column name
      * @param array $values The values to match against
      * @return static For fluent chaining
-     * @throws InvalidColumnException
+     * @throws InvalidBindingException|InvalidColumnException
      */
     public function whereIn(
         string $column,
@@ -122,7 +126,7 @@ interface QueryBuilderInterface
      * @param string $column The column name
      * @param array $values The values to exclude
      * @return static For fluent chaining
-     * @throws InvalidColumnException When the column name is invalid
+     * @throws InvalidBindingException|InvalidColumnException When the column name is invalid
      */
     public function whereNotIn(
         string $column,
@@ -239,7 +243,7 @@ interface QueryBuilderInterface
      * @param string $operator The comparison operator
      * @param mixed $value The value to compare against
      * @return static For fluent chaining
-     * @throws InvalidColumnException
+     * @throws InvalidBindingException|InvalidColumnException
      */
     public function orWhere(
         string $column,
@@ -270,7 +274,7 @@ interface QueryBuilderInterface
      * @param string $expression Raw SQL WHERE expression (e.g. "COALESCE(price, base) > ?")
      * @param array  $bindings   Positional bindings for ? placeholders
      * @return static For fluent chaining
-     * @throws InvalidColumnException When the expression contains dangerous patterns
+     * @throws InvalidBindingException|InvalidColumnException When the expression contains dangerous patterns
      */
     public function whereRaw(
         string $expression,
@@ -352,7 +356,7 @@ interface QueryBuilderInterface
      * @param string $expression The raw HAVING expression (e.g. "COUNT(*) > ?")
      * @param array $bindings Positional bindings for ? placeholders
      * @return static For fluent chaining
-     * @throws InvalidColumnException When the expression contains dangerous patterns
+     * @throws InvalidBindingException|InvalidColumnException When the expression contains dangerous patterns
      */
     public function having(
         string $expression,
@@ -477,7 +481,7 @@ interface QueryBuilderInterface
      * @param array<string, mixed> $data Column-value pairs to insert
      * @param string|null $primaryKey The name of the primary key column (defaults to 'id' when null)
      * @return int The generated primary key value
-     * @throws InvalidColumnException
+     * @throws InvalidBindingException|InvalidColumnException
      */
     public function insert(
         array $data,
@@ -489,7 +493,7 @@ interface QueryBuilderInterface
      *
      * @param array<string, mixed> $data Column-value pairs to update
      * @return int Number of affected rows
-     * @throws InvalidColumnException|InvalidJsonPathException|LockException
+     * @throws InvalidBindingException|InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function update(array $data): int;
 
@@ -581,6 +585,7 @@ interface QueryBuilderInterface
      * @param string $sql The raw SQL query
      * @param array $bindings Parameter bindings
      * @return array<array<string, mixed>> The result rows
+     * @throws InvalidBindingException
      */
     public function raw(
         string $sql,
@@ -642,7 +647,7 @@ interface QueryBuilderInterface
      * @param array<int, string> $uniqueBy Columns of the unique index identifying an existing row
      * @param array<int, string>|null $update Columns to update on conflict (null = all but $uniqueBy)
      * @return int Affected-row count as reported by the driver (MySQL counts an updated row as 2)
-     * @throws InvalidColumnException|UpsertException
+     * @throws InvalidBindingException|InvalidColumnException|UpsertException
      */
     public function upsert(
         array $rows,

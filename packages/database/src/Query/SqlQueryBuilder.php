@@ -4,15 +4,22 @@ declare(strict_types=1);
 
 namespace Marko\Database\Query;
 
+use BackedEnum;
+use DateTimeInterface;
+use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\TransactionInterface;
+use Marko\Database\Exceptions\ConfigurationException;
 use Marko\Database\Exceptions\InvalidAggregateException;
+use Marko\Database\Exceptions\InvalidBindingException;
 use Marko\Database\Exceptions\InvalidColumnException;
 use Marko\Database\Exceptions\InvalidJsonPathException;
 use Marko\Database\Exceptions\LockException;
 use Marko\Database\Exceptions\UnionShapeMismatchException;
 use Marko\Database\Exceptions\UpsertException;
+use ReflectionException;
 use SortDirection;
+use UnitEnum;
 
 abstract class SqlQueryBuilder implements QueryBuilderInterface
 {
@@ -127,10 +134,12 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
 
     /**
      * @param QueryBuilderFactoryInterface $queryBuilderFactory Creates the builders whereExists() callables receive
+     * @param DatabaseTimezoneConfig|null $databaseTimezoneConfig The timezone dates are written in; UTC when omitted
      */
     public function __construct(
         protected readonly ConnectionInterface $connection,
         protected readonly QueryBuilderFactoryInterface $queryBuilderFactory,
+        protected readonly ?DatabaseTimezoneConfig $databaseTimezoneConfig = null,
     ) {}
 
     /**
@@ -161,7 +170,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException
+     * @throws InvalidBindingException|InvalidColumnException
      */
     public function selectRaw(
         string $expression,
@@ -169,7 +178,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     ): static {
         IdentifierValidator::assertNoDangerousPatterns($expression, $this->hashStartsComment());
         $this->rawSelects[] = $expression;
-        array_push($this->rawSelectBindings, ...$bindings);
+        array_push($this->rawSelectBindings, ...$this->bindingValues($bindings));
 
         return $this;
     }
@@ -239,7 +248,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException
+     * @throws InvalidBindingException|InvalidColumnException
      */
     public function where(
         string $column,
@@ -255,7 +264,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         $this->wheres[] = [
             'column' => $column,
             'operator' => $operator,
-            'value' => $value,
+            'value' => $this->bindingValue($value, $column),
             'boolean' => 'AND',
         ];
 
@@ -263,7 +272,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException
+     * @throws InvalidBindingException|InvalidColumnException
      */
     public function whereIn(
         string $column,
@@ -273,7 +282,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
 
         $this->whereIns[] = [
             'column' => $column,
-            'values' => $values,
+            'values' => array_map($this->bindingValue(?, $column), $values),
             'not' => false,
         ];
 
@@ -281,7 +290,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException
+     * @throws InvalidBindingException|InvalidColumnException
      */
     public function whereNotIn(
         string $column,
@@ -291,7 +300,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
 
         $this->whereIns[] = [
             'column' => $column,
-            'values' => $values,
+            'values' => array_map($this->bindingValue(?, $column), $values),
             'not' => true,
         ];
 
@@ -400,7 +409,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException
+     * @throws InvalidBindingException|InvalidColumnException
      */
     public function orWhere(
         string $column,
@@ -416,7 +425,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         $this->wheres[] = [
             'column' => $column,
             'operator' => $operator,
-            'value' => $value,
+            'value' => $this->bindingValue($value, $column),
             'boolean' => 'OR',
         ];
 
@@ -424,14 +433,14 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException
+     * @throws InvalidBindingException|InvalidColumnException
      */
     public function whereRaw(
         string $expression,
         array $bindings = [],
     ): static {
         IdentifierValidator::assertNoDangerousPatterns($expression, $this->hashStartsComment());
-        $this->rawWheres[] = ['expression' => $expression, 'bindings' => $bindings];
+        $this->rawWheres[] = ['expression' => $expression, 'bindings' => $this->bindingValues($bindings)];
 
         return $this;
     }
@@ -460,7 +469,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException
+     * @throws InvalidBindingException|InvalidColumnException
      */
     public function having(
         string $expression,
@@ -470,7 +479,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
 
         $this->havingClauses[] = [
             'expression' => $expression,
-            'bindings' => $bindings,
+            'bindings' => $this->bindingValues($bindings),
         ];
 
         return $this;
@@ -641,7 +650,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException
+     * @throws InvalidBindingException|InvalidColumnException
      */
     public function insert(
         array $data,
@@ -649,7 +658,6 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     ): int {
         $this->bindings = [];
         $columns = array_keys($data);
-        $values = array_values($data);
 
         foreach ($columns as $col) {
             IdentifierValidator::assertValidIdentifier($col);
@@ -661,9 +669,9 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         );
 
         $placeholders = [];
-        foreach ($values as $value) {
+        foreach ($data as $column => $value) {
             $placeholders[] = '?';
-            $this->bindings[] = $value;
+            $this->bindings[] = $this->bindingValue($value, $column);
         }
 
         $sql = sprintf(
@@ -677,7 +685,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException|InvalidJsonPathException|LockException
+     * @throws InvalidBindingException|InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function update(
         array $data,
@@ -691,7 +699,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
                 '%s = ?',
                 $this->quoteIdentifier($column),
             );
-            $this->bindings[] = $value;
+            $this->bindings[] = $this->bindingValue($value, $column);
         }
 
         $sql = sprintf(
@@ -806,11 +814,14 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         );
     }
 
+    /**
+     * @throws InvalidBindingException
+     */
     public function raw(
         string $sql,
         array $bindings = [],
     ): array {
-        return $this->connection->query($sql, $bindings);
+        return $this->connection->query($sql, $this->bindingValues($bindings));
     }
 
     public function lockForUpdate(): static
@@ -842,7 +853,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
-     * @throws InvalidColumnException|UpsertException
+     * @throws InvalidBindingException|InvalidColumnException|UpsertException
      */
     public function upsert(
         array $rows,
@@ -855,8 +866,8 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
 
         $bindings = [];
         foreach ($rows as $row) {
-            foreach ($row as $value) {
-                $bindings[] = $value;
+            foreach ($row as $column => $value) {
+                $bindings[] = $this->bindingValue($value, $column);
             }
         }
 
@@ -934,6 +945,53 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     protected function hashStartsComment(): bool
     {
         return false;
+    }
+
+    /**
+     * The value to bind: a date in the database timezone, a backed enum as its backing value, anything else as it is.
+     *
+     * @param string|int $parameter The column, or the name or position of the binding, for error messages
+     * @throws ConfigurationException|InvalidBindingException|ReflectionException
+     */
+    protected function bindingValue(
+        mixed $value,
+        string|int $parameter,
+    ): mixed {
+        if ($value instanceof DateTimeInterface) {
+            $timezoneConfig = $this->databaseTimezoneConfig
+                ?? DatabaseTimezoneConfig::fromName(DatabaseTimezoneConfig::DEFAULT_TIMEZONE);
+
+            return $timezoneConfig->format($value);
+        }
+
+        if ($value instanceof BackedEnum) {
+            return $value->value;
+        }
+
+        if ($value instanceof UnitEnum) {
+            throw InvalidBindingException::pureEnum($parameter, $value);
+        }
+
+        return $value;
+    }
+
+    /**
+     * The values to bind for a raw expression, under the keys they were given.
+     *
+     * @param array<int|string, mixed> $bindings Positional, or named
+     * @return array<int|string, mixed>
+     * @throws ConfigurationException|InvalidBindingException|ReflectionException
+     */
+    protected function bindingValues(
+        array $bindings,
+    ): array {
+        $converted = [];
+
+        foreach ($bindings as $key => $binding) {
+            $converted[$key] = $this->bindingValue($binding, is_int($key) ? $key + 1 : $key);
+        }
+
+        return $converted;
     }
 
     /**

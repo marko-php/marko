@@ -7,6 +7,7 @@ namespace Marko\Database\Sqlite\Query;
 use Marko\Core\Container\Container;
 use Marko\Core\Exceptions\UnsupportedFeature;
 use Marko\Core\Exceptions\UnsupportedFeatureException;
+use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Exceptions\InvalidJsonPathException;
 use Marko\Database\Query\JsonPathParser;
@@ -27,15 +28,22 @@ class SqliteQueryBuilder extends SqlQueryBuilder
 {
     /**
      * @param QueryBuilderFactoryInterface|null $queryBuilderFactory Creates the builders whereExists() callables
-     *     receive; a SqliteQueryBuilderFactory on $connection when omitted
+     *     receive; a SqliteQueryBuilderFactory on $connection and the same timezone config when omitted
+     * @param DatabaseTimezoneConfig|null $databaseTimezoneConfig The timezone dates are written in; UTC when omitted
      */
     public function __construct(
         ConnectionInterface $connection,
         ?QueryBuilderFactoryInterface $queryBuilderFactory = null,
+        ?DatabaseTimezoneConfig $databaseTimezoneConfig = null,
     ) {
         parent::__construct(
             $connection,
-            $queryBuilderFactory ?? new SqliteQueryBuilderFactory($connection, new Container()),
+            $queryBuilderFactory ?? new SqliteQueryBuilderFactory(
+                $connection,
+                new Container(),
+                $databaseTimezoneConfig,
+            ),
+            $databaseTimezoneConfig,
         );
     }
 

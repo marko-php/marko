@@ -95,4 +95,17 @@ class ConnectionException extends MarkoException
             previous: $previous,
         );
     }
+
+    public static function unbindableValue(
+        int|string $parameter,
+        object $value,
+    ): self {
+        $type = get_debug_type($value);
+
+        return new self(
+            message: "Cannot bind an object of type $type to parameter '$parameter'",
+            context: 'While binding values to a SQLite statement',
+            suggestion: 'Use the query builder, which converts dates and backed enums, or pass DatabaseTimezoneConfig::format() for a date and ->value for a backed enum',
+        );
+    }
 }

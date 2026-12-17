@@ -339,7 +339,7 @@ ALTER TABLE posts
 
 ## Value Conversion
 
-Every value moving between an entity property and a column goes through one pipeline in `EntityHydrator`: `toPhpValue()` on read, `toDatabaseValue()` on write. Inserts, batch inserts, updates and `findBy()`/`findOneBy()`/`existsBy()` criteria all use it, so an insert and an update of the same value always bind the same database value.
+Every value moving between an entity property and a column goes through one pipeline in `EntityHydrator`: `toPhpValue()` on read, `toDatabaseValue()` on write. Inserts, batch inserts, updates and `findBy()`/`findOneBy()`/`existsBy()` criteria all use it, so an insert and an update of the same value always bind the same database value. Dates and backed enums given to a [query builder](#dates-and-enums-in-queries) are converted as well.
 
 Each property is converted by a cast, chosen in this order:
 
@@ -389,7 +389,7 @@ The same rule covers the tables Marko packages write with hand-built SQL or stri
 | `notifications` | `created_at`, `read_at` | `DatabaseChannel` ([`marko/notification`](/docs/packages/notification/)), `DatabaseNotificationRepository` ([`marko/notification-database`](/docs/packages/notification-database/)) |
 | `webhook_attempts` | `attempted_at` | `WebhookDeliveryService` ([`marko/webhook`](/docs/packages/webhook/)) |
 
-Code of your own that stores times as strings can use the same conversion. Inject `DatabaseTimezoneConfig` and call `format()` to write and `parse()` to read:
+The query builder converts a date you give it, so code that writes through it needs nothing more. Code of your own that stores times with raw SQL or in string properties can use the same conversion. Inject `DatabaseTimezoneConfig` and call `format()` to write and `parse()` to read:
 
 ```php
 use Marko\Database\Config\DatabaseTimezoneConfig;
@@ -510,7 +510,7 @@ public Money $total;
 - **Container-resolved.** Casts are built through the container, so they can take constructor dependencies and can be replaced with a Preference. The class must implement `CastInterface`, or metadata parsing throws `EntityException`.
 - **Column type.** A cast property uses the `#[Column(type:)]` you declare, otherwise the type inferred from the PHP type (`varchar` for value objects). A cast may also back a `type: 'json'` column with a non-array property.
 - **Dirty checking.** A cast property is dirty when its database representation changes, so assigning an equal value object --- or mutating a mutable one in place --- is handled correctly. To decide equality yourself, implement `EquatableCastInterface::equals(mixed $a, mixed $b, PropertyMetadata $meta): bool`.
-- **Criteria.** `findBy(['total' => Money::fromCents(500)])` converts the value through the cast before binding it.
+- **Criteria.** `findBy(['total' => Money::fromCents(500)])` converts the value through the cast before binding it. `query()->where()` does so only for [dates and backed enums](#dates-and-enums-in-queries); pass it the database value of any other object.
 
 ### Automatic Timestamps
 
@@ -854,6 +854,27 @@ When you use `select()` with `getEntities()` or `firstEntity()`, keep in mind ho
 `where`, `whereIn`, `whereNotIn`, `whereNull`, `whereNotNull`, `whereColumn`, `whereExists`, `whereNotExists`, `orWhere`, `whereRaw`, `join`, `leftJoin`, `rightJoin`, `orderBy`, `orderByRaw`, `limit`, `offset`, `select`, `selectRaw`. On a repository query, `whereHas` and `whereDoesntHave` filter on relationships (see [Filtering on relationships](#filtering-on-relationships)). All return `static` for chaining. The escape hatch is `raw(string $sql, array $bindings = [])` for queries the builder can't express.
 
 `whereNotIn()` with an empty list matches every row. `whereIn()` with an empty list matches none.
+
+#### Dates and enums in queries
+
+Pass dates and backed enums to the query builder as they are:
+
+```php
+$orders = $this->query()
+    ->where('placed_at', '>=', $since)                                // a DateTimeInterface
+    ->whereIn('status', [OrderStatus::Paid, OrderStatus::Shipped])    // a backed enum
+    ->getEntities();
+```
+
+- **A date** (any `DateTimeInterface`) is converted to the [database timezone](#datetimes-and-timezones) and formatted as `Y-m-d H:i:s`. The date's own timezone and the PHP default timezone make no difference.
+- **A backed enum** binds its backing value. A pure enum has none, so it throws an `InvalidBindingException` naming the column.
+- **Where it works.** `where`, `orWhere`, `whereIn`, `whereNotIn`, `insert`, `update` and `upsert`, and the bindings of `whereRaw`, `selectRaw`, `having` and `raw`.
+- **On a repository query**, a date or backed enum for a column of the entity goes through that property's [cast](#casts), as in `findBy()`. This covers `created_at`, and `posts.created_at` with the query's own table or alias. In a condition on an `#[Encrypted]` property it throws `EntityException`, because ciphertext can't be compared.
+- **Other values** bind as they are.
+
+A builder gets its timezone from `config/database.php` through the container. If you build a query builder or its factory by hand, pass a `DatabaseTimezoneConfig` as `databaseTimezoneConfig`. Without it, dates are formatted in UTC.
+
+The connection itself does not convert. A date, an enum or another object without a string form in `query()`, `execute()` or a prepared statement throws the driver's `ConnectionException`, which names the parameter and the type. Use the query builder there, or pass `$databaseTimezoneConfig->format($date)` or `$enum->value`.
 
 #### Column comparisons, aliases and subqueries
 
@@ -2546,7 +2567,9 @@ A wire-compatible variant inherits the parent's `ConnectionInterface` and `Conne
 
 `Marko\Database\Query\SqlQueryBuilder` is an abstract class that holds the dialect-neutral query compilation. The MySQL, PostgreSQL and SQLite builders all extend it, so a new driver or variant can too. A subclass supplies only the dialect parts: `quoteIdentifier()`, `insertAndReturnKey()`, the JSON compilers (`compileJsonPath()`, `compileJsonContains()`, `compileJsonPathExists()`), `buildUpsertConflictClause()` and `compileLockClause()`. It may also override `hashStartsComment()`, `offsetOnlyLimitClause()`, `wrapUnionPart()` and `buildLimitOffsetClause()` where the dialect differs.
 
-To replace a driver's query builder or connection, extend it and add `#[Preference(replaces: SqliteQueryBuilder::class)]` to your class. The driver factories build through the object factory, so a query builder Preference applies to injected builders and to repositories, and a connection Preference also applies to the nodes of `marko/database-readwrite`. If your class has its own constructor, keep the driver's parameter names.
+To replace a driver's query builder or connection, extend it and add `#[Preference(replaces: SqliteQueryBuilder::class)]` to your class. The driver factories build through the object factory, so a query builder Preference applies to injected builders and to repositories, and a connection Preference also applies to the nodes of `marko/database-readwrite`. If your class has its own constructor, keep the driver's parameter names, `databaseTimezoneConfig` included, and pass them on to the parent.
+
+A class that implements `QueryBuilderInterface` without extending `SqlQueryBuilder` must convert values itself: a `DateTimeInterface` to `database.timezone`, a `BackedEnum` to its backing value. `marko/queue-database` and `marko/authentication-database` pass dates to the builder and rely on it.
 
 ### Implementing `ConnectionInterface`
 
