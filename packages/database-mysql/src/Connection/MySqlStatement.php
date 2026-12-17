@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Marko\Database\MySql\Connection;
 
 use Closure;
+use Marko\Database\Connection\BindableValue;
 use Marko\Database\Connection\StatementInterface;
 use Marko\Database\Exceptions\LostConnectionException;
 use Marko\Database\Exceptions\QueryException;
 use Marko\Database\Exceptions\TransactionException;
+use Marko\Database\MySql\Exceptions\ConnectionException;
 use PDO;
 use PDOException;
 use PDOStatement;
@@ -24,7 +26,7 @@ readonly class MySqlStatement implements StatementInterface
     ) {}
 
     /**
-     * @throws QueryException|TransactionException
+     * @throws ConnectionException|QueryException|TransactionException
      */
     public function execute(
         array $bindings = [],
@@ -32,6 +34,8 @@ readonly class MySqlStatement implements StatementInterface
         if ($this->beforeExecute !== null) {
             ($this->beforeExecute)();
         }
+
+        $this->assertBindable($bindings);
 
         try {
             return $this->statement->execute($bindings);
@@ -47,6 +51,21 @@ readonly class MySqlStatement implements StatementInterface
             }
 
             throw $translated;
+        }
+    }
+
+    /**
+     * @param array<int|string, mixed> $bindings
+     *
+     * @throws ConnectionException
+     */
+    private function assertBindable(
+        array $bindings,
+    ): void {
+        foreach ($bindings as $key => $value) {
+            if (!BindableValue::accepts($value)) {
+                throw ConnectionException::unbindableValue(is_int($key) ? $key + 1 : $key, $value);
+            }
         }
     }
 

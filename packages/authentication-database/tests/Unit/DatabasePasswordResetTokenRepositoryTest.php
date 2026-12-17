@@ -11,6 +11,7 @@ use Marko\Authentication\Database\Tests\Fixtures\SqlitePasswordResetTokenConnect
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Core\Container\Container;
+use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilderFactory;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -111,7 +112,11 @@ it('deletes every token created before the cutoff, of every provider, and counts
 it('writes created_at in the database timezone and reads it back as the same instant', function (): void {
     $repository = PasswordResetTokenTable::repository(
         $this->connection,
-        $this->queryBuilderFactory,
+        new PgSqlQueryBuilderFactory(
+            $this->connection,
+            new Container(),
+            DatabaseTimezoneConfig::fromName('America/New_York'),
+        ),
         timezone: 'America/New_York',
     );
     $createdAt = new DateTimeImmutable('2026-10-06 12:00:00 UTC');

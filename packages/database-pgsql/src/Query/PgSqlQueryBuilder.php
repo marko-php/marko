@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Database\PgSql\Query;
 
 use Marko\Core\Container\Container;
+use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Exceptions\InvalidJsonPathException;
 use Marko\Database\PgSql\Exceptions\InsertReturningException;
@@ -17,15 +18,22 @@ class PgSqlQueryBuilder extends SqlQueryBuilder
 {
     /**
      * @param QueryBuilderFactoryInterface|null $queryBuilderFactory Creates the builders whereExists() callables
-     *     receive; a PgSqlQueryBuilderFactory on $connection when omitted
+     *     receive; a PgSqlQueryBuilderFactory on $connection and the same timezone config when omitted
+     * @param DatabaseTimezoneConfig|null $databaseTimezoneConfig The timezone dates are written in; UTC when omitted
      */
     public function __construct(
         ConnectionInterface $connection,
         ?QueryBuilderFactoryInterface $queryBuilderFactory = null,
+        ?DatabaseTimezoneConfig $databaseTimezoneConfig = null,
     ) {
         parent::__construct(
             $connection,
-            $queryBuilderFactory ?? new PgSqlQueryBuilderFactory($connection, new Container()),
+            $queryBuilderFactory ?? new PgSqlQueryBuilderFactory(
+                $connection,
+                new Container(),
+                $databaseTimezoneConfig,
+            ),
+            $databaseTimezoneConfig,
         );
     }
 

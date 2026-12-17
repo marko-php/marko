@@ -117,6 +117,18 @@ readonly class EntityMetadata
     }
 
     /**
+     * Get the property stored in a column, or null when no property maps to it.
+     */
+    public function getPropertyByColumn(
+        string $column,
+    ): ?PropertyMetadata {
+        return array_find(
+            $this->properties,
+            fn (PropertyMetadata $property): bool => $property->columnName === $column,
+        );
+    }
+
+    /**
      * Get all property names mapped to column names.
      *
      * @return array<string, string> Property name => column name

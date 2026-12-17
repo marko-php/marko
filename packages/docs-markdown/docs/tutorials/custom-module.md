@@ -52,6 +52,7 @@ declare(strict_types=1);
 
 namespace Acme\Analytics\Entity;
 
+use DateTimeImmutable;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Index;
 use Marko\Database\Attributes\Table;
@@ -72,16 +73,16 @@ class PageView extends Entity
     public ?string $userId = null;
 
     #[Column]
-    public string $viewedAt;
+    public DateTimeImmutable $viewedAt;
 
     public function __construct(
         string $path,
         ?string $userId = null,
-        ?string $viewedAt = null,
+        ?DateTimeImmutable $viewedAt = null,
     ) {
         $this->path = $path;
         $this->userId = $userId;
-        $this->viewedAt = $viewedAt ?? date('Y-m-d H:i:s');
+        $this->viewedAt = $viewedAt ?? new DateTimeImmutable();
     }
 }
 ```
@@ -123,6 +124,7 @@ declare(strict_types=1);
 
 namespace Acme\Analytics;
 
+use DateTimeImmutable;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
 
 readonly class DatabaseAnalytics implements AnalyticsInterface
@@ -138,7 +140,7 @@ readonly class DatabaseAnalytics implements AnalyticsInterface
         $this->queryBuilderFactory->create()->table('page_views')->insert([
             'path' => $path,
             'user_id' => $userId,
-            'viewed_at' => date('Y-m-d H:i:s'),
+            'viewed_at' => new DateTimeImmutable(),
         ]);
     }
 
@@ -152,7 +154,7 @@ readonly class DatabaseAnalytics implements AnalyticsInterface
 }
 ```
 
-A query builder keeps its conditions between calls, so a service that runs more than one query asks the factory for a fresh builder each time.
+A query builder keeps its conditions between calls, so a service that runs more than one query asks the factory for a fresh builder each time. The builder stores the date in the database timezone.
 
 ## Step 5: Wire It Up
 

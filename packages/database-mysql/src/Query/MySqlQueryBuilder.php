@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Database\MySql\Query;
 
 use Marko\Core\Container\Container;
+use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Exceptions\InvalidJsonPathException;
 use Marko\Database\Exceptions\QueryException;
@@ -22,18 +23,27 @@ class MySqlQueryBuilder extends SqlQueryBuilder
     /**
      * @param MySqlServer|null $server The shared server check; built from $connection when omitted
      * @param QueryBuilderFactoryInterface|null $queryBuilderFactory Creates the builders whereExists() callables
-     *     receive; a MySqlQueryBuilderFactory on $connection and the same server check when omitted
+     *     receive; a MySqlQueryBuilderFactory on $connection, the same server check and the same timezone config
+     *     when omitted
+     * @param DatabaseTimezoneConfig|null $databaseTimezoneConfig The timezone dates are written in; UTC when omitted
      */
     public function __construct(
         ConnectionInterface $connection,
         ?MySqlServer $server = null,
         ?QueryBuilderFactoryInterface $queryBuilderFactory = null,
+        ?DatabaseTimezoneConfig $databaseTimezoneConfig = null,
     ) {
         $this->server = $server ?? new MySqlServer($connection);
 
         parent::__construct(
             $connection,
-            $queryBuilderFactory ?? new MySqlQueryBuilderFactory($connection, new Container(), $this->server),
+            $queryBuilderFactory ?? new MySqlQueryBuilderFactory(
+                $connection,
+                new Container(),
+                $this->server,
+                $databaseTimezoneConfig,
+            ),
+            $databaseTimezoneConfig,
         );
     }
 
