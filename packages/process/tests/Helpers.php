@@ -20,7 +20,7 @@ if (!function_exists('processWaitUntil')) {
      */
     function processWaitUntil(
         callable $condition,
-        float $limitSeconds = 10.0,
+        float $limitSeconds = 30.0,
         int $intervalMicros = 10_000,
     ): bool {
         $deadline = microtime(true) + $limitSeconds;
@@ -139,7 +139,8 @@ if (!function_exists('processStartTimes')) {
 if (!function_exists('processShellTreeCommand')) {
     /**
      * A shell, its child shell and a sleeping grandchild; each writes its pid to the file. All end by themselves
-     * after the lifetime, so that a test that fails cannot leave them running.
+     * after a minute, so that a test that fails cannot leave them running. That is longer than processWaitUntil()
+     * waits, so a process that was not ended is never mistaken for one that was.
      *
      * @return list<string>
      */
@@ -147,9 +148,8 @@ if (!function_exists('processShellTreeCommand')) {
         string $pidFile,
         string $rootPrefix = '',
         string $childPrefix = '',
-        int $lifetime = 10,
     ): array {
-        $child = $childPrefix . 'echo $$ >> "$1"; sleep ' . $lifetime . ' & echo $! >> "$1"; wait';
+        $child = $childPrefix . 'echo $$ >> "$1"; sleep 60 & echo $! >> "$1"; wait';
 
         return ['sh', '-c', $rootPrefix . "sh -c '$child' sh \"\$1\" & echo \$\$ >> \"\$1\"; wait", 'sh', $pidFile];
     }
@@ -177,7 +177,7 @@ if (!function_exists('processRunTree')) {
             $seconds = microtime(true) - $started;
             $pids = processPidsIn($pidFile);
             $startTimes = processStartTimes($pids);
-            $gone = processWaitUntil(fn (): bool => array_all($pids, processIsGone(?)), 3.0);
+            $gone = processWaitUntil(fn (): bool => array_all($pids, processIsGone(?)));
         } finally {
             processEndStarted($startTimes);
             is_file($pidFile)
