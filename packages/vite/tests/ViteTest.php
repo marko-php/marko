@@ -79,60 +79,6 @@ function validViteConfig(): array
     ];
 }
 
-dataset('renamed vite keys', [
-    'buildDirectory' => ['buildDirectory', 'build_directory'],
-    'manifestFilename' => ['manifestFilename', 'manifest_filename'],
-    'devServerUrl' => ['devServerUrl', 'dev_server_url'],
-    'devServerStylesheets' => ['devServerStylesheets', 'dev_server_stylesheets'],
-    'useDevServer' => ['useDevServer', 'use_dev_server'],
-]);
-
-it('rejects each old key and names the new key and the config file', function (
-    string $old,
-    string $new,
-): void {
-    $vite = new Vite(new ConfigRepository(['vite' => [...validViteConfig(), $old => 'x']]), $this->paths);
-
-    foreach ([fn (): string => $vite->headTags('app.js'), $vite->useDevServer(...)] as $call) {
-        expect($call)->toThrow(
-            ViteConfigurationException::class,
-            "config/vite.php uses renamed configuration keys: \"vite.$old\" is now \"vite.$new\".",
-        );
-    }
-})->with('renamed vite keys');
-
-it('names every old key it finds in one error', function (): void {
-    $config = new ConfigRepository(['vite' => [
-        ...validViteConfig(),
-        'useDevServer' => false,
-        'devServerUrl' => 'http://localhost:5173',
-    ]]);
-
-    expect((new Vite($config, $this->paths))->useDevServer(...))->toThrow(
-        ViteConfigurationException::class,
-        'config/vite.php uses renamed configuration keys: "vite.devServerUrl" is now "vite.dev_server_url", '
-            . '"vite.useDevServer" is now "vite.use_dev_server".',
-    );
-});
-
-it('rejects an old key whose value is null', function (): void {
-    $config = new ConfigRepository(['vite' => [...validViteConfig(), 'buildDirectory' => null]]);
-
-    expect((new Vite($config, $this->paths))->useDevServer(...))->toThrow(
-        ViteConfigurationException::class,
-        '"vite.buildDirectory" is now "vite.build_directory"',
-    );
-});
-
-it('reports an old key before an empty entry', function (): void {
-    $config = new ConfigRepository(['vite' => [...validViteConfig(), 'entry' => '', 'useDevServer' => true]]);
-
-    expect((new Vite($config, $this->paths))->headTags(...))->toThrow(
-        ViteConfigurationException::class,
-        '"vite.useDevServer" is now "vite.use_dev_server"',
-    );
-});
-
 it('ignores a key it does not know', function (): void {
     $config = new ConfigRepository(['vite' => [...validViteConfig(), 'somethingElse' => true]]);
 

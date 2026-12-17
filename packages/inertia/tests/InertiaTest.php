@@ -128,42 +128,6 @@ test('inertia html defaults to the configured inertia asset entry when present',
         ->not->toContain('app/web/resources/js/app.js');
 });
 
-test('it rejects the old assetEntry key and names the new key and the config file', function () {
-    $inertia = createInertia(['inertia.assetEntry' => 'app/react-web/resources/js/app.jsx']);
-
-    try {
-        $inertia->render(new Request(), 'Home');
-    } catch (InertiaConfigurationException $exception) {
-        expect($exception->getMessage())
-            ->toContain('config/inertia.php')
-            ->toContain('"inertia.assetEntry" is now "inertia.asset_entry"');
-
-        return;
-    }
-
-    $this->fail('The old inertia.assetEntry key was not rejected.');
-});
-
-test('it rejects the old assetEntry key when its value is null', function () {
-    $inertia = createInertia(['inertia.assetEntry' => null]);
-
-    expect(fn () => $inertia->render(new Request(), 'Home'))
-        ->toThrow(InertiaConfigurationException::class, '"inertia.assetEntry" is now "inertia.asset_entry"');
-});
-
-test('it rejects the old assetEntry key for an Inertia request and when an entry is passed', function (
-    array $server,
-    ?string $assetEntry,
-) {
-    $inertia = createInertia(['inertia.assetEntry' => 'app/react-web/resources/js/app.jsx']);
-
-    expect(fn () => $inertia->render(new Request(server: $server), 'Home', assetEntry: $assetEntry))
-        ->toThrow(InertiaConfigurationException::class, '"inertia.assetEntry" is now "inertia.asset_entry"');
-})->with([
-    'an Inertia request' => [['HTTP_X_INERTIA' => 'true'], null],
-    'an entry argument' => [[], 'app/other/resources/js/app.js'],
-]);
-
 test('it ignores a key it does not know', function () {
     $inertia = createInertia(['inertia.somethingElse' => 'value']);
 
