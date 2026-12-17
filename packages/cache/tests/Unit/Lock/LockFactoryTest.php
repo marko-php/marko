@@ -9,15 +9,16 @@ use Marko\Cache\Exceptions\LockTimeoutException;
 use Marko\Cache\Lock\Lock;
 use Marko\Cache\Lock\LockFactory;
 use Marko\Cache\Lock\LockScope;
-use Marko\Cache\Tests\Support\ClockAdvancingSleeper;
+use Marko\Cache\Tests\Support\CallbackSleeper;
 use Marko\Cache\Tests\Support\RecordingLockStore;
 use Marko\Testing\Fake\FakeClock;
+use Marko\Testing\Fake\FakeSleeper;
 use Time\Duration;
 
 beforeEach(function (): void {
     $this->store = new RecordingLockStore();
     $this->clock = new FakeClock('2026-01-01 12:00:00 UTC');
-    $this->sleeper = new ClockAdvancingSleeper($this->clock);
+    $this->sleeper = FakeSleeper::advancing($this->clock);
     $this->factory = new LockFactory($this->store, $this->clock, $this->sleeper);
 });
 
@@ -130,7 +131,7 @@ describe('Lock', function (): void {
     it('polls in block() until the holder releases the lock', function (): void {
         $holder = $this->factory->create('video:42', Duration::fromSeconds(30));
         $holder->acquire();
-        $sleeper = new ClockAdvancingSleeper(
+        $sleeper = new CallbackSleeper(
             $this->clock,
             function (int $sleeps) use ($holder): void {
                 if ($sleeps === 2) {

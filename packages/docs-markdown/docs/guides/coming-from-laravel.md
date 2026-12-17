@@ -1450,7 +1450,9 @@ it('queues the welcome email', function () {
 });
 ```
 
-Fakes are never bound for you. `swap()` puts the real service back when the test ends. In a unit test, skip the container and pass the fake straight to the class under test. `marko/testing` ships fakes for the mailer, queue, event dispatcher, HTTP client, clock, filesystem, logger and more, and Pest expectations such as `toHaveSent()` and `toHavePushed()`. See [Testing](/docs/guides/testing/) and the [Testing package](/docs/packages/testing/).
+Fakes are never bound for you. `swap()` puts the real service back when the test ends. In a unit test, skip the container and pass the fake straight to the class under test. `marko/testing` ships fakes for the mailer, queue, event dispatcher, HTTP client, clock, filesystem, logger, cache, locks, rate limiter and more, and Pest expectations such as `toHaveSent()` and `toHavePushed()`. See [Testing](/docs/guides/testing/) and the [Testing package](/docs/packages/testing/).
+
+The other Laravel fakes have the same shape. `Cache::fake()` becomes `FakeCache`, `RateLimiter` becomes `FakeRateLimiter`, and `Sleep::fake()` becomes `FakeSleeper`. `FakeLockFactory` covers the locks that `Cache::lock()` makes.
 
 ## Related Links
 

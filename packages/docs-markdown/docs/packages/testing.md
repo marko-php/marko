@@ -3,15 +3,17 @@ title: marko/testing
 description: Reusable fakes with built-in assertions that eliminate test boilerplate.
 ---
 
-Testing utilities for Marko — reusable fakes with built-in assertions that eliminate test boilerplate. This package provides in-memory fakes for the core Marko contracts: events, broadcasting, mail, notifications, queues, sessions, cookies, logging, config, authentication, guards, HTTP clients, external commands, encryption, the clock, UUIDs, filesystems, and console confirmations. Each fake records interactions and exposes assertion methods so your tests stay focused on behavior rather than mock setup. An in-process HTTP test client (`TestClient`) sends requests through your real routes, middleware and controllers for feature tests, and `TestConsole` runs console commands the same way. Pest expectation extensions (`toHaveDispatched`, `toHaveBroadcast`, `toHaveSent`, `toHaveNotified`, `toHavePushed`, `toHaveStored`, `toHaveLogged`, `toHaveAttempted`, `toHavePersisted`, `toBeAuthenticated`, `toHaveSentRequest`, `toHaveRun`, `toHaveStatus`, `toHaveJsonPath`, `toHaveSession`, `toHaveSessionErrors`) are included for fluent assertions.
+Testing utilities for Marko — reusable fakes with built-in assertions that eliminate test boilerplate. This package provides in-memory fakes for the core Marko contracts: events, broadcasting, mail, notifications, queues, sessions, cookies, logging, config, authentication, guards, HTTP clients, external commands, encryption, the clock, sleeping, caches, locks, rate limits, UUIDs, filesystems, and console confirmations. Each fake records interactions and exposes assertion methods so your tests stay focused on behavior rather than mock setup. An in-process HTTP test client (`TestClient`) sends requests through your real routes, middleware and controllers for feature tests, and `TestConsole` runs console commands the same way. Pest expectation extensions (`toHaveDispatched`, `toHaveBroadcast`, `toHaveSent`, `toHaveNotified`, `toHavePushed`, `toHaveStored`, `toHaveLogged`, `toHaveAttempted`, `toHavePersisted`, `toBeAuthenticated`, `toHaveSentRequest`, `toHaveRun`, `toHaveStatus`, `toHaveJsonPath`, `toHaveSession`, `toHaveSessionErrors`) are included for fluent assertions.
 
-Available fakes: `FakeEventDispatcher`, `FakeBroadcaster`, `FakeMailer`, `FakeNotificationSender`, `FakeQueue`, `FakeSession`, `FakeCookieJar`, `FakeLogger`, `FakeConfigRepository`, `FakeAuthenticatable`, `FakeUserProvider`, `FakeUserPersister`, `FakeGuard`, `FakeHttpClient`, `FakeProcessRunner`, `FakeEncryptor`, `FakeClock`, `FakeFilesystem`, `FakeSleeper`, `FakeUuidGenerator`, `FakeConfirmationPrompter`.
+Available fakes: `FakeEventDispatcher`, `FakeBroadcaster`, `FakeMailer`, `FakeNotificationSender`, `FakeQueue`, `FakeSession`, `FakeCookieJar`, `FakeLogger`, `FakeConfigRepository`, `FakeAuthenticatable`, `FakeUserProvider`, `FakeUserPersister`, `FakeGuard`, `FakeHttpClient`, `FakeProcessRunner`, `FakeEncryptor`, `FakeClock`, `FakeFilesystem`, `FakeSleeper`, `FakeCache`, `FakeLockFactory`, `FakeRateLimiter`, `FakeUuidGenerator`, `FakeConfirmationPrompter`.
 
 ## Installation
 
 ```bash
 composer require marko/testing --dev
 ```
+
+`FakeRateLimiter` needs [`marko/ratelimiter`](/docs/packages/ratelimiter/), which `marko/testing` only suggests. Install it if your tests use that fake. `FakeCache` and `FakeLockFactory` need no extra package, and no cache driver.
 
 ## Usage
 
@@ -115,17 +117,13 @@ $queue->assertNothingPushed();
 $queue->assertNotPushed(ProcessPaymentJob::class);
 ```
 
-`FakeQueue` runs every push through the same [unique-job plugin](/docs/packages/queue/#unique-jobs) the container puts on `QueueInterface`, so a duplicate `UniqueJobInterface` job is skipped and recorded in `$skipped`. Build it with `FakeQueue::withLockFactory()` to push unique jobs; [`marko/cache-array`](/docs/packages/cache-array/)'s `ArrayLockStore` keeps the locks in memory. Without one, pushing a unique job throws a `QueueException`, as it does in an app with no lock driver. Like a real queue, it also [refuses a job](/docs/packages/queue/#what-a-push-checks) with no public `handle()`, or a `FailableJobInterface` job without a valid `failed()`, by throwing a `QueueException`. Jobs that aren't unique never need the lock factory:
+`FakeQueue` runs every push through the same [unique-job plugin](/docs/packages/queue/#unique-jobs) the container puts on `QueueInterface`, so a duplicate `UniqueJobInterface` job is skipped and recorded in `$skipped`. Build it with `FakeQueue::withLockFactory()` to push unique jobs; pass it a [`FakeLockFactory`](#fakelockfactory), which keeps the locks in memory. Without one, pushing a unique job throws a `QueueException`, as it does in an app with no lock driver. Like a real queue, it also [refuses a job](/docs/packages/queue/#what-a-push-checks) with no public `handle()`, or a `FailableJobInterface` job without a valid `failed()`, by throwing a `QueueException`. Jobs that aren't unique never need the lock factory:
 
 ```php
-use Marko\Cache\Lock\LockFactory;
-use Marko\Core\Sleep\UsleepSleeper;
-use Marko\Cache\Memory\Lock\ArrayLockStore;
-use Marko\Testing\Fake\FakeClock;
+use Marko\Testing\Fake\FakeLockFactory;
 use Marko\Testing\Fake\FakeQueue;
 
-$clock = new FakeClock();
-$queue = FakeQueue::withLockFactory(new LockFactory(new ArrayLockStore($clock), $clock, new UsleepSleeper()));
+$queue = FakeQueue::withLockFactory(new FakeLockFactory());
 
 $queue->push(new ProposeStyleJob(studioId: 42));
 $queue->push(new ProposeStyleJob(studioId: 42)); // skipped: the lock is held
@@ -172,6 +170,34 @@ Unlike `Session`, a fake that was neither armed nor started does not throw on da
 Call `$session->start()` (or `arm()`) before you ask a `SessionGuard` built on the fake for the user. With neither, the guard sees no available session and, outside a request, `user()` and `id()` throw `AuthException` while `check()` returns `false`.
 
 `isModified()` reports whether data changed since `start()` (or the ID was regenerated), and `discard()` sets the public `$discarded` flag without setting `$saved` --- the two calls `SessionMiddleware` makes for [lazy persistence](/docs/packages/session/#lazy-persistence).
+
+#### Flash data
+
+Flash data has no fake of its own. `FakeSession` already holds it. `flash()` returns the same `FlashBag` as the real session, so message tests need nothing more:
+
+```php
+$session = new FakeSession();
+$session->flash()->add('success', 'Saved.');
+
+expect($session->flash()->peek('success'))->toBe(['Saved.']);
+```
+
+For [`FlashDataInterface`](/docs/packages/session/#next-request-flash-data), pass the fake to `SessionFlashData`, which accepts any `SessionInterface`. A value put on one request is readable on the next, so to read it in a test, age the stored data the way the real session does when it loads:
+
+```php
+use Marko\Session\Flash\SessionFlashData;
+use Marko\Testing\Fake\FakeSession;
+
+$session = new FakeSession();
+$session->start();
+
+new SessionFlashData($session)->put('old', ['email' => 'a@b.c']);
+
+// The next request
+$session->set(SessionFlashData::SESSION_KEY, SessionFlashData::age($session->all())[SessionFlashData::SESSION_KEY]);
+
+expect(new SessionFlashData($session)->get('old'))->toBe(['email' => 'a@b.c']);
+```
 
 ### FakeCookieJar
 
@@ -354,6 +380,96 @@ $sleeper->assertNotSlept();
 ```
 
 The connection sleeps once per retry, including a `0` delay. It never sleeps after the last attempt, with `attempts: 1`, or in a nested `transaction()`. For repeatable default (jittered) delays, pass a seeded `new Randomizer(new Mt19937($seed))` as the second `TransactionBackoff` argument.
+
+The plain `FakeSleeper` does not move any clock. Code that waits for a deadline on a frozen `FakeClock`, such as `Lock::block()`, would then wait for ever. For that code, build the sleeper with `FakeSleeper::advancing($clock)`: each sleep moves the clock forward by the same time, so the deadline arrives at once.
+
+```php
+use Marko\Testing\Fake\FakeClock;
+use Marko\Testing\Fake\FakeSleeper;
+
+$clock = new FakeClock('2026-01-01 12:00:00 UTC');
+$sleeper = FakeSleeper::advancing($clock);
+
+$sleeper->sleep(1000);
+
+$clock->assertNowIs('2026-01-01 12:00:01 UTC');
+$sleeper->assertSlept(1000);
+```
+
+### FakeCache
+
+`FakeCache` implements `CacheInterface` from [`marko/cache`](/docs/packages/cache/) in memory. `new FakeCache()` needs no config and no cache driver, so it works in an app that uses `marko/cache-redis` or `marko/cache-file`. Pass a `FakeClock` to test expiry, and a default `Duration` for values stored without a TTL. With no default TTL, such a value does not expire.
+
+```php
+use Marko\Testing\Fake\FakeCache;
+use Marko\Testing\Fake\FakeClock;
+use Time\Duration;
+
+$clock = new FakeClock();
+$cache = new FakeCache($clock, defaultTtl: Duration::fromMinutes(10));
+
+new PopularPosts($cache)->load();
+
+$cache->assertPut('posts.popular');
+$cache->assertPut('posts.popular', fn (array $posts) => count($posts) === 5);
+
+$clock->travel('+11 minutes');
+
+$cache->assertMissing('posts.popular');
+```
+
+### FakeLockFactory
+
+`FakeLockFactory` implements `LockFactoryInterface` from [`marko/cache`](/docs/packages/cache/). It is the real `LockFactory` over an in-memory store, so owners, expiry and `block()` behave as in production, and it records which locks were acquired and released. `new FakeLockFactory()` needs no wiring.
+
+```php
+use Marko\Testing\Fake\FakeLockFactory;
+
+$lockFactory = new FakeLockFactory();
+
+new ReportService($lockFactory)->generate();
+
+$lockFactory->assertAcquired('report');
+$lockFactory->assertReleased('report');
+$lockFactory->assertNotAcquired('invoice');
+```
+
+To simulate a lock that another worker holds, acquire the same name from the same factory before the code under test runs:
+
+```php
+use Marko\Testing\Fake\FakeLockFactory;
+use Time\Duration;
+
+$lockFactory = new FakeLockFactory();
+$lockFactory->create('report', Duration::fromSeconds(60))->acquire();
+
+expect(new ReportService($lockFactory)->generate())->toBeFalse();
+```
+
+The factory has its own `FakeClock` and an advancing [`FakeSleeper`](#fakesleeper), both public as `$clock` and `$sleeper`. Move `$lockFactory->clock` to expire a lock. `block()` on a lock held elsewhere throws `LockTimeoutException` at once instead of waiting, and `$lockFactory->sleeper->sleeps` shows the waits it made. Pass your own `FakeClock` as the first argument to share a clock with other fakes.
+
+`assertReleased()` passes when the lock was released, by its owner or with `forceRelease()`, and is not held now. A lock that only expired does not count. A lock's scope is `LockScope::Process` by default. For code that refuses a process-wide lock, pass another scope with the `scope` argument, such as `new FakeLockFactory(scope: LockScope::Host)` (`LockScope` is `Marko\Cache\Lock\LockScope`).
+
+### FakeRateLimiter
+
+`FakeRateLimiter` implements `RateLimiterInterface` from [`marko/ratelimiter`](/docs/packages/ratelimiter/), which you must install. It counts like the real limiter, over a `FakeCache` on the same clock, and it records every `attempt()`. Pass a `FakeClock` to test the window.
+
+```php
+use Marko\Testing\Fake\FakeRateLimiter;
+use Time\Duration;
+
+$rateLimiter = new FakeRateLimiter();
+$rateLimiter->limit('login:ada@example.com', Duration::fromSeconds(30));
+
+// ... the code under test tries to log in as ada@example.com
+
+$rateLimiter->assertAttempted('login:ada@example.com', times: 1);
+$rateLimiter->assertNotAttempted('login:bob@example.com');
+
+$rateLimiter->clear('login:ada@example.com'); // the key counts normally again
+```
+
+`limit()` refuses a key until `clear()` is called for it. The `RateLimitResult` it returns has `retryAfter()` set to the `Duration` you gave, or to the `$decay` of the attempt when you gave none. Every call is kept in the public `$attempts` list, with the key, the maximum, the decay and whether it was allowed.
 
 ### FakeUuidGenerator
 
@@ -1186,6 +1302,21 @@ it('sends a welcome mail', function () {
 
 The service is put back with Pest or `Marko\Testing\TestCase` (see [Shutdown after each test](#shutdown-after-each-test)).
 
+The cache fakes swap in the same way, so a feature test needs no cache driver of its own:
+
+```php
+use Marko\Cache\Contracts\CacheInterface;
+use Marko\Cache\Contracts\LockFactoryInterface;
+use Marko\Testing\Fake\FakeCache;
+use Marko\Testing\Fake\FakeLockFactory;
+
+$cache = new FakeCache();
+$lockFactory = new FakeLockFactory();
+
+$this->database->swap(CacheInterface::class, $cache);
+$this->database->swap(LockFactoryInterface::class, $lockFactory);
+```
+
 A singleton that was already built keeps the old object. Swap before the service is first used, and swap the singleton itself when it has been built. The reverse can happen too: a singleton built before the swap that creates its helpers later, as a manager does with its drivers, keeps a helper it first created during the swap. Do not swap `ConnectionInterface` or `TransactionInterface` while `RefreshDatabase` is active: its rollback runs before the swap is undone, so it would roll back the replacement and not the real connection.
 
 ## Module Autoloading
@@ -1774,10 +1905,63 @@ Recorded write destinations are in the public `$written` property.
 
 ```php
 public array $sleeps; // list<int>, milliseconds in the order requested
+public function __construct(?FakeClock $clock = null); // a clock is moved forward by each sleep
+public static function advancing(FakeClock $clock): self;
 public function sleep(int $milliseconds): void;
 public function clear(): void;
 public function assertSlept(int ...$milliseconds): void;
 public function assertNotSlept(): void;
+```
+
+### FakeCache
+
+Implements every `CacheInterface` method, plus:
+
+```php
+public function __construct(
+    ?ClockInterface $clock = null, // SystemClock when null
+    ?Duration $defaultTtl = null,  // null: a value stored without a TTL does not expire
+);
+public function assertPut(
+    string $key,
+    ?callable $callback = null, // receives the value, returns bool
+): void;
+public function assertMissing(string $key): void;
+```
+
+### FakeLockFactory
+
+Implements `LockFactoryInterface`, plus:
+
+```php
+public FakeClock $clock;
+public FakeSleeper $sleeper; // advances $clock
+public function __construct(
+    ?FakeClock $clock = null,
+    LockScope $scope = LockScope::Process,
+);
+public function assertAcquired(string $name): void;
+public function assertNotAcquired(string $name): void;
+public function assertReleased(string $name): void;
+```
+
+### FakeRateLimiter
+
+Implements `RateLimiterInterface`, plus:
+
+```php
+public private(set) array $attempts; // list<RecordedAttempt>: key, maxAttempts, decay, allowed
+public function __construct(?ClockInterface $clock = null); // SystemClock when null
+public function limit(
+    string $key,
+    ?Duration $retryAfter = null, // the decay of the attempt when null
+): self;
+public function clear(string $key): void; // also lifts limit()
+public function assertAttempted(
+    string $key,
+    ?int $times = null,
+): void;
+public function assertNotAttempted(string $key): void;
 ```
 
 ### FakeUuidGenerator

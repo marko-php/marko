@@ -13,7 +13,6 @@ use Marko\Cache\File\Storage\FileEntryStorage;
 use Marko\Cache\Lock\LockFactory;
 use Marko\Cache\Lock\LockScope;
 use Marko\Cache\Signer\CacheValueSigner;
-use Marko\Cache\Tests\Support\ClockAdvancingSleeper;
 use Marko\Cache\Tests\Support\LockStoreContract;
 use Marko\Cache\Tests\Support\LockStoreHarness;
 use Marko\Config\ConfigRepositoryInterface;
@@ -24,6 +23,7 @@ use Marko\Core\Sleep\UsleepSleeper;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Marko\Testing\Fake\FakeSleeper;
 use Psr\Clock\ClockInterface;
 use Time\Duration;
 
@@ -142,7 +142,7 @@ LockStoreContract::register('FileLockStore', fn (): LockStoreHarness => new clas
 
     public function factory(): LockFactoryInterface
     {
-        return new LockFactory($this->store, $this->clock, new ClockAdvancingSleeper($this->clock));
+        return new LockFactory($this->store, $this->clock, FakeSleeper::advancing($this->clock));
     }
 
     public function expire(
@@ -173,7 +173,7 @@ describe('FileLockStore across processes', function (): void {
         $this->path = sys_get_temp_dir() . '/marko-file-lock-' . bin2hex(random_bytes(8));
         $this->clock = new FakeClock();
         $this->store = new FileLockStore(fileLockTestStorage($this->path, $this->clock));
-        $this->factory = new LockFactory($this->store, $this->clock, new ClockAdvancingSleeper($this->clock));
+        $this->factory = new LockFactory($this->store, $this->clock, FakeSleeper::advancing($this->clock));
     });
 
     afterEach(function (): void {

@@ -244,6 +244,22 @@ it('counts retry after down and then resets the window', function (): void {
 
 Use the same clock for both: the limiter subtracts its own clock's time from the expiry the cache reports. With [`marko/cache-redis`](/docs/packages/cache-redis/), Redis expires counters on the server, so a fake clock can't reset the window.
 
+### Testing With a Fake
+
+To test code that takes a `RateLimiterInterface`, use [`FakeRateLimiter`](/docs/packages/testing/#fakeratelimiter) from `marko/testing`. It counts like the real limiter over an in-memory cache, so it needs no cache driver. `limit()` makes it refuse a key, and `assertAttempted()` checks what the code tried:
+
+```php
+use Marko\Testing\Fake\FakeRateLimiter;
+use Time\Duration;
+
+$rateLimiter = new FakeRateLimiter();
+$rateLimiter->limit('login:ada@example.com', Duration::fromSeconds(30));
+
+// ... the code under test
+
+$rateLimiter->assertAttempted('login:ada@example.com', times: 1);
+```
+
 ## Customization
 
 Replace `RateLimiter` via [Preferences](/docs/packages/core/) to change the counting strategy:

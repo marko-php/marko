@@ -6,7 +6,6 @@ namespace Marko\Queue\Rabbitmq\Tests\Fixtures;
 
 use Marko\Cache\Contracts\LockFactoryInterface;
 use Marko\Cache\Lock\LockFactory;
-use Marko\Cache\Memory\Lock\ArrayLockStore;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Event\EventDispatcher;
@@ -16,7 +15,6 @@ use Marko\Core\Plugin\InterceptorClassGenerator;
 use Marko\Core\Plugin\PluginDiscovery;
 use Marko\Core\Plugin\PluginInterceptor;
 use Marko\Core\Plugin\PluginRegistry;
-use Marko\Core\Sleep\UsleepSleeper;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Event\JobProcessedEvent;
@@ -34,12 +32,13 @@ use Marko\Queue\UniqueJobInterface;
 use Marko\Queue\UniqueJobLocks;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
+use Marko\Testing\Fake\FakeLockFactory;
 use Marko\Testing\Fake\FakeLogger;
 use Time\Duration;
 
 /**
  * The pieces an app wires for unique jobs, the way module discovery wires them: the push
- * plugin on QueueInterface, the three lifecycle observers, and an array lock store.
+ * plugin on QueueInterface, the three lifecycle observers, and a FakeLockFactory.
  */
 class UniqueJobStack
 {
@@ -63,7 +62,7 @@ class UniqueJobStack
         if ($withLockDriver) {
             $this->container->instance(
                 LockFactoryInterface::class,
-                new LockFactory(new ArrayLockStore($this->clock), $this->clock, new UsleepSleeper()),
+                new FakeLockFactory($this->clock),
             );
         } else {
             // As marko/cache binds it: LockFactory needs a LockStoreInterface that no driver binds
