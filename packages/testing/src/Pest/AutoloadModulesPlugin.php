@@ -12,9 +12,9 @@ use Pest\Contracts\Plugins\Bootable;
  * Registers the autoloaders of app/ and modules/ when Pest boots, so their classes load in
  * the file-level code and datasets of test files, before any TestCase::setUp().
  *
- * Declared in composer.json under extra.pest.plugins. Pest boots it after tests/Pest.php,
- * Helpers.php and Datasets/ are loaded, in the main process and in every --parallel worker.
- * For those files call ModuleAutoloading::register() at the top of tests/Pest.php.
+ * Declared in composer.json under extra.pest.plugins. Pest boots it in the main
+ * process and in every --parallel worker, after it loaded tests/Pest.php and its other
+ * setup files; ModuleAutoloading says what to do for those.
  */
 class AutoloadModulesPlugin implements Bootable
 {

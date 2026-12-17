@@ -227,6 +227,24 @@ if (!$this->csrfTokenManager->validate($submittedToken)) {
 
 A token is 32 random bytes written in hexadecimal (64 characters) and stored in the session. The `validate()` method uses timing-safe comparison (`hash_equals`) to prevent timing attacks.
 
+### Testing
+
+With `TestClient` from [marko/testing](/docs/packages/testing/#csrf-protection), request a page that uses the token, then call `withCsrfToken()`. The client sends the `XSRF-TOKEN` cookie back as the `X-XSRF-TOKEN` header on every POST, PUT, PATCH and DELETE:
+
+```php
+use Marko\Testing\Http\TestClient;
+
+$client = TestClient::boot(dirname(__DIR__, 2));
+
+$client->get('/register'); // a page with a form: sets the XSRF-TOKEN cookie
+
+$client->withCsrfToken()
+    ->post('/register', ['email' => 'a@b.c'])
+    ->assertRedirect('/welcome');
+```
+
+Without `withCsrfToken()`, the same POST gets the CSRF error response.
+
 ## Customization
 
 Replace `CsrfTokenManager` via [Preferences](/docs/packages/core/) to change token generation or storage:

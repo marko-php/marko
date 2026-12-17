@@ -1242,7 +1242,7 @@ pest()->extend(TestCase::class)
     ->in('Feature');
 ```
 
-Marko's base `TestCase`, `Marko\Testing\TestCase`, only registers the autoloaders of your modules and shuts down the applications a test booted. It has no HTTP or database helpers. `TestDatabase::boot()` boots the application and runs the migrations once per process. `RefreshDatabase` is a class rather than a trait, and `RefreshDatabase::perTest()` is the one line that applies it to a directory. It sets `$this->database`, and `$this->database->client()` returns an HTTP client that shares the test's transaction:
+Marko's base `TestCase`, `Marko\Testing\TestCase`, registers the autoloaders of your modules and shuts down the applications a test booted. It has no HTTP or database helpers. Under Pest the autoloaders are also registered when Pest boots, so your classes load in datasets too. `TestDatabase::boot()` boots the application and runs the migrations once per process. `RefreshDatabase` is a class rather than a trait, and `RefreshDatabase::perTest()` is the one line that applies it to a directory. It sets `$this->database`, and `$this->database->client()` returns an HTTP client that shares the test's transaction:
 
 ```php title="tests/Pest.php"
 <?php
@@ -1296,6 +1296,10 @@ it('shows the dashboard to a logged-in user', function () {
 ```
 
 `actingAs()` takes any `AuthenticatableInterface`, so a test that doesn't need a stored user can pass `FakeAuthenticatable`. The user lasts until the test ends. See [HTTP Tests](/docs/packages/testing/#http-tests).
+
+Laravel's tests skip CSRF checks by default. Marko's do not: with [marko/security](/docs/packages/security/) installed, request a page with a form, then call `withCsrfToken()` before a POST. See [CSRF protection](/docs/packages/testing/#csrf-protection).
+
+Where Laravel's `$this->artisan('queue:work', ['--once' => true])` runs a command, Marko has `$this->database->console()->run('queue:work', ['--once'])`, which returns the exit code and output for `assertSuccessful()` and `assertOutputContains()`. See [Console Commands](/docs/packages/testing/#console-commands).
 
 Where Laravel's `$this->instance()` replaces a service for one test, Marko has `$this->database->swap(MailerInterface::class, $fake)`, which puts the service back when the test ends. See [Replacing a service for one test](/docs/packages/testing/#replacing-a-service-for-one-test).
 

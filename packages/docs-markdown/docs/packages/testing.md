@@ -3,7 +3,7 @@ title: marko/testing
 description: Reusable fakes with built-in assertions that eliminate test boilerplate.
 ---
 
-Testing utilities for Marko — reusable fakes with built-in assertions that eliminate test boilerplate. This package provides in-memory fakes for the core Marko contracts: events, broadcasting, mail, notifications, queues, sessions, cookies, logging, config, authentication, guards, HTTP clients, external commands, encryption, the clock, UUIDs, filesystems, and console confirmations. Each fake records interactions and exposes assertion methods so your tests stay focused on behavior rather than mock setup. An in-process HTTP test client (`TestClient`) sends requests through your real routes, middleware and controllers for feature tests. Pest expectation extensions (`toHaveDispatched`, `toHaveBroadcast`, `toHaveSent`, `toHaveNotified`, `toHavePushed`, `toHaveStored`, `toHaveLogged`, `toHaveAttempted`, `toHavePersisted`, `toBeAuthenticated`, `toHaveSentRequest`, `toHaveRun`, `toHaveStatus`, `toHaveJsonPath`, `toHaveSession`, `toHaveSessionErrors`) are included for fluent assertions.
+Testing utilities for Marko — reusable fakes with built-in assertions that eliminate test boilerplate. This package provides in-memory fakes for the core Marko contracts: events, broadcasting, mail, notifications, queues, sessions, cookies, logging, config, authentication, guards, HTTP clients, external commands, encryption, the clock, UUIDs, filesystems, and console confirmations. Each fake records interactions and exposes assertion methods so your tests stay focused on behavior rather than mock setup. An in-process HTTP test client (`TestClient`) sends requests through your real routes, middleware and controllers for feature tests, and `TestConsole` runs console commands the same way. Pest expectation extensions (`toHaveDispatched`, `toHaveBroadcast`, `toHaveSent`, `toHaveNotified`, `toHavePushed`, `toHaveStored`, `toHaveLogged`, `toHaveAttempted`, `toHavePersisted`, `toBeAuthenticated`, `toHaveSentRequest`, `toHaveRun`, `toHaveStatus`, `toHaveJsonPath`, `toHaveSession`, `toHaveSessionErrors`) are included for fluent assertions.
 
 Available fakes: `FakeEventDispatcher`, `FakeBroadcaster`, `FakeMailer`, `FakeNotificationSender`, `FakeQueue`, `FakeSession`, `FakeCookieJar`, `FakeLogger`, `FakeConfigRepository`, `FakeAuthenticatable`, `FakeUserProvider`, `FakeUserPersister`, `FakeGuard`, `FakeHttpClient`, `FakeProcessRunner`, `FakeEncryptor`, `FakeClock`, `FakeFilesystem`, `FakeSleeper`, `FakeUuidGenerator`, `FakeConfirmationPrompter`.
 
@@ -387,6 +387,8 @@ $prompter->assertAsked('Delete all archived invoices?');
 $prompter->asked; // ['Delete all archived invoices?']
 ```
 
+To run the command through your booted application instead, swap the fake in and use [`TestConsole`](#console-commands).
+
 Pass `interactive: false` to test the `--no-interaction` / no-terminal path: like the real prompter, `confirm()` then asks nothing and returns its `$default`, and `assertNothingAsked()` passes. Asking more questions than answers were scripted throws `AssertionFailedException`.
 
 ### FakeAuthenticatable and FakeUserProvider
@@ -565,7 +567,10 @@ $client->withHeaders(['X-Request-Id' => 'abc'])
     ->postJson('/api/v1/shows/42/events', ['type' => 'view'])
     ->assertStatus(202);
 
-$client->post('/login', ['email' => 'a@b.c', 'password' => 'secret']) // form-encoded
+$client->get('/login'); // a page with a form: starts the session and sets the token cookie
+
+$client->withCsrfToken()
+    ->post('/login', ['email' => 'a@b.c', 'password' => 'secret']) // form-encoded
     ->assertRedirect('/dashboard')
     ->assertCookie('marko_session');
 
@@ -583,7 +588,7 @@ Booting runs every module's `boot` callback, and [marko/errors-simple](/docs/pac
 
 `marko/testing` owns the boot, so it owns the teardown. Every application booted by `TestClient::boot()` or `TestDatabase::boot()` is tracked in `Marko\Testing\BootedApplications`, and after each test it calls [`Application::shutdown()`](/docs/packages/core/#shutting-down) on each one. That runs the modules' `shutdown` callbacks, which remove the handlers, so the test leaves the global error and exception handler stacks exactly as it found them. This happens automatically:
 
-- **Pest**: `marko/testing` declares a second Pest plugin, `Marko\Testing\Pest\ShutdownApplicationsPlugin`, which runs the shutdown after every test, plain `it()` tests included. There is nothing to add to `Pest.php`.
+- **Pest**: `marko/testing` declares a Pest plugin, `Marko\Testing\Pest\ShutdownApplicationsPlugin`, which runs the shutdown after every test, plain `it()` tests included. There is nothing to add to `Pest.php`.
 - **PHPUnit**: `Marko\Testing\TestCase::tearDown()` runs it. If you override `tearDown()`, call `parent::tearDown()`. A test class that extends PHPUnit's own `TestCase` gets neither the shutdown nor the undo of `swap()` and `actingAs()`: call `BootedApplications::shutdownAll()` in its `tearDown()`.
 
 An application you boot yourself, with `Application::boot()` or for `TestClient::forApplication()`, is not tracked. Call `$app->shutdown()` when the test is done with it.
@@ -650,8 +655,32 @@ The client builds a `Marko\Routing\Http\Request` the way PHP would for a real re
 The client behaves like a browser, so what you set stays set for later requests on the same client:
 
 - `withHeaders(array)` / `withHeader($name, $value)`: sent with every later request. Headers passed to one call win for that call only.
-- **Cookie jar**: cookies a response sets are stored and sent back with later requests (as request cookies and a `Cookie` header). Session-backed flows such as a form login followed by a protected page, or a CSRF token round trip, just work. `withCookie()` and `withCookies(array)` add cookies, and `withoutCookies()` empties the jar. The jar scopes cookies the way a browser does; see [Cookie scope](#cookie-scope).
+- **Cookie jar**: cookies a response sets are stored and sent back with later requests (as request cookies and a `Cookie` header). A session-backed flow, such as a form login followed by a protected page, works without extra code. A POST that [marko/security](/docs/packages/security/) checks for a CSRF token needs `withCsrfToken()`; see [CSRF protection](#csrf-protection). `withCookie()` and `withCookies(array)` add cookies, and `withoutCookies()` empties the jar. The jar scopes cookies the way a browser does; see [Cookie scope](#cookie-scope).
 - `withFile($field, $path, ?$clientFilename = null, ?$clientMediaType = null)`: uploads a copy of the file with the **next** request as a `Marko\Routing\Http\UploadedFile` (multipart). The original file is never moved. A missing file throws `TestClientException`. `$field` uses form notation, so one request can carry several files; see [File uploads](#file-uploads).
+
+### CSRF protection
+
+With [marko/security](/docs/packages/security/) installed, `CsrfMiddleware` rejects a POST, PUT, PATCH or DELETE that has no valid token. A browser gets the token from a page and sends it back. A test does the same in two steps: request a page that uses the token, then call `withCsrfToken()`.
+
+```php title="tests/Feature/RegisterTest.php"
+use Marko\Testing\Http\TestClient;
+
+it('registers a user', function () {
+    $client = TestClient::boot(dirname(__DIR__, 2));
+
+    $client->get('/register'); // a page with a form: starts the session and sets the XSRF-TOKEN cookie
+
+    $client->withCsrfToken()
+        ->post('/register', ['email' => 'a@b.c'])
+        ->assertRedirect('/welcome');
+});
+```
+
+From then on, every request that is not a GET, HEAD or OPTIONS carries the value of the jar's `XSRF-TOKEN` cookie in an `X-XSRF-TOKEN` header. A token the test sends itself, in the `_token` field or in an `X-CSRF-TOKEN` or `X-XSRF-TOKEN` header, is kept as it is. This is how a test sends a wrong token to check that the request is refused.
+
+`withCsrfToken()` throws `TestClientException` when the request carries no `XSRF-TOKEN` cookie. Request a page that uses the token first, such as one with a form. `actingAs()` does not start a session, so it does not set the cookie either. `marko/testing` does not require `marko/security`: the client only reads the cookie and sets the header.
+
+The other POST examples on this page leave `withCsrfToken()` out to stay short. Add it when your app has `marko/security`.
 
 ### Behind a proxy
 
@@ -871,6 +900,71 @@ it('exports orders as CSV', function (): void {
 
 The body is captured through `Marko\Testing\Http\BufferedOutputStreamer`, an `OutputStreamer` that leaves output buffers and the time limit alone. Pass it to `withOutputStreamer()` to capture a streamed response you built yourself.
 
+## Console Commands
+
+`TestConsole` runs a console command through your application's real `CommandRunner`, in process, and returns a `CommandResult`:
+
+```php title="tests/Feature/QueueWorkTest.php"
+use Marko\Testing\Console\TestConsole;
+
+it('processes one job', function () {
+    $console = TestConsole::boot(dirname(__DIR__, 2)); // boots the Application once
+
+    $console->run('queue:work', ['--once'])
+        ->assertSuccessful()
+        ->assertOutputContains('Processing jobs from queue...');
+});
+```
+
+`run($command, $arguments = [])` takes the arguments as you would type them after the command name. The result has `exitCode`, `stdout` and `stderr` properties, and three assertions that return the result, so they chain:
+
+| Assertion | Passes when |
+|-----------|-------------|
+| `assertSuccessful()` | The exit code is `0` |
+| `assertFailed()` | The exit code is not `0` |
+| `assertOutputContains($text)` | `stdout` contains `$text` |
+
+A failed assertion throws `AssertionFailedException`. The message holds the command, its exit code and its output.
+
+- `--no-interaction` is always passed, so a test never waits for the terminal.
+- A command that asks a question gets the answer you script: swap in a [`FakeConfirmationPrompter`](#fakeconfirmationprompter), because it does not read `--no-interaction`.
+- An exception thrown by the command propagates out of `run()`, and an unknown command throws the runner's `CommandException`.
+- A command runs in the same process as the test, so it sees the test transaction of [`RefreshDatabase`](#refreshdatabase).
+
+With `RefreshDatabase::perTest()`, `$this->database->console()` returns a `TestConsole` for the shared application. Use `TestConsole::forApplication($app)` to wrap an `Application` you booted yourself; you shut that one down yourself too.
+
+```php title="tests/Feature/PurgeInvoicesTest.php"
+use Marko\Core\Command\ConfirmationPrompterInterface;
+use Marko\Testing\Fake\FakeConfirmationPrompter;
+
+it('purges archived invoices after confirmation', function () {
+    $prompter = new FakeConfirmationPrompter(answers: [true]);
+    $this->database->swap(ConfirmationPrompterInterface::class, $prompter);
+
+    $this->database->console()->run('billing:purge')->assertSuccessful();
+
+    $prompter->assertAsked('Delete all archived invoices?');
+});
+```
+
+## Views
+
+`marko/testing` has no view helper. To test a template, get `ViewInterface` from the container and call `renderToString()`, which returns the HTML as a string:
+
+```php title="tests/Feature/PostTemplateTest.php"
+use Marko\View\ViewInterface;
+
+it('renders the post title', function () {
+    $view = $this->database->application()->container->get(ViewInterface::class);
+
+    $html = $view->renderToString('blog::post/show', ['title' => 'Hello world']);
+
+    expect($html)->toContain('Hello world');
+});
+```
+
+To check the page a controller builds, send a request with [`TestClient`](#http-tests) and use `assertSee()`.
+
 ## Database Tests
 
 Database tests need `marko/database` and a driver. `marko/testing` only suggests them:
@@ -1081,7 +1175,10 @@ it('sends a welcome mail', function () {
     $mailer = new FakeMailer();
     $this->database->swap(MailerInterface::class, $mailer);
 
-    $this->database->client()->post('/register', ['email' => 'a@b.c'])->assertRedirect('/welcome');
+    $http = $this->database->client();
+    $http->get('/register');
+
+    $http->withCsrfToken()->post('/register', ['email' => 'a@b.c'])->assertRedirect('/welcome');
 
     $mailer->assertSent();
 });
@@ -1090,6 +1187,25 @@ it('sends a welcome mail', function () {
 The service is put back with Pest or `Marko\Testing\TestCase` (see [Shutdown after each test](#shutdown-after-each-test)).
 
 A singleton that was already built keeps the old object. Swap before the service is first used, and swap the singleton itself when it has been built. The reverse can happen too: a singleton built before the swap that creates its helpers later, as a manager does with its drivers, keeps a helper it first created during the swap. Do not swap `ConnectionInterface` or `TransactionInterface` while `RefreshDatabase` is active: its rollback runs before the swap is undone, so it would roll back the replacement and not the real connection.
+
+## Module Autoloading
+
+Classes in `app/` and `modules/` load in your tests with nothing to set up. `Marko\Testing\ModuleAutoloading::register()` adds their PSR-4 autoloaders, once per project root and process, and two things call it for you:
+
+- **Pest**: the plugin `Marko\Testing\Pest\AutoloadModulesPlugin` runs it when Pest boots, in the main process and in every `--parallel` worker. Classes of your modules therefore load in the file-level code and the datasets of test files.
+- **PHPUnit and Pest**: `Marko\Testing\TestCase::setUp()` runs it before each test.
+
+Pest loads `tests/Expectations.php`, `tests/Helpers.php`, `tests/Pest.php` and `tests/Datasets/`, in this order, before it boots its plugins. If `tests/Pest.php` or a file in `tests/Datasets/` uses classes from `app/` or `modules/` while it loads, call `register()` at the top of `tests/Pest.php`, with the project root. If `tests/Expectations.php` or `tests/Helpers.php` does, put the call at the top of that file:
+
+```php title="tests/Pest.php"
+use Marko\Testing\ModuleAutoloading;
+
+ModuleAutoloading::register(dirname(__DIR__));
+```
+
+A module that cannot be read, such as one with a broken manifest, throws `ModuleException`, so the run stops at the start with the module's message.
+
+`marko/testing` declares three Pest plugins under `extra.pest.plugins`: `AutoloadModulesPlugin`, [`ExpectationsPlugin`](#pest-expectations) and [`ShutdownApplicationsPlugin`](#shutdown-after-each-test). There is nothing to add to `Pest.php` for them.
 
 ## Pest Expectations
 
@@ -1728,6 +1844,7 @@ public function actingAs(
     ?string $guard = null,
 ): static;
 public function withoutResetting(ResettableInterface ...$services): static;
+public function withCsrfToken(): static;                 // X-XSRF-TOKEN from the jar's XSRF-TOKEN cookie on every request but GET, HEAD, OPTIONS
 public function resetRequestState(): void;              // the reset run before each request
 public function requestCount(): int;                     // requests sent so far
 public function lastRequestCookie(string $name): ?string; // the jar cookie a repeat of the last request would carry
@@ -1810,6 +1927,36 @@ public function call(
     array $headers = [],
     ?string $body = null,
 ): TestResponse;
+```
+
+### TestConsole
+
+```php
+public static function boot(string $basePath): self;
+public static function forApplication(Application $application): self;
+public function run(
+    string $command,
+    array $arguments = [], // list<string>, e.g. ['--once', '--queue=emails']
+): CommandResult;
+```
+
+### CommandResult
+
+```php
+public string $command;
+public int $exitCode;
+public string $stdout;
+public string $stderr;
+public function assertSuccessful(): self;
+public function assertFailed(): self;
+public function assertOutputContains(string $text): self;
+```
+
+### ModuleAutoloading
+
+```php
+public static function register(?string $projectRoot = null): void; // throws ModuleException
+public static function projectRoot(): string; // first directory with vendor/, walking up from the working directory
 ```
 
 ### SessionProbe
@@ -1925,6 +2072,7 @@ public function transaction(): TransactionInterface;
 public function environment(): AppEnvironment;
 public function appliedMigrations(): array;
 public function client(): TestClient;
+public function console(): TestConsole;
 public function swap(
     string $id,
     object $instance,

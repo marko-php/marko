@@ -13,8 +13,10 @@ use Marko\Core\Module\ModuleAutoloader;
  *
  * TestCase::setUp() calls this too, but a test file's file-level code and datasets run
  * before any setUp(). The Pest plugin AutoloadModulesPlugin covers those in test files.
- * Pest loads tests/Pest.php, Helpers.php and Datasets/ before it boots plugins, so code
- * there needs a call to ModuleAutoloading::register() at the top of tests/Pest.php.
+ * Pest loads tests/Expectations.php, Helpers.php, Pest.php and Datasets/, in this order,
+ * before it boots plugins. If one of them uses module classes while it loads, call
+ * ModuleAutoloading::register() first: at the top of tests/Pest.php for Pest.php and
+ * Datasets/, else at the top of the file itself.
  */
 class ModuleAutoloading
 {
