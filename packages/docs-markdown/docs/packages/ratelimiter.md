@@ -164,7 +164,7 @@ X-RateLimit-Remaining: 0
 
 ### Using the Rate Limiter Directly
 
-For custom throttling logic, inject `RateLimiterInterface`. Keys can be any string, such as an email address, an IPv6 address or a route name. The limiter hashes them into cache-safe keys:
+For custom throttling logic, inject `RateLimiterInterface`. Keys can be any string, such as an email address, an IPv6 address or a route name. The limiter hashes them, so a long key stays short and an email address never appears in the cache:
 
 ```php
 use Marko\RateLimiter\Contracts\RateLimiterInterface;

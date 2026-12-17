@@ -80,7 +80,7 @@ For multi-server deployments or high-throughput caching, use `marko/cache-redis`
 
 The package also binds `LockStoreInterface` to `Marko\Cache\File\Lock\FileLockStore`, so [atomic locks](/docs/packages/cache/#atomic-locks) work through `LockFactoryInterface` with no extra setup. Its scope is `LockScope::Host`: it excludes processes **on the same host only**. Workers on two servers each get the same lock, so use `marko/cache-redis` when workers run on more than one host.
 
-A lock is a signed record (owner and expiry) in the cache directory, claimed and freed under the same brief `flock()` that `increment()` and `add()` use. The `flock()` is never held for the lock's lifetime, so a lock outlives the request that took it and `restore()` plus `release()` work from any process on the host. Lock records expire on whole seconds, like cache entries (a fractional expiry rounds up), and `marko cache:clear` removes them along with the cache.
+A lock is a signed record (owner and expiry) in the cache directory, claimed and freed under the same brief `flock()` that `increment()` and `add()` use. The `flock()` is never held for the lock's lifetime, so a lock outlives the request that took it and `restore()` plus `release()` work from any process on the host. Lock records expire on whole seconds, like cache entries (a fractional expiry rounds up), and `marko cache:clear` removes them along with the cache. A lock never shares a file with a cache entry, because a [cache key cannot start with `lock:`](/docs/packages/cache/#key-validation).
 
 ## API Reference
 

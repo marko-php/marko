@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace Marko\Cache\Exceptions;
 
+use Marko\Cache\Contracts\LockStoreInterface;
+
 class InvalidKeyException extends CacheException
 {
-    private const array INVALID_CHARS = ['/', '\\', ':', '*', '?', '"', '<', '>', '|', '{', '}'];
-
     public static function forKey(
         string $key,
     ): self {
-        $invalidChars = implode(' ', self::INVALID_CHARS);
+        $prefix = LockStoreInterface::KEY_PREFIX;
 
         return new self(
             message: "Invalid cache key: '$key'",
-            context: 'Key contains invalid characters',
-            suggestion: "Cache keys cannot contain: $invalidChars",
+            context: "Locks are stored under the '$prefix' prefix, so no cache key may start with it",
+            suggestion: "Use another prefix for the key, such as 'locks:'",
         );
     }
 
@@ -30,15 +30,13 @@ class InvalidKeyException extends CacheException
     }
 
     /**
-     * Check if a key is valid.
+     * Check if a key is valid: any non-empty string that does not start with
+     * the prefix the lock stores use.
      */
     public static function isValidKey(
         string $key,
     ): bool {
-        if ($key === '') {
-            return false;
-        }
-
-        return array_all(self::INVALID_CHARS, fn ($char) => !str_contains($key, $char));
+        return $key !== ''
+            && !str_starts_with($key, LockStoreInterface::KEY_PREFIX);
     }
 }

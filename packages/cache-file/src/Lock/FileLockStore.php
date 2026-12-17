@@ -21,14 +21,12 @@ use Time\Duration;
  * guards only that brief read-modify-write and is never held for the lock's
  * lifetime: a held flock() dies with its process, so restore() and release()
  * from another process, and locks that outlive a request, would not work.
+ *
+ * A lock lives under the 'lock:' key prefix, which FileCacheDriver refuses for
+ * cache keys, so no cache entry can share a lock's file.
  */
 readonly class FileLockStore implements LockStoreInterface
 {
-    /**
-     * Cache keys may not contain ':', so no cache entry can share a lock's file.
-     */
-    private const string KEY_PREFIX = 'lock:';
-
     public function __construct(
         private FileEntryStorage $storage,
     ) {}
@@ -94,6 +92,6 @@ readonly class FileLockStore implements LockStoreInterface
     private function key(
         string $name,
     ): string {
-        return self::KEY_PREFIX . $name;
+        return LockStoreInterface::KEY_PREFIX . $name;
     }
 }

@@ -20,7 +20,8 @@ use Time\Duration;
  * can never free a lock another owner claimed after its own expired.
  *
  * Lock keys are cache-redis.prefix plus 'lock:', on the marko/redis
- * connection named by cache-redis.connection.
+ * connection named by cache-redis.connection. RedisCacheDriver refuses cache
+ * keys that start with 'lock:', so a cache call can never reach a lock.
  */
 readonly class RedisLockStore implements LockStoreInterface
 {
@@ -43,7 +44,7 @@ readonly class RedisLockStore implements LockStoreInterface
         RedisCacheConfig $redisCacheConfig,
     ) {
         $this->connection = $redisConnectionFactory->connection($redisCacheConfig->connection());
-        $this->prefix = $redisCacheConfig->prefix() . 'lock:';
+        $this->prefix = $redisCacheConfig->prefix() . LockStoreInterface::KEY_PREFIX;
     }
 
     /**

@@ -22,8 +22,8 @@ use Time\Duration;
  * (mutateLocked()) behind increment(), add() and the lock store.
  *
  * Keys are not validated here: FileCacheDriver validates cache keys before it
- * calls in, and FileLockStore uses keys cache keys can never take (they
- * contain ':'), so locks and cache entries never collide.
+ * calls in, and FileLockStore uses keys cache keys can never take (cache
+ * keys may not start with 'lock:'), so locks and cache entries never collide.
  */
 readonly class FileEntryStorage
 {

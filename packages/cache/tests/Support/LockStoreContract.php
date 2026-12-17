@@ -59,7 +59,7 @@ class LockStoreContract
                     ->and($store->acquire('contract-two', 'owner-b', Duration::fromSeconds(60)))->toBeTrue();
             })->skip($skip, $skipReason);
 
-            it('accepts lock names with characters cache keys reject', function (): void {
+            it('accepts lock names with any characters', function (): void {
                 $store = $this->lockHarness->store();
 
                 expect($store->acquire('video:42/{pipeline}', 'owner-a', Duration::fromSeconds(60)))->toBeTrue()

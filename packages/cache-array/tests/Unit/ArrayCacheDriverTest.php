@@ -218,9 +218,45 @@ it('throws exception for empty key', function (): void {
     $this->driver->get('');
 })->throws(InvalidKeyException::class, 'Cache key cannot be empty');
 
-it('throws exception for key with invalid characters', function (): void {
-    $this->driver->get('invalid/key');
-})->throws(InvalidKeyException::class, 'Invalid cache key');
+it('stores, reads, checks, deletes, increments and adds a key with special characters', function (
+    string $key,
+    string $lookalike,
+): void {
+    $ttl = Duration::fromSeconds(60);
+
+    $this->driver->set($lookalike, 'other');
+
+    expect($this->driver->set($key, 'value'))->toBeTrue()
+        ->and($this->driver->get($key))->toBe('value')
+        ->and($this->driver->has($key))->toBeTrue()
+        ->and($this->driver->get($lookalike))->toBe('other')
+        ->and($this->driver->delete($key))->toBeTrue()
+        ->and($this->driver->has($key))->toBeFalse()
+        ->and($this->driver->has($lookalike))->toBeTrue()
+        ->and($this->driver->increment($key, $ttl))->toBe(1)
+        ->and($this->driver->increment($key, $ttl))->toBe(2)
+        ->and($this->driver->add($key, 'again'))->toBeFalse()
+        ->and($this->driver->delete($key))->toBeTrue()
+        ->and($this->driver->add($key, 'fresh'))->toBeTrue()
+        ->and($this->driver->get($key))->toBe('fresh')
+        ->and($this->driver->get($lookalike))->toBe('other');
+})->with([
+    'colon' => ['user:42', 'user_42'],
+    'slash' => ['path/to/key', 'path_to_key'],
+    'open brace' => ['{user', '_user'],
+    'close brace' => ['user}', 'user_'],
+    'asterisk' => ['user*', 'user_'],
+]);
+
+it('refuses a key that would reach a lock', function (): void {
+    expect(fn (): mixed => $this->driver->get('lock:video'))->toThrow(InvalidKeyException::class)
+        ->and(fn (): bool => $this->driver->set('lock:video', 'value'))->toThrow(InvalidKeyException::class)
+        ->and(fn (): bool => $this->driver->delete('lock:video'))->toThrow(InvalidKeyException::class)
+        ->and(fn (): bool => $this->driver->has('lock:video'))->toThrow(InvalidKeyException::class)
+        ->and(fn (): int => $this->driver->increment('lock:video', Duration::fromSeconds(60)))
+        ->toThrow(InvalidKeyException::class)
+        ->and(fn (): bool => $this->driver->add('lock:video', 'value'))->toThrow(InvalidKeyException::class);
+});
 
 it('overwrites existing value', function (): void {
     $this->driver->set('key', 'initial');
