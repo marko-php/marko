@@ -78,6 +78,25 @@ The dashboard (`GET {prefix}`) passes the sidebar's items to its template itself
 
 See [Step 9 of the admin panel tutorial](/docs/tutorials/build-an-admin-panel/#step-9-build-the-admin-dashboard) for a full example.
 
+### Flash Messages
+
+The layout shows [flash messages](/docs/packages/session/#flash-messages) above the page content, one box for each message. The dashboard passes the messages of the session to its template. A page of your own that extends `admin-panel::layout/base` must pass `flashMessages` itself, from the injected `SessionInterface`:
+
+```php title="app/admin/src/Controller/PostController.php"
+return $this->view->render('admin::post/index', [
+    'posts' => $this->postRepository->findAll(),
+    'flashMessages' => $this->session->flash()->all(),
+]);
+```
+
+`all()` also removes the messages from the session, so each one shows once. Set a message before a redirect with [`MessageResponderInterface`](/docs/packages/session/#answering-with-a-message):
+
+```php
+return $this->messageResponder->success('Post saved.', redirectTo: 'admin.posts.index');
+```
+
+Each box has the classes `flash-message` and `flash-<type>`, such as `flash-success`, for your own styles.
+
 ### Dashboard Sections
 
 Get sections the user can access for the dashboard overview:
@@ -95,7 +114,7 @@ The dashboard shows every `#[DashboardWidget]` class that [marko/admin](/docs/pa
 - It builds the widget through the container and calls `render()`.
 - It wraps the result in a `RenderedDashboardWidget`.
 
-The dashboard template receives the result as `widgets`, a list of `RenderedDashboardWidget` objects (empty when there are none or the user is not an admin user), next to `sections`, `menuItems`, `currentUser` and `pageTitle`:
+The dashboard template receives the result as `widgets`, a list of `RenderedDashboardWidget` objects (empty when there are none or the user is not an admin user), next to `sections`, `menuItems`, `flashMessages`, `currentUser` and `pageTitle`:
 
 | Property | Type | Description |
 |----------|------|-------------|
