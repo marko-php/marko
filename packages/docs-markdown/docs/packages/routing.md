@@ -37,8 +37,10 @@ return [
 
 ```bash title=".env"
 APP_URL=https://example.com
-URL_SIGNING_KEY=  # generate with: php -r "echo bin2hex(random_bytes(32));"
-ROUTING_TRUSTED_PROXIES=  # comma-separated, e.g. 10.0.0.1,172.16.0.0/12
+# Generate with: marko routing:signing-key --write
+URL_SIGNING_KEY=
+# Comma-separated, e.g. 10.0.0.1,172.16.0.0/12
+ROUTING_TRUSTED_PROXIES=
 ```
 
 The base URL is never guessed from the request's `Host` header: that header is client-controlled, and it does not exist in CLI commands or queue jobs.
@@ -414,12 +416,27 @@ Templates get `signedRoute()` in [Latte](/docs/packages/view-latte/) and [Twig](
 
 `signing.key` (`URL_SIGNING_KEY`) is required and must be at least 32 bytes. Signing or validating with an empty or short key throws `UrlSigningException`; the signer never falls back to another key. Use a dedicated key rather than `ENCRYPTION_KEY`: one key, one purpose.
 
-To rotate the key without breaking links already sent, move the old key to `URL_SIGNING_PREVIOUS_KEYS` (comma-separated) and set a new `URL_SIGNING_KEY`. New links are always signed with the current key. Links signed with a previous key keep validating until you remove it.
+Generate one with `routing:signing-key`:
+
+```bash
+marko routing:signing-key          # print a new key
+marko routing:signing-key --write  # set it as URL_SIGNING_KEY in .env
+```
+
+`--write` refuses when `URL_SIGNING_KEY` already has a value. To rotate the key without breaking links already sent, add `--force`:
+
+```bash
+marko routing:signing-key --write --force
+```
+
+This sets a new `URL_SIGNING_KEY` and puts the old one first in `URL_SIGNING_PREVIOUS_KEYS` (comma-separated). New links are always signed with the current key. Links signed with a previous key keep validating until you remove it. Where the keys are set in the server's environment instead of `.env`, print a new key and make the same two changes there:
 
 ```bash title=".env"
 URL_SIGNING_KEY=new-key...
 URL_SIGNING_PREVIOUS_KEYS=old-key...
 ```
+
+After a change, restart running workers, and run `marko discovery:cache` again if the server uses the discovery cache. See [Writing a secret to .env](/docs/packages/config/#writing-a-secret-to-env) for when the command refuses.
 
 ### Behind a Proxy
 

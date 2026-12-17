@@ -25,5 +25,12 @@ return new PackageCase(
         $tampered = base64_encode(json_encode($payload, JSON_THROW_ON_ERROR));
 
         expect(fn () => $encryptor->decrypt($tampered))->toThrow(DecryptionException::class);
+
+        $generated = runIntegrationCommand($app, 'encryption:key');
+        $key = rtrim($generated['output'], "\n");
+
+        expect($generated['exitCode'])->toBe(0)
+            ->and($generated['output'])->toBe($key . "\n")
+            ->and(strlen((string) base64_decode($key, true)))->toBe(32);
     },
 );

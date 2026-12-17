@@ -8,3 +8,4 @@
 /public/hot
 /public/storage
 .env
+.env.*.tmp

@@ -11,8 +11,8 @@ use Marko\Core\Exceptions\MarkoException;
  */
 class UrlSigningException extends MarkoException
 {
-    private const string KEY_SUGGESTION = 'Generate a key with: php -r "echo bin2hex(random_bytes(32));" '
-        . 'and set it as URL_SIGNING_KEY in your .env file. Do not reuse ENCRYPTION_KEY.';
+    private const string KEY_SUGGESTION = 'If URL_SIGNING_KEY in your .env file has a value, empty it: a key that is missing or too short '
+        . 'never signed a link. Then run: marko routing:signing-key --write. Do not reuse ENCRYPTION_KEY.';
 
     public static function missingKey(): self
     {

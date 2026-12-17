@@ -106,6 +106,12 @@ it('throws emptySigningKey from every method when the key is empty', function ()
         ->toThrow(TamperedCacheValueException::class, 'the encryption key is empty');
 });
 
+it('names the command that generates the key in the empty key suggestion', function (): void {
+    expect(TamperedCacheValueException::emptySigningKey()->getSuggestion())
+        ->toContain('ENCRYPTION_KEY')
+        ->toContain('marko encryption:key --write');
+});
+
 it('throws a CacheException subtype so callers can catch cache failures uniformly', function (): void {
     expect(TamperedCacheValueException::signatureMismatch())->toBeInstanceOf(CacheException::class);
 });

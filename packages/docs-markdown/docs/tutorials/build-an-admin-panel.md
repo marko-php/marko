@@ -41,17 +41,11 @@ The admin stack is split into focused packages:
 
 ## Step 2: Configure the Admin Panel
 
-If your project has no `.env` yet, copy it with `cp .env.example .env`. It must contain `APP_ENV=local`: `marko db:migrate` only generates migrations in a development environment. Then generate an encryption key. The file cache signs its files with it:
+If your project has no `.env` yet, copy it with `cp .env.example .env`. It must contain `APP_ENV=local`: `marko db:migrate` only generates migrations in a development environment.
 
-```bash
-php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'
-```
-
-Create an empty `my_app` database on your server, then add the key and the connection settings to the end of your `.env`:
+Create an empty `my_app` database on your server, then add the connection settings to the end of your `.env`:
 
 ```bash title=".env"
-ENCRYPTION_KEY=paste-the-generated-key-here
-
 DB_HOST=localhost
 DB_PORT=5432
 DB_DATABASE=my_app
@@ -105,6 +99,12 @@ declare(strict_types=1);
 return [
     'page_title' => 'My App Admin',
 ];
+```
+
+The file cache signs its files with your application's encryption key. Generate one and write it to `.env`:
+
+```bash
+marko encryption:key --write
 ```
 
 ## Step 3: Configure Admin Authentication
