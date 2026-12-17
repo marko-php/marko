@@ -14,18 +14,26 @@ Session guards need a session driver (such as `marko/session-file`). Login throt
 
 ```php
 use Marko\Authentication\AuthManager;
+use Marko\Routing\Attributes\FromBody;
+use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Response;
+use Marko\Routing\RedirectorInterface;
+use SensitiveParameter;
 
 class LoginController
 {
     public function __construct(
         private AuthManager $authManager,
+        private RedirectorInterface $redirector,
     ) {}
 
-    public function login(array $credentials): Response
-    {
-        if ($this->authManager->attempt($credentials)) {
-            return Response::redirect('/dashboard');
+    #[Post('/login')]
+    public function login(
+        #[FromBody] string $email,
+        #[FromBody] #[SensitiveParameter] string $password,
+    ): Response {
+        if ($this->authManager->attempt(['email' => $email, 'password' => $password])) {
+            return $this->redirector->toRoute('dashboard');
         }
 
         return new Response('Invalid credentials', 401);

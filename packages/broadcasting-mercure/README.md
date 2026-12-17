@@ -19,9 +19,10 @@ use Marko\Broadcasting\PrivateChannel;
 $broadcaster->broadcast('shows.42', 'seat.sold', ['seat' => 'A1']);
 
 // Let the browser subscribe, authorizing private topics via the mercureAuthorization cookie
+// $user is the controller action's `#[CurrentUser] ?AuthenticatableInterface $user` parameter
 $channels = ['shows.42', new PrivateChannel('customers.7')];
 $hubUrl = $mercureSubscriberToken->subscribeUrl($channels);
-$response = $mercureSubscriberToken->withAuthorizationCookie($response, $channels, $guard->user());
+$response = $mercureSubscriberToken->withAuthorizationCookie($response, $channels, $user);
 ```
 
 ## Documentation

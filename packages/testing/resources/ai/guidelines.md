@@ -1,0 +1,4 @@
+- **Controllers:** test them with `TestClient` through the real routes and middleware, not with `new`. [HTTP Tests](https://marko.build/docs/packages/testing/#http-tests)
+- **Logged-in requests:** use `actingAs($user)`, not a form login in every test. [Acting as a user](https://marko.build/docs/packages/testing/#acting-as-a-user)
+- **CSRF:** request a page with a form, then call `withCsrfToken()`; do not turn the middleware off. [CSRF protection](https://marko.build/docs/packages/testing/#csrf-protection)
+- **Services:** use the fakes of `marko/testing` (`FakeMailer`, `FakeQueue`, `FakeCache`, `FakeClock`, ...), not mocks. [All fakes](https://marko.build/docs/packages/testing/)

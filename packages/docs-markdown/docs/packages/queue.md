@@ -40,6 +40,12 @@ return [
 ];
 ```
 
+Generate a key and write it to `.env` (see [Generating a Key](/docs/packages/encryption/#generating-a-key)):
+
+```bash
+marko encryption:key --write
+```
+
 ### Payload Envelope Format
 
 `JobEnvelope` wraps every stored payload as `{hmac}.b64:{base64(serialize(job))}`. The 64-character hex HMAC-SHA256 covers everything after the `.` separator, including the `b64:` marker. PHP's `serialize()` writes NUL bytes for private and protected properties. Base64 keeps the payload 7-bit clean, so it fits in a PostgreSQL `TEXT` column, which can't store `\0`.

@@ -23,6 +23,12 @@ return [
 ];
 ```
 
+Generate a key and write it to `.env` (see [Generating a Key](/docs/packages/encryption/#generating-a-key)):
+
+```bash
+marko encryption:key --write
+```
+
 ## Configuration
 
 Installing the package binds `CacheInterface` to the file driver. The `driver` key does not select the driver; `marko cache:status` prints it, and shows the item count and size only when it is `file` (the default):

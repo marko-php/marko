@@ -37,10 +37,12 @@ class ProductController
     public function show(int $id): Response
     {
         // This response will be cached for 1 hour
-        return Response::json($this->productRepository->find($id));
+        return Response::json($this->productRepository->findOrFail($id));
     }
 }
 ```
+
+For a product that does not exist, `findOrFail()` answers `404`. Only responses with a status in `page-cache.cacheable_status_codes` (default `[200, 301]`) are stored, so the `404` is not cached.
 
 `tags` are literal. A tag with a route placeholder, such as `product-{id}`, throws `PageCacheException::tagPlaceholder()` when routes are discovered at boot. For a per-product tag, use a [tag provider](#dynamic-tags-from-the-request). Tags returned by a provider are not checked.
 
@@ -173,7 +175,7 @@ class ProductController
     #[Cacheable(ttlSeconds: 3600, tags: ['products'], provider: ProductTagProvider::class)]
     public function show(int $id): Response
     {
-        return Response::json($this->productRepository->find($id));
+        return Response::json($this->productRepository->findOrFail($id));
     }
 }
 

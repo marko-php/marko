@@ -1,0 +1,1 @@
+- **Links in templates:** use `route('posts.show', ...)`, not literal `href` paths. [Latte](https://marko.build/docs/packages/view-latte/), [Twig](https://marko.build/docs/packages/view-twig/)

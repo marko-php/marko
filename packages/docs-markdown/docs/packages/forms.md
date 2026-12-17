@@ -59,6 +59,7 @@ use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\Routing\RedirectorInterface;
 use Marko\Validation\Contracts\ValidatorInterface;
 use Marko\View\ViewInterface;
 
@@ -67,6 +68,7 @@ class RegisterController
     public function __construct(
         private ViewInterface $view,
         private ValidatorInterface $validator,
+        private RedirectorInterface $redirector,
     ) {}
 
     #[Get('/register')]
@@ -87,10 +89,12 @@ class RegisterController
 
         // ...create the account
 
-        return Response::redirect('/welcome', 303);
+        return $this->redirector->toRoute('welcome');
     }
 }
 ```
+
+`welcome` is the name of the route for the next page, set with `#[Get('/welcome', name: 'welcome')]`. `toRoute()` answers with a `303`, so the browser loads that page with a `GET`. See [Named Routes](/docs/packages/routing/#named-routes-and-url-generation).
 
 The template prints the CSRF field, each field's first error, and the old input:
 
@@ -136,14 +140,13 @@ The password fields are never refilled: `password` and `password_confirmation` a
 
 ### Testing a Form
 
-The [HTTP test client](/docs/packages/testing/#flashed-validation-errors-and-old-input) asserts on the flashed errors and old input through `FlashedFormStateInterface`, without consuming them. `marko/forms` installs [marko/security](/docs/packages/security/), whose CSRF check answers a `POST` without a token with a `419` (unless [the expired token redirect](#expired-csrf-tokens) is on). Load the form first, then send the token from the `XSRF-TOKEN` cookie:
+The [HTTP test client](/docs/packages/testing/#flashed-validation-errors-and-old-input) asserts on the flashed errors and old input through `FlashedFormStateInterface`, without consuming them. `marko/forms` installs [marko/security](/docs/packages/security/), whose CSRF check answers a `POST` without a token with a `419` (unless [the expired token redirect](#expired-csrf-tokens) is on). Load the form first, then call [`withCsrfToken()`](/docs/packages/testing/#csrf-protection), which sends the token with every later `POST`:
 
 ```php
 it('sends the registration form back with errors', function (): void {
     $this->http->get('/register');
 
-    $this->http->post('/register', [
-        '_token' => $this->http->cookies()['XSRF-TOKEN'],
+    $this->http->withCsrfToken()->post('/register', [
         'name' => '',
         'email' => 'not-an-email',
         'password' => 'short',
@@ -248,11 +251,12 @@ To flash errors and input without a `ValidationException`, for example after a c
 
 ```php
 use Marko\Forms\FlashedFormStateWriter;
-use Marko\Routing\Http\Response;
+use Marko\Routing\RedirectorInterface;
 use Marko\Validation\Validation\ValidationErrors;
 
 public function __construct(
     private FlashedFormStateWriter $flashedFormStateWriter,
+    private RedirectorInterface $redirector,
 ) {}
 
 // ...
@@ -261,7 +265,7 @@ $this->flashedFormStateWriter->flash(
     $request->post(),
 );
 
-return Response::redirect('/checkout', 303);
+return $this->redirector->toRoute('checkout'); // the name of the route that shows the form
 ```
 
 It applies the same exclusions as the responder: `_token`, uploaded files and `never_flash` fields are left out.

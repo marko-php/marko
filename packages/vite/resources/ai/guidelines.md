@@ -1,0 +1,1 @@
+- **Scripts and styles in templates:** use `vite('resources/js/app.js')` and `vite_asset()`, not hand-written `<script>`, `<link>` or `/build/...` paths. [In templates](https://marko.build/docs/packages/vite/#in-templates)

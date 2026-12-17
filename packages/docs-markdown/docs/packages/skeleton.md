@@ -111,6 +111,8 @@ URL_SIGNING_KEY=
 # stream writes to stderr. Containers and PaaS use stream (the platform collects
 # stderr); file,stream writes to both.
 LOG_HANDLERS=file
+# Unexpected exceptions thrown while a request is handled are logged by default.
+# LOG_UNHANDLED_EXCEPTIONS=false
 ```
 
 The two keys are empty on purpose. Generate them per environment, when you need them:

@@ -558,6 +558,7 @@ What differs from Eloquent:
 - **There are no magic properties or static query methods.** Columns are real properties, so IDEs and PHPStan see them. There is no `Post::where()`; queries go through the repository's `query()`, `find()`, `findBy()` and `findOneBy()`.
 - **There is no mass assignment, so there is no `$fillable`.** Set properties one by one, from validated input.
 - **Query scopes become repository methods**, as above, or reusable `QuerySpecification` objects passed to `matching()`.
+- **Atomic updates.** `$query->increment('views')` works as in Laravel. To save an entity only when its row is still in the state you expect, use the repository's [`saveIf()`](/docs/packages/database/#guarded-updates).
 - **`EntityCollection` is not Laravel's `Collection`.** It has `filter`, `map`, `sortBy`, `groupBy`, `chunk` and `pluck`, and Marko has no general-purpose collection class for arrays.
 
 Model events such as `creating` and `created` become events like `EntityCreating` and `EntityCreated`, handled by [observers](#events-and-listeners).
@@ -688,12 +689,14 @@ namespace App\Blog\Controller;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\Routing\RedirectorInterface;
 use Marko\Validation\Contracts\ValidatorInterface;
 
 readonly class PostController
 {
     public function __construct(
         private ValidatorInterface $validator,
+        private RedirectorInterface $redirector,
     ) {}
 
     #[Post('/posts')]
@@ -706,7 +709,7 @@ readonly class PostController
 
         // ...create the post from $request->post()
 
-        return Response::redirect('/posts', 303);
+        return $this->redirector->toRoute('posts.index');
     }
 }
 ```

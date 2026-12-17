@@ -87,7 +87,7 @@ return [
 ];
 ```
 
-`route_prefix` moves the whole admin area: login, logout, the dashboard and the API. The code you write in this tutorial follows it too: the controllers use `#[RoutePrefix(config: 'admin.route_prefix')]`, and the menu, redirects and template links are built from `AdminConfigInterface`. To move the panel, change the value, then run `marko discovery:cache` again if you use the discovery cache. A prefix must start with `/` and name a path. Trailing slashes are dropped, and `/` is rejected at boot.
+`route_prefix` moves the whole admin area: login, logout, the dashboard and the API. The code you write in this tutorial follows it too: the controllers use `#[RoutePrefix(config: 'admin.route_prefix')]`, and the menu, redirects and template links use route names, whose URLs include the prefix. To move the panel, change the value, then run `marko discovery:cache` again if you use the discovery cache. A prefix must start with `/` and name a path. Trailing slashes are dropped, and `/` is rejected at boot.
 
 Set the title the dashboard shows in the browser tab:
 
@@ -318,10 +318,11 @@ namespace App\Admin\Section;
 
 use Marko\Admin\Attributes\AdminPermission;
 use Marko\Admin\Attributes\AdminSection;
-use Marko\Admin\Config\AdminConfigInterface;
 use Marko\Admin\Contracts\AdminSectionInterface;
 use Marko\Admin\Contracts\MenuItemInterface;
 use Marko\Admin\MenuItem;
+use Marko\Routing\Exceptions\UrlGenerationException;
+use Marko\Routing\UrlGeneratorInterface;
 
 #[AdminSection(id: 'posts', label: 'Posts', icon: 'file-text', sortOrder: 10)]
 #[AdminPermission(id: 'posts.view', label: 'View Posts')]
@@ -331,7 +332,7 @@ use Marko\Admin\MenuItem;
 readonly class PostsSection implements AdminSectionInterface
 {
     public function __construct(
-        private AdminConfigInterface $adminConfig,
+        private UrlGeneratorInterface $urlGenerator,
     ) {}
 
     public function getId(): string
@@ -356,6 +357,7 @@ readonly class PostsSection implements AdminSectionInterface
 
     /**
      * @return array<MenuItemInterface>
+     * @throws UrlGenerationException
      */
     public function getMenuItems(): array
     {
@@ -363,7 +365,7 @@ readonly class PostsSection implements AdminSectionInterface
             new MenuItem(
                 id: 'posts-list',
                 label: 'All Posts',
-                url: $this->adminConfig->getRoutePrefix() . '/posts',
+                url: $this->urlGenerator->route('admin.posts.index'),
                 icon: 'list',
                 sortOrder: 0,
                 permission: 'posts.view',
@@ -371,7 +373,7 @@ readonly class PostsSection implements AdminSectionInterface
             new MenuItem(
                 id: 'posts-create',
                 label: 'Add New',
-                url: $this->adminConfig->getRoutePrefix() . '/posts/create',
+                url: $this->urlGenerator->route('admin.posts.create'),
                 icon: 'plus',
                 sortOrder: 10,
                 permission: 'posts.create',
@@ -381,7 +383,7 @@ readonly class PostsSection implements AdminSectionInterface
 }
 ```
 
-There is nothing to register. At boot, `marko/admin` finds every `#[AdminSection]` class in your modules' `src/` directories and registers it in the shared `AdminSectionRegistryInterface`. The section is built through the container the first time the admin needs it, not at boot, so its constructor can inject repositories, and here `AdminConfigInterface`, without slowing down or breaking other requests and CLI commands. The menu URLs are built from the configured route prefix, so they follow it when it changes. `getId()` must return the same id as the attribute (`posts`), or the first admin page that builds the section fails with an `AdminException`. In production, run `marko discovery:cache` after adding or changing a section so the cached section list stays current.
+There is nothing to register. At boot, `marko/admin` finds every `#[AdminSection]` class in your modules' `src/` directories and registers it in the shared `AdminSectionRegistryInterface`. The section is built through the container the first time the admin needs it, not at boot, so its constructor can inject repositories, and here `UrlGeneratorInterface`, without slowing down or breaking other requests and CLI commands. `route()` turns a route name into its URL. You give the routes `admin.posts.index` and `admin.posts.create` their names in the next step. `getId()` must return the same id as the attribute (`posts`), or the first admin page that builds the section fails with an `AdminException`. In production, run `marko discovery:cache` after adding or changing a section so the cached section list stays current.
 
 The `AdminMenuBuilder` from `marko/admin-panel` automatically filters menu items based on the current user's permissions --- users only see items they have access to.
 
@@ -447,20 +449,21 @@ namespace App\Admin\Controller;
 
 use App\Admin\Entity\Post as PostEntity;
 use App\Admin\Repository\PostRepository;
-use Marko\Admin\Config\AdminConfigInterface;
 use Marko\AdminAuth\Attributes\RequiresPermission;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
+use Marko\Database\Attributes\BindEntity;
+use Marko\Routing\Attributes\FromBody;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Attributes\RoutePrefix;
-use Marko\Routing\Exceptions\HttpException;
-use Marko\Routing\Http\Request;
+use Marko\Routing\Exceptions\UrlGenerationException;
 use Marko\Routing\Http\Response;
+use Marko\Routing\RedirectorInterface;
 use Marko\Security\Contracts\CsrfTokenManagerInterface;
 use Marko\View\ViewInterface;
 
-#[RoutePrefix(config: 'admin.route_prefix')]
+#[RoutePrefix(config: 'admin.route_prefix', namePrefix: 'admin.')]
 #[Middleware(AdminAuthMiddleware::class)]
 readonly class PostController
 {
@@ -468,99 +471,101 @@ readonly class PostController
         private PostRepository $postRepository,
         private CsrfTokenManagerInterface $csrfTokenManager,
         private ViewInterface $view,
-        private AdminConfigInterface $adminConfig,
+        private RedirectorInterface $redirector,
     ) {}
 
-    #[Get(path: '/posts')]
+    #[Get(path: '/posts', name: 'posts.index')]
     #[RequiresPermission(permission: 'posts.view')]
     public function index(): Response
     {
         return $this->view->render('admin::post/index', [
             'posts' => $this->postRepository->findAll(),
             'csrfToken' => $this->csrfTokenManager->get(),
-            'adminUrl' => $this->adminConfig->getRoutePrefix(),
         ]);
     }
 
-    #[Get(path: '/posts/create')]
+    #[Get(path: '/posts/create', name: 'posts.create')]
     #[RequiresPermission(permission: 'posts.create')]
     public function create(): Response
     {
         return $this->view->render('admin::post/create', [
             'csrfToken' => $this->csrfTokenManager->get(),
-            'adminUrl' => $this->adminConfig->getRoutePrefix(),
         ]);
     }
 
-    #[Post(path: '/posts')]
+    /**
+     * @throws UrlGenerationException
+     */
+    #[Post(path: '/posts', name: 'posts.store')]
     #[RequiresPermission(permission: 'posts.create')]
-    public function store(Request $request): Response
-    {
-        return $this->saveAndRedirect(new PostEntity(), $request);
+    public function store(
+        #[FromBody] string $title,
+        #[FromBody] string $body,
+    ): Response {
+        return $this->saveAndRedirect(new PostEntity(), $title, $body);
     }
 
-    /**
-     * @throws HttpException
-     */
-    #[Get(path: '/posts/{id}')]
+    #[Get(path: '/posts/{post}', name: 'posts.edit')]
     #[RequiresPermission(permission: 'posts.edit')]
-    public function edit(int $id): Response
-    {
+    public function edit(
+        #[BindEntity(PostRepository::class)] PostEntity $post,
+    ): Response {
         return $this->view->render('admin::post/edit', [
-            'post' => $this->findPost($id),
+            'post' => $post,
             'csrfToken' => $this->csrfTokenManager->get(),
-            'adminUrl' => $this->adminConfig->getRoutePrefix(),
         ]);
     }
 
     /**
-     * @throws HttpException
+     * @throws UrlGenerationException
      */
-    #[Post(path: '/posts/{id}')]
+    #[Post(path: '/posts/{post}', name: 'posts.update')]
     #[RequiresPermission(permission: 'posts.edit')]
     public function update(
-        int $id,
-        Request $request,
+        #[BindEntity(PostRepository::class)] PostEntity $post,
+        #[FromBody] string $title,
+        #[FromBody] string $body,
     ): Response {
-        return $this->saveAndRedirect($this->findPost($id), $request);
+        return $this->saveAndRedirect($post, $title, $body);
     }
 
     /**
-     * @throws HttpException
+     * @throws UrlGenerationException
      */
-    #[Post(path: '/posts/{id}/delete')]
+    #[Post(path: '/posts/{post}/delete', name: 'posts.destroy')]
     #[RequiresPermission(permission: 'posts.delete')]
-    public function destroy(int $id): Response
-    {
-        $this->postRepository->delete($this->findPost($id));
+    public function destroy(
+        #[BindEntity(PostRepository::class)] PostEntity $post,
+    ): Response {
+        $this->postRepository->delete($post);
 
-        return Response::redirect($this->adminConfig->getRoutePrefix() . '/posts');
+        return $this->redirector->toRoute('admin.posts.index');
     }
 
+    /**
+     * @throws UrlGenerationException
+     */
     private function saveAndRedirect(
         PostEntity $post,
-        Request $request,
+        string $title,
+        string $body,
     ): Response {
-        $post->title = (string) $request->post('title');
-        $post->body = (string) $request->post('body');
+        $post->title = $title;
+        $post->body = $body;
 
         $this->postRepository->save($post);
 
-        return Response::redirect($this->adminConfig->getRoutePrefix() . '/posts');
-    }
-
-    /**
-     * @throws HttpException
-     */
-    private function findPost(int $id): PostEntity
-    {
-        /** @var PostEntity|null $post */
-        $post = $this->postRepository->find($id);
-
-        return $post ?? throw HttpException::notFound('Post not found.');
+        return $this->redirector->toRoute('admin.posts.index');
     }
 }
 ```
+
+The parameters of each action say what it needs:
+
+- `#[BindEntity]` loads the post whose id is in the URL. When there is no such post, the answer is a `404`. See [Entities from Route Parameters](/docs/packages/database/#entities-from-route-parameters).
+- `#[FromBody]` reads a form field with the parameter's name. When the field is missing, the answer is a `400`. See [Binding Request Input](/docs/packages/routing/#binding-request-input).
+
+Each route has a `name`, and `namePrefix` puts `admin.` in front of it. After a form post, `toRoute('admin.posts.index')` sends the browser back to the list.
 
 `marko/admin-panel` brings in `marko/security`, which rejects any `POST` without a valid CSRF token. The controller passes the token to each template that has a form, and the form sends it back in a hidden `_token` field.
 
@@ -584,8 +589,8 @@ The templates live in your module's `resources/views/` directory. The post index
                 <tr>
                     <td>{$post->title}</td>
                     <td>
-                        <a href="{$adminUrl}/posts/{$post->id}">Edit</a>
-                        <form method="post" action="{$adminUrl}/posts/{$post->id}/delete">
+                        <a href={route('admin.posts.edit', [post: $post->id])}>Edit</a>
+                        <form method="post" action={route('admin.posts.destroy', [post: $post->id])}>
                             <input type="hidden" name="_token" value="{$csrfToken}">
                             <button type="submit">Delete</button>
                         </form>
@@ -595,7 +600,7 @@ The templates live in your module's `resources/views/` directory. The post index
         </tbody>
     </table>
 
-    <a href="{$adminUrl}/posts/create">Add New</a>
+    <a href={route('admin.posts.create')}>Add New</a>
 {/block}
 ```
 
@@ -607,7 +612,7 @@ The create and edit templates:
 {block content}
     <h1>Add New Post</h1>
 
-    <form method="post" action="{$adminUrl}/posts">
+    <form method="post" action={route('admin.posts.store')}>
         <input type="hidden" name="_token" value="{$csrfToken}">
         <label>Title <input type="text" name="title" required></label>
         <label>Body <textarea name="body"></textarea></label>
@@ -622,7 +627,7 @@ The create and edit templates:
 {block content}
     <h1>Edit Post</h1>
 
-    <form method="post" action="{$adminUrl}/posts/{$post->id}">
+    <form method="post" action={route('admin.posts.update', [post: $post->id])}>
         <input type="hidden" name="_token" value="{$csrfToken}">
         <label>Title <input type="text" name="title" value="{$post->title}" required></label>
         <label>Body <textarea name="body">{$post->body}</textarea></label>
@@ -631,7 +636,7 @@ The create and edit templates:
 {/block}
 ```
 
-Templates use the `admin-panel::layout/base` layout provided by `marko/admin-panel-latte`, which includes the common admin chrome and a sidebar. The sidebar lists the menu items you pass to the template as `$menuItems` (see Step 9). The links and form actions use `$adminUrl`, which the controller passes from `AdminConfigInterface::getRoutePrefix()`, so they follow the prefix. The `{block content}` section is where your page content goes.
+Templates use the `admin-panel::layout/base` layout provided by `marko/admin-panel-latte`, which includes the common admin chrome and a sidebar. The sidebar lists the menu items you pass to the template as `$menuItems` (see Step 9). The links and form actions use `route()` with the names from the controller, and Latte adds the quotes around the attribute. The `{block content}` section is where your page content goes.
 
 The `#[Middleware(AdminAuthMiddleware::class)]` attribute on the class applies authentication to every route in this controller. The `AdminAuthMiddleware` does two things:
 
@@ -679,11 +684,11 @@ Use the `AdminMenuBuilder` to construct the sidebar navigation filtered by the c
 use Marko\AdminPanel\Menu\AdminMenuBuilderInterface;
 use Marko\AdminAuth\Entity\AdminUserInterface;
 
-// Build the sidebar menu for the current admin user. $adminConfig is the
-// AdminConfigInterface; currentPath is the page's path, with the prefix
+// Build the sidebar menu for the current admin user. $request is the Request,
+// whose path marks the active item
 $menu = $adminMenuBuilder->build(
     user: $currentUser,
-    currentPath: $adminConfig->getRoutePrefix() . '/posts',
+    currentPath: $request->path(),
 );
 
 // Each menu entry contains:
@@ -696,7 +701,6 @@ $menu = $adminMenuBuilder->build(
 return $this->view->render('admin::post/index', [
     'posts' => $posts,
     'csrfToken' => $csrfToken,
-    'adminUrl' => $adminConfig->getRoutePrefix(),
     'menuItems' => array_merge(...array_column($menu, 'items')),
 ]);
 ```
@@ -745,29 +749,37 @@ declare(strict_types=1);
 
 namespace App\Admin\Controller;
 
+use App\Admin\Entity\Post as PostEntity;
+use App\Admin\Repository\PostRepository;
 use JsonException;
 use Marko\AdminApi\ApiResponse;
 use Marko\AdminAuth\Attributes\RequiresPermission;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
+use Marko\Database\Attributes\BindEntity;
 use Marko\Routing\Attributes\Delete;
+use Marko\Routing\Attributes\FromBody;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Attributes\RoutePrefix;
-use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 
 #[RoutePrefix('/api/v1', config: 'admin.route_prefix')]
 #[Middleware(AdminAuthMiddleware::class)]
-class PostApiController
+readonly class PostApiController
 {
+    public function __construct(
+        private PostRepository $postRepository,
+    ) {}
+
+    /**
+     * @throws JsonException
+     */
     #[Get(path: '/posts')]
     #[RequiresPermission(permission: 'posts.view')]
     public function index(): Response
     {
-        $posts = []; // Fetch from your repository
-
-        return ApiResponse::success(data: $posts);
+        return ApiResponse::success(data: $this->postRepository->findAll()->toArray());
     }
 
     /**
@@ -775,25 +787,38 @@ class PostApiController
      */
     #[Post(path: '/posts')]
     #[RequiresPermission(permission: 'posts.create')]
-    public function store(Request $request): Response
-    {
-        $data = json_decode($request->body(), true, flags: JSON_THROW_ON_ERROR);
+    public function store(
+        #[FromBody] string $title,
+        #[FromBody] string $body,
+    ): Response {
+        $post = new PostEntity();
+        $post->title = $title;
+        $post->body = $body;
 
-        // Validate and save...
+        $this->postRepository->save($post);
 
-        return ApiResponse::created(data: ['id' => 1, 'title' => $data['title']]);
+        return ApiResponse::created(data: [
+            'id' => $post->id,
+            'title' => $post->title,
+        ]);
     }
 
-    #[Delete(path: '/posts/{id}')]
+    /**
+     * @throws JsonException
+     */
+    #[Delete(path: '/posts/{post}')]
     #[RequiresPermission(permission: 'posts.delete')]
-    public function destroy(int $id): Response
-    {
-        // Delete the post...
+    public function destroy(
+        #[BindEntity(PostRepository::class)] PostEntity $post,
+    ): Response {
+        $this->postRepository->delete($post);
 
         return ApiResponse::success();
     }
 }
 ```
+
+`#[FromBody]` reads the JSON body here, because the request's `Content-Type` is `application/json`. The same attribute reads the form fields in Step 7.
 
 The `ApiResponse` class provides these factory methods:
 
@@ -803,7 +828,7 @@ The `ApiResponse` class provides these factory methods:
 | `ApiResponse::created()` | 201 | Resource created |
 | `ApiResponse::paginated()` | 200 | Paginated list responses |
 
-For errors, throw an `HttpException` instead (for example `throw HttpException::notFound('Post not found.');`). The routing pipeline renders it as `{"message": ...}`, the same shape the admin auth middleware uses for its `401` and `403` responses. See [Errors and HTTP Exceptions](/docs/packages/routing/#errors-and-http-exceptions).
+For errors, throw an `HttpException` instead (for example `throw HttpException::conflict('That title is already taken.');`). The routing pipeline renders it as `{"message": ...}`, the same shape as the `401` and `403` responses of the admin auth middleware and the `404` of `#[BindEntity]`. See [Errors and HTTP Exceptions](/docs/packages/routing/#errors-and-http-exceptions).
 
 ## Step 11: Manage Roles and Permissions
 
@@ -880,7 +905,6 @@ declare(strict_types=1);
 namespace App\Admin\Widget;
 
 use Marko\Admin\Attributes\DashboardWidget;
-use Marko\Admin\Config\AdminConfigInterface;
 use Marko\Admin\Contracts\DashboardWidgetInterface;
 use Marko\View\ViewInterface;
 
@@ -894,7 +918,6 @@ readonly class RecentPostsWidget implements DashboardWidgetInterface
 {
     public function __construct(
         private ViewInterface $view,
-        private AdminConfigInterface $adminConfig,
     ) {}
 
     public function render(): string
@@ -903,7 +926,6 @@ readonly class RecentPostsWidget implements DashboardWidgetInterface
 
         return $this->view->renderToString('admin::widget/recent-posts', [
             'posts' => $posts,
-            'adminUrl' => $this->adminConfig->getRoutePrefix(),
         ]);
     }
 }
@@ -916,7 +938,7 @@ With a corresponding Latte template:
     <ul n:if="$posts">
         {foreach $posts as $post}
             <li>
-                <a href="{$adminUrl}/posts/{$post->id}">{$post->title}</a>
+                <a href={route('admin.posts.edit', [post: $post->id])}>{$post->title}</a>
             </li>
         {/foreach}
     </ul>
@@ -933,6 +955,8 @@ The dashboard prints the label from the attribute above the widget, so the templ
 - Creating roles, permissions, and assigning them to admin users
 - Building admin sections with [`#[AdminSection]`](/docs/packages/admin/) and [`MenuItem`](/docs/packages/admin/) for sidebar navigation
 - Protecting controllers with [`AdminAuthMiddleware`](/docs/packages/admin-auth/) and [`#[RequiresPermission]`](/docs/packages/admin-auth/)
+- Binding [entities](/docs/packages/database/#entities-from-route-parameters) and [form fields](/docs/packages/routing/#binding-request-input) to controller parameters
+- Building links and redirects from [route names](/docs/packages/routing/#named-routes-and-url-generation), so they follow the route prefix
 - Using the [`AdminMenuBuilder`](/docs/packages/admin-panel/) to render permission-filtered navigation
 - Building admin API endpoints with [`ApiResponse`](/docs/packages/admin-api/)
 - Managing roles and permissions with the [repository interfaces](/docs/packages/admin-auth/)

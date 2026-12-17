@@ -1,0 +1,5 @@
+- **Entity of a route parameter:** use `#[BindEntity(PostRepository::class)] Post $post`, not `find()` with a null check. Outside a controller use `findOrFail()`. [Entities from Route Parameters](https://marko.build/docs/packages/database/#entities-from-route-parameters)
+- **Updating rows:** use the query builder's `update()` and `increment()`, with `Sql::expr()` for a value the database computes, not a raw `UPDATE`. [Updating with expressions](https://marko.build/docs/packages/database/#updating-with-expressions)
+- **Rows that several processes change:** use `saveIf()`, not a check followed by `save()`. [Guarded Updates](https://marko.build/docs/packages/database/#guarded-updates)
+- **Dates and enums in queries:** pass the object, not a formatted string. [Dates and enums](https://marko.build/docs/packages/database/#dates-and-enums-in-queries)
+- **Test data:** use an `EntityFactory`, not hand-written inserts. [Entity Factories](https://marko.build/docs/packages/database/#entity-factories)

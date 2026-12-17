@@ -100,6 +100,10 @@ return [
 
 An invalid value (an empty ref, or an allowlist that is not a list of package names) fails the install with an error naming the key.
 
+### Guidelines from Marko's packages
+
+Marko's own packages ship `resources/ai/guidelines.md` too: routing, database, authentication, session, ratelimiter, view, vite and testing. Each holds a few short "use X, not Y" lines with links to the docs, so an agent meets the current way to do something before it writes code. Only the packages you have installed add their lines.
+
 ### Third-party guidelines
 
 Any installed module can ship `resources/ai/guidelines.md`, and devai copies it into `AGENTS.md`/`CLAUDE.md` so your agent reads it. Guidelines from packages outside `marko/*` are written under a `### Third-party guidelines: vendor/package` header with a note that they come from that package, not from Marko, and end with a matching closing line — so you (and the agent) can see exactly which instructions a dependency added. Review them as you would the package's code, and use `guidelines.allow_packages` to limit which packages may contribute.

@@ -41,6 +41,7 @@ declare(strict_types=1);
 
 namespace App\Blog\Entity;
 
+use DateTimeImmutable;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
@@ -61,7 +62,7 @@ class Post extends Entity
     public bool $published = false;
 
     #[Column]
-    public ?string $createdAt = null;
+    public ?DateTimeImmutable $createdAt = null;
 }
 ```
 
@@ -198,9 +199,30 @@ class PostRepository extends Repository
 
 `query()` returns a `RepositoryQueryBuilder` pre-scoped to the repository's table. It exposes the full query builder (`where`, `whereIn`, `whereNotNull`, joins, `orderBy`, `limit`, etc.), filters on relationships with `whereHas()` / `whereDoesntHave()`, and terminates with `getEntities()` for an `EntityCollection` or `firstEntity()` for a single hydrated entity. Fall back to `get()` / `first()` only when you want raw arrays (reports, aggregates).
 
-When several processes may change the same row, `saveIf($entity, ['status' => 'queued'])` saves only if the row still holds the expected values and returns whether it did. To let the database compute a value, pass `Sql::expr('attempts + 1')` to `update()`, or use `increment()`. See [Guarded Updates](/docs/packages/database/#guarded-updates) and [Updating with expressions](/docs/packages/database/#updating-with-expressions).
+`find()` and `findOneBy()` return `null` when no row matches. When the row must exist, use `findOrFail()` or `findOneByOrFail()`: they throw `EntityNotFoundException`, which is a `404`.
 
-`findOrFail()` and `findOneByOrFail()` throw `EntityNotFoundException`, which is a `404`. To have a controller action receive the entity of a route parameter, use `#[BindEntity]`. See [Entities from Route Parameters](/docs/packages/database/#entities-from-route-parameters).
+### Entities in Controllers
+
+A controller action that shows or changes one record does not need to load it. Put `#[BindEntity]` on the parameter, and the action gets the entity that the route names, or the visitor gets a `404`:
+
+```php title="app/blog/src/Controller/PostController.php"
+use App\Blog\Entity\Post;
+use App\Blog\Repository\PostRepository;
+use Marko\Database\Attributes\BindEntity;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Http\Response;
+
+#[Get('/posts/{post}')]
+public function show(
+    #[BindEntity(PostRepository::class)] Post $post,
+): Response {
+    return Response::json(data: ['title' => $post->title]);
+}
+```
+
+See [Entities from Route Parameters](/docs/packages/database/#entities-from-route-parameters).
+
+### Relationships
 
 Use `with()` to eager-load relationships and avoid N+1 queries. Nested relationships use dot notation:
 
@@ -222,6 +244,61 @@ $posts = $postRepository->matching(
 ```
 
 See the [Database package reference](/docs/packages/database/) for the full Relationships, EntityCollection, and Query Specifications API.
+
+## Writing Rows
+
+To add or change one record, set its properties and save it with the repository:
+
+```php
+$post = new Post();
+$post->title = 'Hello';
+$post->body = 'First post';
+$postRepository->save($post);
+
+$post->published = true;
+$postRepository->save($post);  // writes only the changed columns
+
+$postRepository->delete($post);
+```
+
+To change or delete many rows, use the query builder. `update()` and `delete()` return the number of rows. The conditions decide which rows: without one, every row of the table changes.
+
+```php
+// In a repository: $this->query(). With QueryBuilderInterface: $queryBuilder->table('posts')
+$this->query()
+    ->where('created_at', '<', new DateTimeImmutable('-1 year'))
+    ->update(['published' => false]);
+
+$this->query()->where('published', '=', false)->delete();
+```
+
+`increment()` adds to a column. For any other value the database should compute, pass `Sql::expr()`:
+
+```php
+use Marko\Database\Query\Sql;
+
+$this->query()->where('id', '=', $id)->increment('views');
+
+$this->query()
+    ->where('id', '=', $id)
+    ->update(['slug' => Sql::expr('LOWER(slug)')]);
+```
+
+These need no raw SQL. Unlike `save()`, they dispatch no entity events and do not set a `#[Timestamps]` updated-at.
+
+### Rows Several Processes Change
+
+When two requests or workers may change the same row, do not check the row and then save it: the other one can change it in between. `saveIf()` does both in one step. It saves only if the row still holds the values you expect, and returns whether it did. Here a worker claims a loaded `$job` that must still be `Queued`:
+
+```php
+$job->status = JobStatus::Running;
+
+if (!$this->jobRepository->saveIf($job, ['status' => JobStatus::Queued])) {
+    return; // another worker took the job
+}
+```
+
+See [Guarded Updates](/docs/packages/database/#guarded-updates) and [Updating with expressions](/docs/packages/database/#updating-with-expressions).
 
 ## Seeders
 
@@ -280,5 +357,5 @@ That's it — no binding changes needed. The driver package handles the wiring. 
 
 - [Authentication](/docs/guides/authentication/) — user management and guards
 - [Caching](/docs/guides/caching/) — cache query results
-- [Testing](/docs/guides/testing/) — test database interactions
+- [Testing](/docs/guides/testing/#test-data) — build test data with factories
 - [Database package reference](/docs/packages/database/) — full API details

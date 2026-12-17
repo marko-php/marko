@@ -716,7 +716,7 @@ class PostRepository extends Repository
     public function findPublished(): EntityCollection
     {
         return $this->query()
-            ->where('status', '=', 'published')
+            ->where('status', '=', PostStatus::Published)
             ->orderBy('created_at', SortDirection::Descending)
             ->getEntities();
     }
@@ -979,7 +979,7 @@ $user = $token === null
 public function findPublished(int $limit = 10): EntityCollection
 {
     return $this->query()
-        ->where('status', '=', 'published')
+        ->where('status', '=', PostStatus::Published)
         ->whereNotNull('published_at')
         ->orderBy('published_at', SortDirection::Descending)
         ->limit($limit)
@@ -1017,9 +1017,39 @@ When you use `select()` with `getEntities()` or `firstEntity()`, keep in mind ho
 
 #### Available filters
 
-`where`, `whereIn`, `whereNotIn`, `whereNull`, `whereNotNull`, `whereColumn`, `whereExists`, `whereNotExists`, `orWhere`, `whereRaw`, `join`, `leftJoin`, `rightJoin`, `orderBy`, `orderByRaw`, `limit`, `offset`, `select`, `selectRaw`. On a repository query, `whereHas` and `whereDoesntHave` filter on relationships (see [Filtering on relationships](#filtering-on-relationships)). All return `static` for chaining. The escape hatch is `raw(string $sql, array $bindings = [])` for queries the builder can't express.
+`where`, `whereIn`, `whereNotIn`, `whereNull`, `whereNotNull`, `whereColumn`, `whereExists`, `whereNotExists`, `orWhere`, `whereRaw`, `join`, `leftJoin`, `rightJoin`, `orderBy`, `orderByRaw`, `limit`, `offset`, `select`, `selectRaw`. On a repository query, `whereHas` and `whereDoesntHave` filter on relationships (see [Filtering on relationships](#filtering-on-relationships)). All return `static` for chaining. To change the matching rows, see [Writing rows](#writing-rows).
 
 `whereNotIn()` with an empty list matches every row. `whereIn()` with an empty list matches none.
+
+#### Writing rows
+
+`save()` and `delete()` on the repository write one entity. The query builder writes rows directly. `update()` and `delete()` apply to the rows the conditions match, and return how many there were:
+
+```php
+// Change every matching row
+$this->query()
+    ->where('status', '=', PostStatus::Draft)
+    ->where('created_at', '<', $cutoff)
+    ->update(['status' => PostStatus::Archived]);
+
+// Delete every matching row
+$this->query()->where('status', '=', PostStatus::Archived)->delete();
+```
+
+Without a condition, every row of the table is changed or deleted.
+
+| To | Use |
+|---|---|
+| Add to a number | [`increment()`](#updating-with-expressions) |
+| Let the database compute the value | [`Sql::expr()`](#updating-with-expressions) in `update()` |
+| Get the changed rows back | [`updateReturning()`](#updating-with-expressions) (PostgreSQL and SQLite) |
+| Save an entity only if its row has not changed | [`saveIf()`](#guarded-updates) |
+| Insert a row, or update it if it exists | [`upsert()`](#upsert) |
+| Insert many rows | [`insertBatch()`](#bulk-insert) |
+
+These write to the table and skip what the repository does in `save()`: no entity events, no `#[Timestamps]` updated-at. `saveIf()` does both, as `save()` does.
+
+Use `raw(string $sql, array $bindings = [])` only for a query the builder can't express.
 
 #### Dates and enums in queries
 
@@ -1034,7 +1064,7 @@ $orders = $this->query()
 
 - **A date** (any `DateTimeInterface`) is converted to the [database timezone](#datetimes-and-timezones) and formatted as `Y-m-d H:i:s`. The date's own timezone and the PHP default timezone make no difference.
 - **A backed enum** binds its backing value. A pure enum has none, so it throws an `InvalidBindingException` naming the column.
-- **Where it works.** `where`, `orWhere`, `whereIn`, `whereNotIn`, `insert`, `update` and `upsert`, and the bindings of `whereRaw`, `selectRaw`, `having` and `raw`.
+- **Where it works.** `where`, `orWhere`, `whereIn`, `whereNotIn`, `insert`, `update`, `updateReturning` and `upsert`, and the bindings of `whereRaw`, `selectRaw`, `having`, `raw` and `Sql::expr()`.
 - **On a repository query**, a date or backed enum for a column of the entity goes through that property's [cast](#casts), as in `findBy()`. This covers `created_at`, and `posts.created_at` with the query's own table or alias. In a condition on an `#[Encrypted]` property it throws `EntityException`, because ciphertext can't be compared.
 - **Other values** bind as they are.
 
@@ -1062,7 +1092,7 @@ $rows = $this->query()
     ->whereExists(fn (QueryBuilderInterface $posts) => $posts
         ->table('posts', 'p')
         ->whereColumn('p.user_id', '=', 'users.id')
-        ->where('p.status', '=', 'published'))
+        ->where('p.status', '=', PostStatus::Published))
     ->get();
 ```
 
@@ -1156,7 +1186,7 @@ $rows = $this->query()
 #### Aggregate functions
 
 ```php
-$count  = $this->query()->where('status', '=', 'published')->count();
+$count  = $this->query()->where('status', '=', PostStatus::Published)->count();
 $count  = $this->query()->count('id');         // COUNT(id)
 $total  = $this->query()->sum('amount');
 $avg    = $this->query()->avg('score');
@@ -1232,7 +1262,7 @@ Chain `->with('comments', 'author')` before `getEntities()` to load relationship
 
 ```php
 return $this->query()
-    ->where('status', '=', 'published')
+    ->where('status', '=', PostStatus::Published)
     ->with('author', 'comments.author')
     ->getEntities();
 ```
@@ -1476,7 +1506,7 @@ class PublishedSpec implements QuerySpecification
 {
     public function apply(EntityQueryBuilderInterface $queryBuilder): void
     {
-        $queryBuilder->where('status', '=', 'published');
+        $queryBuilder->where('status', '=', PostStatus::Published);
     }
 }
 ```
@@ -1536,7 +1566,7 @@ class PublishedWithAuthorSpec implements QuerySpecification
     public function apply(EntityQueryBuilderInterface $queryBuilder): void
     {
         $queryBuilder
-            ->where('status', '=', 'published')
+            ->where('status', '=', PostStatus::Published)
             ->with('author', 'tags');
     }
 }
@@ -1677,7 +1707,9 @@ A connection of your own that implements `TransactionInterface` should also impl
 
 ### Row Locks
 
-Read-modify-write sequences, such as counters, inventory or state machines, need the rows they read to stay put until they write. Lock them from the query builder inside a transaction:
+Two common cases need no lock. To add to a number, use [`increment()`](#updating-with-expressions). To move one row from one state to the next, use [`saveIf()`](#guarded-updates).
+
+Lock rows when your code has to read them, decide something, and then write, and nobody may change them in between. An example is reserving stock. Do it inside a transaction, here with an injected `TransactionInterface` as `$this->transaction`:
 
 ```php title="app/inventory/src/Service/StockService.php"
 public function reserve(
@@ -2173,15 +2205,15 @@ class PostFactory extends EntityFactory
 $posts = new PostFactory($container);
 
 $draft = $posts->make();                                                 // built, not saved
-$live = $posts->create(fn (Post $post) => $post->status = PostStatus::Live);
+$live = $posts->create(fn (Post $post) => $post->status = PostStatus::Published);
 $three = $posts->createMany(3);                                          // list<Post>
 
 $mixed = $posts
     ->sequence(
         fn (Post $post) => $post->status = PostStatus::Draft,
-        fn (Post $post) => $post->status = PostStatus::Live,
+        fn (Post $post) => $post->status = PostStatus::Published,
     )
-    ->makeMany(4);                                                       // Draft, Live, Draft, Live
+    ->makeMany(4);                                                       // Draft, Published, Draft, Published
 ```
 
 | Method | Does |
@@ -2191,6 +2223,8 @@ $mixed = $posts
 | `makeMany(int $count, callable ...$states)` / `createMany(...)` | The same, `$count` times, returning a list |
 | `sequence(callable ...$states)` | A copy of the factory that applies the states in turn, one per entity, starting again after the last |
 
+Composer must be able to load the factory. If your project has no `autoload-dev` entry for `Tests\` yet, add `"Tests\\": "tests/"` under `autoload-dev.psr-4` in its `composer.json` and run `composer dump-autoload`.
+
 `make()` works without a container. `create()` throws an `EntityFactoryException` when the factory has no container, or when `REPOSITORY` does not name a class implementing `RepositoryInterface`.
 
 ### Factories or `new`?
@@ -2198,7 +2232,7 @@ $mixed = $posts
 Both are explicit; pick by how much of the entity the test is about.
 
 - **Use `new`** when the test is about the values themselves: a unit test of an entity or service, a seeder, or a test where every property matters. Writing them out keeps the intent visible.
-- **Use a factory** when a test needs valid, saved entities as background and only one or two properties matter. The factory holds the defaults that make an entity valid, so each test states only what it is testing: `$posts->create(fn (Post $p) => $p->status = PostStatus::Live)`.
+- **Use a factory** when a test needs valid, saved entities as background and only one or two properties matter. The factory holds the defaults that make an entity valid, so each test states only what it is testing: `$posts->create(fn (Post $p) => $p->status = PostStatus::Published)`.
 - **Prefer a state closure to a new factory method.** Name a state with a plain function or a static method when several tests share it, rather than adding methods that hide what they set.
 
 For isolating database tests (`RefreshDatabase`, `TruncateDatabase`), see [Database Tests](/docs/packages/testing/#database-tests) in `marko/testing`.

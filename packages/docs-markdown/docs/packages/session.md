@@ -273,6 +273,7 @@ This matters for [`marko/page-cache`](/docs/packages/page-cache/): responses car
 Because the session middleware is global, every matched route starts a session by default. It reads the session file or row, and writes it back for visitors who already have a session. A JSON API, a webhook receiver or a health check doesn't need any of that. Skip the middleware with [`#[WithoutMiddleware]`](/docs/packages/routing/#skipping-middleware), on one route or on a whole controller:
 
 ```php title="app/api/src/Controller/ShowApiController.php"
+use App\Api\Repository\ShowRepository;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\RoutePrefix;
 use Marko\Routing\Attributes\WithoutMiddleware;
@@ -283,10 +284,14 @@ use Marko\Session\Middleware\SessionMiddleware;
 #[WithoutMiddleware(SessionMiddleware::class)]
 class ShowApiController
 {
+    public function __construct(
+        private ShowRepository $showRepository,
+    ) {}
+
     #[Get('/shows/{id:\d+}', name: 'shows.show')]
     public function show(int $id): Response
     {
-        return Response::json($this->showRepository->find($id)->toArray());
+        return Response::json($this->showRepository->findOrFail($id));
     }
 }
 

@@ -489,7 +489,13 @@ class InvoiceFactory
 }
 ```
 
-`Marko\Core\Id\RandomUuidGenerator` is the default implementation, bound by `Application`. It returns random version 4 UUIDs. Queue job ids, stored notification ids and webhook delivery ids come from the same contract, so binding your own `UuidGeneratorInterface` in your module's `module.php` (for example, for time-ordered version 7 UUIDs) changes them all. In tests, use [`FakeUuidGenerator`](/docs/packages/testing/#fakeuuidgenerator) from `marko/testing`.
+`Marko\Core\Id\RandomUuidGenerator` is the default implementation, bound by `Application`. It returns random version 4 UUIDs. To use another kind, such as time-ordered version 7 UUIDs, bind your own `UuidGeneratorInterface` in your module's `module.php`. These ids then come from it too:
+
+- job ids of the database, Redis and RabbitMQ queue drivers
+- ids of stored notifications
+- delivery ids of webhooks built with `WebhookPayloadFactory`
+
+The sync queue makes its own job ids, and a `new WebhookPayload(...)` you build yourself gets a random version 4 UUID unless you pass an `id`. In tests, use [`FakeUuidGenerator`](/docs/packages/testing/#fakeuuidgenerator) from `marko/testing`.
 
 A version 4 UUID is an identifier, not a secret. For tokens that grant access, use `bin2hex(random_bytes(32))`.
 

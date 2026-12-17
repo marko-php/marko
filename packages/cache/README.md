@@ -20,6 +20,7 @@ class ProductService
 {
     public function __construct(
         private CacheInterface $cache,
+        private ProductRepository $productRepository,
     ) {}
 
     public function getProduct(int $id): Product
@@ -27,7 +28,7 @@ class ProductService
         return $this->cache->remember(
             "product.$id",
             Duration::fromHours(1),
-            fn (): Product => $this->repository->find($id),
+            fn (): Product => $this->productRepository->findOrFail($id),
         );
     }
 }

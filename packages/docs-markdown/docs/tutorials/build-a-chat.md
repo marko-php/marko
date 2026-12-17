@@ -121,13 +121,16 @@ declare(strict_types=1);
 
 namespace App\Chat\Entity;
 
+use DateTimeImmutable;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Index;
 use Marko\Database\Attributes\Table;
+use Marko\Database\Attributes\Timestamps;
 use Marko\Database\Entity\Entity;
 
 #[Table('messages')]
 #[Index(['room', 'id'])]
+#[Timestamps(updatedAt: null)]
 class Message extends Entity
 {
     #[Column(primaryKey: true, autoIncrement: true)]
@@ -143,9 +146,11 @@ class Message extends Entity
     public string $body;
 
     #[Column]
-    public ?string $createdAt = null;
+    public ?DateTimeImmutable $createdAt = null;
 }
 ```
+
+`#[Timestamps]` fills `createdAt` when a message is saved. Messages never change, so `updatedAt: null` turns the other timestamp off.
 
 Then generate and run the migration:
 
@@ -243,10 +248,10 @@ use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\PubSub\Message;
 use Marko\PubSub\PublisherInterface;
+use Marko\Routing\Attributes\FromBody;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\Post;
-use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\View\ViewInterface;
 
@@ -259,7 +264,7 @@ readonly class ChatController
         private ViewInterface $view,
     ) {}
 
-    #[Get('/chat/{room}')]
+    #[Get('/chat/{room}', name: 'chat.room')]
     public function room(string $room): Response
     {
         $messages = $this->messageRepository->forRoom($room);
@@ -273,15 +278,13 @@ readonly class ChatController
     /**
      * @throws JsonException
      */
-    #[Post('/chat/{room}/messages')]
+    #[Post('/chat/{room}/messages', name: 'chat.send')]
     public function send(
         string $room,
-        Request $request,
+        #[FromBody] string $body,
         #[CurrentUser] User $user,
     ): Response {
-        $data = json_decode($request->body(), true, flags: JSON_THROW_ON_ERROR);
-
-        $message = $this->messageRepository->create($room, $user->username, $data['body']);
+        $message = $this->messageRepository->create($room, $user->username, $body);
 
         $payload = json_encode([
             'id' => $message->id,
@@ -300,7 +303,9 @@ readonly class ChatController
 }
 ```
 
-The `#[Middleware(AuthMiddleware::class)]` attribute at the class level protects every endpoint in this controller. `#[CurrentUser]` gives `send` the logged-in user as an `App\Chat\Entity\User`, the entity you add in Step 9, so the message carries the user's name. The `PublisherInterface` is injected by the DI container --- since `marko/pubsub-redis` is installed, it resolves to the `RedisPublisher` automatically. The `room` method renders a Latte template via `ViewInterface` --- the template name `'chat::message/room'` resolves to `resources/views/message/room.latte` within the chat module.
+The `#[Middleware(AuthMiddleware::class)]` attribute at the class level protects every endpoint in this controller. `#[CurrentUser]` gives `send` the logged-in user as an `App\Chat\Entity\User`, the entity you add in Step 9, so the message carries the user's name. `#[FromBody]` reads the `body` field of the JSON the page sends. A request without it gets a `400`. Each route has a `name`, which the page in Step 7 uses to build its URLs.
+
+The `PublisherInterface` is injected by the DI container --- since `marko/pubsub-redis` is installed, it resolves to the `RedisPublisher` automatically. The `room` method renders a Latte template via `ViewInterface` --- the template name `'chat::message/room'` resolves to `resources/views/message/room.latte` within the chat module.
 
 ## Step 6: Build the SSE Streaming Endpoint
 
@@ -328,7 +333,7 @@ readonly class StreamController
         private SubscriberInterface $subscriber,
     ) {}
 
-    #[Get('/chat/{room}/stream')]
+    #[Get('/chat/{room}/stream', name: 'chat.stream')]
     public function stream(string $room): StreamingResponse
     {
         $subscription = $this->subscriber->subscribe("room.$room");
@@ -386,7 +391,7 @@ Marko uses Latte templates stored in `resources/views/` within each module. The 
         const statusDiv = document.getElementById('status');
 
         // --- SSE connection ---
-        const source = new EventSource('/chat/' + room + '/stream');
+        const source = new EventSource({route('chat.stream', [room: $room])});
 
         // Step 8 sends an id with each event. A message can arrive twice around a reconnect, so skip ids already shown
         let lastId = 0;
@@ -417,7 +422,7 @@ Marko uses Latte templates stored in `resources/views/` within each module. The 
             const body = input.value.trim();
             if (!body) return;
 
-            await fetch('/chat/' + room + '/messages', {
+            await fetch({route('chat.send', [room: $room])}, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ body }),
@@ -441,7 +446,7 @@ Marko uses Latte templates stored in `resources/views/` within each module. The 
 </html>
 ```
 
-The template receives `$room` and `$messages` from the controller. Existing messages are rendered server-side in the `{foreach}` loop, while new messages arrive in real-time via the SSE connection below. Inside `<script>`, Latte writes `{$room}` as a quoted, escaped JavaScript string. It also reads `{` followed by a letter as a Latte tag, so the script joins strings with `+` instead of using `${...}` template literals. `appendMessage` sets text instead of HTML, so a message can't inject markup into other users' pages.
+The template receives `$room` and `$messages` from the controller. Existing messages are rendered server-side in the `{foreach}` loop, while new messages arrive in real-time via the SSE connection below. Inside `<script>`, Latte writes `{$room}` as a quoted, escaped JavaScript string. `route()` builds the URL of a named route, and Latte prints it as a string in the same way. Latte also reads `{` followed by a letter as a Latte tag, so the script joins strings with `+` instead of using `${...}` template literals. `appendMessage` sets text instead of HTML, so a message can't inject markup into other users' pages.
 
 The `EventSource` API handles reconnection automatically. When the SSE stream closes, for example after a network interruption, the browser reconnects and sends the last received event ID via the `Last-Event-ID` header. Step 8 uses this to replay any missed messages before resuming the live stream.
 
@@ -481,7 +486,7 @@ readonly class StreamController
         private MessageRepository $messageRepository,
     ) {}
 
-    #[Get('/chat/{room}/stream')]
+    #[Get('/chat/{room}/stream', name: 'chat.stream')]
     public function stream(
         string $room,
         Request $request,
@@ -533,7 +538,12 @@ readonly class StreamController
 
         foreach ($this->messageRepository->sinceId($room, $lastId) as $message) {
             $events[] = new SseEvent(
-                data: json_encode($message, JSON_THROW_ON_ERROR),
+                data: json_encode([
+                    'id' => $message->id,
+                    'room' => $message->room,
+                    'username' => $message->username,
+                    'body' => $message->body,
+                ], JSON_THROW_ON_ERROR),
                 event: "room.$room",
                 id: (int) $message->id,
             );
@@ -544,7 +554,7 @@ readonly class StreamController
 }
 ```
 
-Every event now carries an explicit `id`. When the browser reconnects, `EventSource` sends the last `id` it received, and `replay` sends the missed messages before the live ones continue. Events still arrive instantly, because the stream waits on the PubSub channel instead of polling. The 5-minute `timeout` and the keepalive heartbeat work as in Step 6.
+Every event now carries an explicit `id`. When the browser reconnects, `EventSource` sends the last `id` it received, and `replay` sends the missed messages before the live ones continue. A replayed event holds the same fields as a live one, so the page handles both the same way. Events still arrive instantly, because the stream waits on the PubSub channel instead of polling. The 5-minute `timeout` and the keepalive heartbeat work as in Step 6.
 
 Delivery has limits:
 
@@ -732,11 +742,14 @@ namespace App\Chat\Controller;
 
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Contracts\IntendedUrlInterface;
+use Marko\Routing\Attributes\FromBody;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Post;
-use Marko\Routing\Http\Request;
+use Marko\Routing\Exceptions\UrlGenerationException;
 use Marko\Routing\Http\Response;
+use Marko\Routing\UrlGeneratorInterface;
 use Marko\View\ViewInterface;
+use SensitiveParameter;
 
 readonly class LoginController
 {
@@ -744,30 +757,40 @@ readonly class LoginController
         private AuthManager $authManager,
         private ViewInterface $view,
         private IntendedUrlInterface $intendedUrl,
+        private UrlGeneratorInterface $urlGenerator,
     ) {}
 
-    #[Get('/login')]
+    #[Get('/login', name: 'login')]
     public function show(): Response
     {
         return $this->view->render('chat::auth/login', ['error' => null]);
     }
 
-    #[Post('/login')]
-    public function login(Request $request): Response
-    {
+    /**
+     * @throws UrlGenerationException
+     */
+    #[Post('/login', name: 'login.attempt')]
+    public function login(
+        #[FromBody] string $username,
+        #[SensitiveParameter] #[FromBody] string $password,
+    ): Response {
         $loggedIn = $this->authManager->attempt([
-            'username' => $request->post('username'),
-            'password' => $request->post('password'),
+            'username' => $username,
+            'password' => $password,
         ]);
 
         if ($loggedIn) {
-            return Response::redirect($this->intendedUrl->pull('/chat/general'));
+            $defaultUrl = $this->urlGenerator->route('chat.room', ['room' => 'general']);
+
+            return Response::redirect($this->intendedUrl->pull($defaultUrl));
         }
 
         return $this->view->render('chat::auth/login', ['error' => 'Invalid username or password.']);
     }
 }
 ```
+
+`#[FromBody]` reads the form fields here, and `UrlGeneratorInterface` builds the URL of a named route in PHP.
 
 A guest who opens a room is sent to the login page, and `AuthMiddleware` remembers the room they asked for. After the login, `pull()` returns that room, or `/chat/general` when the user opened the login page directly. See [Logging In](/docs/packages/authentication/#logging-in).
 
@@ -781,7 +804,7 @@ A guest who opens a room is sent to the login page, and `AuthMiddleware` remembe
 <body>
     <h1>Log in</h1>
     <p n:if="$error">{$error}</p>
-    <form method="post" action="/login">
+    <form method="post" action={route('login.attempt')}>
         <input type="text" name="username" placeholder="Username" required>
         <input type="password" name="password" placeholder="Password" required>
         <button type="submit">Log in</button>
@@ -882,6 +905,7 @@ The message should appear instantly in the SSE stream terminal --- no polling, n
 - Publishing messages through [`PublisherInterface`](/docs/packages/pubsub/) and receiving them via [`SubscriberInterface`](/docs/packages/pubsub/)
 - Handling reconnection with `Last-Event-ID` and replaying missed messages from the database
 - Protecting endpoints with [`AuthMiddleware`](/docs/packages/authentication/) at the class level
+- Reading input with [`#[FromBody]`](/docs/packages/routing/#binding-request-input) and building URLs from [route names](/docs/packages/routing/#named-routes-and-url-generation)
 
 ## Next Steps
 

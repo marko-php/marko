@@ -9,7 +9,7 @@ This tutorial walks you through building a blog from scratch using Marko's core 
 
 - A Post entity with database persistence
 - A repository with query builder
-- Controllers with attribute-based routing
+- Controllers with attribute-based, named routes
 - Latte templates for rendering
 - A plugin to add reading time to posts
 
@@ -96,6 +96,7 @@ declare(strict_types=1);
 
 namespace App\Blog\Entity;
 
+use DateTimeImmutable;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Index;
 use Marko\Database\Attributes\Table;
@@ -122,12 +123,14 @@ class Post extends Entity
     public bool $published = false;
 
     #[Column]
-    public ?string $publishedAt = null;
+    public ?DateTimeImmutable $publishedAt = null;
 
     #[Column]
-    public ?string $createdAt = null;
+    public ?DateTimeImmutable $createdAt = null;
 }
 ```
+
+Marko reads a `DateTimeImmutable` property from the database and writes it back for you. Times are stored in UTC.
 
 Run the migration:
 
@@ -154,12 +157,6 @@ class PostRepository extends Repository
 {
     protected const string ENTITY_CLASS = Post::class;
 
-    public function findBySlug(string $slug): ?Post
-    {
-        /** @var Post|null */
-        return $this->findOneBy(['slug' => $slug]);
-    }
-
     /**
      * @return array<Post>
      */
@@ -175,7 +172,9 @@ class PostRepository extends Repository
 }
 ```
 
-The base `Repository` gives you `find()`, `findAll()`, `findBy()`, `findOneBy()`, `save()`, and `delete()` out of the box. The `query()` method returns a fluent query builder with automatic entity hydration via `getEntities()`, which returns an `EntityCollection`; `toArray()` turns it into a plain array for the template.
+The base `Repository` gives you `find()`, `findAll()`, `findBy()`, `findOneBy()`, `save()`, and `delete()` out of the box. `findOrFail()` and `findOneByOrFail()` work like `find()` and `findOneBy()`, but a missing row becomes a `404` response instead of `null`.
+
+The `query()` method returns a fluent query builder with automatic entity hydration via `getEntities()`, which returns an `EntityCollection`; `toArray()` turns it into a plain array for the template.
 
 ## Step 5: Add Routes and Controllers
 
@@ -186,19 +185,21 @@ declare(strict_types=1);
 
 namespace App\Blog\Controller;
 
+use App\Blog\Entity\Post;
 use App\Blog\Repository\PostRepository;
+use Marko\Database\Attributes\BindEntity;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
 use Marko\View\ViewInterface;
 
-class PostController
+readonly class PostController
 {
     public function __construct(
         private PostRepository $postRepository,
         private ViewInterface $view,
     ) {}
 
-    #[Get('/blog')]
+    #[Get('/blog', name: 'blog.index')]
     public function index(): Response
     {
         return $this->view->render('blog::post/index', [
@@ -206,21 +207,20 @@ class PostController
         ]);
     }
 
-    #[Get('/blog/{slug}')]
-    public function show(string $slug): Response
-    {
-        $post = $this->postRepository->findBySlug($slug);
-
-        if ($post === null) {
-            return new Response('Post not found', 404);
-        }
-
+    #[Get('/blog/{slug}', name: 'blog.show')]
+    public function show(
+        #[BindEntity(PostRepository::class, by: 'slug', param: 'slug')] Post $post,
+    ): Response {
         return $this->view->render('blog::post/show', [
             'post' => $post,
         ]);
     }
 }
 ```
+
+`#[BindEntity]` loads the post for you. `param` names the route parameter, and `by` names the entity property to look it up with. When no post has that slug, the visitor gets a `404` page and `show` doesn't run. See [Entities from Route Parameters](/docs/packages/database/#entities-from-route-parameters).
+
+Each route has a `name`. Templates use it to build links, so the path is written in one place only.
 
 ## Step 6: Create Templates
 
@@ -231,8 +231,8 @@ class PostController
         {foreach $posts as $post}
             <li>
                 <article>
-                    <h2><a href="/blog/{$post->slug}">{$post->title}</a></h2>
-                    <time datetime="{$post->publishedAt}">{$post->publishedAt}</time>
+                    <h2><a href={route('blog.show', [slug: $post->slug])}>{$post->title}</a></h2>
+                    <time datetime="{$post->publishedAt|date:'Y-m-d'}">{$post->publishedAt|date:'F j, Y'}</time>
                 </article>
             </li>
         {/foreach}
@@ -244,10 +244,13 @@ class PostController
 ```latte title="app/blog/resources/views/post/show.latte"
 <article>
     <h1>{$post->title}</h1>
-    <time datetime="{$post->publishedAt}">{$post->publishedAt}</time>
+    <time datetime="{$post->publishedAt|date:'Y-m-d'}">{$post->publishedAt|date:'F j, Y'}</time>
     <div class="content">{$post->content|noescape}</div>
+    <a href={route('blog.index')}>All posts</a>
 </article>
 ```
+
+`route()` builds the URL of a named route, and Latte adds the quotes around the attribute. The `date` filter formats the publish date: one format for the `datetime` attribute, one for the reader.
 
 ## Step 7: Start the Server
 
@@ -272,7 +275,7 @@ Add reading time to a post without modifying the repository. First give `Post` a
     public int $readingTimeMinutes = 0;
 ```
 
-Then set it in a plugin that runs after `findBySlug()`:
+Then set it in a plugin. With `by: 'slug'`, `#[BindEntity]` loads the post with the repository's `findOneByOrFail()` method, so that is the method to hook. An `#[After]` plugin method has the same name as the method it hooks. It receives the result and returns it:
 
 ```php title="app/blog/src/Plugin/AddReadingTimePlugin.php"
 <?php
@@ -290,12 +293,8 @@ use Marko\Core\Attributes\Plugin;
 class AddReadingTimePlugin
 {
     #[After]
-    public function findBySlug(?Post $result): ?Post
+    public function findOneByOrFail(Post $result): Post
     {
-        if ($result === null) {
-            return null;
-        }
-
         $wordCount = str_word_count($result->content);
         $result->readingTimeMinutes = max(1, (int) ceil($wordCount / 200));
 
@@ -304,13 +303,20 @@ class AddReadingTimePlugin
 }
 ```
 
-Now `$post->readingTimeMinutes` is available in the `blog::post/show` template, for example `<p>{$post->readingTimeMinutes} min read</p>`.
+Show it in `app/blog/resources/views/post/show.latte`, below the publish date:
+
+```latte
+    <p>{$post->readingTimeMinutes} min read</p>
+```
+
+Reload the post: it now says "1 min read". The controller and the repository didn't change.
 
 ## What You've Learned
 
 - Entity-driven database schema with `#[Table]`, `#[Column]`, and `#[Index]` attributes
 - Repositories with built-in CRUD and fluent query builder
-- Attribute-based routing with `#[Get]` on controller methods
+- Attribute-based routing with `#[Get]` on controller methods, and links built from [route names](/docs/packages/routing/#named-routes-and-url-generation)
+- Loading an entity from the URL with [`#[BindEntity]`](/docs/packages/database/#entities-from-route-parameters)
 - Latte templates for rendering views
 - [Plugins](/docs/concepts/plugins/) for modifying existing functionality without editing source
 

@@ -67,7 +67,7 @@ For MySQL, set `driver` to `mysql` and `DB_PORT` to `3306`.
 
 ## Step 2: Define the Entity
 
-Marko reads `#[Table]`, `#[Column]`, and `#[Index]` to auto-generate migrations. `DateTimeImmutable` properties are hydrated from and persisted to the database automatically.
+Marko reads `#[Table]`, `#[Column]`, and `#[Index]` to auto-generate migrations. `DateTimeImmutable` properties are hydrated from and persisted to the database automatically. `#[Timestamps]` fills `createdAt` when an article is created and `updatedAt` each time it changes.
 
 ```php title="app/api/src/Entity/Article.php"
 <?php
@@ -80,9 +80,11 @@ use DateTimeImmutable;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Index;
 use Marko\Database\Attributes\Table;
+use Marko\Database\Attributes\Timestamps;
 use Marko\Database\Entity\Entity;
 
 #[Table('articles')]
+#[Timestamps]
 #[Index(['author_id'])]
 class Article extends Entity
 {
@@ -114,7 +116,7 @@ marko db:migrate
 
 ## Step 3: Create the Repository
 
-Extend the base `Repository` class. It provides `find()`, `findAll()`, `findBy()`, `findOneBy()`, `save()`, and `delete()` with automatic entity hydration, dirty-field tracking on updates, and lifecycle events.
+Extend the base `Repository` class. It provides `find()`, `findOrFail()`, `findAll()`, `findBy()`, `findOneBy()`, `save()`, and `delete()` with automatic entity hydration, dirty-field tracking on updates, and lifecycle events.
 
 ```php title="app/api/src/Repository/ArticleRepository.php"
 <?php
@@ -167,7 +169,7 @@ Marko only discovers a module whose `composer.json` sets `extra.marko.module` to
 
 ## Step 5: Build the Controller
 
-The controller is a stateless service, so it's a `readonly class`. Every mutation validates input, enforces ownership, and returns proper HTTP status codes.
+The controller is a stateless service, so it's a `readonly class`. Every write action requires a token, and only the author can change or delete an article. The `User` class is the entity you add in Step 6.
 
 ```php title="app/api/src/Controller/ArticleController.php"
 <?php
@@ -177,26 +179,29 @@ declare(strict_types=1);
 namespace App\Api\Controller;
 
 use App\Api\Entity\Article;
+use App\Api\Entity\User;
 use App\Api\Repository\ArticleRepository;
-use DateTimeImmutable;
 use JsonException;
-use Marko\Authentication\AuthManager;
+use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\Middleware\AuthMiddleware;
+use Marko\Database\Attributes\BindEntity;
 use Marko\Routing\Attributes\Delete;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Attributes\Put;
+use Marko\Routing\Exceptions\HttpException;
+use Marko\Routing\Exceptions\MalformedJsonException;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Validation\Contracts\ValidatorInterface;
+use Marko\Validation\Exceptions\ValidationException;
 
 readonly class ArticleController
 {
     public function __construct(
         private ArticleRepository $articleRepository,
         private ValidatorInterface $validator,
-        private AuthManager $authManager,
     ) {}
 
     /**
@@ -211,56 +216,33 @@ readonly class ArticleController
     /**
      * @throws JsonException
      */
-    #[Get('/api/articles/{id}')]
-    public function show(int $id): Response
-    {
-        $article = $this->articleRepository->find($id);
-
-        if ($article === null) {
-            return Response::json(
-                data: ['error' => 'Article not found'],
-                statusCode: 404,
-            );
-        }
-
+    #[Get('/api/articles/{article}')]
+    public function show(
+        #[BindEntity(ArticleRepository::class)] Article $article,
+    ): Response {
         return Response::json(data: $article);
     }
 
     /**
-     * @throws JsonException
+     * @throws JsonException|MalformedJsonException|ValidationException
      */
     #[Post('/api/articles')]
     #[Middleware(AuthMiddleware::class)]
-    public function store(Request $request): Response
-    {
-        $data = $this->decodeBody($request);
+    public function store(
+        Request $request,
+        #[CurrentUser] User $user,
+    ): Response {
+        $data = $request->input();
 
-        if ($data === null) {
-            return Response::json(
-                data: ['error' => 'Invalid JSON body'],
-                statusCode: 400,
-            );
-        }
-
-        $errors = $this->validator->validate($data, [
-            'title' => ['required', 'string', 'min:3', 'max:200'],
-            'body' => ['required', 'string'],
+        $this->validator->validateOrFail($data, [
+            'title' => 'required|string|min:3|max:200',
+            'body' => 'required|string',
         ]);
 
-        if ($errors->isNotEmpty()) {
-            return Response::json(
-                data: ['errors' => $errors->all()],
-                statusCode: 422,
-            );
-        }
-
-        $now = new DateTimeImmutable();
         $article = new Article();
         $article->title = $data['title'];
         $article->body = $data['body'];
-        $article->authorId = (int) $this->authManager->id();
-        $article->createdAt = $now;
-        $article->updatedAt = $now;
+        $article->authorId = $user->id;
 
         $this->articleRepository->save($article);
 
@@ -268,60 +250,26 @@ readonly class ArticleController
     }
 
     /**
-     * @throws JsonException
+     * @throws HttpException|JsonException|MalformedJsonException|ValidationException
      */
-    #[Put('/api/articles/{id}')]
+    #[Put('/api/articles/{article}')]
     #[Middleware(AuthMiddleware::class)]
     public function update(
-        int $id,
+        #[BindEntity(ArticleRepository::class)] Article $article,
         Request $request,
+        #[CurrentUser] User $user,
     ): Response {
-        $article = $this->articleRepository->find($id);
+        $this->ensureAuthor($article, $user);
 
-        if ($article === null) {
-            return Response::json(
-                data: ['error' => 'Article not found'],
-                statusCode: 404,
-            );
-        }
+        $data = $request->input();
 
-        if ($article->authorId !== $this->authManager->id()) {
-            return Response::json(
-                data: ['error' => 'Forbidden'],
-                statusCode: 403,
-            );
-        }
-
-        $data = $this->decodeBody($request);
-
-        if ($data === null) {
-            return Response::json(
-                data: ['error' => 'Invalid JSON body'],
-                statusCode: 400,
-            );
-        }
-
-        $errors = $this->validator->validate($data, [
-            'title' => ['string', 'min:3', 'max:200'],
-            'body' => ['string'],
+        $this->validator->validateOrFail($data, [
+            'title' => 'sometimes|required|string|min:3|max:200',
+            'body' => 'sometimes|required|string',
         ]);
 
-        if ($errors->isNotEmpty()) {
-            return Response::json(
-                data: ['errors' => $errors->all()],
-                statusCode: 422,
-            );
-        }
-
-        if (isset($data['title'])) {
-            $article->title = $data['title'];
-        }
-
-        if (isset($data['body'])) {
-            $article->body = $data['body'];
-        }
-
-        $article->updatedAt = new DateTimeImmutable();
+        $article->title = $data['title'] ?? $article->title;
+        $article->body = $data['body'] ?? $article->body;
 
         $this->articleRepository->save($article);
 
@@ -329,27 +277,15 @@ readonly class ArticleController
     }
 
     /**
-     * @throws JsonException
+     * @throws HttpException
      */
-    #[Delete('/api/articles/{id}')]
+    #[Delete('/api/articles/{article}')]
     #[Middleware(AuthMiddleware::class)]
-    public function destroy(int $id): Response
-    {
-        $article = $this->articleRepository->find($id);
-
-        if ($article === null) {
-            return Response::json(
-                data: ['error' => 'Article not found'],
-                statusCode: 404,
-            );
-        }
-
-        if ($article->authorId !== $this->authManager->id()) {
-            return Response::json(
-                data: ['error' => 'Forbidden'],
-                statusCode: 403,
-            );
-        }
+    public function destroy(
+        #[BindEntity(ArticleRepository::class)] Article $article,
+        #[CurrentUser] User $user,
+    ): Response {
+        $this->ensureAuthor($article, $user);
 
         $this->articleRepository->delete($article);
 
@@ -357,24 +293,31 @@ readonly class ArticleController
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @throws HttpException
      */
-    private function decodeBody(Request $request): ?array
-    {
-        try {
-            $decoded = json_decode($request->body(), true, flags: JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            return null;
+    private function ensureAuthor(
+        Article $article,
+        User $user,
+    ): void {
+        if ($article->authorId !== $user->id) {
+            throw HttpException::forbidden('Only the author can change this article.');
         }
-
-        return is_array($decoded) ? $decoded : null;
     }
 }
 ```
 
+The actions contain no error responses of their own, because Marko creates them:
+
+- **Missing article:** `#[BindEntity]` loads the article whose id is in the URL. The route parameter `{article}` and the PHP parameter `$article` share a name. When there is no such article, the answer is a `404` and the action doesn't run. See [Entities from Route Parameters](/docs/packages/database/#entities-from-route-parameters).
+- **No valid token:** `AuthMiddleware` answers with a `401`. It is on the three write actions only, so anyone can read articles. To protect every action of a controller, put `#[Middleware(AuthMiddleware::class)]` on the class instead.
+- **Wrong user:** `#[CurrentUser]` passes the user the token belongs to. `HttpException::forbidden()` becomes a `403`.
+- **Invalid input:** `$request->input()` returns the request's input: the query string and the JSON body, where the body wins. `validateOrFail()` stops the action with a `422` that lists the errors for each field. A body that isn't valid JSON is a `400`.
+
+In `update`, `sometimes` skips a field the client didn't send, so a request can change the title only.
+
 ## Step 6: Set Up Token Authentication
 
-`marko/authentication-token` provides the token guard, but your application owns the users and the token storage. Make the `token` guard the default, so `AuthMiddleware` and `AuthManager` read the `Authorization: Bearer` header:
+`marko/authentication-token` provides the token guard, but your application owns the users and the token storage. Make the `token` guard the default, so `AuthMiddleware` and `#[CurrentUser]` read the `Authorization: Bearer` header:
 
 ```php title="config/authentication.php"
 <?php
@@ -679,30 +622,66 @@ marko up
 
 ## Step 8: Test with cURL
 
-Replace `YOUR_TOKEN` with the token from Step 6:
+Replace `YOUR_TOKEN` with the token from Step 6. The `Accept: application/json` header asks for JSON errors. Without it, an error can come back as an HTML page:
 
 ```bash
 # Create (with auth token)
 curl -X POST http://localhost:8000/api/articles \
+    -H "Accept: application/json" \
     -H "Authorization: Bearer YOUR_TOKEN" \
     -H "Content-Type: application/json" \
     -d '{"title": "My First Article", "body": "Hello from Marko!"}'
 
 # List articles
-curl http://localhost:8000/api/articles
+curl http://localhost:8000/api/articles \
+    -H "Accept: application/json"
 
 # Get one article
-curl http://localhost:8000/api/articles/1
+curl http://localhost:8000/api/articles/1 \
+    -H "Accept: application/json"
 
-# Update (owner only)
+# Update (author only)
 curl -X PUT http://localhost:8000/api/articles/1 \
+    -H "Accept: application/json" \
     -H "Authorization: Bearer YOUR_TOKEN" \
     -H "Content-Type: application/json" \
     -d '{"title": "Updated"}'
 
-# Delete (owner only)
+# Delete (author only)
 curl -X DELETE http://localhost:8000/api/articles/1 \
+    -H "Accept: application/json" \
     -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Now try some errors. Ask for an article that doesn't exist:
+
+```bash
+curl http://localhost:8000/api/articles/999 \
+    -H "Accept: application/json"
+```
+
+```json
+{"message": "Not found."}
+```
+
+Send a title that is too short, and no body:
+
+```bash
+curl -X POST http://localhost:8000/api/articles \
+    -H "Accept: application/json" \
+    -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"title": "Hi"}'
+```
+
+```json
+{
+    "message": "The given data was invalid.",
+    "errors": {
+        "title": ["The title field must be at least 3 characters."],
+        "body": ["The body field is required."]
+    }
+}
 ```
 
 ## What You've Learned
@@ -711,10 +690,11 @@ curl -X DELETE http://localhost:8000/api/articles/1 \
 - Entity-driven database schemas with `#[Table]` and `#[Column]` attributes
 - Base `Repository` class with automatic entity hydration and lifecycle events
 - RESTful controller as a `readonly class` (stateless service)
-- Request validation with [`ValidatorInterface`](/docs/packages/validation/)
-- Token-based authentication with [`AuthMiddleware`](/docs/packages/authentication/)
+- Loading an entity from the URL with [`#[BindEntity]`](/docs/packages/database/#entities-from-route-parameters)
+- Request validation with [`validateOrFail()`](/docs/packages/validation/#throw-on-failure)
+- Token-based authentication with [`AuthMiddleware`](/docs/packages/authentication/) and [`#[CurrentUser]`](/docs/packages/authentication/#the-current-user-in-controllers)
 - Ownership enforcement on mutations
-- Proper HTTP status codes using [`Response::json()`](/docs/packages/routing/)
+- Proper HTTP status codes using [`Response::json()`](/docs/packages/routing/) and [`HttpException`](/docs/packages/routing/#errors-and-http-exceptions)
 - Declared `@throws` on every method that propagates a checked exception
 
 ## Next Steps

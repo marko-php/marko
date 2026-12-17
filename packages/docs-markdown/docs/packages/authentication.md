@@ -120,29 +120,49 @@ After a successful `attempt()`, `SessionGuard` calls `UserProviderInterface::reh
 
 ### Checking Authentication
 
-Inject `AuthManager` to check if a user is authenticated:
+In a controller, let [`AuthMiddleware`](#authmiddleware) do the check and take the user as a parameter with [`#[CurrentUser]`](#the-current-user-in-controllers). On the class, the middleware covers every action in it:
 
 ```php title="DashboardController.php"
-use Marko\Authentication\AuthManager;
+use App\Entity\User;
+use Marko\Authentication\Attributes\CurrentUser;
+use Marko\Authentication\Middleware\AuthMiddleware;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Http\Response;
 
+#[Middleware(AuthMiddleware::class)]
 class DashboardController
+{
+    #[Get('/dashboard', name: 'dashboard')]
+    public function index(
+        #[CurrentUser] User $user,
+    ): Response {
+        return new Response("Welcome, $user->name");
+    }
+}
+```
+
+A guest never reaches the action. The middleware redirects to the login page, or answers `401` when the request wants JSON.
+
+Inject `AuthManager` in two cases: the code changes the login itself ([logging in](#logging-in), [logging out](#logging-out), [impersonating](#impersonating-a-user)), or it is not a controller action and needs to know who is signed in, such as a service:
+
+```php title="PriceList.php"
+use Marko\Authentication\AuthManager;
+
+class PriceList
 {
     public function __construct(
         private AuthManager $authManager,
     ) {}
 
-    public function index(): Response
+    public function name(): string
     {
-        if ($this->authManager->check()) {
-            $user = $this->authManager->user();
-            return new Response("Welcome, user {$this->authManager->id()}");
-        }
-
-        return Response::redirect('/login');
+        return $this->authManager->check() ? 'member' : 'public';
     }
 }
 ```
+
+`check()` tells whether a user is signed in, `user()` returns that user and `id()` the user's id. Both return `null` for a guest. For use outside a request, see [Commands and Queue Jobs](#commands-and-queue-jobs).
 
 ### The Current User in Controllers
 
@@ -180,7 +200,7 @@ use Marko\Routing\Http\Response;
 
 class HomeController
 {
-    #[Get('/')]
+    #[Get('/', name: 'home')]
     public function index(
         #[CurrentUser] ?User $user,
     ): Response {
@@ -222,8 +242,10 @@ Use `attempt()` to authenticate with credentials:
 ```php
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Contracts\IntendedUrlInterface;
-use Marko\Routing\Http\Request;
+use Marko\Routing\Attributes\FromBody;
+use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Response;
+use SensitiveParameter;
 
 class LoginController
 {
@@ -232,15 +254,12 @@ class LoginController
         private IntendedUrlInterface $intendedUrl,
     ) {}
 
+    #[Post('/login')]
     public function login(
-        Request $request,
+        #[FromBody] string $email,
+        #[FromBody] #[SensitiveParameter] string $password,
     ): Response {
-        $credentials = [
-            'email' => $request->post('email'),
-            'password' => $request->post('password'),
-        ];
-
-        if ($this->authManager->attempt($credentials)) {
+        if ($this->authManager->attempt(['email' => $email, 'password' => $password])) {
             return Response::redirect($this->intendedUrl->pull('/dashboard'));
         }
 
@@ -248,6 +267,8 @@ class LoginController
     }
 }
 ```
+
+[`#[FromBody]`](/docs/packages/routing/#binding-request-input) reads a field of the form or the JSON body. A request without the field is answered with `400`. `#[SensitiveParameter]` keeps the password out of stack traces.
 
 When [`AuthMiddleware`](#authmiddleware) sends a guest to the login page, it first remembers the URL they asked for. After a successful login, `pull()` returns that URL once, so the user lands on the page they wanted. The argument is where to go when nothing was remembered, such as a user who opened the login page directly. Redirect only to the value `pull()` returns, never to a URL taken from the request.
 
@@ -324,8 +345,9 @@ use Marko\Authentication\AuthManager;
 use Marko\Authentication\Contracts\ChallengeableGuardInterface;
 use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\Routing\Http\Response;
+use Marko\Routing\RedirectorInterface;
 
-// $this->intendedUrl is an injected `private IntendedUrlInterface $intendedUrl`
+// Injected: `private IntendedUrlInterface $intendedUrl` and `private RedirectorInterface $redirector`
 if ($this->authManager->attempt($credentials)) {
     return Response::redirect($this->intendedUrl->pull('/dashboard'));
 }
@@ -336,7 +358,7 @@ if (
     $guard instanceof ChallengeableGuardInterface
     && $guard->hasPendingChallenge()
 ) {
-    return Response::redirect('/login/challenge');
+    return $this->redirector->toRoute('login.challenge'); // your route for the challenge page
 }
 
 return new Response('Invalid credentials', 401);
@@ -350,14 +372,30 @@ Calling `login()` or `loginById()` directly bypasses challenges by design: app c
 
 ### Logging Out
 
-```php
-public function logout(): Response
-{
-    $this->authManager->logout();
+```php title="LogoutController.php"
+use Marko\Authentication\AuthManager;
+use Marko\Routing\Attributes\Post;
+use Marko\Routing\Http\Response;
+use Marko\Routing\RedirectorInterface;
 
-    return Response::redirect('/');
+class LogoutController
+{
+    public function __construct(
+        private AuthManager $authManager,
+        private RedirectorInterface $redirector,
+    ) {}
+
+    #[Post('/logout')]
+    public function logout(): Response
+    {
+        $this->authManager->logout();
+
+        return $this->redirector->toRoute('home');
+    }
 }
 ```
+
+`toRoute()` takes the name a route has in its attribute, such as `#[Get('/', name: 'home')]`. See [Named Routes](/docs/packages/routing/#named-routes-and-url-generation).
 
 `logout()` removes the user from the session, clears the remember token (with [per-device tokens](#per-device-tokens), only the current device's, plus a token in the old column when this device's cookie holds it), and regenerates the session ID (deleting the old session), so the logged-out session ID cannot be reused on a shared machine. Other session data (for example, another guard's login) is kept; call `$session->destroy()` yourself if you want to discard everything. With [marko/security](/docs/packages/security/) installed, the CSRF token is also rotated on every login and logout.
 
@@ -418,6 +456,7 @@ use Marko\Authorization\Contracts\GateInterface;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Response;
+use Marko\Routing\RedirectorInterface;
 
 readonly class ImpersonationController
 {
@@ -425,6 +464,7 @@ readonly class ImpersonationController
         private AuthManager $authManager,
         private GateInterface $gate,
         private UserRepository $userRepository,
+        private RedirectorInterface $redirector,
     ) {}
 
     #[Post('/impersonate/{id}')]
@@ -437,7 +477,7 @@ readonly class ImpersonationController
 
         $this->authManager->impersonationGuard()->impersonate($user);
 
-        return Response::redirect('/');
+        return $this->redirector->toRoute('home');
     }
 
     #[Post('/impersonate/stop')]
@@ -449,7 +489,7 @@ readonly class ImpersonationController
             $impersonationGuard->stopImpersonating();
         }
 
-        return Response::redirect('/admin/users');
+        return $this->redirector->toRoute('admin.users'); // the name of your user list route
     }
 }
 ```
@@ -829,8 +869,10 @@ Pass `remember: true` to `attempt()` (or `login()`) to keep the user signed in a
 ```php title="LoginController.php"
 use Marko\Authentication\Contracts\GuardInterface;
 use Marko\Authentication\Contracts\IntendedUrlInterface;
-use Marko\Routing\Http\Request;
+use Marko\Routing\Attributes\FromBody;
+use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Response;
+use SensitiveParameter;
 
 class LoginController
 {
@@ -839,15 +881,15 @@ class LoginController
         private IntendedUrlInterface $intendedUrl,
     ) {}
 
+    #[Post('/login')]
     public function login(
-        Request $request,
+        #[FromBody] string $email,
+        #[FromBody] #[SensitiveParameter] string $password,
+        #[FromBody] bool $remember = false, // an unchecked checkbox is not sent
     ): Response {
-        $credentials = [
-            'email' => $request->post('email'),
-            'password' => $request->post('password'),
-        ];
+        $credentials = ['email' => $email, 'password' => $password];
 
-        if (!$this->guard->attempt($credentials, remember: $request->post('remember') === '1')) {
+        if (!$this->guard->attempt($credentials, remember: $remember)) {
             return new Response('Invalid credentials', 401);
         }
 
@@ -1152,12 +1194,16 @@ use Marko\Authentication\Middleware\GuestMiddleware;
 use Marko\Authentication\PasswordReset\ResetLinkStatus;
 use Marko\Authentication\PasswordReset\ResetStatus;
 use Marko\Authentication\Validation\AuthRules;
+use Marko\Routing\Attributes\FromBody;
+use Marko\Routing\Attributes\FromQuery;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\Routing\RedirectorInterface;
 use Marko\Validation\Contracts\ValidatorInterface;
+use SensitiveParameter;
 
 #[Middleware(GuestMiddleware::class)]
 class PasswordResetController
@@ -1166,34 +1212,37 @@ class PasswordResetController
         private PasswordResetBrokerInterface $passwordResetBroker,
         private ValidatorInterface $validator,
         private AuthRules $authRules,
+        private RedirectorInterface $redirector,
     ) {}
+
+    #[Get('/forgot-password', name: 'password.forgot')]
+    public function showLinkForm(): Response
+    {
+        // Render the email form, with a message for ?sent=1, ?throttled=1 and ?invalid=1
+    }
 
     #[Post('/forgot-password')]
     public function sendLink(
-        Request $request,
+        #[FromBody] string $email,
     ): Response {
-        $status = $this->passwordResetBroker->sendResetLink([
-            'email' => (string) $request->post('email'),
-        ]);
+        $status = $this->passwordResetBroker->sendResetLink(['email' => $email]);
 
         return match ($status) {
-            ResetLinkStatus::Sent => Response::redirect('/forgot-password?sent=1'),
-            ResetLinkStatus::Throttled => Response::redirect('/forgot-password?throttled=1'),
+            ResetLinkStatus::Sent => $this->redirector->toRoute('password.forgot', ['sent' => 1]),
+            ResetLinkStatus::Throttled => $this->redirector->toRoute('password.forgot', ['throttled' => 1]),
         };
     }
 
     #[Get('/reset-password')]
     public function showResetForm(
-        Request $request,
+        #[FromQuery] string $email = '',
+        #[FromQuery] #[SensitiveParameter] string $token = '',
     ): Response {
         // Read-only: the token stays usable, so the form below can still redeem it
-        $valid = $this->passwordResetBroker->tokenIsValid(
-            ['email' => (string) $request->query('email')],
-            (string) $request->query('token'),
-        );
+        $valid = $this->passwordResetBroker->tokenIsValid(['email' => $email], $token);
 
         if (!$valid) {
-            return Response::redirect('/forgot-password?invalid=1');
+            return $this->redirector->toRoute('password.forgot', ['invalid' => 1]);
         }
 
         // Render the new-password form, posting email, token, password and password_confirmation
@@ -1205,22 +1254,26 @@ class PasswordResetController
     ): Response {
         // The same password policy as registration and password change
         $this->validator->validateOrFail($request->post(), [
+            'email' => ['required', 'string'],
+            'token' => ['required', 'string'],
             'password' => ['required', 'confirmed', $this->authRules->password()],
         ]);
 
         $status = $this->passwordResetBroker->reset(
-            ['email' => (string) $request->post('email')],
-            (string) $request->post('token'),
-            (string) $request->post('password'),
+            ['email' => $request->post('email')],
+            $request->post('token'),
+            $request->post('password'),
         );
 
         return match ($status) {
-            ResetStatus::PasswordReset => Response::redirect('/login?reset=1'),
-            ResetStatus::InvalidToken => Response::redirect('/forgot-password?invalid=1'),
+            ResetStatus::PasswordReset => $this->redirector->toRoute('login', ['reset' => 1]),
+            ResetStatus::InvalidToken => $this->redirector->toRoute('password.forgot', ['invalid' => 1]),
         };
     }
 }
 ```
+
+`toRoute()` puts a parameter that is not in the route's path into the query string, so `['sent' => 1]` becomes `?sent=1`. `login` is the name of your [login page](#guestmiddleware) route. `reset()` validates the whole form, so a missing field is a `422` with the validation errors.
 
 `tokenIsValid()` lets the page that opens from the email say "this link has expired or was already used" before the user types a new password. It returns `true` only for the user's current token when it is younger than `expire_seconds`, and never deletes or touches the token. An unknown email, a wrong token, a token that was used or replaced by a newer link, and an expired token all return `false`, so it doesn't reveal which emails are registered. It uses the same check as `reset()`, so a link it calls valid is one `reset()` accepts at that moment. Like `reset()`, it throws a `UserPersisterException` when the persister or `CanResetPasswordInterface` is missing (see [Misconfiguration](#misconfiguration)).
 
@@ -1416,6 +1469,7 @@ use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\Routing\RedirectorInterface;
 
 #[Middleware(AuthMiddleware::class)]
 class EmailVerificationController
@@ -1423,9 +1477,10 @@ class EmailVerificationController
     public function __construct(
         private EmailVerifierInterface $emailVerifier,
         private CurrentVerifiableUser $currentUser,
+        private RedirectorInterface $redirector,
     ) {}
 
-    #[Get('/email/verify')]
+    #[Get('/email/verify', name: 'verification.notice')]
     public function notice(): Response
     {
         // Render "Check your inbox" with a resend form posting to /email/verification-notification
@@ -1437,9 +1492,9 @@ class EmailVerificationController
         $status = $this->emailVerifier->sendVerificationLink($this->currentUser->get());
 
         return match ($status) {
-            VerificationLinkStatus::Sent => Response::redirect('/email/verify?sent=1'),
-            VerificationLinkStatus::Throttled => Response::redirect('/email/verify?throttled=1'),
-            VerificationLinkStatus::AlreadyVerified => Response::redirect('/dashboard'),
+            VerificationLinkStatus::Sent => $this->redirector->toRoute('verification.notice', ['sent' => 1]),
+            VerificationLinkStatus::Throttled => $this->redirector->toRoute('verification.notice', ['throttled' => 1]),
+            VerificationLinkStatus::AlreadyVerified => $this->redirector->toRoute('dashboard'),
         };
     }
 
@@ -1450,7 +1505,7 @@ class EmailVerificationController
         // Verified or AlreadyVerified; a bad link throws InvalidSignatureException (403)
         $this->emailVerifier->verify($request);
 
-        return Response::redirect('/dashboard?verified=1');
+        return $this->redirector->toRoute('dashboard', ['verified' => 1]);
     }
 }
 ```
@@ -1470,7 +1525,7 @@ use Marko\Routing\Http\Response;
 
 class DashboardController
 {
-    #[Get('/dashboard')]
+    #[Get('/dashboard', name: 'dashboard')]
     #[Middleware([AuthMiddleware::class, EnsureEmailVerifiedMiddleware::class])]
     public function index(): Response
     {
@@ -1538,35 +1593,41 @@ The middleware needs a session guard. When the default guard is stateless, such 
 Your app serves `password_confirmation.route`. On a correct password, send the user back to the intended URL:
 
 ```php title="app/web/src/Controller/ConfirmPasswordController.php"
-use Marko\Authentication\Contracts\GuardInterface;
+use App\Web\Entity\User;
+use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\Authentication\Contracts\PasswordConfirmationInterface;
 use Marko\Authentication\Middleware\AuthMiddleware;
+use Marko\Routing\Attributes\FromBody;
+use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\Post;
-use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+use Marko\Routing\RedirectorInterface;
+use SensitiveParameter;
 
 #[Middleware(AuthMiddleware::class)]
 class ConfirmPasswordController
 {
     public function __construct(
-        private GuardInterface $guard,
         private PasswordConfirmationInterface $passwordConfirmation,
         private IntendedUrlInterface $intendedUrl,
+        private RedirectorInterface $redirector,
     ) {}
+
+    #[Get('/confirm-password', name: 'password.confirm')]
+    public function show(): Response
+    {
+        // Render the password form, with a message for ?invalid=1
+    }
 
     #[Post('/confirm-password')]
     public function confirm(
-        Request $request,
+        #[CurrentUser] User $user,
+        #[FromBody] #[SensitiveParameter] string $password,
     ): Response {
-        $confirmed = $this->passwordConfirmation->confirm(
-            $this->guard->user(),
-            (string) $request->post('password'),
-        );
-
-        if (!$confirmed) {
-            return Response::redirect('/confirm-password?invalid=1');
+        if (!$this->passwordConfirmation->confirm($user, $password)) {
+            return $this->redirector->toRoute('password.confirm', ['invalid' => 1]);
         }
 
         return Response::redirect($this->intendedUrl->pull('/account'));
@@ -1674,7 +1735,7 @@ use Marko\Routing\Http\Response;
 
 class DashboardController
 {
-    #[Get('/dashboard')]
+    #[Get('/dashboard', name: 'dashboard')]
     #[Middleware(AuthMiddleware::class)]
     public function index(): Response
     {
@@ -1726,7 +1787,7 @@ use Marko\Routing\Http\Response;
 
 class LoginController
 {
-    #[Get('/login')]
+    #[Get('/login', name: 'login')]
     #[Middleware(GuestMiddleware::class)]
     public function show(): Response
     {
