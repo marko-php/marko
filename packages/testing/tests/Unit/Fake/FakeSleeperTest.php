@@ -37,11 +37,11 @@ it('records each sleep in milliseconds without sleeping', function (): void {
     $sleeper = new FakeSleeper();
     $started = hrtime(true);
 
-    $sleeper->sleep(5_000);
+    $sleeper->sleep(60_000);
     $sleeper->sleep(0);
 
-    expect($sleeper->sleeps)->toBe([5_000, 0])
-        ->and((hrtime(true) - $started) / 1_000_000)->toBeLessThan(1_000.0);
+    expect($sleeper->sleeps)->toBe([60_000, 0])
+        ->and((hrtime(true) - $started) / 1_000_000)->toBeLessThan(30_000.0);
 });
 
 it('passes assertSlept when the recorded delays match', function (): void {

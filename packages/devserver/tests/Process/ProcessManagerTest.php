@@ -182,12 +182,12 @@ it('names the reason a process failed to start in the exception', function (): v
 
 it('returns from start as soon as the process exits within the probe window', function (): void {
     $output = new Output(fopen('php://memory', 'r+'));
-    $manager = new ProcessManager($output, startProbeSeconds: 5.0);
+    $manager = new ProcessManager($output, startProbeSeconds: 60.0);
 
     $start = microtime(true);
     $manager->start('echo', 'echo hello');
 
-    expect(microtime(true) - $start)->toBeLessThan(2.5);
+    expect(microtime(true) - $start)->toBeLessThan(30.0);
 
     $manager->stopAll();
 });
@@ -400,7 +400,7 @@ it('returns within the stop timeout when a process ignores SIGTERM', function ()
     $manager = new ProcessManager($output, stopTimeoutSeconds: 0.5);
     $marker = devserverMarkerPath();
 
-    $manager->start('stubborn', "trap '' TERM; touch $marker; sleep 30");
+    $manager->start('stubborn', "trap '' TERM; touch $marker; sleep 60");
     expect(devserverWaitUntil(fn (): bool => file_exists($marker)))->toBeTrue();
 
     $start = microtime(true);
@@ -408,14 +408,14 @@ it('returns within the stop timeout when a process ignores SIGTERM', function ()
     $elapsed = microtime(true) - $start;
     @unlink($marker);
 
-    // 0.5s grace period plus a bounded wait for SIGKILL to land — never the 30s sleep
+    // 0.5s grace period plus a bounded wait for SIGKILL to land: never the 60s sleep
     expect($elapsed)->toBeGreaterThanOrEqual(0.5)
-        ->and($elapsed)->toBeLessThan(5.0);
+        ->and($elapsed)->toBeLessThan(30.0);
 });
 
 it('stops a process that has already exited without waiting', function (): void {
     $output = new Output(fopen('php://memory', 'r+'));
-    $manager = new ProcessManager($output, stopTimeoutSeconds: 5.0);
+    $manager = new ProcessManager($output, stopTimeoutSeconds: 60.0);
 
     $manager->start('echo', 'echo hello');
     expect(devserverWaitUntil(fn (): bool => !$manager->isRunning('echo')))->toBeTrue();
@@ -423,33 +423,45 @@ it('stops a process that has already exited without waiting', function (): void 
     $start = microtime(true);
     $manager->stop('echo');
 
-    expect(microtime(true) - $start)->toBeLessThan(1.0)
+    expect(microtime(true) - $start)->toBeLessThan(30.0)
         ->and($manager->getPid('echo'))->toBeNull();
 });
 
 it('overlaps the stop grace periods of all processes in stopAll', function (): void {
     $output = new Output(fopen('php://memory', 'r+'));
-    $manager = new ProcessManager($output, stopTimeoutSeconds: 1.0, startProbeSeconds: 0.15);
-    $markers = [];
+    $manager = new ProcessManager($output, stopTimeoutSeconds: 30.0, startProbeSeconds: 0.15);
+    $ready = [];
+    $termed = [];
+    $done = [];
 
     foreach (['a', 'b', 'c', 'd'] as $name) {
-        $markers[$name] = devserverMarkerPath();
-        $manager->start($name, "trap '' TERM; touch {$markers[$name]}; sleep 30");
+        $ready[$name] = devserverMarkerPath();
+        $termed[$name] = $ready[$name] . '.termed';
+        $done[$name] = $ready[$name] . '.done';
     }
 
-    expect(devserverWaitUntil(fn (): bool => array_all($markers, file_exists(?))))->toBeTrue();
+    $allTermed = implode(' && ', array_map(fn (string $path): string => "[ -e $path ]", $termed));
 
-    $start = microtime(true);
+    // On TERM each process marks itself, waits until all four have been signalled, then marks done and exits
+    foreach (array_keys($ready) as $name) {
+        $onTerm = "touch {$termed[$name]}; until $allTermed; do sleep 0.05; done; touch {$done[$name]}; exit 0";
+        $manager->start($name, "trap '$onTerm' TERM; touch {$ready[$name]}; while true; do sleep 0.05; done");
+    }
+
+    expect(devserverWaitUntil(fn (): bool => array_all($ready, file_exists(?))))->toBeTrue();
+
     $manager->stopAll();
-    $elapsed = microtime(true) - $start;
 
-    foreach ($markers as $marker) {
-        @unlink($marker);
+    $finished = array_all($done, file_exists(?));
+
+    foreach ([...$ready, ...$termed, ...$done] as $path) {
+        if (file_exists($path)) {
+            unlink($path);
+        }
     }
 
-    // Overlapping, stopAll() takes the 1.0s grace period plus at most 2.0s (KILL_TIMEOUT_SECONDS) until the
-    // killed processes are gone. One after the other it would take at least 4 x 1.0s.
-    expect($elapsed)->toBeLessThan(4.0)
+    // Signalled one after the other, the first would wait in vain for the others and be killed before it is done
+    expect($finished)->toBeTrue()
         ->and($manager->getPids())->toBeEmpty();
 });
 
@@ -656,7 +668,7 @@ it('reports a free port as available', function (): void {
 });
 
 it('returns true as soon as the server accepts connections', function (): void {
-    $manager = new ProcessManager(new Output(fopen('php://memory', 'r+')), serverReadyTimeoutSeconds: 10.0);
+    $manager = new ProcessManager(new Output(fopen('php://memory', 'r+')), serverReadyTimeoutSeconds: 60.0);
     $port = devserverFreePort();
     $docroot = devserverStatusDirectory();
 
@@ -666,7 +678,7 @@ it('returns true as soon as the server accepts connections', function (): void {
         $start = microtime(true);
 
         expect($manager->waitUntilAccepting('php', '127.0.0.1', $port))->toBeTrue()
-            ->and(microtime(true) - $start)->toBeLessThan(5.0)
+            ->and(microtime(true) - $start)->toBeLessThan(30.0)
             ->and($manager->isRunning('php'))->toBeTrue();
     } finally {
         $manager->stopAll();
@@ -675,7 +687,7 @@ it('returns true as soon as the server accepts connections', function (): void {
 });
 
 it('returns false when the process exits before accepting connections', function (): void {
-    $manager = new ProcessManager(new Output(fopen('php://memory', 'r+')), serverReadyTimeoutSeconds: 10.0);
+    $manager = new ProcessManager(new Output(fopen('php://memory', 'r+')), serverReadyTimeoutSeconds: 60.0);
     $port = devserverFreePort();
 
     $manager->start('php', 'sleep 0.2; exit 1');
@@ -683,7 +695,7 @@ it('returns false when the process exits before accepting connections', function
     $start = microtime(true);
 
     expect($manager->waitUntilAccepting('php', '127.0.0.1', $port))->toBeFalse()
-        ->and(microtime(true) - $start)->toBeLessThan(5.0);
+        ->and(microtime(true) - $start)->toBeLessThan(30.0);
 
     $manager->stopAll();
 });

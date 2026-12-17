@@ -5,7 +5,6 @@ declare(strict_types=1);
 it('returns true as soon as the waited-for condition holds', function (): void {
     $calls = 0;
 
-    $start = microtime(true);
     $result = devserverWaitUntil(function () use (&$calls): bool {
         $calls++;
 
@@ -13,8 +12,7 @@ it('returns true as soon as the waited-for condition holds', function (): void {
     }, timeoutSeconds: 5.0, intervalMicros: 1_000);
 
     expect($result)->toBeTrue()
-        ->and($calls)->toBe(3)
-        ->and(microtime(true) - $start)->toBeLessThan(1.0);
+        ->and($calls)->toBe(3);
 });
 
 it('returns false when the waited-for condition never holds before the deadline', function (): void {

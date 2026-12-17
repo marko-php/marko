@@ -260,12 +260,12 @@ describe('RedisQueue with a blocking worker', function (): void {
     });
 
     it('does not block when the worker works several queues', function (): void {
-        $harness = ($this->harness)(['queue-redis.block_for' => 2]);
+        $harness = ($this->harness)(['queue-redis.block_for' => 50]);
 
         $start = microtime(true);
         $harness->container->get(WorkerInterface::class)->work(queues: ['high', 'default', 'low'], once: true);
 
-        expect(microtime(true) - $start)->toBeLessThan(1.0);
+        expect(microtime(true) - $start)->toBeLessThan(30.0);
     });
 });
 

@@ -22,7 +22,7 @@ it('returns at once for zero or negative milliseconds', function (): void {
     $started = hrtime(true);
 
     $sleeper->sleep(0);
-    $sleeper->sleep(-1_000);
+    $sleeper->sleep(-60_000);
 
-    expect((hrtime(true) - $started) / 1_000_000)->toBeLessThan(500.0);
+    expect((hrtime(true) - $started) / 1_000_000)->toBeLessThan(30_000.0);
 });
