@@ -255,7 +255,6 @@ Following Marko's loud-errors principle, missing or invalid Inertia configuratio
 - `inertia.version` is missing, or is not a string, number, or `null`.
 - `inertia.ssr.enabled` is missing or invalid.
 - `inertia.ssr.url` is missing, invalid, or empty when SSR rendering is attempted.
-- The config still has the old `inertia.assetEntry` key. Rename it to `inertia.asset_entry`.
 
 `Marko\Inertia\Exceptions\SsrException` is thrown in development when the SSR server answers with something Marko cannot use. In every other environment the problem is logged and the page falls back to client rendering.
 

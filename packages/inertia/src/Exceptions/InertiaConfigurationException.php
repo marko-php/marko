@@ -32,17 +32,6 @@ class InertiaConfigurationException extends MarkoException
         );
     }
 
-    public static function renamedKey(
-        string $old,
-        string $new,
-    ): self {
-        return new self(
-            message: sprintf('config/inertia.php uses a renamed configuration key: "%s" is now "%s".', $old, $new),
-            context: 'The old key name is no longer read, so its value would be ignored.',
-            suggestion: 'Rename the key in config/inertia.php. A module can ship this file too, so check module config as well.',
-        );
-    }
-
     public static function empty(
         string $key,
         string $suggestion,

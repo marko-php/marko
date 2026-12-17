@@ -12,17 +12,6 @@ use Marko\Vite\Exceptions\ViteManifestException;
 
 readonly class Vite
 {
-    /**
-     * Keys renamed in 0.17: old => new. Remove with rejectRenamedKeys() in 0.18 (#963).
-     */
-    private const array RENAMED_KEYS = [
-        'vite.buildDirectory' => 'vite.build_directory',
-        'vite.manifestFilename' => 'vite.manifest_filename',
-        'vite.devServerUrl' => 'vite.dev_server_url',
-        'vite.devServerStylesheets' => 'vite.dev_server_stylesheets',
-        'vite.useDevServer' => 'vite.use_dev_server',
-    ];
-
     public function __construct(
         private ConfigRepositoryInterface $config,
         private ProjectPaths $paths,
@@ -36,8 +25,6 @@ readonly class Vite
     public function headTags(
         ?string $entry = null,
     ): string {
-        $this->rejectRenamedKeys();
-
         $entry = $this->normalizeEntry($entry ?? $this->configuredEntry());
 
         if ($this->useDevServer()) {
@@ -54,8 +41,6 @@ readonly class Vite
      */
     public function useDevServer(): bool
     {
-        $this->rejectRenamedKeys();
-
         return $this->configBool('vite.use_dev_server');
     }
 
@@ -216,22 +201,6 @@ HTML;
         $manifestFilename = $this->configString('vite.manifest_filename');
 
         return $this->paths->base.'/public/'.trim($buildDir, '/').'/'.$manifestFilename;
-    }
-
-    /**
-     * @throws ViteConfigurationException
-     */
-    private function rejectRenamedKeys(): void
-    {
-        $renamed = array_filter(
-            self::RENAMED_KEYS,
-            $this->config->has(?),
-            ARRAY_FILTER_USE_KEY,
-        );
-
-        if ($renamed !== []) {
-            throw ViteConfigurationException::renamedKeys($renamed);
-        }
     }
 
     private function configuredEntry(): string
