@@ -175,7 +175,7 @@ class Container implements ContainerInterface, ObjectFactoryInterface
 
     /**
      * Whether get() would find an entry: a registered instance, or the Preference of the id (if any)
-     * with a binding or an existing class.
+     * with a binding or an existing class. An enum counts only when an instance or binding provides it.
      *
      * @throws PreferenceConflictException
      */
@@ -189,7 +189,10 @@ class Container implements ContainerInterface, ObjectFactoryInterface
         $target = $this->preferenceRegistry?->getPreference($id) ?? $id;
 
         return isset($this->bindings[$target])
-            || class_exists($target);
+            || (
+                class_exists($target)
+                && !enum_exists($target)
+            );
     }
 
     public function singleton(
@@ -264,6 +267,14 @@ class Container implements ContainerInterface, ObjectFactoryInterface
             }
 
             $typeName = $type->getName();
+
+            if (
+                $parameter->isDefaultValueAvailable()
+                && $this->cannotBeAutowired($typeName)
+            ) {
+                $dependencies[] = $parameter->getDefaultValue();
+                continue;
+            }
 
             if (
                 $type->allowsNull()
@@ -365,14 +376,14 @@ class Container implements ContainerInterface, ObjectFactoryInterface
     }
 
     /**
-     * Whether the container holds nothing for the type and the type is a concrete class that
-     * autowiring could never construct because its constructor is not public.
+     * Whether the container holds nothing for the type and autowiring could never construct it:
+     * an enum, or a concrete class whose constructor is not public.
      *
      * Abstract classes are excluded on purpose: an unbound abstract type must keep failing loudly.
      *
      * @throws PreferenceConflictException|ReflectionException
      */
-    private function hasOnlyNonPublicConstructor(
+    private function cannotBeAutowired(
         string $typeName,
     ): bool {
         if (
@@ -386,8 +397,11 @@ class Container implements ContainerInterface, ObjectFactoryInterface
 
         $class = new ReflectionClass($typeName);
 
-        return !$class->isAbstract()
-            && $class->getConstructor()?->isPublic() === false;
+        return $class->isEnum()
+            || (
+                !$class->isAbstract()
+                && $class->getConstructor()?->isPublic() === false
+            );
     }
 
     /**
@@ -517,13 +531,18 @@ class Container implements ContainerInterface, ObjectFactoryInterface
             throw CircularDependencyException::forChain([...array_keys($this->resolving), $id]);
         }
 
-        if (!class_exists($id)) {
-            $requiredBy = array_key_last($this->resolving);
+        $requiredBy = array_key_last($this->resolving);
 
+        if (!class_exists($id)) {
             throw BindingException::classNotFound($id, $requiredBy !== null ? (string) $requiredBy : null);
         }
 
         $reflectionClass = new ReflectionClass($id);
+
+        if ($reflectionClass->isEnum()) {
+            throw BindingException::enumCannotBeBuilt($id, $requiredBy !== null ? (string) $requiredBy : null);
+        }
+
         $constructor = $reflectionClass->getConstructor();
 
         if (
@@ -604,10 +623,10 @@ class Container implements ContainerInterface, ObjectFactoryInterface
                         throw BindingException::unresolvableParameter($parameter->getName(), $id);
                     }
 
-                    // A class built through named constructors can never be autowired - use the default
+                    // An enum or a class built through named constructors can never be autowired - use the default
                     if (
                         $parameter->isDefaultValueAvailable()
-                        && $this->hasOnlyNonPublicConstructor($typeName)
+                        && $this->cannotBeAutowired($typeName)
                     ) {
                         $dependencies[] = $parameter->getDefaultValue();
                         continue;

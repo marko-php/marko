@@ -886,9 +886,9 @@ interface ContainerInterface extends PsrContainerInterface
 }
 ```
 
-`call()` invokes a closure. A parameter named in `$arguments` gets that value as it is, and the container resolves the others from their types. A nullable class type is `null` when the container does not have it, a builtin type uses its default, and a builtin with no default or a name in `$arguments` that is not a parameter throws a `BindingException`. The queue [calls a job's `handle()` this way](/docs/packages/queue/#jobs-that-need-container-services).
+`call()` invokes a closure. A parameter named in `$arguments` gets that value as it is, and the container resolves the others from their types. A nullable class type is `null` when the container does not have it, and a builtin type uses its default. An enum, or a class with a non-public constructor, also uses its default when nothing provides it. A builtin with no default, or a name in `$arguments` that is not a parameter, throws a `BindingException`. The queue [calls a job's `handle()` this way](/docs/packages/queue/#jobs-that-need-container-services).
 
-`has()` tells whether `get()` would find an entry: a registered instance, a binding or an existing class, after Preferences are applied. So it is also `true` for an interface that only has a pre-built instance, or that only a Preference provides.
+`has()` tells whether `get()` would find an entry: a registered instance, a binding or an existing class, after Preferences are applied. So it is also `true` for an interface that only has a pre-built instance, or that only a Preference provides. An enum counts only when an instance or a binding provides it, so `has()` is `false` for an enum nothing provides.
 
 `resolvedInstances()` returns only instances already built, optionally filtered to those implementing `$interface`, and never triggers resolution as a side effect. See [Resetting Request-Scoped State](#resetting-request-scoped-state-in-long-running-processes) above.
 
@@ -1098,7 +1098,7 @@ Thrown when two modules of the same priority set the same constructor parameter 
 use Marko\Core\Exceptions\BindingException;
 ```
 
-Thrown by the container when it can't build what you asked for: an interface with no binding, a constructor parameter it can't autowire, or a type that doesn't exist at all. The last case usually means an optional package isn't installed. For example, resolving a class whose constructor takes `Marko\Cache\Contracts\CacheInterface` without `marko/cache` installed throws `Cannot resolve 'Marko\Cache\Contracts\CacheInterface': no class or interface with that name exists`, naming the class that needed it and suggesting `composer require marko/cache`. You never get a bare `ReflectionException`.
+Thrown by the container when it can't build what you asked for: an interface with no binding, a constructor parameter it can't autowire, or a type that doesn't exist at all. The last case usually means an optional package isn't installed. For example, resolving a class whose constructor takes `Marko\Cache\Contracts\CacheInterface` without `marko/cache` installed throws `Cannot resolve 'Marko\Cache\Contracts\CacheInterface': no class or interface with that name exists`, naming the class that needed it and suggesting `composer require marko/cache`. You never get a bare `ReflectionException`. An enum with no default that nothing provides throws `BindingException::enumCannotBeBuilt()`, because an enum cannot be instantiated. With a default, the parameter takes it.
 
 Implements `Psr\Container\ContainerExceptionInterface`.
 
