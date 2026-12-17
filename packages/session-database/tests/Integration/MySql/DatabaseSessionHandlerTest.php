@@ -67,6 +67,20 @@ describe('DatabaseSessionHandler on MySQL', function (): void {
             ->and($this->handler->validateId('session-one'))->toBeFalse();
     });
 
+    it('updates only a session row that still exists', function (): void {
+        $this->handler->write('session-one', 'first');
+
+        $first = $this->handler->update('session-one', 'second');
+        $sameSecond = $this->handler->update('session-one', 'second');
+        $this->handler->destroy('session-one');
+        $afterDestroy = $this->handler->update('session-one', 'third');
+
+        expect($first)->toBeTrue()
+            ->and($sameSecond)->toBeTrue()
+            ->and($afterDestroy)->toBeFalse()
+            ->and($this->connection->query('SELECT id FROM sessions'))->toBe([]);
+    });
+
     it('refreshes last activity without rewriting the payload or inserting', function (): void {
         $this->handler->write('session-one', 'payload');
         $this->clock->travel('+30 minutes');

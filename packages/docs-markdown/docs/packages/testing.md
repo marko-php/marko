@@ -1553,7 +1553,7 @@ public function destroy(): void;
 public function getId(): string;
 public function setId(string $id): void;
 public function flash(): FlashBag;
-public function save(): void;
+public function save(): bool; // always true
 public function isModified(): bool; // data changed since start(), or regenerate() was called
 public function discard(): void;    // sets $discarded, never $saved
 ```

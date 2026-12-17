@@ -87,6 +87,15 @@ class RecordingFileSessionHandler implements SessionHandlerInterface
 
         return $this->fileSessionHandler->updateTimestamp($id, $data);
     }
+
+    public function update(
+        string $id,
+        string $data,
+    ): bool {
+        $this->calls[] = 'update';
+
+        return $this->fileSessionHandler->update($id, $data);
+    }
 }
 
 /**
