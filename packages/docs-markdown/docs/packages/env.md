@@ -47,7 +47,17 @@ DB_PORT=3306
 # Comments start with #
 SECRET_KEY="quoted values supported"
 ANOTHER_KEY='single quotes too'
+
+CACHE_TTL=3600        # A comment can follow a value
+BRAND_COLOR=#ff0000   # A # without a space before it belongs to the value
+CHANNEL="sales #eu"   # Quotes keep a # that follows a space
 ```
+
+In a value without quotes, everything from a `#` that follows whitespace is a comment. `KEY=  # note` is therefore an empty value. Put a value that contains a space followed by `#` in quotes.
+
+:::note[Upgrade note]
+Up to 0.17, a comment after a value became part of the value. Check your `.env` files for values without quotes that contain a space followed by `#`, such as `TITLE=Issue #42`, and put them in quotes.
+:::
 
 ### Reading Values in Config Files
 
@@ -155,4 +165,4 @@ Search your config files for `env(` rather than relying on the error. If an upgr
 public function load(string $path): void;
 ```
 
-Mirrors real environment variables (from `getenv()`) into `$_ENV` without overwriting existing entries (skipping names that start with `HTTP_`), then loads environment variables from a `.env` file in the given directory, if one exists. Skips comments, blank lines, and lines without `=`. Throws `EnvException` when a line defines a name starting with `HTTP_`. Removes surrounding quotes (single or double) from values. Does not overwrite existing system environment variables — real environment variables win over `.env` values.
+Mirrors real environment variables (from `getenv()`) into `$_ENV` without overwriting existing entries (skipping names that start with `HTTP_`), then loads environment variables from a `.env` file in the given directory, if one exists. Skips comments (whole lines, and after a value), blank lines, and lines without `=`. Throws `EnvException` when a line defines a name starting with `HTTP_`. Removes surrounding quotes (single or double) from values. Does not overwrite existing system environment variables — real environment variables win over `.env` values.

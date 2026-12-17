@@ -394,7 +394,10 @@ readonly class EnvFile
             return $contents . $separator . $name . '=' . $value . "\n";
         }
 
-        $lines[$index] = $name . '=' . $value . (str_ends_with($lines[$index], "\r") ? "\r" : '');
+        $comment = $this->splitValue($lines[$index])[1];
+        $lineEnd = str_ends_with($lines[$index], "\r") ? "\r" : '';
+
+        $lines[$index] = $name . '=' . $value . ($comment === '' ? $lineEnd : $comment);
 
         return implode("\n", $lines);
     }
@@ -465,12 +468,38 @@ readonly class EnvFile
     private function definedValue(
         #[SensitiveParameter] string $line,
     ): string {
-        $value = trim(explode('=', $line, 2)[1]);
+        return $this->splitValue($line)[0];
+    }
 
-        if (preg_match('/^(["\'])(.*)\\1$/', $value, $matches) === 1) {
-            return $matches[2];
+    /**
+     * Splits a line after its first "=" into the parsed value and the comment
+     * with the whitespace before it (empty when there is none). Parses the way
+     * Marko\Env\EnvLoader does:
+     *
+     * 1. A quote opens the value and a closing quote of the same kind is
+     *    followed by whitespace and "#": the text between them is the value.
+     * 2. Matching quotes surround the whole value: the text inside is the value.
+     * 3. Otherwise a comment starts at the first "#" that follows whitespace.
+     *
+     * @return array{string, string}
+     */
+    private function splitValue(
+        #[SensitiveParameter] string $line,
+    ): array {
+        $rawValue = explode('=', $line, 2)[1];
+
+        if (preg_match('/^\\s*(["\'])(.*?)\\1(\\s+#.*)$/', $rawValue, $matches) === 1) {
+            return [$matches[2], $matches[3]];
         }
 
-        return $value;
+        if (preg_match('/^(["\'])(.*)\\1$/', trim($rawValue), $matches) === 1) {
+            return [$matches[2], ''];
+        }
+
+        if (preg_match('/^(.*?)(\\s+#.*)$/', $rawValue, $matches) === 1) {
+            return [trim($matches[1]), $matches[2]];
+        }
+
+        return [trim($rawValue), ''];
     }
 }
