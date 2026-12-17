@@ -665,6 +665,7 @@ After a `select()` without the extender's columns, `companion()` is `null` altho
 ### Rules
 
 - Specify exactly one of `name:` or `extends:` on `#[Table]`.
+- If two entities declare the same table name, registration throws `EntityException` naming the table and both classes. To add columns to an existing table, use `#[Table(extends: ParentEntity::class)]`.
 - An extender may not redeclare the parent's primary key, may not set `autoIncrement` on any column, and may not declare its own `name:`.
 - The parent itself may not be an extender — chained extension is not supported in v1.
 - Two extenders may not add the same column name, index name or foreign key name to a table. This fails loudly at registration with both class-strings in the error.

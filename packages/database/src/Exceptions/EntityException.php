@@ -626,6 +626,22 @@ class EntityException extends MarkoException
      * @param class-string $classA
      * @param class-string $classB
      */
+    public static function duplicateTableName(
+        string $tableName,
+        string $classA,
+        string $classB,
+    ): self {
+        return new self(
+            message: "Table '$tableName' is declared by both '$classA' and '$classB'",
+            context: 'Registering entity schemas. Only one entity can declare a table name',
+            suggestion: 'Rename one of the tables or use #[Table(extends: ...)] to add columns to the existing table',
+        );
+    }
+
+    /**
+     * @param class-string $classA
+     * @param class-string $classB
+     */
     public static function nameSharedAcrossTables(
         string $kind,
         string $name,
