@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Fixture Pest project for ParallelWorkerDatabaseTest. It is run in a subprocess in parallel
+    mode with two processes, against the monorepo's own Composer install. The database
+    project it works on is built by the parent test and passed in MARKO_PARALLEL_FIXTURE_BASE.
+    Spec files use the Spec.php suffix so the monorepo suite (*Test.php) never collects them.
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="../../../../../vendor/phpunit/phpunit/phpunit.xsd"
+         colors="false"
+         failOnRisky="true"
+>
+    <php>
+        <env name="APP_ENV" value="testing" force="true"/>
+    </php>
+    <testsuites>
+        <testsuite name="Fixture">
+            <directory suffix="Spec.php">tests</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

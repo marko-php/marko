@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Marko\Routing\Http;
 
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Routing\Discovery\HttpExceptionResponderDefinition;
+use Override;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
 
@@ -15,11 +17,12 @@ use Psr\Container\NotFoundExceptionInterface;
  * default rendering.
  *
  * RoutingBootstrapper builds it from the discovery cache or a module scan.
- * Each responder is built once through the container the first time an
- * exception matches its filters, so responders can inject their dependencies
- * without slowing every boot and a responder that never matches is never built.
+ * Each responder is built through the container the first time an exception
+ * matches its filters and kept until reset(), so responders can inject their
+ * dependencies without slowing every boot and a responder that never matches
+ * is never built.
  */
-class HttpExceptionResponderRegistry
+class HttpExceptionResponderRegistry implements ResettableInterface
 {
     /** @var array<int, HttpExceptionResponderInterface> Built responders, keyed by definition index */
     private array $built = [];
@@ -72,6 +75,17 @@ class HttpExceptionResponderRegistry
         }
 
         return null;
+    }
+
+    /**
+     * Forget the built responders, so the next exception resolves them from
+     * the container again. A long-running worker would otherwise keep a
+     * responder that holds the state of an earlier request.
+     */
+    #[Override]
+    public function reset(): void
+    {
+        $this->built = [];
     }
 
     /**

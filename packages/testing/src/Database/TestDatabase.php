@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Marko\Testing\Database;
 
+use InvalidArgumentException;
+use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Application;
+use Marko\Core\Container\Container;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Environment\AppEnvironment;
+use Marko\Core\Exceptions\ArgumentConflictException;
+use Marko\Core\Exceptions\ArgumentException;
 use Marko\Core\Exceptions\BindingConflictException;
 use Marko\Core\Exceptions\BindingException;
 use Marko\Core\Exceptions\CircularDependencyException;
@@ -18,6 +23,8 @@ use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Connection\TransactionInterface;
+use Marko\Database\Exceptions\ConfigurationException;
+use Marko\Database\Exceptions\DatabaseCreationException;
 use Marko\Database\Exceptions\MigrationException;
 use Marko\Database\Exceptions\TransactionException;
 use Marko\Database\Migration\Migrator;
@@ -27,6 +34,7 @@ use Marko\Routing\Exceptions\RouteException;
 use Marko\Testing\BootedApplications;
 use Marko\Testing\Exceptions\DatabaseTestException;
 use Marko\Testing\Http\TestClient;
+use Marko\Testing\TestApplication;
 use Psr\Container\ContainerExceptionInterface;
 use ReflectionException;
 use RuntimeException;
@@ -35,19 +43,20 @@ use RuntimeException;
  * A booted, migrated application for database tests, shared by every test in
  * the process.
  *
- * boot() boots the application at a base path once per process (the same
- * Application::boot() that TestClient::boot() uses) and runs the committed
- * migrations once with Migrator::migrate(). Later calls for the same path
- * return the same instance, so a suite pays for boot and migrations once,
- * not once per test. It applies only the schema migrations in
- * database/migrations/, not data migrations, so a test that needs such rows
- * inserts them itself. Pair it with RefreshDatabase (a rolled-back transaction
- * per test) or TruncateDatabase (empty the entity tables).
+ * boot() boots the application at a base path and runs its schema migrations
+ * once per process; later calls for the same path return the same instance.
+ * Data migrations do not run, so a test that needs their rows inserts them
+ * itself. Pair it with RefreshDatabase (a rolled-back transaction per test) or
+ * TruncateDatabase (empty the entity tables).
  *
- * It refuses to run in production (an unset APP_ENV counts as production),
- * and throws when marko/database or a driver is missing. Operations that
- * delete data (fresh: true, TruncateDatabase) run only in a testing
- * environment (testing, test).
+ * It refuses to run in production (an unset APP_ENV counts as production).
+ * Operations that delete data (fresh: true, TruncateDatabase) run only in a
+ * testing environment (testing, test).
+ *
+ * Under `pest --parallel` each worker has a TEST_TOKEN and gets its own
+ * database, `<database>_test_<token>`, created when missing (see
+ * WorkerDatabase). That needs a testing environment and a driver with a
+ * database creator. TestClient::boot() always uses the configured database.
  */
 class TestDatabase
 {
@@ -80,7 +89,7 @@ class TestDatabase
      * db:rebuild the rows of data migrations are not restored. This deletes all
      * data and runs only in a testing environment (testing, test).
      *
-     * @throws DatabaseTestException|MigrationException|ModuleException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|RuntimeException|DiscoveryCacheException
+     * @throws DatabaseTestException|MigrationException|ConfigurationException|DatabaseCreationException|ConfigNotFoundException|InvalidArgumentException|ModuleException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|RuntimeException|DiscoveryCacheException|ArgumentException|ArgumentConflictException
      */
     public static function boot(
         string $basePath,
@@ -103,13 +112,18 @@ class TestDatabase
             return $database;
         }
 
-        // Booting reads the project's .env, so the environment is checked
-        // after boot and before anything touches the database.
-        $application = Application::boot($basePath);
-        // Shut down after this test, even when one of the checks below refuses it. The
-        // application stays shared and usable for later tests; shutting it down only removes
-        // the global error and exception handlers its boot installed.
-        BootedApplications::track($application);
+        $worker = self::workerDatabase();
+
+        // Booting reads the project's .env, so the environment is checked after boot and before
+        // anything migrates. The application is shut down after this test, even when a check
+        // below refuses it. It stays usable for later tests: shutting it down only removes the
+        // global error and exception handlers its boot installed.
+        $application = TestApplication::boot(
+            $basePath,
+            $worker === null
+                ? null
+                : $worker->configure(...),
+        );
         $booting = new self($application);
         $booting->assertNotProduction();
 
@@ -125,6 +139,8 @@ class TestDatabase
         ) {
             throw DatabaseTestException::noDriver($key);
         }
+
+        $worker?->assertInUse($container);
 
         $migrator = $container->get(Migrator::class);
 
@@ -197,6 +213,25 @@ class TestDatabase
     }
 
     /**
+     * Replace a service of the shared application until the current test ends.
+     *
+     * Singletons that were already built keep the old object, so swap before the service is
+     * used, and swap the singleton itself when it was already built. Do not swap
+     * ConnectionInterface or TransactionInterface while RefreshDatabase is active: its rollback
+     * runs before the restore and would roll back the replacement instead of the real connection.
+     *
+     * @throws ContainerExceptionInterface
+     */
+    public function swap(
+        string $id,
+        object $instance,
+    ): void {
+        $container = $this->application->container->get(Container::class);
+
+        BootedApplications::afterTest($container->swap($id, $instance));
+    }
+
+    /**
      * Insert rows into a table with plain INSERT statements.
      *
      * @param array<array<string, mixed>> $rows
@@ -246,6 +281,29 @@ class TestDatabase
         if (!$environment->isTesting()) {
             throw DatabaseTestException::destructiveInEnvironment($operation, $environment->name());
         }
+    }
+
+    /**
+     * The database of this test worker, or null when the run is not parallel (no TEST_TOKEN).
+     *
+     * @throws DatabaseTestException
+     */
+    private static function workerDatabase(): ?WorkerDatabase
+    {
+        $token = getenv('TEST_TOKEN');
+
+        if (
+            $token === false
+            || $token === ''
+        ) {
+            return null;
+        }
+
+        if (preg_match('/^[A-Za-z0-9_]+$/D', $token) !== 1) {
+            throw DatabaseTestException::invalidWorkerToken($token);
+        }
+
+        return new WorkerDatabase($token);
     }
 
     /**

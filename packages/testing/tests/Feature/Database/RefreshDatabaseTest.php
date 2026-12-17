@@ -12,6 +12,11 @@ use Marko\Testing\Tests\DatabaseApp\RecordingConnection;
 use function Marko\Testing\Tests\databaseAppPath;
 use function Marko\Testing\Tests\withAppEnv;
 
+readonly class RefreshDatabaseWithoutPest extends RefreshDatabase
+{
+    protected const string PEST_CLASS = 'Pest\Missing\UsesCall';
+}
+
 /**
  * @return array{refresh: RefreshDatabase, connection: RecordingConnection, application: Application}
  */
@@ -185,5 +190,10 @@ describe('RefreshDatabase', function (): void {
         expect($error ?? null)->toBe('server closed the connection')
             ->and($connection->resets)->toBe(1)
             ->and($connection->transactionLevel())->toBe(1);
+    });
+
+    it('throws a clear exception without Pest', function (): void {
+        expect(fn () => RefreshDatabaseWithoutPest::perTest(databaseAppPath()))
+            ->toThrow(DatabaseTestException::class, 'needs Pest');
     });
 });

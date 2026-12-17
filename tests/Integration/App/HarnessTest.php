@@ -46,6 +46,19 @@ it('suffixes the database name with the parallel test token', function (): void 
         ->and(integrationDatabaseName(['TEST_TOKEN' => '3']))->toBe('marko_integration_3');
 });
 
+it('names the database-testing fixture without the parallel test token', function (): void {
+    // TestDatabase adds the token itself, so the fixture's configured name must not carry it.
+    expect(databaseTestingDatabaseName([]))->toBe('marko_integration_dbtesting')
+        ->and(databaseTestingDatabaseName(['TEST_TOKEN' => '3']))->toBe('marko_integration_dbtesting')
+        ->and(databaseTestingDatabaseName(['DB_DATABASE' => 'app', 'TEST_TOKEN' => '3']))->toBe('app_dbtesting');
+})->issue(858);
+
+it('resets the database that TestDatabase uses for the database-testing fixture', function (): void {
+    expect(databaseTestingWorkerDatabaseName([]))->toBe('marko_integration_dbtesting')
+        ->and(databaseTestingWorkerDatabaseName(['TEST_TOKEN' => '']))->toBe('marko_integration_dbtesting')
+        ->and(databaseTestingWorkerDatabaseName(['TEST_TOKEN' => '3']))->toBe('marko_integration_dbtesting_test_3');
+})->issue(858);
+
 it('builds a fixture project whose vendor modules link to the monorepo packages', function (): void {
     $project = buildIntegrationProject();
 

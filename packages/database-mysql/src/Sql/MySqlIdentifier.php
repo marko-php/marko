@@ -26,10 +26,21 @@ class MySqlIdentifier
         string $identifier,
     ): string {
         return implode('.', array_map(
-            static fn (string $part): string => self::DELIMITER
-                . IdentifierValidator::escapeDelimiter($part, self::DELIMITER)
-                . self::DELIMITER,
+            static fn (string $part): string => self::quoteWhole($part),
             explode('.', $identifier),
         ));
+    }
+
+    /**
+     * Quote a name as ONE identifier, keeping any dot in it as part of the name.
+     *
+     * For names that are not `table.column` paths, such as a database name. An embedded backtick is doubled.
+     */
+    public static function quoteWhole(
+        string $name,
+    ): string {
+        return self::DELIMITER
+            . IdentifierValidator::escapeDelimiter($name, self::DELIMITER)
+            . self::DELIMITER;
     }
 }

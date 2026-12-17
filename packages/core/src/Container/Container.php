@@ -11,6 +11,7 @@ use Marko\Core\Exceptions\CircularDependencyException;
 use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\Plugin\PluginInterceptor;
+use NoDiscard;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionFunction;
@@ -209,6 +210,30 @@ class Container implements ContainerInterface, ObjectFactoryInterface
         object $instance,
     ): void {
         $this->instances[$id] = $instance;
+    }
+
+    /**
+     * Replace the entry for an id and get back a closure that puts the container's instances back.
+     *
+     * Only the instances are stored: bindings, shared flags and constructor arguments set during the
+     * swap stay. Singletons that were already built keep the object they got before the swap. Restoring
+     * also drops what instance() registered and what was first resolved during the swap (a connection
+     * first opened then is lost, with an in-memory database). Run the closures of nested swaps newest
+     * first: an older one run first is undone again by the newer one.
+     *
+     * @return Closure(): void
+     */
+    #[NoDiscard]
+    public function swap(
+        string $id,
+        object $instance,
+    ): Closure {
+        $before = $this->instances;
+        $this->instances[$id] = $instance;
+
+        return function () use ($before): void {
+            $this->instances = $before;
+        };
     }
 
     /**

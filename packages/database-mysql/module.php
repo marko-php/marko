@@ -17,8 +17,10 @@ use Marko\Database\MySql\Introspection\MySqlIntrospector;
 use Marko\Database\MySql\Query\MySqlQueryBuilder;
 use Marko\Database\MySql\Query\MySqlQueryBuilderFactory;
 use Marko\Database\MySql\Sql\MySqlGenerator;
+use Marko\Database\MySql\Testing\MySqlDatabaseCreator;
 use Marko\Database\Query\QueryBuilderFactoryInterface;
 use Marko\Database\Query\QueryBuilderInterface;
+use Marko\Database\Testing\DatabaseCreatorInterface;
 
 // Marko-specific configuration for this module.
 // Name and version come from composer.json.
@@ -45,6 +47,7 @@ return [
         SqlGeneratorInterface::class => MySqlGenerator::class,
         QueryBuilderInterface::class => MySqlQueryBuilder::class,
         QueryBuilderFactoryInterface::class => MySqlQueryBuilderFactory::class,
+        DatabaseCreatorInterface::class => MySqlDatabaseCreator::class,
         // Transactions run on the shared connection, so they cover every
         // repository, query builder and service that injects ConnectionInterface.
         TransactionInterface::class => static function (ContainerInterface $container): TransactionInterface {

@@ -75,6 +75,40 @@ describe('BootedApplications', function (): void {
         expect($log->getArrayCopy())->toBe(['shared']);
     });
 
+    it('runs after-test closures newest first and forgets them', function (): void {
+        $log = new ArrayObject();
+        BootedApplications::afterTest(function () use ($log): void {
+            $log[] = 'first';
+        });
+        BootedApplications::afterTest(function () use ($log): void {
+            $log[] = 'second';
+        });
+
+        BootedApplications::shutdownAll();
+        BootedApplications::shutdownAll();
+
+        expect($log->getArrayCopy())->toBe(['second', 'first']);
+    });
+
+    it('runs every after-test closure when one of them throws', function (): void {
+        $log = new ArrayObject();
+        BootedApplications::afterTest(function () use ($log): void {
+            $log[] = 'first';
+        });
+        BootedApplications::afterTest(function (): void {
+            throw new LogicException('second failed');
+        });
+        BootedApplications::afterTest(function () use ($log): void {
+            $log[] = 'third';
+
+            throw new RuntimeException('third failed');
+        });
+        BootedApplications::track(recordingApplication('app', $log));
+
+        expect(fn () => BootedApplications::shutdownAll())->toThrow(RuntimeException::class, 'third failed')
+            ->and($log->getArrayCopy())->toBe(['third', 'first', 'app']);
+    });
+
     it('still shuts down the others when one throws, then rethrows the first failure', function (): void {
         $log = new ArrayObject();
         BootedApplications::track(recordingApplication('first', $log, new RuntimeException('first failed')));

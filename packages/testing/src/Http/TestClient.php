@@ -15,7 +15,10 @@ use Marko\Authentication\Exceptions\AuthException;
 use Marko\Clock\SystemClock;
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Application;
+use Marko\Core\Container\Container;
 use Marko\Core\Contracts\ResettableInterface;
+use Marko\Core\Exceptions\ArgumentConflictException;
+use Marko\Core\Exceptions\ArgumentException;
 use Marko\Core\Exceptions\BindingConflictException;
 use Marko\Core\Exceptions\BindingException;
 use Marko\Core\Exceptions\CircularDependencyException;
@@ -40,6 +43,7 @@ use Marko\Testing\BootedApplications;
 use Marko\Testing\Exceptions\AssertionFailedException;
 use Marko\Testing\Exceptions\TestClientException;
 use Marko\Testing\Fake\FakeGuard;
+use Marko\Testing\TestApplication;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerExceptionInterface;
 use ReflectionException;
@@ -119,15 +123,12 @@ class TestClient
      * The application is shut down after the test (see {@see BootedApplications}), which
      * removes the global error and exception handlers its boot installed.
      *
-     * @throws ModuleException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|RuntimeException|DiscoveryCacheException
+     * @throws ModuleException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|RuntimeException|DiscoveryCacheException|ArgumentException|ArgumentConflictException|ConfigNotFoundException
      */
     public static function boot(
         string $basePath,
     ): self {
-        $application = Application::boot($basePath);
-        BootedApplications::track($application);
-
-        return new self($application);
+        return new self(TestApplication::boot($basePath));
     }
 
     /**
@@ -480,7 +481,12 @@ class TestClient
      * Authenticate as $user for every later request, without a login request and without
      * writing to the session: a FakeGuard holding the user replaces the guard named $guard
      * (the default guard when null) in the application's AuthManager. For the default
-     * guard, the container's GuardInterface instance is replaced too.
+     * guard, the container's GuardInterface entry is swapped too (Container::swap()).
+     *
+     * The user lasts until the test ends, also on a shared application, so a user set in
+     * beforeAll() is gone after the first test. Of two calls in one test the last one wins, and
+     * both are undone. Undoing it for the default guard also drops what the container first
+     * resolved after this call, for example a database connection (see Container::swap()).
      *
      * Needs the marko/authentication module loaded by the application; without it, resolving
      * AuthManager fails with the container's binding error.
@@ -499,10 +505,16 @@ class TestClient
         $fakeGuard = new FakeGuard(name: $name);
         $fakeGuard->setUser($user);
         $authManager->useGuard($name, $fakeGuard);
+        $restoreBinding = static function (): void {};
 
         if ($name === $defaultGuard) {
-            $container->instance(GuardInterface::class, $fakeGuard);
+            $restoreBinding = $container->get(Container::class)->swap(GuardInterface::class, $fakeGuard);
         }
+
+        BootedApplications::afterTest(static function () use ($authManager, $name, $restoreBinding): void {
+            $authManager->forgetGuard($name);
+            $restoreBinding();
+        });
 
         return $this;
     }
