@@ -101,7 +101,9 @@ services:
     ports:
       - "${RABBITMQ_PORT:-5672}:5672"
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      # The health check runs as root. Without the test -s guard it could create the Erlang
+      # cookie before the server (user rabbitmq) does, and the server could then not read it.
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q check_port_connectivity"]
       interval: 5s
       timeout: 10s
       retries: 20
