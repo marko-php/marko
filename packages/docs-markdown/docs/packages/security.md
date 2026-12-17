@@ -177,6 +177,21 @@ class ReportController
 }
 ```
 
+To allow a CDN or storage endpoint whose URL is configured elsewhere, add its origin to the policy. `UriReader::origin()` from [marko/core](/docs/packages/core/#reading-a-url) reads it from the URL, and returns `null` for an empty value or one without a scheme:
+
+```php title="config/security.php"
+use Marko\Config\Env;
+use Marko\Core\Support\UriReader;
+
+$cdn = UriReader::origin(Env::string('CDN_URL', ''));
+
+return [
+    'headers' => [
+        'content_security_policy' => $cdn === null ? "default-src 'self'" : "default-src 'self' $cdn",
+    ],
+];
+```
+
 To drop the headers from a route entirely, exclude the middleware with [`#[WithoutMiddleware]`](/docs/packages/routing/#skipping-middleware), on one route or a whole controller:
 
 ```php

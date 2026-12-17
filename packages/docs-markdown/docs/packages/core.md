@@ -846,6 +846,16 @@ $uri?->getPort(); // 8443
 UriReader::read('https://example.com:99999/'); // null
 ```
 
+`UriReader::origin()` returns the origin of a URL: `scheme://host[:port]`, with the scheme and host in lower case and without the default port of `http` (80) or `https` (443). It returns `null` when `read()` cannot read the URL, or when the URL has no scheme or no host. Use it to add a configured URL to a `Content-Security-Policy`, or to compare one with an `Origin` header.
+
+```php
+use Marko\Core\Support\UriReader;
+
+UriReader::origin('HTTPS://CDN.Example.com:443/assets?v=1'); // "https://cdn.example.com"
+UriReader::origin('http://localhost:9000/bucket');           // "http://localhost:9000"
+UriReader::origin('cdn.example.com');                        // null: no scheme
+```
+
 ## API Reference
 
 ### Attributes
