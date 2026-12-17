@@ -62,7 +62,7 @@ Provides callable tools over the Model Context Protocol so agents can query your
 | `list_commands` | List all registered console commands |
 | `list_modules` | List all installed Marko modules |
 | `list_routes` | List all registered routes |
-| `resolve_preference` | Find the `#[Preference]` that replaces a class or interface |
+| `resolve_preference` | Find the `#[Preference]` that replaces a class |
 | `resolve_template` | Resolve the file path for a template name |
 | `validate_module` | Check a module for structural errors |
 | `app_info` | Return the PHP version, available PDO drivers and installed Marko package versions |

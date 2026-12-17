@@ -890,13 +890,19 @@ class E2eAfterPlugin
     }
 }
 
-interface E2eServiceInterface {}
-
-class E2eConcreteService implements E2eServiceInterface
+class E2eConcreteService
 {
     public function compute(): string
     {
         return 'computed';
+    }
+}
+
+class E2eReplacementService extends E2eConcreteService
+{
+    public function compute(): string
+    {
+        return 'replaced';
     }
 }
 
@@ -989,8 +995,8 @@ describe('plugin interception - end to end', function (): void {
     it('fires plugins on preference-resolved objects', function (): void {
         $preferenceRegistry = new PreferenceRegistry();
         $preferenceRegistry->register(
-            original: E2eServiceInterface::class,
-            replacement: E2eConcreteService::class,
+            original: E2eConcreteService::class,
+            replacement: E2eReplacementService::class,
         );
 
         $container = new Container($preferenceRegistry);
@@ -1000,14 +1006,14 @@ describe('plugin interception - end to end', function (): void {
 
         $registry->register(new PluginDefinition(
             pluginClass: E2eConcretePlugin::class,
-            targetClass: E2eConcreteService::class,
+            targetClass: E2eReplacementService::class,
             afterMethods: ['compute' => ['pluginMethod' => 'afterCompute', 'sortOrder' => 10]],
         ));
 
-        $instance = $container->get(E2eServiceInterface::class);
+        $instance = $container->get(E2eConcreteService::class);
         $result = $instance->compute();
 
-        expect($result)->toBe('computed-plugged');
+        expect($result)->toBe('replaced-plugged');
     });
 
     it('returns same proxied singleton on repeated resolves', function (): void {

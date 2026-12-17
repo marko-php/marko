@@ -41,6 +41,10 @@ use Marko\Authentication\Tests\Fixtures\RecordingResetLinkNotifier;
 use Marko\Authentication\Tests\Fixtures\ResettableUser;
 use Marko\Authentication\Throttle\NullLoginThrottle;
 use Marko\Authentication\Token\RememberTokenManager;
+use Marko\Cache\CacheOperations;
+use Marko\Cache\Config\CacheConfig;
+use Marko\Cache\Contracts\CacheInterface;
+use Marko\Cache\Memory\Driver\ArrayCacheDriver;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
@@ -50,6 +54,7 @@ use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModuleRepository;
 use Marko\Core\Module\ModuleRepositoryInterface;
+use Marko\Core\Path\ProjectPaths;
 use Marko\RateLimiter\Contracts\RateLimiterInterface;
 use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\Exceptions\NoDriverException;
@@ -286,45 +291,37 @@ it('binds the password reset broker', function () {
     expect($config['bindings'][PasswordResetBrokerInterface::class])->toBe(PasswordResetBroker::class);
 });
 
-it('uses the cache token repository when marko/authentication-database is not loaded', function () {
+it('stores reset tokens in the cache when no module binds a repository', function () {
     $config = require dirname(__DIR__, 2) . '/module.php';
-    $binding = $config['bindings'][PasswordResetTokenRepositoryInterface::class];
-
-    $cacheRepository = $this->createStub(CachePasswordResetTokenRepository::class);
-    $modules = new ModuleRepository([new ModuleManifest(name: 'marko/authentication', version: '1.0.0')]);
-
-    $container = $this->createStub(ContainerInterface::class);
-    $container->method('has')->willReturn(true);
-    $container->method('get')->willReturnCallback(
-        fn (string $id): object => match ($id) {
-            ModuleRepositoryInterface::class => $modules,
-            CachePasswordResetTokenRepository::class => $cacheRepository,
-        },
+    $module = new ModuleManifest(
+        name: 'marko/authentication',
+        version: '1.0.0',
+        bindings: $config['bindings'],
+        singletons: $config['singletons'],
+        arguments: $config['arguments'],
+        fallbacks: $config['fallbacks'] ?? [],
     );
 
-    expect($binding($container))->toBe($cacheRepository);
-});
-
-it('uses the database token repository when marko/authentication-database is loaded', function () {
-    $config = require dirname(__DIR__, 2) . '/module.php';
-    $binding = $config['bindings'][PasswordResetTokenRepositoryInterface::class];
-
-    $databaseRepository = $this->createStub(PasswordResetTokenRepositoryInterface::class);
-    $modules = new ModuleRepository([
-        new ModuleManifest(name: 'marko/authentication', version: '1.0.0'),
-        new ModuleManifest(name: 'marko/authentication-database', version: '1.0.0'),
+    $clock = new FakeClock('2026-06-01 12:00:00');
+    $configRepository = new FakeConfigRepository([
+        'cache.path' => sys_get_temp_dir(),
+        'cache.default_ttl' => 3600,
+        'cache.driver' => 'array',
     ]);
-
-    $container = $this->createStub(ContainerInterface::class);
-    $container->method('has')->willReturn(true);
-    $container->method('get')->willReturnCallback(
-        fn (string $id): object => match ($id) {
-            ModuleRepositoryInterface::class => $modules,
-            'Marko\\Authentication\\Database\\Repository\\DatabasePasswordResetTokenRepository' => $databaseRepository,
-        },
+    $container = new Container();
+    $container->instance(ContainerInterface::class, $container);
+    $container->instance(ConfigRepositoryInterface::class, $configRepository);
+    $container->instance(
+        CacheInterface::class,
+        new ArrayCacheDriver(new CacheConfig($configRepository, new ProjectPaths()), $clock, new CacheOperations()),
     );
 
-    expect($binding($container))->toBe($databaseRepository);
+    $registry = new BindingRegistry($container);
+    $registry->registerModule($module);
+    $registry->registerFallbacks($module);
+
+    expect($container->get(PasswordResetTokenRepositoryInterface::class))
+        ->toBeInstanceOf(CachePasswordResetTokenRepository::class);
 });
 
 it('binds the password verifier, password confirmation and intended URL', function () {

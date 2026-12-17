@@ -34,6 +34,7 @@ readonly class ModuleManifest
      * @param array<string, mixed> $extra Raw extra data from composer.json (vendor/Marko-specific metadata)
      * @param array<int, class-string> $discovery Discovery cache contributors declared by this module (from module.php); each must implement DiscoveryCacheContributorInterface
      * @param array<class-string, array<string, mixed>> $arguments Constructor argument values per concrete class, keyed by parameter name (from module.php)
+     * @param array<string, string|Closure> $fallbacks Backup implementations (from module.php), used only when no module binds the interface
      */
     public function __construct(
         public string $name,
@@ -53,5 +54,6 @@ readonly class ModuleManifest
         public array $discovery = [],
         public ?Closure $shutdown = null,
         public array $arguments = [],
+        public array $fallbacks = [],
     ) {}
 }

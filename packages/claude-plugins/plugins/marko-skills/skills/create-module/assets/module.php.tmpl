@@ -14,6 +14,8 @@ return [
     'bindings' => [
         ExampleInterface::class => ExampleImplementation::class,
     ],
+    // 'fallbacks' takes the same entries as 'bindings', but any module's binding
+    // replaces them. Only a distributable package that offers a backup uses it.
     // Set individual constructor arguments by parameter name; every parameter
     // you do not list still autowires. Prefer this over a closure binding.
     // A value is read from the parameter's type: a class name, a literal, a

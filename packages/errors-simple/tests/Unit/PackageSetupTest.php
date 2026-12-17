@@ -7,8 +7,6 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Error\BootstrapErrorHandler;
-use Marko\Core\Module\ModuleRepository;
-use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\ErrorsSimple\CodeSnippetExtractor;
 use Marko\ErrorsSimple\Environment;
@@ -52,6 +50,13 @@ describe('Package Setup', function () {
         $module = require $modulePath;
         expect($module)->toHaveKey('boot');
         expect($module['boot'])->toBeCallable();
+    });
+
+    it('declares its handler as a fallback', function () use ($modulePath) {
+        $module = require $modulePath;
+
+        expect($module['fallbacks'])->toBe([ErrorHandlerInterface::class => SimpleErrorHandler::class])
+            ->and($module)->not->toHaveKey('bindings');
     });
 
     it('replaces the core bootstrap error handler instead of stacking on top of it', function () use ($modulePath) {
@@ -118,9 +123,8 @@ describe('Package Setup', function () {
         $container->instance(ContainerInterface::class, $container);
         $container->instance(ClockInterface::class, new FakeClock());
         $container->instance(BootstrapErrorHandler::class, new BootstrapErrorHandler());
-        $container->instance(ModuleRepositoryInterface::class, new ModuleRepository([]));
 
-        foreach ($module['bindings'] as $abstract => $concrete) {
+        foreach ($module['fallbacks'] as $abstract => $concrete) {
             $container->bind($abstract, $concrete);
         }
 

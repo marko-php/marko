@@ -20,7 +20,7 @@ These ten tools read from the `IndexCache`. The cache is loaded lazily on first 
 | `list_commands` | List all console commands registered across installed modules |
 | `list_modules` | List all installed Marko modules with their paths |
 | `list_routes` | List all routes registered across installed modules |
-| `resolve_preference` | Return the `#[Preference]` class that replaces a given class or interface. It does not look up `module.php` bindings |
+| `resolve_preference` | Return the `#[Preference]` class that replaces a given class. It does not look up `module.php` bindings |
 | `resolve_template` | Return the resolved file path for a given template name |
 | `validate_module` | Run consistency checks on a module, given its Composer name (e.g. `app/blog`), such as preferences whose class does not exist, and plugins that hook the same method with the same timing (before or after) and sort order, even when the other plugin is in another module. A plugin whose sort order is written as a constant or expression, or whose target cannot be read, is not checked |
 

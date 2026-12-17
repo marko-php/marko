@@ -153,9 +153,10 @@ return [
 |------------|-------|---------|--------------------------------------|
 | `enabled`  | bool  | `true`  | Set to `false` to disable the module |
 | `bindings` | array | `[]`    | Interface to implementation mappings |
+| `fallbacks` | array | `[]`  | Interface to backup implementation mappings, used only when no module binds the interface |
 | `singletons` | array | `[]`  | Classes and interfaces built once and shared |
 | `sequence` | array | `[]`    | Load order hints: `after` and `before` lists of module names |
-| `boot` | `Closure` | `null`  | Runs after all bindings are registered; its parameters are injected |
+| `boot` | `Closure` | `null`  | Runs after all bindings and fallbacks are registered; its parameters are injected |
 | `shutdown` | `Closure` | `null` | Runs in `Application::shutdown()`, in reverse load order; its parameters are injected |
 | `globalMiddleware` | array | `[]` | Global HTTP middleware classes |
 | `discovery` | array | `[]`   | Discovery cache contributor classes |
@@ -201,6 +202,23 @@ return [
 Use a closure binding only when the construction has real branching. A closure binding that calls `new` bypasses Preferences and plugins on that class.
 
 For values known only at runtime, inject `Marko\Core\Container\ObjectFactoryInterface` and call `make(FileStore::class, ['path' => $path])`. Use `new` for values (entities, messages, records), never for services.
+
+### Fallbacks
+
+`fallbacks` takes the same values as `bindings`, but the container uses an entry only when no module binds the interface. Any binding beats any fallback, at any priority and in any load order. Use it when the package only provides a backup:
+
+```php
+// marko/errors-simple/module.php
+return [
+    'fallbacks' => [
+        ErrorHandlerInterface::class => SimpleErrorHandler::class,
+    ],
+];
+```
+
+Ask: am I choosing the implementation, or only providing a backup? If unsure, use `bindings`. Driver packages bind (the app chooses one). A package that implements the interface and expects to be the answer binds. A base package that ships its own backup, which a driver should replace, declares a fallback. Do not detect a sibling package in `module.php` to pick between implementations: bind in one package and declare the fallback in the other.
+
+Two fallbacks for one interface at the same priority throw a `BindingConflictException` while nothing binds it. Bind the interface in an app module to settle it. A map-style `singletons` entry counts as a binding; a list-style entry shares a fallback too.
 
 ### Disabling a Module
 
@@ -262,7 +280,7 @@ Modules can live in three places, with later locations taking priority:
 
 ### Override Priority
 
-When the same binding or preference exists in multiple modules, later locations win. Two modules in the same location are a conflict and fail the boot:
+When the same binding exists in multiple modules, or the same Preference for a class, later locations win. Two modules in the same location are a conflict and fail the boot. A fallback loses to any binding, whatever its location:
 
 1. `vendor/acme/blog` defines `BlogServiceInterface => BasicBlog`
 2. `app/blog` defines `BlogServiceInterface => CustomBlog`

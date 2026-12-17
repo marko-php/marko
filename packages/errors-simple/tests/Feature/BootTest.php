@@ -125,6 +125,80 @@ describe('errors-simple boot', function (): void {
             ->and($handler)->toBeInstanceOf(SimpleErrorHandler::class);
     });
 
+    it('lets another vendor package bind its own error handler', function (): void {
+        $project = errorsSimpleBootProject();
+        $this->base = $project['base'];
+        $namespace = 'ErrorsSimpleVendor' . bin2hex(random_bytes(6));
+        $package = "$this->base/vendor/acme/handler";
+        mkdir("$package/src", 0755, true);
+        file_put_contents(
+            "$package/composer.json",
+            json_encode([
+                'name' => 'acme/handler',
+                'autoload' => ['psr-4' => ["$namespace\\" => 'src/']],
+                'extra' => ['marko' => ['module' => true]],
+            ], JSON_THROW_ON_ERROR),
+        );
+        file_put_contents(
+            "$package/module.php",
+            "<?php\n\ndeclare(strict_types=1);\n\nreturn ['bindings' => ["
+            . "Marko\\Errors\\Contracts\\ErrorHandlerInterface::class => $namespace\\VendorErrorHandler::class]];\n",
+        );
+        file_put_contents("$package/src/VendorErrorHandler.php", <<<PHP
+            <?php
+
+            declare(strict_types=1);
+
+            namespace $namespace;
+
+            use Marko\\Errors\\Contracts\\ErrorHandlerInterface;
+            use Marko\\Errors\\ErrorReport;
+            use Throwable;
+
+            class VendorErrorHandler implements ErrorHandlerInterface
+            {
+                public static int \$registered = 0;
+
+                public static int \$unregistered = 0;
+
+                public function handle(ErrorReport \$report): void {}
+
+                public function handleException(Throwable \$exception): void {}
+
+                public function handleError(
+                    int \$level,
+                    string \$message,
+                    string \$file,
+                    int \$line,
+                ): bool {
+                    return false;
+                }
+
+                public function register(): void
+                {
+                    self::\$registered++;
+                }
+
+                public function unregister(): void
+                {
+                    self::\$unregistered++;
+                }
+            }
+            PHP);
+        // Nothing autoloads the temporary vendor/
+        require_once "$package/src/VendorErrorHandler.php";
+        $vendorHandler = "$namespace\\VendorErrorHandler";
+
+        $this->app = Application::boot($this->base);
+        $handler = $this->app->container->get(ErrorHandlerInterface::class);
+        $registeredAtBoot = $vendorHandler::$registered;
+        $this->app->shutdown();
+
+        expect($handler)->toBeInstanceOf($vendorHandler)
+            ->and($registeredAtBoot)->toBe(1)
+            ->and($vendorHandler::$unregistered)->toBe(1);
+    });
+
     it('runs a plugin on ErrorHandlerInterface once', function (): void {
         $project = errorsSimpleBootProject([
             'CountingErrorHandlerPlugin' => <<<'PHP'

@@ -21,7 +21,7 @@ it('creates valid package scaffolding with composer.json, module.php, and config
         ->and($composer['require'])->toHaveKey('php')
         ->and($composer['autoload']['psr-4'])->toHaveKey('Marko\\Search\\')
         ->and($module)->toBeArray()
-        ->and($module)->toHaveKey('bindings')
+        ->and($module)->toHaveKey('fallbacks')
         ->and($config)->toBeArray()
         ->and($config)->not->toHaveKey('default_per_page')
         ->and($config)->toHaveKey('max_per_page')

@@ -14,7 +14,7 @@ use StreamException;
  * Parses module configuration from composer.json and module.php files.
  *
  * composer.json provides: name, version, require (standard Composer metadata)
- * module.php provides: enabled, sequence, bindings, singletons, boot, globalMiddleware, discovery,
+ * module.php provides: enabled, sequence, bindings, fallbacks, singletons, boot, globalMiddleware, discovery,
  * shutdown, arguments (Marko-specific config)
  */
 class ManifestParser
@@ -23,6 +23,7 @@ class ManifestParser
         'enabled',
         'sequence',
         'bindings',
+        'fallbacks',
         'singletons',
         'boot',
         'globalMiddleware',
@@ -112,6 +113,7 @@ class ManifestParser
             discovery: $moduleData['discovery'] ?? [],
             shutdown: $moduleData['shutdown'] ?? null,
             arguments: $this->validatedArguments($moduleData['arguments'] ?? [], $name),
+            fallbacks: $moduleData['fallbacks'] ?? [],
         );
     }
 

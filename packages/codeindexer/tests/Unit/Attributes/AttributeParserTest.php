@@ -221,7 +221,7 @@ it(
 
         $entry = $preferences[0];
         expect($entry->implementation)->toEndWith('CustomLoggerPreference')
-            ->and($entry->interface)->toBe('Fixture\AttributeFixtures\Contracts\LoggerInterface')
+            ->and($entry->interface)->toBe('Fixture\AttributeFixtures\Services\Logger')
             ->and($entry->module)->toBe('fixture/attributefixtures');
     },
 );

@@ -73,7 +73,7 @@ Marko provides two error display packages:
 composer require marko/errors-advanced
 ```
 
-Installing the package is enough. `marko/errors-simple` sees that it is installed and uses the advanced handler.
+Installing the package is enough. It binds the error handler, which replaces the [fallback](/docs/concepts/dependency-injection/#fallbacks) that `marko/errors-simple` declares.
 
 On the command line, a script that ends with an uncaught exception exits with status 255, so cron jobs, deploy scripts and CI see a failed script. The `marko` command returns 1 for a failed command.
 

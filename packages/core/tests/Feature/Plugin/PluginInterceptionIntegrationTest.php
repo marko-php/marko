@@ -219,11 +219,10 @@ class PIIT_SingletonPlugin
 // Helper
 // ---------------------------------------------------------------------------
 
-function makeIntegrationContainer(
-    ?PreferenceRegistry $preferenceRegistry = null,
-): array {
+function makeIntegrationContainer(): array
+{
     $registry = new PluginRegistry();
-    $container = new Container($preferenceRegistry ?? new PreferenceRegistry());
+    $container = new Container(new PreferenceRegistry());
     $interceptor = new PluginInterceptor($container, $registry, new InterceptorClassGenerator());
     $container->setPluginInterceptor($interceptor);
 
@@ -268,11 +267,9 @@ it('intercepts interface method calls when plugin targets the interface via clos
         ->and($result)->toBe('bcrypt:secret');
 });
 
-it('intercepts interface method calls when plugin targets the interface via preference resolution', function (): void {
-    $preferenceRegistry = new PreferenceRegistry();
-    $preferenceRegistry->register(PIIT_HasherInterface::class, PIIT_BcryptHasher::class);
-
-    ['container' => $container, 'registry' => $registry] = makeIntegrationContainer($preferenceRegistry);
+it('intercepts interface method calls when plugin targets an interface bound to a class', function (): void {
+    ['container' => $container, 'registry' => $registry] = makeIntegrationContainer();
+    $container->bind(PIIT_HasherInterface::class, PIIT_BcryptHasher::class);
 
     $registry->register(new PluginDefinition(
         pluginClass: PIIT_HasherPlugin::class,

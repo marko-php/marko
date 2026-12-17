@@ -307,10 +307,10 @@ it('registers permissions from a warm discovery cache without scanning', functio
     expect(registeredPermissionRows($container))->toBe([['shipping.rates.edit', 'Edit Rates', 'shipping']]);
 });
 
-it('shares a Preference that replaces PermissionRegistryInterface', function (): void {
+it('shares a Preference that replaces PermissionRegistry', function (): void {
     $preferenceRegistry = new PreferenceRegistry();
     $preferenceRegistry->register(
-        original: PermissionRegistryInterface::class,
+        original: PermissionRegistry::class,
         replacement: WiringAppPermissionRegistry::class,
     );
 

@@ -5,7 +5,7 @@ description: Replace any concrete class globally without modifying vendor code.
 
 Preferences are Marko's mechanism for replacing one concrete class with another globally. They're the clean way to say "whenever the system creates X, give it my version instead."
 
-This is distinct from [bindings](/docs/concepts/dependency-injection/), which map interfaces to implementations. Preferences swap **class for class**.
+The rule is: **bind interfaces, prefer classes.** [Bindings](/docs/concepts/dependency-injection/) map an interface to an implementation. Preferences swap **class for class**. A `#[Preference]` whose `replaces` names an interface is an error.
 
 ## How Preferences Work
 
@@ -55,6 +55,28 @@ return [
 ];
 ```
 
+A package that only ships a backup implementation for an interface declares it under [`fallbacks`](/docs/concepts/dependency-injection/#fallbacks), and any binding replaces it.
+
+## A Preference on an Interface Is an Error
+
+Marko checks every `#[Preference]` when it discovers modules. If `replaces` names an interface, boot fails with a `PreferenceConflictException`:
+
+```text
+Class 'App\Cache\MyCacheDriver' in module 'app/cache' has a #[Preference] that replaces the interface 'Marko\Cache\Contracts\CacheInterface'. Interfaces are bound, not replaced
+```
+
+The fix is to remove the attribute and add the interface to `bindings` in the module's `module.php`:
+
+```php title="app/cache/module.php"
+return [
+    'bindings' => [
+        CacheInterface::class => MyCacheDriver::class,
+    ],
+];
+```
+
+`marko discovery:cache` fails with the same error. To replace the class that another module binds to the interface, name that class in `replaces`.
+
 ## Preferences vs Plugins vs Bindings
 
 | Use Case | Tool |
@@ -68,7 +90,7 @@ Preferences and bindings are coarse-grained (whole class replacement). Plugins a
 
 ## Preferences and Bindings
 
-A Preference also applies when the class is injected through an interface bound to it. Say `CacheInterface` is bound to `FileCache`, and `CustomFileCache` has `#[Preference(replaces: FileCache::class)]`. Requesting `CacheInterface` builds `CustomFileCache`. Chains are followed to the last replacement.
+A Preference also applies when the class is injected through an interface bound to it, whether the interface is bound under `bindings` or `fallbacks`. Say `CacheInterface` is bound to `FileCache`, and `CustomFileCache` has `#[Preference(replaces: FileCache::class)]`. Requesting `CacheInterface` builds `CustomFileCache`. Chains are followed to the last replacement.
 
 A closure binding builds the object itself, so a Preference cannot apply to an object the closure builds with `new`. An object the closure gets with `$container->get(FileCache::class)` does get the Preference. If the replacement has its own closure binding, the container uses it. A class binding on the replacement is not followed.
 
@@ -96,7 +118,7 @@ This matches how [binding conflicts](/docs/concepts/dependency-injection/) work 
 
 ## Rules
 
-1. **Preferences replace concrete classes**, not interfaces. For interface swapping, use bindings.
+1. **Preferences replace classes**, not interfaces. A Preference on an interface throws a `PreferenceConflictException`. To choose an implementation for an interface, use `bindings`.
 2. **Higher-priority modules win.** `app/` beats `modules/` beats `vendor/`.
 3. **Same-priority conflicts are errors.** Two vendor packages can't both prefer the same class.
 

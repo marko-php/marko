@@ -257,14 +257,13 @@ Both ways register in memory only, and boot never touches the database. Roles ar
 
 `marko/admin-auth` binds `PermissionRegistryInterface` to `PermissionRegistry` as a shared singleton, so you don't bind it yourself. Every class that injects the interface gets the same instance: the boot callback, your own boot code, `AdminAuthMiddleware` and `marko/admin-api`'s `SectionController`. A permission registered through one of them is visible to all of them.
 
-To replace the registry, put a `#[Preference]` on a class that implements the interface, and have it replace the interface rather than `PermissionRegistry`. The container checks preferences for the type being injected, which is the interface, so a Preference on the concrete class is never used. The replacement is still shared:
+To replace the registry, put a `#[Preference]` on a class that replaces `PermissionRegistry`. A Preference applies to the class the interface is bound to, so injecting the interface gives your class, and the replacement is still shared:
 
 ```php title="app/admin/src/AppPermissionRegistry.php"
-use Marko\AdminAuth\Contracts\PermissionRegistryInterface;
 use Marko\AdminAuth\PermissionRegistry;
 use Marko\Core\Attributes\Preference;
 
-#[Preference(replaces: PermissionRegistryInterface::class)]
+#[Preference(replaces: PermissionRegistry::class)]
 class AppPermissionRegistry extends PermissionRegistry
 {
     // Override register(), all(), getByGroup() or matches() as needed

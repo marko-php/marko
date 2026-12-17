@@ -140,7 +140,7 @@ class PostController
 }
 ```
 
-Before touching the file, `upload()` verifies that `tmpPath` really came from PHP's upload handling: under a web SAPI it must pass `is_uploaded_file()`, otherwise `UploadException` is thrown. Always build `UploadedFile` from `$_FILES[...]['tmp_name']` (or the routing request's uploaded file) --- never from request input --- so a crafted request cannot make `upload()` import an arbitrary readable file from the server. Under the command-line SAPIs (`cli`, `phpdbg`, `embed`) there is no HTTP upload to verify, so any path is accepted; this is how CLI import commands bring in local files, and the command author is responsible for the paths it passes. The check is made by `UploadedFileCheckerInterface` (default `UploadedFileChecker`), which you can replace with a [Preference](/docs/packages/core/) if your runtime delivers uploads differently.
+Before touching the file, `upload()` verifies that `tmpPath` really came from PHP's upload handling: under a web SAPI it must pass `is_uploaded_file()`, otherwise `UploadException` is thrown. Always build `UploadedFile` from `$_FILES[...]['tmp_name']` (or the routing request's uploaded file) --- never from request input --- so a crafted request cannot make `upload()` import an arbitrary readable file from the server. Under the command-line SAPIs (`cli`, `phpdbg`, `embed`) there is no HTTP upload to verify, so any path is accepted; this is how CLI import commands bring in local files, and the command author is responsible for the paths it passes. The check is made by `UploadedFileCheckerInterface` (default `UploadedFileChecker`), which you can replace if your runtime delivers uploads differently: bind the interface in an app module, or put a [Preference](/docs/packages/core/) on the class `UploadedFileChecker`.
 
 `upload()` then derives the MIME type from the file's actual binary content using `finfo` (not the client-supplied value), then validates it against `allowed_mime_types`. It also cross-checks the file extension against `mime_extension_map` to ensure the extension matches the detected MIME type. The extension is lower-cased before it is compared and stored, so `PHOTO.JPG` is treated as `jpg`. Finally it checks `allowed_extensions`, writes the file to the configured `disk` (resolved through `FilesystemManager::disk()`) under a `YYYY/MM/<unique>.<ext>` path, and returns a persisted `Media` entity. All of these checks throw `UploadException` on failure. `retrieve()`, `exists()`, and `delete()` use the disk recorded on the entity, so media stored before a `disk` change is still found.
 
@@ -328,13 +328,21 @@ readonly class CdnUrlGenerator extends UrlGenerator implements UrlGeneratorInter
 
 ### Custom Image Processor
 
-Implement `ImageProcessorInterface` and register via [Preference](/docs/packages/core/) instead of installing a driver package:
+Implement `ImageProcessorInterface` and bind it in an app module instead of installing a driver package:
 
-```php
-use Marko\Core\Attributes\Preference;
+```php title="app/my-app/module.php"
 use Marko\Media\Contracts\ImageProcessorInterface;
 
-#[Preference(replaces: ImageProcessorInterface::class)]
+return [
+    'bindings' => [
+        ImageProcessorInterface::class => VipsImageProcessor::class,
+    ],
+];
+```
+
+```php
+use Marko\Media\Contracts\ImageProcessorInterface;
+
 class VipsImageProcessor implements ImageProcessorInterface
 {
     public function resize(
@@ -463,7 +471,7 @@ The shipped `MediaRepository` is bound to this interface by default. Only an app
 
 ### MediaAttachmentRepositoryInterface
 
-The shipped `MediaAttachmentRepository` is bound to this interface by default. Replace it with a [Preference](/docs/packages/core/) only if you store attachments yourself.
+The shipped `MediaAttachmentRepository` is bound to this interface by default. Replace it only if you store attachments yourself: bind the interface in an app module, or put a [Preference](/docs/packages/core/) on the class `MediaAttachmentRepository`.
 
 ```php
 use Marko\Media\Contracts\MediaAttachmentRepositoryInterface;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Core\Container\PreferenceDiscovery;
 use Marko\Core\Container\PreferenceRecord;
+use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\Module\ModuleManifest;
 
 function cleanupPreferenceSpellingDirectory(
@@ -136,4 +137,66 @@ class MentionsPreference extends \stdClass
 PHP;
 
     expect(discoverPreferencesInSource('MentionsPreference.php', $content))->toBeEmpty();
+});
+
+it('throws for a Preference that replaces an interface and shows the binding to write instead', function (): void {
+    $content = <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Acme\PreferenceSpelling\OnInterface;
+
+use Marko\Core\Attributes\Preference;
+
+#[Preference(replaces: \Countable::class)]
+class CountableReplacement implements \Countable
+{
+    public function count(): int
+    {
+        return 0;
+    }
+}
+
+PHP;
+
+    try {
+        discoverPreferencesInSource('CountableReplacement.php', $content);
+        $this->fail('Expected PreferenceConflictException');
+    } catch (PreferenceConflictException $exception) {
+        expect($exception->getMessage())
+            ->toContain('Acme\PreferenceSpelling\OnInterface\CountableReplacement')
+            ->toContain('Countable')
+            ->toContain('acme/spelling')
+            ->and($exception->getSuggestion())
+            ->toContain(
+                "'bindings' => [\\Countable::class => \\Acme\\PreferenceSpelling\\OnInterface\\CountableReplacement::class]",
+            );
+    }
+});
+
+it('still accepts a Preference on an abstract class', function (): void {
+    $content = <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Acme\PreferenceSpelling\OnAbstract;
+
+use Marko\Core\Attributes\Preference;
+
+#[Preference(replaces: \FilterIterator::class)]
+class EvenFilter extends \FilterIterator
+{
+    public function accept(): bool
+    {
+        return true;
+    }
+}
+
+PHP;
+    $records = discoverPreferencesInSource('EvenFilter.php', $content);
+
+    expect($records)->toHaveCount(1)
+        ->and($records[0]->replaces)->toBe(FilterIterator::class);
 });

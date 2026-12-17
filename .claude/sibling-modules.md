@@ -13,6 +13,10 @@ Sibling modules are packages that implement the same interface for different bac
 | `marko/view`     | `marko/view-latte`, `marko/view-liquid`        |
 | `marko/queue`    | `marko/queue-rabbitmq`, `marko/queue-sqs`      |
 
+## Binding in Siblings
+
+A driver binds its interface under `bindings` in `module.php`, because the app chooses one driver. A base package that ships its own backup implementation declares it under `fallbacks`, so any driver binding replaces it. Never use `#[Preference]` on an interface.
+
 ## Core Principle
 
 **Sibling modules must read as if written by the same person.** Users switching between drivers should find identical patterns, naming conventions, and code organization. The only differences should be driver-specific implementation details.
