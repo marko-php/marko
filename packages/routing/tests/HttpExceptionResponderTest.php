@@ -19,6 +19,7 @@ use Marko\Routing\Discovery\HttpExceptionResponderDefinition;
 use Marko\Routing\Discovery\HttpExceptionResponderDiscovery;
 use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Exceptions\HttpExceptionResponderException;
+use Marko\Routing\Exceptions\InvalidRouteParameterException;
 use Marko\Routing\Http\ExceptionRenderer;
 use Marko\Routing\Http\HttpExceptionResponderInterface;
 use Marko\Routing\Http\HttpExceptionResponderRegistry;
@@ -64,6 +65,8 @@ class GoneResponder implements HttpExceptionResponderInterface
         return new Response('gone', 410);
     }
 }
+
+class ConflictException extends HttpException {}
 
 class MissingPostController
 {
@@ -121,8 +124,10 @@ function responderSource(
     ?int $priority,
     bool $implements = true,
     string $body = 'new Response(\'handled\', 299)',
+    string $filters = '',
 ): string {
-    $attribute = $priority === null ? '' : "#[HttpExceptionResponder(priority: $priority)]";
+    $arguments = $filters === '' ? "priority: $priority" : "priority: $priority, $filters";
+    $attribute = $priority === null ? '' : "#[HttpExceptionResponder($arguments)]";
     $implementsClause = $implements ? ' implements HttpExceptionResponderInterface' : '';
 
     return <<<PHP
@@ -149,6 +154,27 @@ class $class$implementsClause
     }
 }
 PHP;
+}
+
+/**
+ * Discovers one responder declared with the given attribute arguments, under a
+ * class name no earlier test used (a loaded class keeps its first attribute).
+ *
+ * @return array<int, HttpExceptionResponderDefinition>
+ */
+function discoverResponderWithFilters(
+    string $filters,
+): array {
+    $class = 'Filtered' . bin2hex(random_bytes(4));
+    $module = responderTestModule('acme/filtered', [
+        "$class.php" => responderSource('Acme\\RespFiltered', $class, 0, filters: $filters),
+    ]);
+
+    try {
+        return new HttpExceptionResponderDiscovery()->discoverAll([$module]);
+    } finally {
+        removeResponderTestModule($module);
+    }
 }
 
 function responderRequest(
@@ -235,6 +261,79 @@ describe('HttpExceptionResponderDiscovery', function (): void {
         removeResponderTestModule($second);
     });
 
+    it('discovers the filters given as a string or a list', function (): void {
+        $module = responderTestModule('acme/filters', [
+            'Single.php' => responderSource(
+                'Acme\\RespFilters',
+                'Single',
+                10,
+                filters: "exception: \\Marko\\Routing\\Exceptions\\HttpException::class, method: 'POST', path: '/api/*'",
+            ),
+            'Listed.php' => responderSource(
+                'Acme\\RespFilters',
+                'Listed',
+                5,
+                filters: "exception: [\\Marko\\Routing\\Exceptions\\HttpException::class, \\Marko\\Core\\Exceptions\\HttpExceptionInterface::class], method: ['GET', 'POST'], path: ['/api/*', '/']",
+            ),
+            'Unfiltered.php' => responderSource('Acme\\RespFilters', 'Unfiltered', 0),
+        ]);
+
+        $definitions = new HttpExceptionResponderDiscovery()->discoverAll([$module]);
+        removeResponderTestModule($module);
+
+        expect($definitions[0]->exceptions)->toBe([HttpException::class])
+            ->and($definitions[0]->methods)->toBe(['POST'])
+            ->and($definitions[0]->paths)->toBe(['/api/*'])
+            ->and($definitions[1]->exceptions)->toBe([HttpException::class, HttpExceptionInterface::class])
+            ->and($definitions[1]->methods)->toBe(['GET', 'POST'])
+            ->and($definitions[1]->paths)->toBe(['/api/*', '/'])
+            ->and($definitions[2]->exceptions)->toBeEmpty()
+            ->and($definitions[2]->methods)->toBeEmpty()
+            ->and($definitions[2]->paths)->toBeEmpty();
+    });
+
+    it(
+        'throws at discovery for an exception filter that does not exist or is not an HTTP exception',
+        function (string $filter, string $message): void {
+            expect(fn () => discoverResponderWithFilters("exception: $filter"))
+                ->toThrow(HttpExceptionResponderException::class, $message);
+        },
+    )->with([
+        'unknown class' => [
+            "'Acme\\\\Missing\\\\Nope'",
+            "'Acme\\Missing\\Nope', which is not an existing class or interface",
+        ],
+        'not an HTTP exception' => [
+            '\\RuntimeException::class',
+            "'RuntimeException', which does not implement Marko\\Core\\Exceptions\\HttpExceptionInterface",
+        ],
+    ]);
+
+    it('throws at discovery for an unknown HTTP method', function (string $filter, string $method): void {
+        expect(fn () => discoverResponderWithFilters("method: $filter"))
+            ->toThrow(
+                HttpExceptionResponderException::class,
+                "filters on '$method', which is not a supported HTTP method",
+            );
+    })->with([
+        'unknown method' => ["'FETCH'", 'FETCH'],
+        'lower case' => ["'get'", 'get'],
+        'in a list' => ["['GET', 'FETCH']", 'FETCH'],
+    ]);
+
+    it('throws at discovery for an empty filter', function (string $name, string $value): void {
+        expect(fn () => discoverResponderWithFilters("$name: $value"))
+            ->toThrow(HttpExceptionResponderException::class, "has an empty $name: filter");
+    })->with([
+        'empty exception list' => ['exception', '[]'],
+        'empty exception string' => ['exception', "''"],
+        'empty method list' => ['method', '[]'],
+        'empty method string' => ['method', "''"],
+        'empty path list' => ['path', '[]'],
+        'empty path string' => ['path', "''"],
+        'empty path in a list' => ['path', "['/api/*', '']"],
+    ]);
+
     it('returns nothing for a module without a src directory', function (): void {
         $module = new ModuleManifest(
             name: 'acme/empty',
@@ -275,11 +374,50 @@ describe('HttpExceptionResponderCacheContributor', function (): void {
 
         expect($contributor->key())->toBe('http_exception_responders')
             ->and($section)->toBe([
-                ['className' => 'Acme\\RespCached\\High', 'priority' => 10],
-                ['className' => 'Acme\\RespCached\\Low', 'priority' => -10],
+                [
+                    'className' => 'Acme\\RespCached\\High',
+                    'priority' => 10,
+                    'exceptions' => [],
+                    'methods' => [],
+                    'paths' => [],
+                ],
+                [
+                    'className' => 'Acme\\RespCached\\Low',
+                    'priority' => -10,
+                    'exceptions' => [],
+                    'methods' => [],
+                    'paths' => [],
+                ],
             ])
             ->and($hydrated[0]->className)->toBe('Acme\\RespCached\\High')
             ->and($hydrated[1]->priority)->toBe(-10);
+    });
+
+    it('keeps the filters through the discovery cache', function (): void {
+        $module = responderTestModule('acme/cached-filters', [
+            'Filtered.php' => responderSource(
+                'Acme\\RespCachedFilters',
+                'Filtered',
+                0,
+                filters: "exception: \\Marko\\Routing\\Exceptions\\HttpException::class, method: ['GET', 'POST'], path: '/api/*'",
+            ),
+        ]);
+        $contributor = new HttpExceptionResponderCacheContributor(new HttpExceptionResponderDiscovery());
+
+        $section = $contributor->compile([$module]);
+        $hydrated = $contributor->hydrate($section);
+        removeResponderTestModule($module);
+
+        expect($section)->toBe([[
+            'className' => 'Acme\\RespCachedFilters\\Filtered',
+            'priority' => 0,
+            'exceptions' => [HttpException::class],
+            'methods' => ['GET', 'POST'],
+            'paths' => ['/api/*'],
+        ]])
+            ->and($hydrated[0]->exceptions)->toBe([HttpException::class])
+            ->and($hydrated[0]->methods)->toBe(['GET', 'POST'])
+            ->and($hydrated[0]->paths)->toBe(['/api/*']);
     });
 
     it('rejects a malformed cached section', function (array $section, string $message): void {
@@ -290,6 +428,30 @@ describe('HttpExceptionResponderCacheContributor', function (): void {
         'record not an array' => [['nope'], 'responder 0 must be an array'],
         'className missing' => [[['priority' => 0]], 'responder 0.className must be a string'],
         'priority not int' => [[['className' => 'A', 'priority' => '1']], 'responder 0.priority must be an int'],
+    ]);
+});
+
+describe('HttpExceptionResponderCacheContributor filters', function (): void {
+    it(
+        'rejects a cached responder without its filters',
+        function (string $field, string|array|null $value, string $message): void {
+            $record = ['className' => 'A', 'priority' => 0, 'exceptions' => [], 'methods' => [], 'paths' => []];
+            unset($record[$field]);
+
+            if ($value !== null) {
+                $record[$field] = $value;
+            }
+
+            $contributor = new HttpExceptionResponderCacheContributor(new HttpExceptionResponderDiscovery());
+
+            expect(fn () => $contributor->hydrate([$record]))->toThrow(DiscoveryCacheException::class, $message);
+        },
+    )->with([
+        'exceptions missing' => ['exceptions', null, 'responder 0.exceptions must be a list of strings'],
+        'methods missing' => ['methods', null, 'responder 0.methods must be a list of strings'],
+        'paths missing' => ['paths', null, 'responder 0.paths must be a list of strings'],
+        'exceptions not a list' => ['exceptions', 'nope', 'responder 0.exceptions must be a list of strings'],
+        'methods with a non-string' => ['methods', ['GET', 1], 'responder 0.methods must be a list of strings'],
     ]);
 });
 
@@ -321,6 +483,105 @@ describe('HttpExceptionResponderRegistry', function (): void {
         expect($registry->responders())->toHaveCount(1)
             ->and($registry->responders()[0])->toBe($registry->responders()[0])
             ->and($registry->responders()[0])->toBeInstanceOf(TeapotResponder::class);
+    });
+});
+
+describe('HttpExceptionResponderRegistry filters', function (): void {
+    it('skips and does not build a responder whose exception filter does not match', function (): void {
+        $registry = responderRegistry([
+            new HttpExceptionResponderDefinition(
+                className: 'Acme\\NeverBuilt\\Responder',
+                priority: 10,
+                exceptions: [InvalidRouteParameterException::class],
+            ),
+            new HttpExceptionResponderDefinition(GoneResponder::class, 0),
+        ]);
+
+        $response = $registry->respond(HttpException::notFound(), responderRequest());
+
+        expect($response?->statusCode())->toBe(410);
+    });
+
+    it('matches subclasses of a parent class or interface in the exception filter', function (): void {
+        $conflict = new ConflictException(409, 'Conflict.');
+
+        expect(responderRegistry([
+            new HttpExceptionResponderDefinition(GoneResponder::class, 0, exceptions: [HttpException::class]),
+        ])->respond($conflict, responderRequest())?->statusCode())->toBe(410)
+            ->and(responderRegistry([
+                new HttpExceptionResponderDefinition(
+                    GoneResponder::class,
+                    0,
+                    exceptions: [HttpExceptionInterface::class],
+                ),
+            ])->respond($conflict, responderRequest())?->statusCode())->toBe(410)
+            ->and(responderRegistry([
+                new HttpExceptionResponderDefinition(
+                    GoneResponder::class,
+                    0,
+                    exceptions: [InvalidRouteParameterException::class],
+                ),
+            ])->respond($conflict, responderRequest()))->toBeNull();
+    });
+
+    it('skips a responder whose method filter does not match, and lets GET cover HEAD', function (): void {
+        $registry = fn (array $methods): HttpExceptionResponderRegistry => responderRegistry([
+            new HttpExceptionResponderDefinition(GoneResponder::class, 0, methods: $methods),
+        ]);
+        $statusFor = fn (array $methods, string $method): ?int => $registry($methods)
+            ->respond(HttpException::notFound(), responderRequest(['REQUEST_METHOD' => $method]))
+            ?->statusCode();
+
+        expect($statusFor(['POST'], 'POST'))->toBe(410)
+            ->and($statusFor(['POST', 'PUT'], 'PUT'))->toBe(410)
+            ->and($statusFor(['POST'], 'GET'))->toBeNull()
+            ->and($statusFor(['GET'], 'HEAD'))->toBe(410)
+            ->and($statusFor(['HEAD'], 'GET'))->toBeNull();
+    });
+
+    it('skips a responder whose path filter does not match', function (): void {
+        $statusFor = fn (array $paths, string $uri): ?int => responderRegistry([
+            new HttpExceptionResponderDefinition(GoneResponder::class, 0, paths: $paths),
+        ])->respond(HttpException::notFound(), responderRequest(['REQUEST_URI' => $uri]))?->statusCode();
+
+        expect($statusFor(['/api/*'], '/api/posts/1'))->toBe(410)
+            ->and($statusFor(['/admin/*', '/api/*'], '/api/posts'))->toBe(410)
+            ->and($statusFor(['/api/*'], '/posts/1'))->toBeNull()
+            ->and($statusFor(['/'], '/'))->toBe(410)
+            ->and($statusFor(['/'], '/posts'))->toBeNull();
+    });
+
+    it('combines filters with AND and keeps priority order among matching responders', function (): void {
+        $registry = responderRegistry([
+            new HttpExceptionResponderDefinition(
+                GoneResponder::class,
+                30,
+                exceptions: [HttpException::class],
+                methods: ['POST'],
+                paths: ['/posts/*'],
+            ),
+            new HttpExceptionResponderDefinition(
+                GoneResponder::class,
+                20,
+                exceptions: [InvalidRouteParameterException::class],
+                methods: ['GET'],
+                paths: ['/posts/*'],
+            ),
+            new HttpExceptionResponderDefinition(
+                TeapotResponder::class,
+                10,
+                exceptions: [HttpException::class],
+                methods: ['GET'],
+                paths: ['/posts/*'],
+            ),
+            new HttpExceptionResponderDefinition(GoneResponder::class, 0),
+        ]);
+
+        expect($registry->respond(HttpException::notFound(), responderRequest())?->statusCode())->toBe(418)
+            ->and($registry->respond(
+                HttpException::notFound(),
+                responderRequest(['REQUEST_URI' => '/other']),
+            )?->statusCode())->toBe(410);
     });
 });
 
@@ -400,7 +661,13 @@ describe('responders through Router::handle()', function (): void {
     it('reads the responders from the discovery cache on a cached boot', function (): void {
         $router = responderRouter('show', [], new CachedDiscovery([
             'routes' => [],
-            'http_exception_responders' => [['className' => TeapotResponder::class, 'priority' => 0]],
+            'http_exception_responders' => [[
+                'className' => TeapotResponder::class,
+                'priority' => 0,
+                'exceptions' => [],
+                'methods' => [],
+                'paths' => [],
+            ]],
         ]));
 
         expect($router->handle(responderRequest())->statusCode())->toBe(418);

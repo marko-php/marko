@@ -15,13 +15,14 @@ use Psr\Container\NotFoundExceptionInterface;
  * default rendering.
  *
  * RoutingBootstrapper builds it from the discovery cache or a module scan.
- * Each responder is built once through the container on the first exception,
- * so responders can inject their dependencies without slowing every boot.
+ * Each responder is built once through the container the first time an
+ * exception matches its filters, so responders can inject their dependencies
+ * without slowing every boot and a responder that never matches is never built.
  */
 class HttpExceptionResponderRegistry
 {
-    /** @var array<int, HttpExceptionResponderInterface>|null */
-    private ?array $responders = null;
+    /** @var array<int, HttpExceptionResponderInterface> Built responders, keyed by definition index */
+    private array $built = [];
 
     /**
      * @param array<int, HttpExceptionResponderDefinition> $definitions In priority order, highest first
@@ -39,23 +40,18 @@ class HttpExceptionResponderRegistry
      */
     public function responders(): array
     {
-        if ($this->responders === null) {
-            $responders = [];
+        $responders = [];
 
-            foreach ($this->definitions as $definition) {
-                /** @var HttpExceptionResponderInterface $responder */
-                $responder = $this->container->get($definition->className);
-                $responders[] = $responder;
-            }
-
-            $this->responders = $responders;
+        foreach (array_keys($this->definitions) as $index) {
+            $responders[] = $this->responderAt($index);
         }
 
-        return $this->responders;
+        return $responders;
     }
 
     /**
-     * The first responder's non-null response, or null when every responder passes.
+     * The first matching responder's non-null response, or null when none
+     * matches or every matching responder passes.
      *
      * @throws ContainerExceptionInterface|NotFoundExceptionInterface
      */
@@ -63,8 +59,12 @@ class HttpExceptionResponderRegistry
         HttpExceptionInterface $exception,
         Request $request,
     ): ?Response {
-        foreach ($this->responders() as $responder) {
-            $response = $responder->respond($exception, $request);
+        foreach ($this->definitions as $index => $definition) {
+            if (!$definition->matches($exception, $request)) {
+                continue;
+            }
+
+            $response = $this->responderAt($index)->respond($exception, $request);
 
             if ($response !== null) {
                 return $response;
@@ -72,5 +72,20 @@ class HttpExceptionResponderRegistry
         }
 
         return null;
+    }
+
+    /**
+     * @throws ContainerExceptionInterface|NotFoundExceptionInterface
+     */
+    private function responderAt(
+        int $index,
+    ): HttpExceptionResponderInterface {
+        if (!isset($this->built[$index])) {
+            /** @var HttpExceptionResponderInterface $responder */
+            $responder = $this->container->get($this->definitions[$index]->className);
+            $this->built[$index] = $responder;
+        }
+
+        return $this->built[$index];
     }
 }
