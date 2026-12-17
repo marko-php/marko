@@ -8,14 +8,41 @@ use JsonException;
 use Marko\Filesystem\Contracts\DirectoryListingInterface;
 use Marko\Filesystem\Contracts\FilesystemInterface;
 use Marko\Filesystem\Contracts\FilesystemManagerInterface;
+use Marko\Filesystem\Contracts\RangedReadInterface;
+use Marko\Filesystem\Exceptions\FileNotFoundException;
+use Marko\Filesystem\Exceptions\FileRangeException;
 use Marko\Filesystem\Exceptions\FilesystemException;
+use Marko\Filesystem\Exceptions\UnsupportedFilesystemFeatureException;
 use Marko\Filesystem\Values\FileInfo;
 
-readonly class DefaultFilesystem implements FilesystemInterface
+/**
+ * What FilesystemInterface resolves to: forwards every call to the default disk.
+ *
+ * It implements RangedReadInterface, so `instanceof RangedReadInterface` is always true,
+ * also when the default disk cannot read ranges. Then readRange() throws the standard
+ * UnsupportedFilesystemFeatureException, never wrong or slow bytes. For a real answer ask
+ * FilesystemManagerInterface::capability(). The other capabilities are not forwarded:
+ * they come from capability().
+ */
+readonly class DefaultFilesystem implements FilesystemInterface, RangedReadInterface
 {
     public function __construct(
         private FilesystemManagerInterface $manager,
     ) {}
+
+    /**
+     * Not a generator, so the unsupported exception is thrown at the call, before any chunk is read.
+     *
+     * @return iterable<string>
+     * @throws UnsupportedFilesystemFeatureException|FileNotFoundException|FileRangeException|FilesystemException|JsonException
+     */
+    public function readRange(
+        string $path,
+        int $offset,
+        ?int $length = null,
+    ): iterable {
+        return $this->manager->capability(RangedReadInterface::class)->readRange($path, $offset, $length);
+    }
 
     /**
      * @throws JsonException|FilesystemException

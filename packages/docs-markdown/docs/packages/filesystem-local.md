@@ -5,7 +5,7 @@ description: Local filesystem driver — reads and writes files on disk with pat
 
 Local filesystem driver --- reads and writes files on disk with path traversal protection and atomic writes. Stores files on the server's disk using atomic writes (temp file + rename) to prevent corruption. Paths are validated against directory traversal attacks. Visibility maps to Unix file permissions (public: 0644/0755, private: 0600/0700). MIME types are detected via the `fileinfo` extension.
 
-Implements `FilesystemInterface` from [`marko/filesystem`](/docs/packages/filesystem/).
+Implements `FilesystemInterface` and `RangedReadInterface` from [`marko/filesystem`](/docs/packages/filesystem/). With `signed_urls` switched on for a disk, it also gives that disk `TemporaryUrlInterface` and `DirectUploadInterface`.
 
 ## Installation
 
@@ -88,6 +88,107 @@ $filesystem->setVisibility('reports/summary.pdf', 'private');
 $visibility = $filesystem->visibility('reports/summary.pdf');
 ```
 
+### Ranged Reads
+
+`readRange()` reads part of a file. It opens the file through `readStream()`, seeks to the offset, and returns chunks. The contract and its exceptions are on the [`marko/filesystem`](/docs/packages/filesystem/#reading-a-byte-range) page.
+
+`writeStream()` copies the stream to a temporary file in chunks, then renames it into place. It does not read the whole stream into memory.
+
+## Signed URLs and Direct Uploads
+
+A local disk can hand out signed download URLs and let a browser upload a large file to it in parts. Both are off by default, because every signed URL of the app shares one key (`routing.signing.key`). You switch them on per disk. For a disk without `signed_urls`, the two routes behind them answer `404`:
+
+```php title="config/filesystem.php"
+'local' => [
+    'driver' => 'local',
+    'path' => 'storage/app',
+    'signed_urls' => true,
+    'uploads_path' => 'storage/uploads',
+],
+```
+
+| Key | Description |
+|---|---|
+| `signed_urls` | `true` to give the disk `TemporaryUrlInterface` and `DirectUploadInterface`. Default: off |
+| `uploads_path` | Directory for the parts of unfinished uploads. Resolved like `path`. Needed for direct uploads only |
+
+Signed URLs are signed and served by [`marko/routing`](/docs/packages/routing/#signed-urls), so install it. `marko/filesystem-local` only suggests it. The app also needs:
+
+- `routing.url` (`APP_URL`), the base URL signed URLs are built on, and
+- `routing.signing.key` (`URL_SIGNING_KEY`), at least 32 bytes.
+
+Without `signed_urls`, or without marko/routing, `capability()` throws a `FilesystemException` that names the missing setting or package. Without `uploads_path`, temporary URLs work, and asking for `DirectUploadInterface` throws a `FilesystemException` that names the `uploads_path` setting.
+
+```php
+use Marko\Filesystem\Contracts\FilesystemManagerInterface;
+use Marko\Filesystem\Contracts\TemporaryUrlInterface;
+use Time\Duration;
+
+$url = $this->filesystemManager
+    ->capability(TemporaryUrlInterface::class, 'local')
+    ->temporaryUrl('reports/q1.pdf', Duration::fromMinutes(10));
+```
+
+The expiration is 1 second to 7 days. The flow of a direct upload is on the [`marko/filesystem`](/docs/packages/filesystem/#direct-uploads) page.
+
+### The routes
+
+| Route | Name | Use |
+|---|---|---|
+| `GET /_storage/file` | `filesystem.local.file` | Download a file |
+| `PUT /_storage/part` | `filesystem.local.part` | Receive one part of an upload |
+
+The part route needs no CSRF token, so it works with `marko/security` installed. The signature in the URL is its credential. The route's own middleware checks it and answers the request before the CSRF check runs.
+
+### What a signed URL covers
+
+The signature covers the scheme, the host, the route, the disk, the path (or the upload id and part number) and the expiry. A URL for one file does not give access to another file or disk. A URL for a part works for that part of that upload only.
+
+- A URL without `expires` is refused.
+- The size is fixed by the session: a part must be exactly as long as `UploadSession::partLength()` says, or the request gets a `400`.
+- The client cannot choose the content type. The driver detects it from the contents when the upload completes.
+- The signature does not cover the HTTP method, but each route answers one method only.
+- The URL is a credential. Do not log it.
+- A file URL cannot reach anything inside `uploads_path`.
+
+The URL parameters are `disk`, `path`, `upload`, `part` and `expires`. None of these names may be in `routing.signing.ignored_parameters`. Signing and serving throw a `FilesystemException` that names the parameter if one is. Parameters listed there are left out of the signature, which would let a holder of a URL change what it covers.
+
+`routing.url` must be the host the visitor's page runs on. A part is sent from your page to that URL. On another host, the browser needs a CORS setup for the `PUT`.
+
+Files are sent with `X-Content-Type-Options: nosniff` and `Cache-Control: private`, so a shared cache (CDN, proxy) does not keep a file and serve it after its URL expired. Active content (HTML, SVG, XML and JavaScript) is sent as an attachment, so a signed URL cannot run a script on your origin. The route answers `Range` and validator headers, like any [file response](/docs/packages/routing/#files-on-a-filesystem-disk).
+
+### The part route
+
+A part request is the raw bytes, sent with `PUT`. It answers:
+
+| Status | Meaning |
+|---|---|
+| `204` | The part is stored |
+| `400` | The body is not exactly the length the session gives for this part, or it is shorter than its `Content-Length` |
+| `403` | The signature is wrong or the URL has expired |
+| `404` | The upload or the part does not exist |
+| `409` | Another request is writing this part. Send it again |
+| `411` | The request has no `Content-Length` |
+| `413` | The body is over `post_max_size` |
+| `415` | The body is JSON, a form or multipart. Send raw bytes |
+
+`post_max_size` must be at least the part size, or every full part gets a `413`. The limit holds for every request method. Under RoadRunner, `max_request_size` bounds the body instead.
+
+### Where the parts live
+
+The parts of an upload are kept in `uploads_path/<disk name>/`. `uploads_path`:
+
+- Must not be inside `public/`, and must not be inside the root of a public disk. The disk would serve the parts. The factory throws if it is.
+- Is checked per disk: by its path text, and by following symlinks (a path that reaches the `uploads_path` through a link, or in another letter case on macOS or Windows, is refused). Keep it outside the root of every other disk that has `signed_urls`, or a file URL of that disk could name the state of an upload. The file route refuses paths inside the `uploads_path` of its own disk only.
+- Must support `flock()`. Some network mounts do not.
+- Must be shared by all servers if you run several. A part can reach any server, and so can the completion. Use one directory they all see.
+
+`completeUpload()` copies the joined parts to the disk with the disk's `writeStream()`. Path checks, visibility, plugins and Preferences apply. The upload needs twice the size of the file for a moment: the parts and the new file. After a successful copy the parts are removed.
+
+A refused `completeUpload()` (a part missing, or of the wrong length) leaves the upload open. `abortUpload()` removes it.
+
+An upload that nobody touched for 7 days is removed. The next `beginUpload()` on the same disk does it. Calling `partUrl()` and receiving a part both refresh the idle time. No part URL lives longer than 7 days, so no valid URL can point to an upload that was removed for being idle. There is no command to list or clear uploads.
+
 ## Customization
 
 Replace the local filesystem with a Preference for custom behavior:
@@ -107,10 +208,25 @@ readonly class AuditedLocalFilesystem extends LocalFilesystem
         // Log write operation...
         return parent::write($path, $contents, $options);
     }
+
+    public function writeStream(
+        string $path,
+        mixed $resource,
+        array $options = [],
+    ): bool {
+        // Log write operation: writeStream() does not call write()
+        return parent::writeStream($path, $resource, $options);
+    }
 }
 ```
 
 The replacement applies to every disk that uses the `local` driver. A replacement with its own constructor must keep the parameters the factory passes, `$basePath` and `$isPublic`, or building the disk throws an `ArgumentException`. Other parameters are autowired.
+
+A Preference that overrides `write()` must override `writeStream()` too. `writeStream()` writes the file itself and does not call `write()`. Direct uploads finish through `writeStream()`, so a Preference that audits, encrypts or filters writes sees them only if it covers `writeStream()`.
+
+A Preference or a plugin that changes what `readStream()` returns, for example to decrypt it, must cover `readRange()` too. `FilesystemFileSource` answers an HTTP range request with `readRange()` and does not call `readStream()`. A plugin on `readStream()` alone never sees that request. A Preference that overrides `readStream()` does, because `readRange()` of a local disk opens its file through `readStream()`.
+
+The classes behind signed URLs and uploads are built with the same object factory, so a Preference replaces each of them. `LocalTemporaryUrls` takes `$diskName`. `LocalDirectUpload` takes `$diskName`, `$disk` and `$localUploadStore`. `LocalUploadStore` takes `$stateDirectory`. Keep those parameters in a replacement with its own constructor; the rest are autowired. The factory never returns a subclass of `LocalFilesystem` of its own.
 
 ## API Reference
 
@@ -123,7 +239,8 @@ Implements all methods from `FilesystemInterface`. See [`marko/filesystem`](/doc
 | `read(string $path): string` | Read file contents |
 | `readStream(string $path): mixed` | Open a file as a readable stream |
 | `write(string $path, string $contents, array $options = []): bool` | Write contents atomically (temp file + rename) |
-| `writeStream(string $path, mixed $resource, array $options = []): bool` | Write from a stream resource |
+| `writeStream(string $path, mixed $resource, array $options = []): bool` | Write from a stream resource, atomically and in chunks. Does not call `write()` |
+| `readRange(string $path, int $offset, ?int $length = null): iterable` | Read a byte range as chunks (`RangedReadInterface`) |
 | `append(string $path, string $contents): bool` | Append contents to a file with `LOCK_EX` |
 | `delete(string $path): bool` | Delete a file (returns `true` if already missing) |
 | `copy(string $source, string $destination): bool` | Copy a file to a new location |

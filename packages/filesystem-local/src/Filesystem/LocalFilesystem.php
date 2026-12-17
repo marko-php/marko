@@ -4,23 +4,27 @@ declare(strict_types=1);
 
 namespace Marko\Filesystem\Local\Filesystem;
 
+use Closure;
 use Marko\Core\Support\ErrorCapture;
 use Marko\Core\Support\StreamContext;
 use Marko\Filesystem\Contracts\DirectoryListingInterface;
 use Marko\Filesystem\Contracts\FilesystemInterface;
+use Marko\Filesystem\Contracts\RangedReadInterface;
 use Marko\Filesystem\Exceptions\FileNotFoundException;
+use Marko\Filesystem\Exceptions\FileRangeException;
 use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Filesystem\Exceptions\PathException;
 use Marko\Filesystem\Exceptions\PermissionException;
 use Marko\Filesystem\Path\BackslashPolicy;
 use Marko\Filesystem\Path\PathNormalizer;
+use Marko\Filesystem\Stream\RangeReader;
 use Marko\Filesystem\Values\DirectoryEntry;
 use Marko\Filesystem\Values\DirectoryListing;
 use Marko\Filesystem\Values\FileInfo;
 use StreamException;
 use Throwable;
 
-readonly class LocalFilesystem implements FilesystemInterface
+readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterface
 {
     private PathNormalizer $pathNormalizer;
 
@@ -150,6 +154,61 @@ readonly class LocalFilesystem implements FilesystemInterface
     }
 
     /**
+     * Opens through readStream(), so a Preference that overrides it keeps working.
+     * Not a generator itself: the checks run at the call.
+     *
+     * @return iterable<string>
+     * @throws PathException|PermissionException|FileNotFoundException|FileRangeException|FilesystemException
+     */
+    public function readRange(
+        string $path,
+        int $offset,
+        ?int $length = null,
+    ): iterable {
+        if (
+            $offset < 0
+            || (
+                $length !== null
+                && $length < 1
+            )
+        ) {
+            throw FileRangeException::invalid($path, $offset, $length);
+        }
+
+        $stream = $this->readStream($path);
+
+        try {
+            $stat = fstat($stream);
+            $size = $stat['size'] ?? 0;
+
+            if ((($stat['mode'] ?? 0) & 0170000) === 0040000) {
+                throw $this->openStreamFailed($path, 'the path is a directory');
+            }
+
+            if ($offset >= $size) {
+                throw FileRangeException::outsideFile($path, $offset, $size);
+            }
+
+            if (ErrorCapture::run($warning, fn (): int => fseek($stream, $offset)) !== 0) {
+                throw new FilesystemException(
+                    message: "Failed to seek to offset $offset in: '$path'",
+                    context: $this->withReason(
+                        'fseek did not reach the offset; the stream may not be seekable',
+                        $warning,
+                    ),
+                    suggestion: 'Return a seekable stream from readStream(), or read the whole file instead of a range',
+                );
+            }
+        } catch (Throwable $e) {
+            fclose($stream);
+
+            throw $e;
+        }
+
+        return RangeReader::read($stream, min($length ?? $size - $offset, $size - $offset), $path);
+    }
+
+    /**
      * @throws Throwable|PathException|FilesystemException
      */
     public function write(
@@ -157,25 +216,51 @@ readonly class LocalFilesystem implements FilesystemInterface
         string $contents,
         array $options = [],
     ): bool {
+        return $this->writeAtomically(
+            $path,
+            $options,
+            function (string $tempPath) use ($path, $contents): void {
+                try {
+                    // A short write (full disk) raises a plain warning no stream context stops.
+                    $written = ErrorCapture::run(
+                        $warning,
+                        fn (): int|false => file_put_contents(
+                            $tempPath,
+                            $contents,
+                            LOCK_EX,
+                            StreamContext::throwing(),
+                        ),
+                    );
+                } catch (StreamException $e) {
+                    throw PermissionException::cannotWrite($path, StreamContext::reason($e), $e);
+                }
+
+                if ($written === false) {
+                    throw PermissionException::cannotWrite($path, StreamContext::lastReason() ?? $warning);
+                }
+            },
+        );
+    }
+
+    /**
+     * Fill a temp file next to the target, then rename it over the target and set
+     * the visibility; the temp file never outlives a failure.
+     *
+     * @param array{visibility?: string} $options
+     * @param Closure(string): void $fillTempFile Writes the whole content to the given path or throws
+     * @throws Throwable|PathException|FilesystemException
+     */
+    private function writeAtomically(
+        string $path,
+        array $options,
+        Closure $fillTempFile,
+    ): bool {
         $fullPath = $this->fullPath($path);
         $tempPath = $fullPath . '.tmp.' . uniqid();
 
         try {
             $this->ensureDirectoryExists(dirname($fullPath));
-
-            try {
-                // A short write (full disk) raises a plain warning no stream context stops.
-                $written = ErrorCapture::run(
-                    $warning,
-                    fn (): int|false => file_put_contents($tempPath, $contents, LOCK_EX, StreamContext::throwing()),
-                );
-            } catch (StreamException $e) {
-                throw PermissionException::cannotWrite($path, StreamContext::reason($e), $e);
-            }
-
-            if ($written === false) {
-                throw PermissionException::cannotWrite($path, StreamContext::lastReason() ?? $warning);
-            }
+            $fillTempFile($tempPath);
 
             try {
                 $moved = rename($tempPath, $fullPath, StreamContext::throwing());
@@ -206,17 +291,84 @@ readonly class LocalFilesystem implements FilesystemInterface
         mixed $resource,
         array $options = [],
     ): bool {
-        $contents = stream_get_contents($resource);
+        return $this->writeAtomically(
+            $path,
+            $options,
+            $this->copyStreamTo($path, $resource, ?),
+        );
+    }
 
-        if ($contents === false) {
-            throw new FilesystemException(
-                message: 'Failed to read from stream',
-                context: 'stream_get_contents returned false',
-                suggestion: 'Ensure the stream is readable and positioned correctly',
-            );
+    /**
+     * stream_copy_to_stream() does not say why it stopped, so a source that has
+     * not reached its end afterwards is a failed read. A false result with a
+     * warning is a failed write; one without a warning is a source that ran dry
+     * (a non-blocking socket), because PHP reports every failed write of a file,
+     * except when the source is a socket (observed on PHP 8.6).
+     *
+     * @param resource $resource
+     * @throws PermissionException|FilesystemException
+     */
+    private function copyStreamTo(
+        string $path,
+        mixed $resource,
+        string $tempPath,
+    ): void {
+        try {
+            $target = fopen($tempPath, 'wb', context: StreamContext::throwing());
+        } catch (StreamException $e) {
+            throw PermissionException::cannotWrite($path, StreamContext::reason($e), $e);
         }
 
-        return $this->write($path, $contents, $options);
+        if ($target === false) {
+            throw PermissionException::cannotWrite($path, StreamContext::lastReason());
+        }
+
+        try {
+            $copied = ErrorCapture::run(
+                $warning,
+                fn (): int|false => stream_copy_to_stream($resource, $target),
+            );
+        } finally {
+            fclose($target);
+        }
+
+        if ($copied === false) {
+            throw $warning === null
+                ? $this->streamReadFailed(
+                    $path,
+                    'The copy stopped without an error, so the source had nothing more to give',
+                )
+                : PermissionException::cannotWrite($path, $warning);
+        }
+
+        // A plain file source is copied without its end-of-file flag being set, so ask for one more byte:
+        // the source is complete only when that read gives nothing and the stream is then at its end.
+        $extra = feof($resource)
+            ? ''
+            : ErrorCapture::run($readWarning, fn (): string|false => fread($resource, 1));
+
+        if (
+            $extra !== ''
+            || !feof($resource)
+        ) {
+            throw $this->streamReadFailed(
+                $path,
+                "The source stopped after $copied bytes before its end",
+                $readWarning ?? $warning,
+            );
+        }
+    }
+
+    private function streamReadFailed(
+        string $path,
+        string $context,
+        ?string $reason = null,
+    ): FilesystemException {
+        return new FilesystemException(
+            message: "Failed to read the stream for: '$path'",
+            context: $this->withReason($context, $reason),
+            suggestion: 'Ensure the stream is readable and not closed or interrupted while it is copied',
+        );
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Filesystem\S3\Filesystem;
 
+use Aws\Result;
 use Aws\S3\Exception\S3Exception;
 use Aws\S3\S3Client;
 use DateTimeImmutable;
@@ -11,21 +12,30 @@ use DateTimeInterface;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Time\Durations;
 use Marko\Filesystem\Contracts\DirectoryListingInterface;
+use Marko\Filesystem\Contracts\DirectUploadInterface;
 use Marko\Filesystem\Contracts\FilesystemInterface;
+use Marko\Filesystem\Contracts\RangedReadInterface;
+use Marko\Filesystem\Contracts\TemporaryUrlInterface;
 use Marko\Filesystem\Exceptions\FileNotFoundException;
+use Marko\Filesystem\Exceptions\FileRangeException;
 use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Filesystem\Exceptions\PathException;
+use Marko\Filesystem\Exceptions\UploadException;
+use Marko\Filesystem\Exceptions\UploadNotFoundException;
+use Marko\Filesystem\Exceptions\UploadStoredException;
 use Marko\Filesystem\Path\BackslashPolicy;
 use Marko\Filesystem\Path\PathNormalizer;
 use Marko\Filesystem\S3\Config\S3Config;
+use Marko\Filesystem\Stream\RangeReader;
 use Marko\Filesystem\Values\DirectoryEntry;
 use Marko\Filesystem\Values\DirectoryListing;
 use Marko\Filesystem\Values\FileInfo;
+use Marko\Filesystem\Values\UploadSession;
 use Psr\Http\Message\RequestInterface;
 use Throwable;
 use Time\Duration;
 
-readonly class S3Filesystem implements FilesystemInterface
+readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterface, RangedReadInterface, TemporaryUrlInterface
 {
     /**
      * @var array<string, string>
@@ -84,6 +94,21 @@ readonly class S3Filesystem implements FilesystemInterface
      * Lifetime of a pre-signed URL when none is given (1 hour).
      */
     private const int DEFAULT_TEMPORARY_URL_EXPIRATION_SECONDS = 3600;
+
+    /**
+     * Smallest part S3 accepts in a multipart upload of more than one part (5 MiB).
+     */
+    private const int MIN_PART_SIZE = 5242880;
+
+    /**
+     * Largest part S3 accepts (5 GiB).
+     */
+    private const int MAX_PART_SIZE = 5368709120;
+
+    /**
+     * Most parts S3 accepts in one multipart upload.
+     */
+    private const int MAX_PART_COUNT = 10000;
 
     private PathNormalizer $pathNormalizer;
 
@@ -255,6 +280,121 @@ readonly class S3Filesystem implements FilesystemInterface
                 previous: $e,
             );
         }
+    }
+
+    /**
+     * Read a byte range with an HTTP Range request and stream the answer.
+     *
+     * The request runs at the call, only reading the chunks is lazy. With the SDK's
+     * default handler and allow_url_fopen on, the answer is streamed from the
+     * connection. Without allow_url_fopen Guzzle falls back to cURL, which ignores
+     * the stream option: the bytes are the same, but the range is buffered in
+     * php://temp first.
+     *
+     * @return iterable<string>
+     * @throws FileNotFoundException|FileRangeException|FilesystemException
+     */
+    public function readRange(
+        string $path,
+        int $offset,
+        ?int $length = null,
+    ): iterable {
+        if (
+            $offset < 0
+            || (
+                $length !== null
+                && $length < 1
+            )
+        ) {
+            throw FileRangeException::invalid($path, $offset, $length);
+        }
+
+        // A last byte beyond PHP_INT_MAX would turn into a float: ask for the rest of the file instead.
+        $requestedLast = ($length === null || $length > PHP_INT_MAX - $offset)
+            ? null
+            : $offset + $length - 1;
+        $end = (string) $requestedLast;
+
+        try {
+            $result = $this->client->getObject([
+                'Bucket' => $this->config->bucket,
+                'Key' => $this->prefixPath($path),
+                'Range' => "bytes=$offset-$end",
+                '@http' => ['stream' => true],
+            ]);
+        } catch (S3Exception $e) {
+            if ($e->getStatusCode() === 416) {
+                throw FileRangeException::outsideFile($path, $offset, null);
+            }
+
+            if ($this->isNotFoundException($e)) {
+                throw FileNotFoundException::forPath($path);
+            }
+
+            throw new FilesystemException(
+                message: "Failed to read byte range of file: '$path'",
+                context: $e->getMessage(),
+                suggestion: 'Verify the file exists and your AWS credentials are correct',
+                previous: $e,
+            );
+        }
+
+        $expectedLength = $this->honouredRangeLength($result, $path, $offset, $requestedLast);
+
+        $stream = $result['Body']->detach();
+
+        if ($stream === null) {
+            throw new FilesystemException(
+                message: "S3 answered the byte range of '$path' without a stream",
+                context: "Requested offset $offset" . ($requestedLast === null ? ' to the end of the file' : ", last byte $requestedLast"),
+                suggestion: 'Check that the endpoint answers ranged reads with a body; the response may be exhausted or already read',
+            );
+        }
+
+        return RangeReader::read(
+            $stream,
+            $expectedLength,
+            $path,
+        );
+    }
+
+    /**
+     * The number of bytes the answer to a ranged request holds, from its ContentRange.
+     *
+     * A service that ignores the Range answers with the whole file or another part,
+     * which would be handed out as the wrong bytes.
+     *
+     * @throws FilesystemException
+     */
+    private function honouredRangeLength(
+        Result $result,
+        string $path,
+        int $offset,
+        ?int $requestedLast,
+    ): int {
+        $contentRange = (string) ($result['ContentRange'] ?? '');
+
+        if (preg_match('/^bytes (\d+)-(\d+)\/(\d+)$/', $contentRange, $matches) === 1) {
+            $first = (int) $matches[1];
+            $last = (int) $matches[2];
+            $lastOfFile = (int) $matches[3] - 1;
+            $expectedLast = $requestedLast === null
+                ? $lastOfFile
+                : min($requestedLast, $lastOfFile);
+
+            if (
+                $first === $offset
+                && $last === $expectedLast
+            ) {
+                return $last - $first + 1;
+            }
+        }
+
+        throw new FilesystemException(
+            message: "S3 did not honour the byte range requested for '$path': got ContentRange '$contentRange'",
+            context: "Requested offset $offset" . ($requestedLast === null ? ' to the end of the file' : ", last byte $requestedLast"),
+            suggestion: 'Check that the endpoint supports HTTP Range requests; a service that ignores them would hand out the wrong bytes',
+        );
     }
 
     /**
@@ -757,8 +897,54 @@ readonly class S3Filesystem implements FilesystemInterface
         string $path,
         ?Duration $expiration = null,
     ): string {
-        $expiration ??= Duration::fromSeconds(self::DEFAULT_TEMPORARY_URL_EXPIRATION_SECONDS);
+        return $this->presignedUrl(
+            'GetObject',
+            [
+                'Bucket' => $this->config->bucket,
+                'Key' => $this->prefixPath($path),
+            ],
+            $expiration ?? Duration::fromSeconds(self::DEFAULT_TEMPORARY_URL_EXPIRATION_SECONDS),
+        );
+    }
 
+    /**
+     * Build a pre-signed URL the client sends part $partNumber of the upload to with PUT.
+     *
+     * The URL is signed for the host only: S3 cannot enforce the length of the part
+     * through it, so completeUpload() compares the parts S3 holds with the session.
+     * The expiration follows the same rule as temporaryUrl().
+     *
+     * @throws FilesystemException|InvalidDurationException|UploadException
+     */
+    public function partUrl(
+        UploadSession $session,
+        int $partNumber,
+        Duration $expiration,
+    ): string {
+        // The session refuses a part number outside 1 to partCount().
+        $session->partLength($partNumber);
+
+        return $this->presignedUrl(
+            'UploadPart',
+            [
+                'Bucket' => $this->config->bucket,
+                'Key' => $this->prefixPath($session->path),
+                'UploadId' => $session->id,
+                'PartNumber' => $partNumber,
+            ],
+            $expiration,
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @throws FilesystemException|InvalidDurationException
+     */
+    private function presignedUrl(
+        string $commandName,
+        array $arguments,
+        Duration $expiration,
+    ): string {
         if (
             $expiration < Duration::fromSeconds(1)
             || $expiration > Duration::fromSeconds(self::MAX_TEMPORARY_URL_EXPIRATION)
@@ -770,10 +956,7 @@ readonly class S3Filesystem implements FilesystemInterface
             );
         }
 
-        $command = $this->client->getCommand('GetObject', [
-            'Bucket' => $this->config->bucket,
-            'Key' => $this->prefixPath($path),
-        ]);
+        $command = $this->client->getCommand($commandName, $arguments);
 
         $expiresAt = new DateTimeImmutable('+' . Durations::toSeconds($expiration) . ' seconds');
 
@@ -781,6 +964,273 @@ readonly class S3Filesystem implements FilesystemInterface
         $request = $this->client->createPresignedRequest($command, $expiresAt);
 
         return (string) $request->getUri();
+    }
+
+    /**
+     * @throws PathException|UploadException|FilesystemException
+     */
+    public function beginUpload(
+        string $path,
+        int $size,
+        int $partSize,
+    ): UploadSession {
+        if ($this->pathNormalizer->normalize($path) === '') {
+            throw PathException::invalidPath($path, 'An upload needs the path of a file, not the disk root');
+        }
+
+        if (str_ends_with($path, '/')) {
+            throw PathException::invalidPath(
+                $path,
+                'An upload needs the path of a file, not a directory: remove the trailing slash',
+            );
+        }
+
+        $layout = new UploadSession(
+            path: $path,
+            id: '',
+            size: $size,
+            partSize: $partSize,
+        );
+
+        if ($partSize > self::MAX_PART_SIZE) {
+            throw new UploadException(
+                message: "S3 does not accept a part size of $partSize bytes",
+                context: "Upload of '$path': size $size bytes, part size $partSize bytes",
+                suggestion: 'Use a part size of at most ' . self::MAX_PART_SIZE . ' bytes (5 GiB)',
+            );
+        }
+
+        if ($layout->partCount() > self::MAX_PART_COUNT) {
+            throw new UploadException(
+                message: "S3 does not accept an upload of {$layout->partCount()} parts, the limit is " . self::MAX_PART_COUNT,
+                context: "Upload of '$path': size $size bytes, part size $partSize bytes",
+                suggestion: 'Use a part size of at least ' . (intdiv(
+                    $size - 1,
+                    self::MAX_PART_COUNT,
+                ) + 1) . ' bytes for this size',
+            );
+        }
+
+        if (
+            $layout->partCount() > 1
+            && $partSize < self::MIN_PART_SIZE
+        ) {
+            throw new UploadException(
+                message: "S3 does not accept a part size of $partSize bytes for an upload of {$layout->partCount()} parts",
+                context: "Upload of '$path': size $size bytes, part size $partSize bytes",
+                suggestion: 'Use a part size of at least ' . self::MIN_PART_SIZE . ' bytes (5 MiB), or a part size of at least the size for a single part',
+            );
+        }
+
+        try {
+            $result = $this->client->createMultipartUpload([
+                'Bucket' => $this->config->bucket,
+                'Key' => $this->prefixPath($path),
+                'ContentType' => $this->detectMimeType($path),
+            ]);
+        } catch (S3Exception $e) {
+            throw new FilesystemException(
+                message: "Failed to begin an upload to: '$path'",
+                context: $e->getMessage(),
+                suggestion: 'Verify your AWS credentials and bucket permissions',
+                previous: $e,
+            );
+        }
+
+        $uploadId = (string) ($result['UploadId'] ?? '');
+
+        if ($uploadId === '') {
+            throw new FilesystemException(
+                message: "S3 began the upload to '$path' without an upload id",
+                context: "Upload of '$path': size $size bytes, part size $partSize bytes",
+                suggestion: 'Try again; if it keeps happening, check the S3 endpoint is S3-compatible and supports multipart uploads',
+            );
+        }
+
+        return new UploadSession(
+            path: $path,
+            id: $uploadId,
+            size: $size,
+            partSize: $partSize,
+        );
+    }
+
+    /**
+     * Join the parts S3 holds into the file.
+     *
+     * The URL of a part cannot enforce its length (the SDK never signs Content-Length),
+     * so the parts S3 lists are the check.
+     *
+     * @throws FilesystemException|UploadException|UploadNotFoundException|UploadStoredException
+     */
+    public function completeUpload(
+        UploadSession $session,
+    ): FileInfo {
+        $key = $this->prefixPath($session->path);
+
+        try {
+            $parts = $this->listedParts($session, $key);
+
+            $this->assertPartsMatch($session, $parts);
+
+            $this->client->completeMultipartUpload([
+                'Bucket' => $this->config->bucket,
+                'Key' => $key,
+                'UploadId' => $session->id,
+                'MultipartUpload' => [
+                    'Parts' => array_map(
+                        static fn (int $number, array $part): array => ['PartNumber' => $number, 'ETag' => $part['etag']],
+                        array_keys($parts),
+                        $parts,
+                    ),
+                ],
+            ]);
+        } catch (S3Exception $e) {
+            if ($this->isUnknownUpload($e)) {
+                throw UploadNotFoundException::forId($session->id);
+            }
+
+            throw new FilesystemException(
+                message: "Failed to complete the upload of: '$session->path'",
+                context: $e->getMessage(),
+                suggestion: 'Verify your AWS credentials and bucket permissions',
+                previous: $e,
+            );
+        }
+
+        try {
+            $head = $this->head($session->path);
+        } catch (FilesystemException $e) {
+            throw UploadStoredException::infoUnavailable($session, $e);
+        }
+
+        return new FileInfo(
+            path: $session->path,
+            size: $head['size'],
+            lastModified: $head['lastModified'],
+            mimeType: $head['mimeType'],
+            isDirectory: false,
+            visibility: null,
+        );
+    }
+
+    /**
+     * @throws FilesystemException
+     */
+    public function abortUpload(
+        UploadSession $session,
+    ): void {
+        try {
+            $this->client->abortMultipartUpload([
+                'Bucket' => $this->config->bucket,
+                'Key' => $this->prefixPath($session->path),
+                'UploadId' => $session->id,
+            ]);
+        } catch (S3Exception $e) {
+            if ($this->isUnknownUpload($e)) {
+                return;
+            }
+
+            throw new FilesystemException(
+                message: "Failed to abort the upload of: '$session->path'",
+                context: $e->getMessage(),
+                suggestion: 'Verify your AWS credentials and bucket permissions',
+                previous: $e,
+            );
+        }
+    }
+
+    /**
+     * @param array<int, array{size: int, etag: string}> $parts
+     * @throws UploadException
+     */
+    private function assertPartsMatch(
+        UploadSession $session,
+        array $parts,
+    ): void {
+        $missing = array_values(array_filter(
+            range(1, $session->partCount()),
+            static fn (int $number): bool => !isset($parts[$number]),
+        ));
+
+        if ($missing !== []) {
+            throw UploadException::partsMissing($session, $missing);
+        }
+
+        $extra = array_filter(
+            array_keys($parts),
+            static fn (int $number): bool => $number > $session->partCount(),
+        );
+
+        if ($extra !== []) {
+            throw UploadException::invalidPartNumber(min($extra), $session->partCount());
+        }
+
+        foreach ($parts as $number => $part) {
+            if ($part['size'] !== $session->partLength($number)) {
+                throw UploadException::partSizeMismatch(
+                    $session,
+                    $number,
+                    $session->partLength($number),
+                    $part['size'],
+                );
+            }
+        }
+    }
+
+    /**
+     * Every part S3 holds for the upload, by part number, page by page.
+     *
+     * @return array<int, array{size: int, etag: string}>
+     * @throws FilesystemException|S3Exception
+     */
+    private function listedParts(
+        UploadSession $session,
+        string $key,
+    ): array {
+        $parts = [];
+        $marker = null;
+
+        do {
+            $arguments = [
+                'Bucket' => $this->config->bucket,
+                'Key' => $key,
+                'UploadId' => $session->id,
+            ];
+
+            if ($marker !== null) {
+                $arguments['PartNumberMarker'] = $marker;
+            }
+
+            $result = $this->client->listParts($arguments);
+
+            foreach ($result['Parts'] ?? [] as $part) {
+                $parts[(int) $part['PartNumber']] = [
+                    'size' => (int) $part['Size'],
+                    'etag' => (string) $part['ETag'],
+                ];
+            }
+
+            if (!(bool) ($result['IsTruncated'] ?? false)) {
+                break;
+            }
+
+            $nextMarker = (int) ($result['NextPartNumberMarker'] ?? 0);
+
+            if ($nextMarker <= ($marker ?? 0)) {
+                throw new FilesystemException(
+                    message: "S3 listed the parts of upload '$session->id' without moving on",
+                    context: "A truncated listing of '$session->path' returned the part number marker $nextMarker after " . ($marker ?? 0),
+                    suggestion: 'Check that the endpoint pages ListParts correctly; the upload was not completed',
+                );
+            }
+
+            $marker = $nextMarker;
+        } while (true);
+
+        ksort($parts);
+
+        return $parts;
     }
 
     /**
@@ -846,6 +1296,15 @@ readonly class S3Filesystem implements FilesystemInterface
             || $code === 'NotFound'
             || $code === '404'
             || $e->getStatusCode() === 404;
+    }
+
+    /**
+     * Matches the error code, not the status: a missing bucket answers 404 too and must stay loud.
+     */
+    private function isUnknownUpload(
+        S3Exception $e,
+    ): bool {
+        return $e->getAwsErrorCode() === 'NoSuchUpload';
     }
 
     private function detectMimeType(

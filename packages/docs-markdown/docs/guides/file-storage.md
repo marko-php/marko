@@ -261,25 +261,31 @@ readonly class MediaService
 
 Calling `disk()` with no argument returns the default disk --- the same one injected for `FilesystemInterface`.
 
-## S3 URL Generation
+## URLs and Direct Uploads
 
-The S3 driver provides methods for generating URLs to stored files:
+A disk can give out a public URL, a temporary download URL, and part URLs for uploads straight from the browser. Public URLs are specific to S3. The other two are capabilities: ask the manager for them, and do not check the class of the disk. They work on S3 and on a local disk with `signed_urls`:
 
 ```php
+use Marko\Filesystem\Contracts\FilesystemManagerInterface;
+use Marko\Filesystem\Contracts\TemporaryUrlInterface;
 use Marko\Filesystem\S3\Filesystem\S3Filesystem;
 use Time\Duration;
 
 /** @var S3Filesystem $s3 */
 $s3 = $this->filesystemManager->disk('s3');
 
-// Public URL
+// Public URL (S3 only)
 $url = $s3->url('images/photo.jpg');
 
-// Temporary pre-signed URL (default: 1 hour)
-$tempUrl = $s3->temporaryUrl('private/report.pdf', expiration: Duration::fromHours(1));
+// Temporary download URL, on any disk that can make one
+$tempUrl = $this->filesystemManager
+    ->capability(TemporaryUrlInterface::class, 's3')
+    ->temporaryUrl('private/report.pdf', Duration::fromHours(1));
 ```
 
-URL format depends on your configuration:
+`capability()` throws `UnsupportedFilesystemFeatureException` when the disk cannot do it. To let a browser upload a large file in parts, see [Direct Uploads](/docs/packages/filesystem/#direct-uploads). To read part of a file, see [Reading a Byte Range](/docs/packages/filesystem/#reading-a-byte-range).
+
+The public URL format depends on your configuration:
 
 - **Custom `url`** --- uses the configured base URL directly
 - **Custom `endpoint` with path-style** --- uses the endpoint with the bucket in the path
@@ -386,8 +392,19 @@ readonly class AuditedLocalFilesystem extends LocalFilesystem
         // Log write operation before delegating
         return parent::write($path, $contents, $options);
     }
+
+    public function writeStream(
+        string $path,
+        mixed $resource,
+        array $options = [],
+    ): bool {
+        // writeStream() does not call write(): log it here too
+        return parent::writeStream($path, $resource, $options);
+    }
 }
 ```
+
+Override `writeStream()` as well as `write()`: the local driver's `writeStream()` does not call `write()`. A Preference or plugin that changes what `readStream()` returns must cover `readRange()` too.
 
 ## Testing
 

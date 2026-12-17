@@ -358,6 +358,8 @@ It behaves like a real driver, and one contract test suite runs against it and t
 - Writing a file creates its parent directories, and a directory stays after its last file is deleted. Directories report `public` visibility, as a local `0755` directory does.
 - `mimeType()` detects the type from the contents with `finfo`.
 
+`FakeFilesystem` has no [capabilities](/docs/packages/filesystem/#optional-capabilities): when code under test calls `capability()` for a disk you replaced with `useDisk()`, it throws `UnsupportedFilesystemFeatureException`, so give that code its own double that implements the contract.
+
 `$written` lists the destination of every call that stored contents (`write`, `writeStream`, `append`, `copy`, `move`); `assertWrittenCount()` counts it. Reads, deletes, visibility changes and directory creation are not writes. Assertions normalize the path the same way, so `/avatars/1.png` and `avatars/1.png` match.
 
 ### FakeSleeper

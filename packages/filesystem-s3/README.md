@@ -1,6 +1,6 @@
 # marko/filesystem-s3
 
-S3 filesystem driver — stores files in Amazon S3 or any S3-compatible service with URL generation and pre-signed URLs.
+S3 filesystem driver — stores files in Amazon S3 or any S3-compatible service with URL generation, pre-signed URLs, direct uploads and ranged reads.
 
 ## Installation
 
