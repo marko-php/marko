@@ -40,6 +40,23 @@ class BindingException extends MarkoException implements ContainerExceptionInter
         );
     }
 
+    /**
+     * The id is an enum, which cannot be instantiated, and nothing provides a case for it.
+     */
+    public static function enumCannotBeBuilt(
+        string $enum,
+        ?string $requiredBy = null,
+    ): self {
+        return new self(
+            message: "Cannot build enum '$enum': an enum cannot be instantiated",
+            context: $requiredBy !== null
+                ? "While resolving the constructor dependencies of '$requiredBy'"
+                : "Attempted to resolve '$enum' from the container",
+            suggestion: 'Give the parameter a default case, set it with `arguments` in module.php,'
+                . ' or pass it to make() or call()',
+        );
+    }
+
     public static function unresolvableParameter(
         string $parameter,
         string $class,

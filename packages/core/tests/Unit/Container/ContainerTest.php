@@ -52,6 +52,26 @@ readonly class ClassWithDependency
 
 class DeepDependency {}
 
+enum EnumParameterMode
+{
+    case Fast;
+    case Slow;
+}
+
+readonly class NeedsRequiredEnum
+{
+    public function __construct(
+        public EnumParameterMode $mode,
+    ) {}
+}
+
+readonly class NeedsEnumWithDefault
+{
+    public function __construct(
+        public EnumParameterMode $mode = EnumParameterMode::Fast,
+    ) {}
+}
+
 readonly class ClassNeedingUninstalledMarkoPackage
 {
     public function __construct(
@@ -1075,5 +1095,51 @@ describe('resolvedInstances', function (): void {
 
         expect($filtered)->toHaveCount(1)
             ->and($filtered[CountingService::class])->toBe($countingService);
+    });
+});
+
+describe('enum parameters', function (): void {
+    it('uses the default of an enum constructor parameter', function (): void {
+        $instance = new Container()->get(NeedsEnumWithDefault::class);
+
+        expect($instance->mode)->toBe(EnumParameterMode::Fast);
+    });
+
+    it('throws BindingException for a required enum constructor parameter', function (): void {
+        try {
+            new Container()->get(NeedsRequiredEnum::class);
+            $exception = null;
+        } catch (BindingException $caught) {
+            $exception = $caught;
+        }
+
+        expect($exception)->toBeInstanceOf(BindingException::class)
+            ->and($exception->getMessage())->toContain(EnumParameterMode::class)
+            ->and($exception->getContext())->toContain(NeedsRequiredEnum::class);
+    });
+
+    it('returns false from has() for an enum nothing provides', function (): void {
+        $container = new Container();
+
+        expect($container->has(EnumParameterMode::class))->toBeFalse();
+
+        $container->instance(EnumParameterMode::class, EnumParameterMode::Slow);
+
+        expect($container->has(EnumParameterMode::class))->toBeTrue();
+    });
+
+    it('uses the default of an enum parameter in call()', function (): void {
+        $mode = new Container()->call(fn (EnumParameterMode $mode = EnumParameterMode::Slow) => $mode);
+
+        expect($mode)->toBe(EnumParameterMode::Slow);
+    });
+
+    it('prefers a registered enum case over the default', function (): void {
+        $container = new Container();
+        $container->instance(EnumParameterMode::class, EnumParameterMode::Slow);
+
+        expect($container->get(NeedsEnumWithDefault::class)->mode)->toBe(EnumParameterMode::Slow)
+            ->and($container->call(fn (EnumParameterMode $mode = EnumParameterMode::Fast) => $mode))
+            ->toBe(EnumParameterMode::Slow);
     });
 });
