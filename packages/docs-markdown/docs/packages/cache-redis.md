@@ -167,10 +167,14 @@ Implements all methods from `CacheInterface`. See [`marko/cache`](/docs/packages
 
 ### RedisCacheConfig
 
-| Method | Description |
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `cache-redis.*` keys, marked `#[ConfigSection('cache-redis')]`. It is a `readonly` class with public properties:
+
+| Property | Description |
 |---|---|
-| `connection(): string` | The `marko/redis` connection name from `cache-redis.connection` |
-| `prefix(): string` | The key prefix from `cache-redis.prefix` |
+| `string $connection` | The `marko/redis` connection name from `cache-redis.connection` |
+| `string $prefix` | The key prefix from `cache-redis.prefix` |
+
+A missing key or a value of the wrong type stops the boot.
 
 `RedisCacheDriver` and `RedisLockStore` each resolve the connection once, in their constructors, through `RedisConnectionFactoryInterface::connection()`. For the connection API see [`marko/redis`](/docs/packages/redis/#api-reference).
 

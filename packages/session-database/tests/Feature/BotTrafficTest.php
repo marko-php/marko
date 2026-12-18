@@ -16,11 +16,11 @@ use Marko\Routing\Router;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\Database\Handler\DatabaseSessionHandler;
+use Marko\Session\Database\Tests\SessionConfigFactory;
 use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Session\Session;
 use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Psr\Clock\ClockInterface;
 use RuntimeException;
 
@@ -146,20 +146,7 @@ readonly class BotTrafficController
 function botTrafficHarness(): array
 {
     $connection = new StatementRecordingConnection();
-    $config = new SessionConfig(new FakeConfigRepository([
-        'session.driver' => 'database',
-        'session.lifetime' => 120,
-        'session.expire_on_close' => false,
-        'session.path' => '/tmp',
-        'session.cookie.name' => 'marko_session',
-        'session.cookie.path' => '/',
-        'session.cookie.domain' => '',
-        'session.cookie.secure' => true,
-        'session.cookie.httponly' => true,
-        'session.cookie.samesite' => 'lax',
-        'session.gc_probability' => 0,
-        'session.gc_divisor' => 100,
-    ]));
+    $config = SessionConfigFactory::create();
     $clock = new FakeClock();
     $session = new Session(
         new DatabaseSessionHandler($connection, $config, $clock, new SessionIdGenerator()),

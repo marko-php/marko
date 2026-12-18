@@ -108,8 +108,7 @@ describe('TemplateFunctionExtension', function (): void {
         $viewConfig = $this->createStub(ViewConfig::class);
         $viewConfig->method('cacheDirectory')->willReturn($cacheDir);
         $viewConfig->method('autoRefresh')->willReturn(true);
-        $latteViewConfig = $this->createStub(LatteViewConfig::class);
-        $latteViewConfig->method('strictTypes')->willReturn(true);
+        $latteViewConfig = new LatteViewConfig(strictTypes: true);
 
         $engine = new LatteEngineFactory(
             $viewConfig,

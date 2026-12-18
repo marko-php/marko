@@ -32,7 +32,7 @@ return [
 
 With the defaults, a webhook that fails on every attempt is sent three times: the first retry waits 120 s and the second 240 s.
 
-`WebhookDispatcher` passes `timeout` to the HTTP client on every delivery, so a receiver that accepts the connection and never answers fails the attempt after that many seconds instead of blocking the queue worker. The timed-out attempt is recorded as a failure and retried like any other transport error. `timeout` must be a positive integer: `0` would mean "wait forever" to the HTTP client, so `WebhookConfig` throws a `ConfigException` naming `webhook.timeout` for `0` or a negative value. That check runs wherever `WebhookConfig` is resolved, so a bad value fails loudly both when sending and when receiving webhooks. A missing `timeout` throws `ConfigNotFoundException`.
+`WebhookDispatcher` passes `timeout` to the HTTP client on every delivery, so a receiver that accepts the connection and never answers fails the attempt after that many seconds instead of blocking the queue worker. The timed-out attempt is recorded as a failure and retried like any other transport error. `timeout` must be a positive integer: `0` would mean "wait forever" to the HTTP client, so `WebhookConfig` throws a `ConfigException` naming `webhook.timeout` for `0`, and core's `InvalidDurationException` for a negative value. The check runs at boot, so a bad value stops the application before any webhook is sent or received. A missing `timeout` stops the boot too.
 
 The `timestamp_tolerance` limits how long a captured request can be replayed. Requests whose `X-Webhook-Timestamp` header is more than this many seconds in the past or future are rejected. Within that window, the timestamp alone does not stop a replay; turn on `replay_protection` for that (see [Replay protection](#replay-protection)).
 
@@ -42,7 +42,7 @@ The `timestamp_tolerance` limits how long a captured request can be replayed. Re
 
 The config keys stay whole seconds. `WebhookConfig` turns `timeout`, `retry_delay` and `timestamp_tolerance` into `Time\Duration` properties (see [WebhookConfig](#webhookconfig)).
 
-`WebhookConfig` also validates the other numeric keys: a negative `max_retries`, a negative `retry_delay`, or a `timestamp_tolerance`, `max_body_bytes` or `max_response_bytes` of `0` or less throws a `ConfigException` naming the key.
+`WebhookConfig` also validates the other numeric keys at boot: a negative `max_retries`, a `timestamp_tolerance` of `0`, or a `max_body_bytes` or `max_response_bytes` of `0` or less, throws a `ConfigException` naming the key. A negative `retry_delay` or `timestamp_tolerance` throws `InvalidDurationException`.
 
 `allow_http` is read by the [webhook URL policy](#outgoing-url-policy). Leave it `false` in production so payloads and signatures are never sent in clear text; set it to `true` only for local development against a plain-HTTP receiver.
 
@@ -661,18 +661,22 @@ public function recordFailure(
 
 ### WebhookConfig
 
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `webhook.*` keys, marked `#[ConfigSection('webhook')]`. It is a `readonly` class with public properties:
+
 ```php
 use Marko\Webhook\Config\WebhookConfig;
 use Time\Duration;
 
-public Duration $timeout;             // from webhook.timeout (whole seconds); ConfigException when not positive
+public Duration $timeout;             // from webhook.timeout (whole seconds); ConfigException when 0, InvalidDurationException when negative
 public int $maxRetries;               // from webhook.max_retries; ConfigException when negative
-public Duration $retryDelay;          // from webhook.retry_delay (whole seconds); ConfigException when negative
-public Duration $timestampTolerance;  // from webhook.timestamp_tolerance (whole seconds); ConfigException when 0 or less
+public Duration $retryDelay;          // from webhook.retry_delay (whole seconds); InvalidDurationException when negative
+public Duration $timestampTolerance;  // from webhook.timestamp_tolerance (whole seconds); ConfigException when 0, InvalidDurationException when negative
 public int $maxBodyBytes;        // from webhook.max_body_bytes; ConfigException when 0 or less
 public int $maxResponseBytes;    // from webhook.max_response_bytes; ConfigException when 0 or less
 public bool $replayProtection;   // from webhook.replay_protection
 ```
+
+A missing key, a value of the wrong type, and a value outside these limits stop the boot.
 
 ### InvalidSignatureException
 

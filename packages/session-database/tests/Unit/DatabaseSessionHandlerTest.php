@@ -10,9 +10,9 @@ use Marko\Database\Connection\StatementInterface;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Database\Handler\DatabaseSessionHandler;
+use Marko\Session\Database\Tests\SessionConfigFactory;
 use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use RuntimeException;
 
 class MockConnection implements ConnectionInterface
@@ -244,9 +244,7 @@ class PrimaryRoutingConnection extends MockConnection implements PrimaryReadInte
 
 function createDatabaseSessionConfig(): SessionConfig
 {
-    return new SessionConfig(new FakeConfigRepository([
-        'session.lifetime' => 60,
-    ]));
+    return SessionConfigFactory::create(lifetimeMinutes: 60);
 }
 
 beforeEach(function (): void {
@@ -503,7 +501,7 @@ describe('strict session ids', function (): void {
         $shipped = require dirname(__DIR__, 3) . '/session/config/session.php';
         $handler = new DatabaseSessionHandler(
             $this->connection,
-            new SessionConfig(new FakeConfigRepository(['session.lifetime' => $shipped['lifetime']])),
+            SessionConfigFactory::create(lifetimeMinutes: $shipped['lifetime']),
             $this->clock,
             new SessionIdGenerator(),
         );

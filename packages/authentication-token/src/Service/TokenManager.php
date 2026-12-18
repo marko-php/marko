@@ -15,8 +15,6 @@ use Marko\AuthenticationToken\Entity\PersonalAccessToken;
 use Marko\AuthenticationToken\Event\AllTokensRevokedEvent;
 use Marko\AuthenticationToken\Event\TokenCreatedEvent;
 use Marko\AuthenticationToken\Event\TokenRevokedEvent;
-use Marko\Config\Exceptions\ConfigException;
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Psr\Clock\ClockInterface;
@@ -52,7 +50,7 @@ readonly class TokenManager
      * The Gate (and so #[Can]) enforces them; see TokenGuard::hasAbility().
      *
      * @param array<string> $abilities
-     * @throws ConfigException|ConfigNotFoundException|RuntimeException
+     * @throws RuntimeException
      */
     public function createToken(
         AuthenticatableInterface $user,
@@ -60,15 +58,13 @@ readonly class TokenManager
         array $abilities = [],
         ?DateTimeInterface $expiresAt = null,
     ): NewAccessToken {
-        // Read the config even when $expiresAt is given, so a bad value fails on the first token.
-        $expirationDays = $this->config->expirationDays();
         $now = $this->clock->now();
 
         if (
             $expiresAt === null
-            && $expirationDays !== null
+            && $this->config->expirationDays !== null
         ) {
-            $expiresAt = $now->add(new DateInterval("P{$expirationDays}D"));
+            $expiresAt = $now->add(new DateInterval("P{$this->config->expirationDays}D"));
         }
 
         try {

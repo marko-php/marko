@@ -2,69 +2,58 @@
 
 declare(strict_types=1);
 
-use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Config\ConfigHydrator;
+use Marko\Config\Exceptions\ConfigException;
 use Marko\Encryption\Config\EncryptionConfig;
-use Marko\Encryption\Exceptions\EncryptionException;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 describe('EncryptionConfig', function (): void {
-    it('reads key from config without fallback', function (): void {
-        $config = new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => 'test-key-value',
-        ]));
+    it('hydrates EncryptionConfig from the shipped config file', function (): void {
+        $configFile = require dirname(__DIR__, 3) . '/config/encryption.php';
+        $values = [];
 
-        expect($config->key())->toBe('test-key-value');
+        foreach ($configFile as $key => $value) {
+            $values["encryption.$key"] = $value;
+        }
+
+        $config = new ConfigHydrator(new FakeConfigRepository($values))->hydrate(EncryptionConfig::class);
+
+        expect($config->key)->toBe($configFile['key'])
+            ->and($config->cipher)->toBe($configFile['cipher'])
+            ->and($config->previousKeys)->toBe($configFile['previous_keys'])
+            ->and($config->aadFallback)->toBe($configFile['aad_fallback']);
     });
 
-    it('reads cipher from config without fallback', function (): void {
-        $config = new EncryptionConfig(new FakeConfigRepository([
-            'encryption.cipher' => 'aes-256-cbc',
-        ]));
+    it(
+        'names an entry of encryption.previous_keys that cannot be a string without showing a key',
+        function (): void {
+            $keyText = base64_encode(str_repeat('k', 32));
+            $failures = [];
 
-        expect($config->cipher())->toBe('aes-256-cbc');
-    });
+            foreach ([
+                'an array entry' => [[$keyText]],
+                'a keyed list' => ['current' => $keyText],
+            ] as $label => $previousKeys) {
+                $hydrator = new ConfigHydrator(new FakeConfigRepository([
+                    'encryption.key' => $keyText,
+                    'encryption.cipher' => 'aes-256-gcm',
+                    'encryption.previous_keys' => $previousKeys,
+                    'encryption.aad_fallback' => true,
+                ]));
 
-    it('throws ConfigNotFoundException when key is missing', function (): void {
-        $config = new EncryptionConfig(new FakeConfigRepository([]));
+                try {
+                    $hydrator->hydrate(EncryptionConfig::class);
+                } catch (ConfigException $exception) {
+                    $failures[$label] = $exception->getMessage() . $exception->getContext() . $exception->getSuggestion();
+                }
+            }
 
-        $config->key();
-    })->throws(ConfigNotFoundException::class);
-
-    it('throws ConfigNotFoundException when cipher is missing', function (): void {
-        $config = new EncryptionConfig(new FakeConfigRepository([]));
-
-        $config->cipher();
-    })->throws(ConfigNotFoundException::class);
-
-    it('reads previous keys from config', function (): void {
-        $config = new EncryptionConfig(new FakeConfigRepository([
-            'encryption.previous_keys' => ['old-key-1', 'old-key-2'],
-        ]));
-
-        expect($config->previousKeys())->toBe(['old-key-1', 'old-key-2']);
-    });
-
-    it('throws EncryptionException when a previous key is not a string', function (): void {
-        $config = new EncryptionConfig(new FakeConfigRepository([
-            'encryption.previous_keys' => ['old-key', 42],
-        ]));
-
-        $config->previousKeys();
-    })->throws(EncryptionException::class, 'Invalid encryption.previous_keys configuration');
-
-    it('reads aad_fallback from config', function (): void {
-        $config = new EncryptionConfig(new FakeConfigRepository([
-            'encryption.aad_fallback' => false,
-        ]));
-
-        expect($config->aadFallback())->toBeFalse();
-    });
-
-    it('throws ConfigNotFoundException when previous_keys is missing', function (): void {
-        $config = new EncryptionConfig(new FakeConfigRepository([]));
-
-        $config->previousKeys();
-    })->throws(ConfigNotFoundException::class);
+            expect($failures)->toHaveKeys(['an array entry', 'a keyed list'])
+                ->and($failures['an array entry'])->toContain('encryption.previous_keys.0')
+                ->and($failures['a keyed list'])->toContain('encryption.previous_keys')
+                ->and(implode($failures))->not->toContain($keyText);
+        },
+    );
 
     it('config file contains all required keys with defaults', function (): void {
         $configFile = require dirname(__DIR__, 3) . '/config/encryption.php';

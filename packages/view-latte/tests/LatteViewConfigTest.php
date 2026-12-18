@@ -2,27 +2,27 @@
 
 declare(strict_types=1);
 
-use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Config\ConfigHydrator;
+use Marko\Config\ConfigMerger;
+use Marko\Config\Exceptions\ConfigException;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\View\Latte\LatteViewConfig;
 
-it('LatteViewConfig::strictTypes() returns the configured bool value', function (): void {
-    $config = new FakeConfigRepository(['view.strict_types' => true]);
-    $latteViewConfig = new LatteViewConfig($config);
+it('hydrates LatteViewConfig from the merged view config', function (): void {
+    $merged = new ConfigMerger()->mergeAll(
+        require dirname(__DIR__, 2) . '/view/config/view.php',
+        require dirname(__DIR__) . '/config/view.php',
+    );
+    $values = [];
 
-    $config2 = new FakeConfigRepository(['view.strict_types' => false]);
-    $latteViewConfig2 = new LatteViewConfig($config2);
+    foreach ($merged as $key => $value) {
+        $values["view.$key"] = $value;
+    }
 
-    expect($latteViewConfig->strictTypes())->toBeTrue()
-        ->and($latteViewConfig2->strictTypes())->toBeFalse();
+    $config = new ConfigHydrator(new FakeConfigRepository($values))->hydrate(LatteViewConfig::class);
+    $notBoolean = new ConfigHydrator(new FakeConfigRepository(['view.strict_types' => ['yes']]));
+
+    expect($config->strictTypes)->toBe($merged['strict_types'])
+        ->and(fn () => $notBoolean->hydrate(LatteViewConfig::class))
+        ->toThrow(ConfigException::class, 'view.strict_types');
 });
-
-it(
-    'LatteViewConfig::strictTypes() throws ConfigNotFoundException when view.strict_types is missing',
-    function (): void {
-        $config = new FakeConfigRepository([]);
-        $latteViewConfig = new LatteViewConfig($config);
-
-        $latteViewConfig->strictTypes();
-    },
-)->throws(ConfigNotFoundException::class);

@@ -9,7 +9,7 @@ use Marko\Session\Exceptions\SessionException;
 use Marko\Session\Exceptions\SessionNotStartedException;
 use Marko\Session\Session;
 use Marko\Session\SessionIdGenerator;
-use Marko\Testing\Fake\FakeConfigRepository;
+use Marko\Session\Tests\SessionConfigFactory;
 
 /**
  * Builds the SessionConfig shared by the tests in this file.
@@ -17,20 +17,12 @@ use Marko\Testing\Fake\FakeConfigRepository;
 function createTestSessionConfig(
     int $lifetime = 120,
 ): SessionConfig {
-    return new SessionConfig(new FakeConfigRepository([
-        'session.driver' => 'array',
-        'session.lifetime' => $lifetime,
-        'session.expire_on_close' => false,
-        'session.path' => '/tmp',
-        'session.cookie.name' => 'PHPSESSID',
-        'session.cookie.path' => '/',
-        'session.cookie.domain' => '',
-        'session.cookie.secure' => false,
-        'session.cookie.httponly' => true,
-        'session.cookie.samesite' => 'lax',
-        'session.gc_probability' => 1,
-        'session.gc_divisor' => 100,
-    ]));
+    return SessionConfigFactory::create(
+        lifetimeMinutes: $lifetime,
+        cookieName: 'PHPSESSID',
+        cookieSecure: false,
+        gcProbability: 1,
+    );
 }
 
 /**

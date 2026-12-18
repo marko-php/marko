@@ -11,10 +11,10 @@ use Marko\Database\Sqlite\Connection\SqliteConnection;
 use Marko\Database\Sqlite\Query\SqliteQueryBuilderFactory;
 use Marko\Database\Sqlite\Sql\SqliteGenerator;
 use Marko\Database\Sqlite\Tests\Fixtures\SqliteTestDatabase;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Command\RetryCommand;
 use Marko\Queue\Database\DatabaseFailedJobRepository;
 use Marko\Queue\Database\DatabaseQueue;
+use Marko\Queue\Database\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Database\Tests\Fixtures\QueueTables;
 use Marko\Queue\Database\Tests\Fixtures\TestFailedJobHandler;
 use Marko\Queue\Database\Tests\Fixtures\TestRetryPolicy;
@@ -41,10 +41,7 @@ const STORED_SQLITE_JOB_START = '2026-10-05 12:00:00';
 
 function storedSqliteJobEnvelope(): JobEnvelope
 {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-        'encryption.key' => StoredJobPayloads::ENCRYPTION_KEY,
-        'encryption.previous_keys' => [],
-    ])));
+    return new JobEnvelope(EncryptionConfigs::create(key: StoredJobPayloads::ENCRYPTION_KEY));
 }
 
 function storedSqliteJobQueue(

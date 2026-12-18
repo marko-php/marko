@@ -51,14 +51,14 @@ readonly class SecurityHeadersMiddleware implements MiddlewareInterface
         Request $request,
     ): array {
         $headerMap = [
-            'X-Content-Type-Options' => $this->securityConfig->headerXContentTypeOptions(),
-            'X-Frame-Options' => $this->securityConfig->headerXFrameOptions(),
-            'X-XSS-Protection' => $this->securityConfig->headerXXssProtection(),
+            'X-Content-Type-Options' => $this->securityConfig->headerXContentTypeOptions,
+            'X-Frame-Options' => $this->securityConfig->headerXFrameOptions,
+            'X-XSS-Protection' => $this->securityConfig->headerXXssProtection,
             'Strict-Transport-Security' => $request->isSecure()
-                ? $this->securityConfig->headerStrictTransportSecurity()
+                ? $this->securityConfig->headerStrictTransportSecurity
                 : '',
-            'Referrer-Policy' => $this->securityConfig->headerReferrerPolicy(),
-            'Content-Security-Policy' => $this->securityConfig->headerContentSecurityPolicy(),
+            'Referrer-Policy' => $this->securityConfig->headerReferrerPolicy,
+            'Content-Security-Policy' => $this->securityConfig->headerContentSecurityPolicy,
         ];
 
         return array_filter($headerMap, static fn (string $value): bool => $value !== '');

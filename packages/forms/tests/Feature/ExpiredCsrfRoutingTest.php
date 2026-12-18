@@ -54,10 +54,18 @@ function csrfRouter(
         'forms.fallback_redirect' => '/',
         'forms.csrf_expired.redirect' => $redirectExpired,
         'forms.csrf_expired.message' => 'Your session expired. Please try again.',
+        'session.driver' => 'array',
+        'session.lifetime' => 120,
+        'session.expire_on_close' => false,
+        'session.path' => '/tmp',
         'session.cookie.name' => 'marko_session',
         'session.cookie.path' => '/',
         'session.cookie.domain' => '',
         'session.cookie.secure' => false,
+        'session.cookie.httponly' => true,
+        'session.cookie.samesite' => 'lax',
+        'session.gc_probability' => 2,
+        'session.gc_divisor' => 100,
     ]));
 
     $router = new RoutingBootstrapper(

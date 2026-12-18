@@ -63,7 +63,7 @@ readonly class HmacSigner
      */
     private function keys(): array
     {
-        $current = $this->encryptionConfig->key();
+        $current = $this->encryptionConfig->key;
 
         if ($current === '') {
             throw EncryptionException::emptySigningKey();
@@ -71,7 +71,7 @@ readonly class HmacSigner
 
         $keys = [$current];
 
-        foreach ($this->encryptionConfig->previousKeys() as $index => $key) {
+        foreach ($this->encryptionConfig->previousKeys as $index => $key) {
             $decoded = base64_decode($key, true);
 
             if (

@@ -10,7 +10,6 @@ use Marko\Amphp\AmphpConfig;
 use Marko\Amphp\EventLoopRunner;
 use Marko\Broadcasting\Amphp\Exceptions\AmphpBroadcastException;
 use Marko\Broadcasting\Amphp\Server\AmphpSseServer;
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
@@ -41,7 +40,7 @@ readonly class ServeCommand implements CommandInterface
     ) {}
 
     /**
-     * @throws AmphpBroadcastException|ConfigNotFoundException|InvalidDurationException|TimeException
+     * @throws AmphpBroadcastException|InvalidDurationException|TimeException
      */
     public function execute(
         Input $input,
@@ -49,7 +48,7 @@ readonly class ServeCommand implements CommandInterface
     ): int {
         $host = $input->getOption('host');
         $port = $this->port($input->getOption('port'));
-        $shutdownTimeout = Durations::ofSeconds($this->amphpConfig->shutdownTimeout(), 'amphp.shutdown_timeout');
+        $shutdownTimeout = Durations::ofSeconds($this->amphpConfig->shutdownTimeout, 'amphp.shutdown_timeout');
 
         $this->amphpSseServer->start($host, $port);
 

@@ -15,7 +15,6 @@ use Marko\Search\Contracts\SearchableInterface;
 use Marko\Search\Contracts\SelectableInterface;
 use Marko\Search\Contracts\SortableInterface;
 use Marko\Search\Driver\DatabaseSearchDriver;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 /**
  * Builds the search_reserved_settings table from ReservedWordSetting through SchemaBuilder and a driver's
@@ -97,9 +96,7 @@ class ReservedWordSearchTable
                 return ['id', 'key', 'group', 'order', 'displayName'];
             }
         };
-        $config = new SearchConfig(
-            new FakeConfigRepository(['search.max_per_page' => 100, 'search.max_offset' => 10000]),
-        );
+        $config = new SearchConfig(maxPerPage: 100, maxOffset: 10000);
 
         return new DatabaseSearchDriver($connection, self::TABLE, $searchable, $config);
     }

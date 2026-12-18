@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Marko\RateLimiter;
 
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\RateLimiter\Config\RateLimiterConfig;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Marko\RateLimiter\Exceptions\ClientIpException;
@@ -27,7 +26,7 @@ readonly class ClientIpKeyResolver implements RateLimitKeyResolverInterface
     ) {}
 
     /**
-     * @throws ClientIpException|ConfigNotFoundException
+     * @throws ClientIpException
      */
     public function resolve(
         Request $request,
@@ -43,7 +42,7 @@ readonly class ClientIpKeyResolver implements RateLimitKeyResolverInterface
             return (string) inet_ntop($packed);
         }
 
-        $prefixLength = $this->rateLimiterConfig->ipv6Prefix();
+        $prefixLength = $this->rateLimiterConfig->ipv6Prefix;
 
         return inet_ntop(IpAddress::mask($packed, $prefixLength)) . '/' . $prefixLength;
     }

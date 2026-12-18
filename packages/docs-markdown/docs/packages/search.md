@@ -197,7 +197,7 @@ An `In` filter with an empty list matches no rows. The `Like` filter's value is 
 
 The search query is matched literally: `%`, `_` and the escape character `!` are escaped (with `ESCAPE '!'`, which every supported database spells the same way), so searching for `100%` finds rows containing `100%` rather than every row.
 
-The page must be 1 or greater; `withPage(0)` throws `SearchException`. The per-page count is clamped to between 1 and `max_per_page`, and `SearchResult::$perPage` reports the clamped value. `search.max_per_page` must be 1 or more; if it is lower, `SearchConfig::maxPerPage()` and `clampPerPage()` throw `SearchException`.
+The page must be 1 or greater; `withPage(0)` throws `SearchException`. The per-page count is clamped to between 1 and `max_per_page`, and `SearchResult::$perPage` reports the clamped value. `search.max_per_page` must be 1 or more; if it is lower, the application throws `SearchException` at boot.
 
 A page whose row offset, `(page - 1) * perPage`, is greater than `max_offset` (default 10000) throws `SearchException::pageBeyondMaxOffset()` before any SQL runs, because deep pages force the database to scan and discard every row before the page. Narrow the search with a more specific query or filters, or raise `max_offset`.
 
@@ -325,13 +325,17 @@ public function getSelectableFields(): array;   // SelectableInterface
 
 ### SearchConfig
 
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `search.*` keys, marked `#[ConfigSection('search')]`. It is a `readonly` class with public properties and one method:
+
 ```php
 use Marko\Search\Config\SearchConfig;
 
-public function maxPerPage(): int;                 // search.max_per_page; throws SearchException if below 1
-public function maxOffset(): int;                  // search.max_offset
-public function clampPerPage(int $requested): int; // between 1 and maxPerPage(); throws SearchException if maxPerPage() is below 1
+public int $maxPerPage;                            // from search.max_per_page
+public int $maxOffset;                             // from search.max_offset
+public function clampPerPage(int $requested): int; // between 1 and $maxPerPage
 ```
+
+A missing key, a value of the wrong type, and a `max_per_page` below 1 (`SearchException`) stop the boot.
 
 ### SearchCriteria
 

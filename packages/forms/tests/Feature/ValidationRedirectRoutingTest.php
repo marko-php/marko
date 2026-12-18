@@ -64,6 +64,8 @@ function formsRouter(
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'forms.never_flash' => ['password'],
         'forms.fallback_redirect' => '/',
+        'forms.csrf_expired.redirect' => false,
+        'forms.csrf_expired.message' => 'Your session expired. Please try again.',
     ]));
 
     $router = new RoutingBootstrapper(

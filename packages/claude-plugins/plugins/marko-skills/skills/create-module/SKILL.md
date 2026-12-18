@@ -101,6 +101,20 @@ If you want to double-check structure, confirm:
 
 You may call `list_modules` or `validate_module` as an optional cross-check, but these are not gates — the module is live as soon as the files are in place.
 
+## Config classes
+
+If the module reads its own config, describe the section as a `#[ConfigSection('name')]` class with public constructor properties, one per key, placed in `src/Config/`. Do not wrap getters around one section. A class that has to work something out when asked keeps methods: a lookup by name (`MailConfig::driverConfig($driver)`), another service (`CacheConfig::path()`), another package's section, or a check that can only run on use. Ask: "Can I fill in every property from this one config file, without asking anything else?" If so, it is a section class. A check for a value that is wrong on any machine goes in the constructor. An empty secret or a setting of an unused feature never stops a boot: check it where the value is used.
+
+```php
+#[ConfigSection('blog')]
+readonly class BlogConfig
+{
+    public function __construct(
+        public int $postsPerPage,
+    ) {}
+}
+```
+
 ## Verification
 
 After writing files, expect LSP diagnostics from `marko-lsp` to surface in the same turn. Resolve all diagnostics before declaring the module complete — diagnostics are the verification gate, not optional warnings. Calling `list_modules` is an optional cross-check to confirm the MCP index reflects the new module; it is not required for the module to be active.

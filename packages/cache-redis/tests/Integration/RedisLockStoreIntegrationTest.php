@@ -15,7 +15,6 @@ use Marko\Cache\Tests\Support\LockStoreHarness;
 use Marko\Clock\SystemClock;
 use Marko\Core\Sleep\UsleepSleeper;
 use Marko\Redis\RedisConnectionInterface;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
 
 /*
@@ -31,10 +30,10 @@ function redisLockIntegrationStore(
 ): RedisLockStore {
     return new RedisLockStore(
         IntegrationRedis::connectionFactory(),
-        new RedisCacheConfig(new FakeConfigRepository([
-            'cache-redis.connection' => IntegrationRedis::CONNECTION,
-            'cache-redis.prefix' => $prefix,
-        ])),
+        new RedisCacheConfig(
+            connection: IntegrationRedis::CONNECTION,
+            prefix: $prefix,
+        ),
     );
 }
 

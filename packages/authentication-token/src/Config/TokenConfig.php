@@ -4,41 +4,30 @@ declare(strict_types=1);
 
 namespace Marko\AuthenticationToken\Config;
 
-use Marko\Config\ConfigRepositoryInterface;
+use Marko\Config\Attributes\ConfigKey;
+use Marko\Config\Attributes\ConfigSection;
 use Marko\Config\Exceptions\ConfigException;
-use Marko\Config\Exceptions\ConfigNotFoundException;
 
+#[ConfigSection('authentication-token')]
 readonly class TokenConfig
 {
-    public function __construct(
-        private ConfigRepositoryInterface $config,
-    ) {}
-
     /**
-     * Default lifetime, in days, of a token created without an explicit expiry.
-     * Null means tokens created without an expiry never expire.
+     * @param int|null $expirationDays Default lifetime, in days, of a token created without an explicit expiry; null means such tokens never expire
      *
-     * @throws ConfigException|ConfigNotFoundException
+     * @throws ConfigException When the number of days is below 1
      */
-    public function expirationDays(): ?int
-    {
-        $days = $this->config->get('authentication-token.token_expiration_days');
-
-        if ($days === null) {
-            return null;
-        }
-
+    public function __construct(
+        #[ConfigKey('token_expiration_days')] public ?int $expirationDays,
+    ) {
         if (
-            !is_int($days)
-            || $days < 1
+            $expirationDays !== null
+            && $expirationDays < 1
         ) {
             throw new ConfigException(
                 message: 'Configuration key "authentication-token.token_expiration_days" must be a positive integer or null',
-                context: sprintf('Got %s', var_export($days, true)),
+                context: sprintf('Got %s', var_export($expirationDays, true)),
                 suggestion: 'Set it to the number of days a new personal access token stays valid (e.g. 365), or null for tokens that never expire unless createToken() is given an expiresAt.',
             );
         }
-
-        return $days;
     }
 }

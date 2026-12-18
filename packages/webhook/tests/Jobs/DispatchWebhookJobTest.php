@@ -12,13 +12,13 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeHttpClient;
 use Marko\Testing\Fake\FakeQueue;
-use Marko\Webhook\Config\WebhookConfig;
 use Marko\Webhook\Jobs\DispatchWebhookJob;
 use Marko\Webhook\Sending\WebhookDeliveryService;
 use Marko\Webhook\Sending\WebhookDispatcher;
 use Marko\Webhook\Tests\Fixtures\FakeEncryptor;
 use Marko\Webhook\Tests\Fixtures\FakeHostResolver;
 use Marko\Webhook\Tests\Fixtures\RecordingWebhookAttemptRepository;
+use Marko\Webhook\Tests\Fixtures\WebhookConfigs;
 use Marko\Webhook\Value\SealedWebhookPayload;
 use Marko\Webhook\Value\WebhookPayload;
 
@@ -92,15 +92,7 @@ describe('DispatchWebhookJob', function (): void {
         $dispatcher = new WebhookDispatcher(
             $httpClient,
             new FakeClock(),
-            new WebhookConfig(new FakeConfigRepository([
-                'webhook.timeout' => 30,
-                'webhook.max_retries' => 3,
-                'webhook.retry_delay' => 60,
-                'webhook.timestamp_tolerance' => 300,
-                'webhook.max_body_bytes' => 1048576,
-                'webhook.max_response_bytes' => 65536,
-                'webhook.replay_protection' => false,
-            ])),
+            WebhookConfigs::create(),
             FakeHostResolver::policy(),
         );
         $deliveryService = new WebhookDeliveryService(
@@ -142,15 +134,7 @@ describe('DispatchWebhookJob', function (): void {
             new WebhookDispatcher(
                 $httpClient,
                 new FakeClock(),
-                new WebhookConfig(new FakeConfigRepository([
-                    'webhook.timeout' => 30,
-                    'webhook.max_retries' => 3,
-                    'webhook.retry_delay' => 60,
-                    'webhook.timestamp_tolerance' => 300,
-                    'webhook.max_body_bytes' => 1048576,
-                    'webhook.max_response_bytes' => 65536,
-                    'webhook.replay_protection' => false,
-                ])),
+                WebhookConfigs::create(),
                 FakeHostResolver::policy(),
             ),
             new WebhookDeliveryService(

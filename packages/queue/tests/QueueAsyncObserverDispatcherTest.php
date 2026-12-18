@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 use Marko\Core\Event\AsyncObserverDispatcherInterface;
 use Marko\Core\Event\Event;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\AsyncObserverJob;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\JobEnvelope;
 use Marko\Queue\QueueAsyncObserverDispatcher;
-use Marko\Testing\Fake\FakeConfigRepository;
+use Marko\Queue\Tests\Fixtures\EncryptionConfigs;
 use Marko\Testing\Fake\FakeQueue;
 
 class QueueDispatcherTestEvent extends Event
@@ -29,9 +28,7 @@ class QueueDispatcherClosureEvent extends Event
 function createQueueDispatcherEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        new EncryptionConfig(
-            new FakeConfigRepository(['encryption.key' => 'queue-dispatcher-key', 'encryption.previous_keys' => []]),
-        ),
+        EncryptionConfigs::create(key: 'queue-dispatcher-key'),
     );
 }
 

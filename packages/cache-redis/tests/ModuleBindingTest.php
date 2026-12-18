@@ -10,6 +10,7 @@ use Marko\Cache\Lock\LockScope;
 use Marko\Cache\Redis\Config\RedisCacheConfig;
 use Marko\Cache\Redis\Driver\RedisCacheDriver;
 use Marko\Cache\Redis\Lock\RedisLockStore;
+use Marko\Config\ConfigHydrator;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ObjectFactoryInterface;
@@ -65,6 +66,8 @@ function cacheRedisConfig(
         'cache.default_ttl' => 3600,
         'encryption.key' => 'test-signing-key',
         'encryption.previous_keys' => [],
+        'encryption.cipher' => 'aes-256-gcm',
+        'encryption.aad_fallback' => true,
         'redis.connections' => ['default' => $settings, 'cache' => $settings],
     ];
 
@@ -88,10 +91,11 @@ describe('cache-redis module bindings', function (): void {
     });
 
     it('reads the connection name and prefix from cache-redis config', function (): void {
-        $redisCacheConfig = new RedisCacheConfig(new FakeConfigRepository(cacheRedisConfig()));
+        $redisCacheConfig = new ConfigHydrator(new FakeConfigRepository(cacheRedisConfig()))
+            ->hydrate(RedisCacheConfig::class);
 
-        expect($redisCacheConfig->connection())->toBe('cache')
-            ->and($redisCacheConfig->prefix())->toBe('app:cache:');
+        expect($redisCacheConfig->connection)->toBe('cache')
+            ->and($redisCacheConfig->prefix)->toBe('app:cache:');
     });
 
     it('resolves CacheInterface to RedisCacheDriver on the configured marko/redis connection', function (): void {

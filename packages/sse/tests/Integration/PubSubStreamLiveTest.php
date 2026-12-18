@@ -18,7 +18,6 @@ use Marko\PubSub\Redis\RedisPubSubConnection;
 use Marko\PubSub\SubscriberInterface;
 use Marko\PubSub\Subscription;
 use Marko\Sse\SseStream;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
 
 /*
@@ -101,10 +100,7 @@ function pubSubStreamLiveSkipReason(
 function pubSubStreamLiveFixture(
     string $driver,
 ): array {
-    $config = new PubSubConfig(new FakeConfigRepository([
-        'pubsub.driver' => $driver,
-        'pubsub.prefix' => 'sse_' . bin2hex(random_bytes(4)) . '_',
-    ]));
+    $config = new PubSubConfig(driver: $driver, prefix: 'sse_' . bin2hex(random_bytes(4)) . '_');
 
     if ($driver === 'redis') {
         $connection = new RedisPubSubConnection(

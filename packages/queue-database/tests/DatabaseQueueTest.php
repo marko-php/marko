@@ -10,8 +10,8 @@ use Marko\Database\Connection\StatementInterface;
 use Marko\Database\Connection\TransactionInterface;
 use Marko\Database\Exceptions\LockException;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilderFactory;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Database\DatabaseQueue;
+use Marko\Queue\Database\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Database\Tests\Fixtures\InMemoryFailedJobRepository;
 use Marko\Queue\Database\Tests\Fixtures\SqliteConnection;
 use Marko\Queue\Database\Tests\Fixtures\TestFailedJobHandler;
@@ -25,7 +25,6 @@ use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobIdGenerator;
 use Marko\Queue\QueueInterface;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use PHPUnit\Framework\MockObject\Stub;
 use Psr\Clock\ClockInterface;
 use Time\Duration;
@@ -84,9 +83,7 @@ function createTestEnvelope(
     array $previousKeys = [],
 ): JobEnvelope {
     return new JobEnvelope(
-        new EncryptionConfig(
-            new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => $previousKeys]),
-        ),
+        EncryptionConfigs::create(key: $key, previousKeys: $previousKeys),
     );
 }
 

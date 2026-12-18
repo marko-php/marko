@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Marko\Core\Container\Container;
 use Marko\Core\RequestStateResetter;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Log\LogLevel;
 use Marko\Queue\Exceptions\FailedJobNotStoredException;
 use Marko\Queue\FailableJobInterface;
@@ -19,6 +18,7 @@ use Marko\Queue\PushResult;
 use Marko\Queue\QueueConfig;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\RetryPolicy;
+use Marko\Queue\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Tests\Fixtures\FakeProcessControl;
 use Marko\Queue\Worker;
 use Marko\Queue\WorkerOptions;
@@ -204,9 +204,7 @@ function createNotStoredWorker(
 ): array {
     $logger = new FakeLogger();
     $envelope = new JobEnvelope(
-        new EncryptionConfig(
-            new FakeConfigRepository(['encryption.key' => 'worker-not-stored-key', 'encryption.previous_keys' => []]),
-        ),
+        EncryptionConfigs::create(key: 'worker-not-stored-key'),
     );
     $config = new QueueConfig(new FakeConfigRepository([
         'queue.queue' => 'default',

@@ -15,11 +15,11 @@ use Marko\Authentication\Guard\SessionGuard;
 use Marko\Authentication\Http\CurrentRequest;
 use Marko\Authentication\Tests\Fixtures\InMemoryRememberTokenStorage;
 use Marko\Authentication\Tests\Fixtures\VersionedUser;
+use Marko\Authentication\Tests\SessionConfigFactory;
 use Marko\Authentication\Token\RememberTokenManager;
 use Marko\Authentication\UserPersisterResolver;
 use Marko\Core\Container\Container;
 use Marko\Routing\Http\Request;
-use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Session\Session;
@@ -366,7 +366,7 @@ function outsideRequestGuard(
     $container->instance(UserPersisterInterface::class, $world->persister);
     $session = new Session(
         new UnreachableSessionHandler(),
-        new SessionConfig(new FakeConfigRepository()),
+        SessionConfigFactory::create(),
     );
 
     return new SessionGuard(

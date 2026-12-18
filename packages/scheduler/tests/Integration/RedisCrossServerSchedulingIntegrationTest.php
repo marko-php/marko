@@ -15,7 +15,6 @@ use Marko\Scheduler\Mutex\TaskMutexInterface;
 use Marko\Scheduler\Schedule;
 use Marko\Scheduler\ScheduleRunner;
 use Marko\Scheduler\Tests\Fixtures\SchedulerFactory;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
 
 /*
@@ -38,10 +37,10 @@ beforeEach(function (): void {
     $this->lockResolver = function (): DistributedLockResolver {
         $store = new RedisLockStore(
             IntegrationRedis::connectionFactory(),
-            new RedisCacheConfig(new FakeConfigRepository([
-                'cache-redis.connection' => IntegrationRedis::CONNECTION,
-                'cache-redis.prefix' => $this->prefix,
-            ])),
+            new RedisCacheConfig(
+                connection: IntegrationRedis::CONNECTION,
+                prefix: $this->prefix,
+            ),
         );
 
         return SchedulerFactory::lockResolver($store, $this->clock);

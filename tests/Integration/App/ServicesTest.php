@@ -151,7 +151,7 @@ it('connects cache-redis to the host, port and database of its named redis conne
     $env = getenv();
     $connection = $this->app->container->get(RedisConnectionFactoryInterface::class)->connection('cache');
     $cache = $this->app->container->get(CacheInterface::class);
-    $prefix = $this->app->container->get(RedisCacheConfig::class)->prefix();
+    $prefix = $this->app->container->get(RedisCacheConfig::class)->prefix;
     $key = 'integration.' . bin2hex(random_bytes(8));
 
     // Fixture/config/cache-redis.php selects the 'cache' connection, which

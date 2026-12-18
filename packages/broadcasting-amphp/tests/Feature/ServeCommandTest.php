@@ -15,7 +15,6 @@ use Marko\Clock\SystemClock;
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeLogger;
 use Time\Duration;
 
@@ -105,10 +104,7 @@ function serveCommandOutput(): array
 
 function serveAmphpConfig(): AmphpConfig
 {
-    return new AmphpConfig(new FakeConfigRepository([
-        'amphp.shutdown_timeout' => 2,
-        'amphp.channels' => [],
-    ]));
+    return new AmphpConfig(shutdownTimeout: 2, channels: []);
 }
 
 describe('ServeCommand', function (): void {

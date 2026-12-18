@@ -9,4 +9,8 @@ return [
         'current_password',
     ],
     'fallback_redirect' => '/',
+    'csrf_expired' => [
+        'redirect' => false,
+        'message' => 'Your session expired. Please try again.',
+    ],
 ];

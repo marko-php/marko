@@ -549,6 +549,8 @@ readonly class BlogConfig
 }
 ```
 
+A config class that only holds the settings of its own section is a section class with public properties, never getters around one section. A class that has to work something out when asked keeps methods: a lookup by name (`MailConfig::driverConfig($driver)`), another service (`CacheConfig::path()` needs `ProjectPaths`), another package's section (`PageCacheConfig::bypassCookies()` reads the session section), or a check that can only run on use (`TwoFactorConfig::issuer()`). Test: "Can I fill in every property from this one config file, without asking anything else?" If so, it is a section class. A check for a value that is wrong on any machine goes in the constructor (`PaginationConfig` refuses a `max_per_page` below 1), and a method that only works on the class's own settings and an argument is fine (`PaginationConfig::clampPerPage()`).
+
 Keep a check that only matters when a feature is used where the value is used, not in the section class: an empty `ENCRYPTION_KEY` must not stop an app that never encrypts. Use `ConfigRepositoryInterface` for scoped (multi-tenant) values, since a section object holds one value per key. Give a section parameter no default: the default belongs in the config file.
 
 ### Environment Variables in Config Files Only

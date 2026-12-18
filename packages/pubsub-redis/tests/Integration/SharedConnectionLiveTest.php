@@ -11,7 +11,6 @@ use Marko\PubSub\Message;
 use Marko\PubSub\PubSubConfig;
 use Marko\PubSub\Redis\Driver\RedisSubscriber;
 use Marko\PubSub\Redis\RedisPubSubConnection;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 /*
  * These tests run against a real Redis server (the integration-services group).
@@ -75,10 +74,7 @@ function sharedConnectionFixture(): array
         host: (string) getenv('REDIS_HOST'),
         port: (int) (getenv('REDIS_PORT') ?: 6379),
     );
-    $config = new PubSubConfig(new FakeConfigRepository([
-        'pubsub.driver' => 'redis',
-        'pubsub.prefix' => $prefix,
-    ]));
+    $config = new PubSubConfig(driver: 'redis', prefix: $prefix);
 
     return [
         'connection' => $connection,

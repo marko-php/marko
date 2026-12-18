@@ -7,7 +7,6 @@ namespace Marko\Queue\Sync\Tests;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Error\LoggedExceptions;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Event\JobProcessedEvent;
 use Marko\Queue\Event\JobProcessingEvent;
@@ -27,6 +26,7 @@ use Marko\Queue\QueueConfig;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\Sync\NullFailedJobRepository;
 use Marko\Queue\Sync\SyncQueue;
+use Marko\Queue\Sync\Tests\Fixtures\EncryptionConfigs;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
@@ -38,9 +38,7 @@ use Time\Duration;
 function createSyncQueueJobEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        new EncryptionConfig(
-            new FakeConfigRepository(['encryption.key' => 'sync-queue-test-key', 'encryption.previous_keys' => []]),
-        ),
+        EncryptionConfigs::create(key: 'sync-queue-test-key'),
     );
 }
 

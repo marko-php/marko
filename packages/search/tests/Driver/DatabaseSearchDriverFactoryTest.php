@@ -12,7 +12,6 @@ use Marko\Search\Config\SearchConfig;
 use Marko\Search\Contracts\SearchableInterface;
 use Marko\Search\Driver\DatabaseSearchDriverFactory;
 use Marko\Search\Value\SearchCriteria;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 readonly class FactoryTestArticleSearchable implements SearchableInterface
 {
@@ -92,7 +91,7 @@ it('creates a driver for the given table and searchable', function (): void {
     $connection = new FactoryTestConnection();
     $factory = new DatabaseSearchDriverFactory(
         $connection,
-        new SearchConfig(new FakeConfigRepository(['search.max_per_page' => 5, 'search.max_offset' => 100])),
+        new SearchConfig(maxPerPage: 5, maxOffset: 100),
         new Container(),
     );
 

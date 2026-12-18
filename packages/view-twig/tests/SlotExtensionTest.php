@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Marko\Core\Path\ProjectPaths;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\View\CacheDirectoryGuard;
 use Marko\View\Slot;
 use Marko\View\Twig\SlotExtension;
@@ -96,14 +95,15 @@ describe('SlotExtension', function (): void {
     test('it is registered by TwigEngineFactory', function (): void {
         $cacheDir = sys_get_temp_dir() . '/twig-slot-factory-' . bin2hex(random_bytes(8));
         $factory = new TwigEngineFactory(
-            new TwigViewConfig(new FakeConfigRepository([
-                'view.cache_directory' => $cacheDir,
-                'view.auto_refresh' => true,
-                'view.strict_variables' => false,
-                'view.autoescape' => 'html',
-                'view.debug' => false,
-                'view.charset' => 'UTF-8',
-            ])),
+            new TwigViewConfig(
+                cacheDirectory: $cacheDir,
+                extension: '.twig',
+                autoRefresh: true,
+                strictVariables: false,
+                autoescape: 'html',
+                debug: false,
+                charset: 'UTF-8',
+            ),
             ViewProviders::extension(),
             new CacheDirectoryGuard(new ProjectPaths(sys_get_temp_dir())),
             new PathTemplateResolver(),

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Marko\Forms;
 
 use Marko\Forms\Config\FormsConfig;
-use Marko\Forms\Exceptions\FormsException;
 use Marko\Routing\Http\UploadedFile;
 use Marko\Security\Middleware\CsrfMiddleware;
 use Marko\Session\Contracts\FlashDataInterface;
@@ -33,7 +32,7 @@ readonly class FlashedFormStateWriter
     /**
      * @param array<string, mixed> $input The submitted input, usually $request->post()
      *
-     * @throws FormsException|InvalidFlashDataException
+     * @throws InvalidFlashDataException
      */
     public function flash(
         ValidationErrors $errors,
@@ -46,8 +45,6 @@ readonly class FlashedFormStateWriter
     /**
      * @param array<string, mixed> $input
      * @return array<string, mixed>
-     *
-     * @throws FormsException
      */
     private function flashableInput(
         array $input,
@@ -56,7 +53,7 @@ readonly class FlashedFormStateWriter
 
         $input = $this->withoutUploadedFiles($input);
 
-        foreach ($this->config->neverFlash() as $field) {
+        foreach ($this->config->neverFlash as $field) {
             $input = $this->withoutPath($input, explode('.', $field));
         }
 

@@ -35,7 +35,7 @@ return [
 ];
 ```
 
-Any other value (`0`, a negative number, a numeric string such as `'30'`) makes `createToken()` throw a `ConfigException`, even when the call passes its own `expiresAt`. To drive the value from the environment, read it with `Env::int()`, which returns a real integer and enforces the minimum:
+Any other value (`0`, a negative number, text such as `'thirty'`) stops the boot with a `ConfigException`. To drive the value from the environment, read it with `Env::int()`, which returns a real integer and enforces the minimum:
 
 ```php title="config/authentication-token.php"
 use Marko\Config\Env;
@@ -331,16 +331,15 @@ public function revokeTokenFor(
 public function revokeAllTokens(AuthenticatableInterface $user): void;
 ```
 
-`createToken()` throws `ConfigException` for an invalid `token_expiration_days` and `ConfigNotFoundException` when the key is missing.
-
 ### TokenConfig
 
-Reads `config/authentication-token.php`:
+A [typed config object](/docs/packages/config/#typed-config-objects) for `config/authentication-token.php`, marked `#[ConfigSection('authentication-token')]`. It is a `readonly` class with one public property:
 
-```php
-public function __construct(ConfigRepositoryInterface $config);
-public function expirationDays(): ?int; // positive int or null; anything else throws ConfigException
-```
+| Property | Description |
+|---|---|
+| `?int $expirationDays` | `authentication-token.token_expiration_days`, a positive integer or `null` |
+
+A missing key, a value below 1 or a value of the wrong type stops the boot with a `ConfigException`.
 
 ### TokenGuard
 

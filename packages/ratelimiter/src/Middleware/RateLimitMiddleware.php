@@ -6,7 +6,6 @@ namespace Marko\RateLimiter\Middleware;
 
 use JsonException;
 use Marko\Cache\Exceptions\InvalidKeyException;
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Time\Durations;
 use Marko\RateLimiter\Attributes\RateLimit;
@@ -50,7 +49,7 @@ class RateLimitMiddleware implements MiddlewareInterface
     ) {}
 
     /**
-     * @throws ClientIpException|ConfigNotFoundException|InvalidDurationException|InvalidKeyException|JsonException|RateLimitException|ReflectionException
+     * @throws ClientIpException|InvalidDurationException|InvalidKeyException|JsonException|RateLimitException|ReflectionException
      */
     public function handle(
         Request $request,
@@ -63,11 +62,11 @@ class RateLimitMiddleware implements MiddlewareInterface
             : null;
         $rateLimit = $route !== null ? $this->rateLimitFor($route, $controller, $action) : null;
 
-        $maxAttempts = $rateLimit?->maxAttempts ?? $this->rateLimiterConfig->defaultMaxAttempts();
+        $maxAttempts = $rateLimit?->maxAttempts ?? $this->rateLimiterConfig->defaultMaxAttempts;
         $decaySeconds = $rateLimit?->decaySeconds;
         $decay = $decaySeconds !== null
             ? Durations::ofSeconds($decaySeconds, '#[RateLimit] decaySeconds')
-            : $this->rateLimiterConfig->defaultDecay();
+            : $this->rateLimiterConfig->defaultDecay;
         $bucket = $rateLimit?->name ?? $route ?? self::UNROUTED_BUCKET;
 
         $key = $bucket . '|' . $this->rateLimitKeyResolver->resolve($request);

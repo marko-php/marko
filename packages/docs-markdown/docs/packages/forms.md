@@ -46,7 +46,7 @@ return [
 ];
 ```
 
-These are the defaults. Your own file only needs the keys you change. `fallback_redirect` must start with a single `/`; anything else (a full URL, `//host`) throws `FormsException`. A blank `csrf_expired.message` throws `FormsException` when the message is used.
+These are the defaults. Your own file only needs the keys you change. `fallback_redirect` must start with a single `/`; anything else (a full URL, `//host`) stops the boot. So does a `never_flash` entry that is blank or not a string. A blank `csrf_expired.message` throws `FormsException` when the message is used.
 
 ## Usage
 
@@ -293,9 +293,9 @@ Reading never consumes the state. It is stored with [next-request flash data](/d
 
 | Exception | When |
 |-----------|------|
-| `FormsException` | A `never_flash` entry is not a non-empty string, `fallback_redirect` is not a local path, `csrf_expired.message` is blank when it is used, or a template writes to `$old` |
+| `FormsException` | At boot: a `never_flash` entry is blank, or `fallback_redirect` is not a local path. Later: `csrf_expired.message` is blank when it is used, or a template writes to `$old` |
 | `InvalidFlashDataException` | The flashed input holds an object other than an uploaded file (from [marko/session](/docs/packages/session/#exceptions)) |
-| `ConfigNotFoundException` | `forms.never_flash`, `forms.fallback_redirect`, `forms.csrf_expired.redirect` or `forms.csrf_expired.message` is missing |
+| `ConfigException` | At boot: one of the four `forms` keys is missing (`ConfigNotFoundException`) or has the wrong type, or a `never_flash` entry is not a string |
 
 ## API Reference
 
@@ -374,14 +374,16 @@ public function data(): array; // ['errors' => ValidationErrors, 'old' => OldInp
 
 ### FormsConfig
 
-```php
-use Marko\Forms\Config\FormsConfig;
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `forms.*` keys, marked `#[ConfigSection('forms')]`. It is a `readonly` class with public properties:
 
-public function neverFlash(): array;        // list<string> of dot paths
-public function fallbackRedirect(): string;
-public function redirectsExpiredCsrfToken(): bool;
-public function expiredCsrfTokenMessage(): string; // throws FormsException when blank
-```
+| Property | Description |
+|---|---|
+| `array $neverFlash` | `forms.never_flash`, a list of dot paths |
+| `string $fallbackRedirect` | `forms.fallback_redirect`, a local path |
+| `bool $redirectsExpiredCsrfToken` | `forms.csrf_expired.redirect` |
+| `string $expiredCsrfTokenMessage` | `forms.csrf_expired.message` |
+
+A missing key or a value of the wrong type stops the boot. So does a blank or non-string `never_flash` entry, and a `fallback_redirect` that is not a local path. A blank message is refused only when it is shown, by `ExpiredCsrfTokenResponder`, which throws `FormsException`.
 
 ## Related Packages
 

@@ -19,7 +19,6 @@ use Marko\PubSub\Message;
 use Marko\PubSub\Redis\Driver\RedisSubscription;
 use Marko\PubSub\SubscriberInterface;
 use Marko\PubSub\Subscription;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Revolt\EventLoop;
 use Revolt\EventLoop\UncaughtThrowable;
 use Time\Duration;
@@ -170,11 +169,7 @@ it('starts the event loop via EventLoopRunner when executed', function (): void 
     ['output' => $output] = makeOutput();
     $input = makeInput();
 
-    $config = new FakeConfigRepository([
-        'amphp.shutdown_timeout' => 30,
-        'amphp.channels' => ['test-channel'],
-    ]);
-    $amphpConfig = new AmphpConfig($config);
+    $amphpConfig = new AmphpConfig(shutdownTimeout: 30, channels: ['test-channel']);
     $subscriber = new FakeSubscriber();
     $handler = new FakeMessageHandler();
 
@@ -193,11 +188,7 @@ it('outputs startup message to Output', function (): void {
     ['stream' => $stream, 'output' => $output] = makeOutput();
     $input = makeInput();
 
-    $config = new FakeConfigRepository([
-        'amphp.shutdown_timeout' => 30,
-        'amphp.channels' => ['test-channel'],
-    ]);
-    $amphpConfig = new AmphpConfig($config);
+    $amphpConfig = new AmphpConfig(shutdownTimeout: 30, channels: ['test-channel']);
     $subscriber = new FakeSubscriber();
     $handler = new FakeMessageHandler();
 
@@ -219,11 +210,7 @@ it('returns 0 on successful completion', function (): void {
     ['output' => $output] = makeOutput();
     $input = makeInput();
 
-    $config = new FakeConfigRepository([
-        'amphp.shutdown_timeout' => 30,
-        'amphp.channels' => ['test-channel'],
-    ]);
-    $amphpConfig = new AmphpConfig($config);
+    $amphpConfig = new AmphpConfig(shutdownTimeout: 30, channels: ['test-channel']);
     $subscriber = new FakeSubscriber();
     $handler = new FakeMessageHandler();
 
@@ -235,11 +222,7 @@ it('returns 0 on successful completion', function (): void {
 
 it('subscribes to the configured pub/sub channels', function (): void {
     $runner = makeRunner();
-    $config = new FakeConfigRepository([
-        'amphp.shutdown_timeout' => 30,
-        'amphp.channels' => ['orders', 'notifications'],
-    ]);
-    $amphpConfig = new AmphpConfig($config);
+    $amphpConfig = new AmphpConfig(shutdownTimeout: 30, channels: ['orders', 'notifications']);
     $subscriber = new FakeSubscriber();
     $handler = new FakeMessageHandler();
 
@@ -255,11 +238,7 @@ it('subscribes to the configured pub/sub channels', function (): void {
 
 it('dispatches a received message to the configured handler', function (): void {
     $runner = makeRunner();
-    $config = new FakeConfigRepository([
-        'amphp.shutdown_timeout' => 30,
-        'amphp.channels' => ['orders'],
-    ]);
-    $amphpConfig = new AmphpConfig($config);
+    $amphpConfig = new AmphpConfig(shutdownTimeout: 30, channels: ['orders']);
     $subscriber = new FakeSubscriber();
     $handler = new FakeMessageHandler();
 
@@ -279,11 +258,7 @@ it('dispatches a received message to the configured handler', function (): void 
 
 it('throws AmphpException when no channels are configured', function (): void {
     $runner = makeRunner();
-    $config = new FakeConfigRepository([
-        'amphp.shutdown_timeout' => 30,
-        'amphp.channels' => [],
-    ]);
-    $amphpConfig = new AmphpConfig($config);
+    $amphpConfig = new AmphpConfig(shutdownTimeout: 30, channels: []);
     $subscriber = new FakeSubscriber();
     $handler = new FakeMessageHandler();
 
@@ -311,11 +286,7 @@ it('stops the listener on shutdown signal', function (): void {
         }
     };
 
-    $config = new FakeConfigRepository([
-        'amphp.shutdown_timeout' => 30,
-        'amphp.channels' => ['orders'],
-    ]);
-    $amphpConfig = new AmphpConfig($config);
+    $amphpConfig = new AmphpConfig(shutdownTimeout: 30, channels: ['orders']);
     $subscriber = new FakeSubscriber();
     $subscription = new FakeSubscription([]);
     $subscriber->setNextSubscription($subscription);
@@ -362,11 +333,7 @@ it('bounds graceful shutdown by the configured shutdown_timeout', function (): v
         }
     };
 
-    $config = new FakeConfigRepository([
-        'amphp.shutdown_timeout' => $shutdownTimeout,
-        'amphp.channels' => ['orders'],
-    ]);
-    $amphpConfig = new AmphpConfig($config);
+    $amphpConfig = new AmphpConfig(shutdownTimeout: $shutdownTimeout, channels: ['orders']);
     $subscriber = new FakeSubscriber();
     $subscription = new FakeSubscription([]);
     $subscriber->setNextSubscription($subscription);
@@ -514,10 +481,7 @@ function runPubSubListenOnRealLoop(
     ['stream' => $stream, 'output' => $output] = makeOutput();
     $command = new PubSubListenCommand(
         new EventLoopRunner(),
-        new AmphpConfig(new FakeConfigRepository([
-            'amphp.shutdown_timeout' => $shutdownTimeout,
-            'amphp.channels' => ['orders'],
-        ])),
+        new AmphpConfig(shutdownTimeout: $shutdownTimeout, channels: ['orders']),
         $subscriber,
         $handler,
     );

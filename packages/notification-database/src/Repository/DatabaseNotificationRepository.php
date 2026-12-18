@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Marko\Notification\Database\Repository;
 
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Notification\Contracts\NotifiableInterface;
@@ -40,7 +39,7 @@ class DatabaseNotificationRepository implements NotificationRepositoryInterface
     }
 
     /**
-     * @throws PaginationException|ConfigNotFoundException
+     * @throws PaginationException
      */
     public function paginate(
         NotifiableInterface $notifiable,
@@ -53,7 +52,7 @@ class DatabaseNotificationRepository implements NotificationRepositoryInterface
             throw PaginationException::invalidPage($page);
         }
 
-        $perPage = $this->paginationConfig->clampPerPage($perPage ?? $this->paginationConfig->perPage());
+        $perPage = $this->paginationConfig->clampPerPage($perPage ?? $this->paginationConfig->perPage);
         $offset = ($page - 1) * $perPage;
         $total = $this->count($notifiable, $readState, $type);
 

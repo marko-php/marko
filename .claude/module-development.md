@@ -260,6 +260,10 @@ my-module/
 | `config/`    | Configuration files | Loaded by config system         |
 | `resources/` | Views, assets       | Accessed via view system        |
 
+### Config Classes
+
+Describe a module's config as a `#[ConfigSection('name')]` class in `src/Config/` with public properties, one per key. A class that has to work something out when asked keeps methods: a lookup by name, another service (like `CacheConfig::path()` above), another package's section, or a check that can only run on use. Test: "Can I fill in every property from this one config file, without asking anything else?" If so, it is a section class. An empty secret or a setting of an unused feature never stops a boot, so check it where the value is used.
+
 ---
 
 ## Module Locations

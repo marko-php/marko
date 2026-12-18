@@ -44,9 +44,9 @@ function validateModuleTestRemove(
  * Write modules with plugins under a new temporary project and return the project path.
  *
  * @param array<string, array{name: string, namespace: string, plugins: list<array{class: string, type: string, sortOrder?: int, attribute?: string, constant?: int, target?: string}>}> $modules
- *        Keyed by the folder under the project (app/web); each plugin hooks SessionConfig::driver().
+ *        Keyed by the folder under the project (app/web); each plugin hooks CacheConfig::driver().
  *        "attribute" replaces the generated attribute line, "constant" adds a SORT_ORDER constant to the class,
- *        "target" is the PHP source of the plugin target (default SessionConfig::class)
+ *        "target" is the PHP source of the plugin target (default CacheConfig::class)
  */
 function validateModuleTestProject(
     array $modules,
@@ -70,7 +70,7 @@ function validateModuleTestProject(
                 $plugin['type'],
             ) . '(sortOrder: ' . $plugin['sortOrder'] . ')]';
             $constant = isset($plugin['constant']) ? "public const int SORT_ORDER = {$plugin['constant']};\n" : '';
-            $target = $plugin['target'] ?? 'SessionConfig::class';
+            $target = $plugin['target'] ?? 'CacheConfig::class';
             file_put_contents(
                 $base . '/' . $folder . '/src/Plugin/' . $plugin['class'] . '.php',
                 <<<PHP
@@ -83,7 +83,7 @@ function validateModuleTestProject(
                     use Marko\\Core\\Attributes\\After;
                     use Marko\\Core\\Attributes\\Before;
                     use Marko\\Core\\Attributes\\Plugin;
-                    use Marko\\Session\\Config\\SessionConfig;
+                    use Marko\\Cache\\Config\\CacheConfig;
 
                     #[Plugin(target: $target)]
                     class {$plugin['class']}
@@ -126,7 +126,7 @@ it('reports two before plugins with the same sort order on the same method', fun
     $text = validateModuleTestTool($base)->handler->handle(['module' => 'app/web'])['content'][0]['text'];
 
     expect($text)->toContain(
-        "- [error] Plugins have conflicting sort order (10) for before hook on 'Marko\\Session\\Config\\SessionConfig::driver()': App\\Web\\Plugin\\OnePlugin and App\\Web\\Plugin\\TwoPlugin ($base/app/web:0)\n"
+        "- [error] Plugins have conflicting sort order (10) for before hook on 'Marko\\Cache\\Config\\CacheConfig::driver()': App\\Web\\Plugin\\OnePlugin and App\\Web\\Plugin\\TwoPlugin ($base/app/web:0)\n"
         . '  → Change the sortOrder on one of the plugins. The application does not boot while they are equal.',
     )
         ->and(substr_count($text, '[error]'))->toBe(1);
@@ -147,7 +147,7 @@ it('reports two after plugins with the same sort order', function (): void {
     $text = validateModuleTestTool($base)->handler->handle(['module' => 'app/web'])['content'][0]['text'];
 
     expect($text)->toContain(
-        "Plugins have conflicting sort order (5) for after hook on 'Marko\\Session\\Config\\SessionConfig::driver()': App\\Web\\Plugin\\OnePlugin and App\\Web\\Plugin\\TwoPlugin",
+        "Plugins have conflicting sort order (5) for after hook on 'Marko\\Cache\\Config\\CacheConfig::driver()': App\\Web\\Plugin\\OnePlugin and App\\Web\\Plugin\\TwoPlugin",
     )
         ->and(substr_count($text, '[error]'))->toBe(1);
 });

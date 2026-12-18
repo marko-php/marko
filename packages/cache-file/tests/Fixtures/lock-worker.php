@@ -14,12 +14,12 @@ declare(strict_types=1);
 use Marko\Cache\Config\CacheConfig;
 use Marko\Cache\File\Lock\FileLockStore;
 use Marko\Cache\File\Storage\FileEntryStorage;
+use Marko\Cache\File\Tests\Fixtures\EncryptionConfigs;
 use Marko\Cache\Lock\LockFactory;
 use Marko\Cache\Signer\CacheValueSigner;
 use Marko\Clock\SystemClock;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Sleep\UsleepSleeper;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
 
@@ -39,10 +39,7 @@ $store = new FileLockStore(new FileEntryStorage(
         new ProjectPaths(),
     ),
     $clock,
-    new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
-        'encryption.key' => $signingKey,
-        'encryption.previous_keys' => [],
-    ]))),
+    new CacheValueSigner(EncryptionConfigs::create(key: $signingKey)),
 ));
 
 while (microtime(true) < $startAt) {

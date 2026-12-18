@@ -8,7 +8,6 @@ use Marko\Routing\Http\Response;
 use Marko\Routing\Http\TrustedProxies;
 use Marko\Routing\Middleware\MiddlewareInterface;
 use Marko\Routing\RoutingConfig;
-use Marko\Security\Config\SecurityConfig;
 use Marko\Security\Middleware\SecurityHeadersMiddleware;
 use Marko\Security\Tests\Helpers;
 use Marko\Security\Tests\StreamingLikeResponse;
@@ -35,14 +34,14 @@ function securityHeadersResolvedRequest(
 
 describe('SecurityHeadersMiddleware', function (): void {
     it('implements MiddlewareInterface', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
         expect($middleware)->toBeInstanceOf(MiddlewareInterface::class);
     });
 
     it('adds all six security headers to response', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
@@ -67,10 +66,10 @@ describe('SecurityHeadersMiddleware', function (): void {
     });
 
     it('uses configured header values from SecurityConfig', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig([
-            'security.headers.x_frame_options' => 'DENY',
-            'security.headers.referrer_policy' => 'no-referrer',
-        ]));
+        $config = Helpers::createSecurityConfig(
+            headerXFrameOptions: 'DENY',
+            headerReferrerPolicy: 'no-referrer',
+        );
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
@@ -85,10 +84,10 @@ describe('SecurityHeadersMiddleware', function (): void {
     });
 
     it('omits headers with empty string config value', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig([
-            'security.headers.x_xss_protection' => '',
-            'security.headers.content_security_policy' => '',
-        ]));
+        $config = Helpers::createSecurityConfig(
+            headerXXssProtection: '',
+            headerContentSecurityPolicy: '',
+        );
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
@@ -107,7 +106,7 @@ describe('SecurityHeadersMiddleware', function (): void {
     });
 
     it('preserves existing response headers', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
@@ -128,7 +127,7 @@ describe('SecurityHeadersMiddleware', function (): void {
     });
 
     it('preserves response body and status code', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
@@ -142,17 +141,8 @@ describe('SecurityHeadersMiddleware', function (): void {
             ->and($response->statusCode())->toBe(201);
     });
 
-    it('builds from a SecurityConfig backed by FakeConfigRepository', function (): void {
-        $repository = new FakeConfigRepository(Helpers::defaultHeadersConfig());
-        $config = new SecurityConfig($repository);
-        $middleware = new SecurityHeadersMiddleware($config);
-
-        expect($repository)->toBeInstanceOf(FakeConfigRepository::class)
-            ->and($middleware)->toBeInstanceOf(MiddlewareInterface::class);
-    });
-
     it('preserves the response subclass through security headers middleware', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
@@ -170,7 +160,7 @@ describe('SecurityHeadersMiddleware', function (): void {
     it(
         'preserves the streaming payload when a streaming response passes through security headers middleware',
         function (): void {
-            $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+            $config = Helpers::createSecurityConfig();
             $middleware = new SecurityHeadersMiddleware($config);
 
             $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
@@ -188,9 +178,7 @@ describe('SecurityHeadersMiddleware', function (): void {
     );
 
     it('still applies the same header values after migrating to decoration', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig([
-            'security.headers.x_frame_options' => 'DENY',
-        ]));
+        $config = Helpers::createSecurityConfig(headerXFrameOptions: 'DENY');
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
@@ -210,7 +198,7 @@ describe('SecurityHeadersMiddleware', function (): void {
     });
 
     it('does not override a header the controller already set', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
@@ -227,7 +215,7 @@ describe('SecurityHeadersMiddleware', function (): void {
     });
 
     it('matches headers the controller set case-insensitively', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
@@ -242,7 +230,7 @@ describe('SecurityHeadersMiddleware', function (): void {
     });
 
     it('omits Strict-Transport-Security on a plain-HTTP response', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = new Request(server: ['REQUEST_METHOD' => 'GET']);
@@ -256,7 +244,7 @@ describe('SecurityHeadersMiddleware', function (): void {
     });
 
     it('omits Strict-Transport-Security when HTTPS is off', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'off']);
@@ -266,7 +254,7 @@ describe('SecurityHeadersMiddleware', function (): void {
     });
 
     it('sends Strict-Transport-Security when the request scheme is https', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_SCHEME' => 'https']);
@@ -276,7 +264,7 @@ describe('SecurityHeadersMiddleware', function (): void {
     });
 
     it('omits Strict-Transport-Security when an untrusted address claims https', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = securityHeadersResolvedRequest([
@@ -290,7 +278,7 @@ describe('SecurityHeadersMiddleware', function (): void {
     });
 
     it('sends Strict-Transport-Security when a trusted proxy forwards https', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = securityHeadersResolvedRequest([
@@ -304,7 +292,7 @@ describe('SecurityHeadersMiddleware', function (): void {
     });
 
     it('omits Strict-Transport-Security when a trusted proxy forwards http', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = securityHeadersResolvedRequest([
@@ -319,7 +307,7 @@ describe('SecurityHeadersMiddleware', function (): void {
     });
 
     it('omits Strict-Transport-Security when the visitor sends https and the proxy adds http', function (): void {
-        $config = Helpers::createSecurityConfig(Helpers::defaultHeadersConfig());
+        $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
         $request = securityHeadersResolvedRequest([

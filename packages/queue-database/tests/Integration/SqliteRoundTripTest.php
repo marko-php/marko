@@ -9,16 +9,15 @@ use Marko\Database\Sqlite\Connection\SqliteConnection;
 use Marko\Database\Sqlite\Query\SqliteQueryBuilderFactory;
 use Marko\Database\Sqlite\Sql\SqliteGenerator;
 use Marko\Database\Sqlite\Tests\Fixtures\SqliteTestDatabase;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Database\DatabaseFailedJobRepository;
 use Marko\Queue\Database\DatabaseQueue;
+use Marko\Queue\Database\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Database\Tests\Fixtures\PrivateStateJob;
 use Marko\Queue\Database\Tests\Fixtures\QueueTables;
 use Marko\Queue\Database\Tests\Fixtures\TestFailedJobHandler;
 use Marko\Queue\Database\Tests\Fixtures\TestRetryPolicy;
 use Marko\Queue\JobEnvelope;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 /*
  * The database queue against a real SQLite database. Each test gets its own temp file, so these run in plain
@@ -29,9 +28,7 @@ use Marko\Testing\Fake\FakeConfigRepository;
 function sqliteQueueEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        new EncryptionConfig(
-            new FakeConfigRepository(['encryption.key' => 'sqlite-test-key', 'encryption.previous_keys' => []]),
-        ),
+        EncryptionConfigs::create(key: 'sqlite-test-key'),
     );
 }
 

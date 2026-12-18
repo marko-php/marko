@@ -7,7 +7,6 @@ namespace Marko\Amphp\Command;
 use Marko\Amphp\AmphpConfig;
 use Marko\Amphp\EventLoopRunner;
 use Marko\Amphp\Exceptions\AmphpException;
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
@@ -27,13 +26,13 @@ readonly class PubSubListenCommand implements CommandInterface
     ) {}
 
     /**
-     * @throws AmphpException|ConfigNotFoundException|PubSubException
+     * @throws AmphpException|PubSubException
      */
     public function execute(
         Input $input,
         Output $output,
     ): int {
-        $channels = $this->amphpConfig->channels();
+        $channels = $this->amphpConfig->channels;
 
         if ($channels === []) {
             throw AmphpException::noChannelsConfigured();
@@ -53,7 +52,7 @@ readonly class PubSubListenCommand implements CommandInterface
 
             // Scheduled before cancel(): cancelling can wait on the server and hang
             $this->runner->delay(
-                (float) $this->amphpConfig->shutdownTimeout(),
+                (float) $this->amphpConfig->shutdownTimeout,
                 function (): void {
                     $this->runner->stop();
                 },

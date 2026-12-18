@@ -10,7 +10,6 @@ use Marko\PubSub\Redis\Driver\RedisSubscriber;
 use Marko\PubSub\Redis\RedisPubSubConnection;
 use Marko\PubSub\SubscriberInterface;
 use Marko\PubSub\Subscription;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 class SpyAmphpRedisSubscriber implements AmphpRedisSubscriberInterface
 {
@@ -69,10 +68,7 @@ readonly class TestableRedisSubscriber extends RedisSubscriber
 function createSubscriberPubSubConfig(
     string $prefix = 'marko:',
 ): PubSubConfig {
-    return new PubSubConfig(new FakeConfigRepository([
-        'pubsub.driver' => 'redis',
-        'pubsub.prefix' => $prefix,
-    ]));
+    return new PubSubConfig(driver: 'redis', prefix: $prefix);
 }
 
 function makeSubscriberTestEmptySubscription(): AmphpRedisSubscription

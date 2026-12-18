@@ -6,7 +6,6 @@ namespace Marko\Forms;
 
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Forms\Config\FormsConfig;
-use Marko\Forms\Exceptions\FormsException;
 use Marko\Routing\Attributes\HttpExceptionResponder;
 use Marko\Routing\Exceptions\RequestBodyTooLargeException;
 use Marko\Routing\Http\HttpExceptionResponderInterface;
@@ -40,7 +39,7 @@ readonly class ValidationErrorResponder implements HttpExceptionResponderInterfa
     ) {}
 
     /**
-     * @throws FormsException|InvalidFlashDataException|RequestBodyTooLargeException
+     * @throws InvalidFlashDataException|RequestBodyTooLargeException
      */
     public function respond(
         HttpExceptionInterface $exception,
@@ -60,12 +59,9 @@ readonly class ValidationErrorResponder implements HttpExceptionResponderInterfa
         return Response::redirect($this->redirectTarget($request), 303);
     }
 
-    /**
-     * @throws FormsException
-     */
     private function redirectTarget(
         Request $request,
     ): string {
-        return $this->sameOriginReferer->path($request) ?? $this->config->fallbackRedirect();
+        return $this->sameOriginReferer->path($request) ?? $this->config->fallbackRedirect;
     }
 }

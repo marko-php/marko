@@ -9,8 +9,8 @@ use Marko\Cache\Redis\Driver\RedisCacheDriver;
 use Marko\Cache\Signer\CacheValueSigner;
 use Marko\Clock\SystemClock;
 use Marko\Core\Path\ProjectPaths;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\CacheRestartSignal;
+use Marko\Queue\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Tests\Fixtures\IntegrationRedis;
 use Marko\Testing\Fake\FakeConfigRepository;
 
@@ -26,19 +26,16 @@ function createRestartSignalRedisDriver(
 ): RedisCacheDriver {
     return new RedisCacheDriver(
         IntegrationRedis::connectionFactory(),
-        new RedisCacheConfig(new FakeConfigRepository([
-            'cache-redis.connection' => IntegrationRedis::CONNECTION,
-            'cache-redis.prefix' => $prefix,
-        ])),
+        new RedisCacheConfig(
+            connection: IntegrationRedis::CONNECTION,
+            prefix: $prefix,
+        ),
         new CacheConfig(new FakeConfigRepository([
             'cache.path' => sys_get_temp_dir(),
             'cache.default_ttl' => 60,
             'cache.driver' => 'redis',
         ]), new ProjectPaths(sys_get_temp_dir())),
-        new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => 'integration-signing-key',
-            'encryption.previous_keys' => [],
-        ]))),
+        new CacheValueSigner(EncryptionConfigs::create(key: 'integration-signing-key')),
         new SystemClock(),
         new CacheOperations(),
     );

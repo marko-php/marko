@@ -17,7 +17,6 @@ use Marko\PubSub\PgSql\PgSqlPubSubConnection;
 use Marko\PubSub\PublisherInterface;
 use Marko\PubSub\PubSubConfig;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 function amphpBroadcaster(
     PublisherInterface $publisher,
@@ -141,7 +140,7 @@ describe('AmphpBroadcaster', function (): void {
     it('throws when the payload exceeds the PostgreSQL NOTIFY limit', function (): void {
         $publisher = new PgSqlPublisher(
             connection: new PgSqlPubSubConnection(),
-            config: new PubSubConfig(new FakeConfigRepository(['pubsub.prefix' => 'marko:'])),
+            config: new PubSubConfig(driver: 'pgsql', prefix: 'marko:'),
         );
 
         amphpBroadcaster($publisher)->broadcast('shows.42', 'seat.sold', ['blob' => str_repeat('x', 8000)]);

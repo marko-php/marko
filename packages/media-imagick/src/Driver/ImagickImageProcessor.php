@@ -6,7 +6,6 @@ namespace Marko\MediaImagick\Driver;
 
 use Imagick;
 use ImagickException;
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Media\Contracts\ImageProcessorInterface;
 use Marko\Media\Exceptions\ImageFormatException;
 use Marko\Media\Image\ImageFormatSniffer;
@@ -32,7 +31,7 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
     }
 
     /**
-     * @throws ImagickProcessingException|ImageFormatException|ConfigNotFoundException
+     * @throws ImagickProcessingException|ImageFormatException
      */
     public function resize(
         string $imagePath,
@@ -61,7 +60,7 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
     }
 
     /**
-     * @throws ImagickProcessingException|ImageFormatException|ConfigNotFoundException
+     * @throws ImagickProcessingException|ImageFormatException
      */
     public function crop(
         string $imagePath,
@@ -87,7 +86,7 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
     }
 
     /**
-     * @throws ImagickProcessingException|ImageFormatException|ConfigNotFoundException
+     * @throws ImagickProcessingException|ImageFormatException
      */
     public function convert(
         string $imagePath,
@@ -113,7 +112,7 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
     }
 
     /**
-     * @throws ImagickProcessingException|ImageFormatException|ConfigNotFoundException
+     * @throws ImagickProcessingException|ImageFormatException
      */
     public function thumbnail(
         string $imagePath,
@@ -144,7 +143,7 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
      * count before decoding means an animation with thousands of frames is
      * refused without ImageMagick allocating memory for any of them.
      *
-     * @throws ImagickProcessingException|ImageFormatException|ConfigNotFoundException
+     * @throws ImagickProcessingException|ImageFormatException
      */
     private function open(
         string $imagePath,
@@ -199,31 +198,29 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
      * DISK default is unlimited and its MAP default scales with system memory,
      * so without finite MAP and DISK limits a large image could exhaust
      * address space or fill the temp directory instead of failing.
-     *
-     * @throws ConfigNotFoundException
      */
     private function applyResourceLimits(): void
     {
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_WIDTH, $this->config->maxWidth());
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_HEIGHT, $this->config->maxHeight());
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_AREA, $this->config->maxPixels());
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MEMORY, $this->config->memoryBytes());
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MAP, $this->config->mapBytes());
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_DISK, $this->config->diskBytes());
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_TIME, $this->config->timeSeconds());
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_WIDTH, $this->config->maxWidth);
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_HEIGHT, $this->config->maxHeight);
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_AREA, $this->config->maxPixels);
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MEMORY, $this->config->memoryBytes);
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MAP, $this->config->mapBytes);
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_DISK, $this->config->diskBytes);
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_TIME, $this->config->timeSeconds);
     }
 
     /**
-     * @throws ImagickProcessingException|ConfigNotFoundException
+     * @throws ImagickProcessingException
      */
     private function assertWithinDimensionLimits(
         string $imagePath,
         int $width,
         int $height,
     ): void {
-        $maxWidth = $this->config->maxWidth();
-        $maxHeight = $this->config->maxHeight();
-        $maxPixels = $this->config->maxPixels();
+        $maxWidth = $this->config->maxWidth;
+        $maxHeight = $this->config->maxHeight;
+        $maxPixels = $this->config->maxPixels;
 
         if (
             $width > $maxWidth
@@ -242,13 +239,13 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
     }
 
     /**
-     * @throws ImagickProcessingException|ConfigNotFoundException
+     * @throws ImagickProcessingException
      */
     private function assertWithinFrameLimit(
         string $imagePath,
         int $frames,
     ): void {
-        $maxFrames = $this->config->maxFrames();
+        $maxFrames = $this->config->maxFrames;
 
         if ($frames > $maxFrames) {
             throw ImagickProcessingException::tooManyFrames($imagePath, $frames, $maxFrames);
@@ -283,12 +280,12 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
     }
 
     /**
-     * @throws ImagickProcessingException|ConfigNotFoundException
+     * @throws ImagickProcessingException
      */
     private function assertAllowedFormat(
         string $format,
     ): void {
-        $allowedFormats = $this->config->allowedRasterFormats();
+        $allowedFormats = $this->config->allowedRasterFormats;
         $upperFormat = strtoupper($format);
 
         if (!in_array($upperFormat, $allowedFormats, true)) {

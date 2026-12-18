@@ -18,8 +18,8 @@ use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Session\Session;
 use Marko\Session\SessionIdGenerator;
+use Marko\Session\Tests\SessionConfigFactory;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -173,20 +173,7 @@ readonly class LazyStartController
 function lazyStartHarness(): array
 {
     $handler = new LazyStartSpyHandler();
-    $config = new SessionConfig(new FakeConfigRepository([
-        'session.driver' => 'array',
-        'session.lifetime' => 120,
-        'session.expire_on_close' => false,
-        'session.path' => '/tmp',
-        'session.cookie.name' => 'marko_session',
-        'session.cookie.path' => '/',
-        'session.cookie.domain' => '',
-        'session.cookie.secure' => true,
-        'session.cookie.httponly' => true,
-        'session.cookie.samesite' => 'lax',
-        'session.gc_probability' => 100,
-        'session.gc_divisor' => 100,
-    ]));
+    $config = SessionConfigFactory::create(gcProbability: 100);
     $session = new Session($handler, $config);
     $clock = new FakeClock();
 

@@ -12,7 +12,6 @@ use Marko\Core\Plugin\PluginDiscovery;
 use Marko\Core\Plugin\PluginInterceptor;
 use Marko\Core\Plugin\PluginRegistry;
 use Marko\Core\RequestStateResetter;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Command\RetryCommand;
 use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\Exceptions\SerializationException;
@@ -30,6 +29,7 @@ use Marko\Queue\QueueInterface;
 use Marko\Queue\RetryPolicy;
 use Marko\Queue\Tests\Command\Helpers;
 use Marko\Queue\Tests\Command\StubFailedJobRepository;
+use Marko\Queue\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Tests\Fixtures\InMemoryQueue;
 use Marko\Queue\Worker;
 use Marko\Testing\Fake\FakeClock;
@@ -72,9 +72,7 @@ function createRetryCommandEnvelope(
     array $previousKeys = [],
 ): JobEnvelope {
     return new JobEnvelope(
-        new EncryptionConfig(
-            new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => $previousKeys]),
-        ),
+        EncryptionConfigs::create(key: $key, previousKeys: $previousKeys),
     );
 }
 

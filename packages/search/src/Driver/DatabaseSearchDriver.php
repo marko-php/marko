@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Marko\Search\Driver;
 
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Query\SortDirectionConverter;
 use Marko\Search\Config\SearchConfig;
@@ -52,7 +51,7 @@ readonly class DatabaseSearchDriver implements SearchInterface
     ) {}
 
     /**
-     * @throws SearchException|ConfigNotFoundException
+     * @throws SearchException
      */
     public function search(
         string $query,
@@ -63,7 +62,7 @@ readonly class DatabaseSearchDriver implements SearchInterface
         }
 
         $perPage = $this->config->clampPerPage($criteria->perPage);
-        $maxOffset = $this->config->maxOffset();
+        $maxOffset = $this->config->maxOffset;
 
         // Compared without multiplying, so a huge page cannot overflow into a float
         if ($criteria->page - 1 > intdiv($maxOffset, $perPage)) {

@@ -6,7 +6,6 @@ namespace Marko\PubSub\Redis\Driver;
 
 use Amp\Redis\Connection\RedisConnectionException;
 use Amp\Redis\RedisException;
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\PubSub\Exceptions\PubSubException;
 use Marko\PubSub\Message;
 use Marko\PubSub\PublisherInterface;
@@ -21,13 +20,13 @@ readonly class RedisPublisher implements PublisherInterface
     ) {}
 
     /**
-     * @throws ConfigNotFoundException|PubSubException|RedisException
+     * @throws PubSubException|RedisException
      */
     public function publish(
         string $channel,
         Message $message,
     ): void {
-        $prefixed = $this->config->prefix() . $channel;
+        $prefixed = $this->config->prefix . $channel;
 
         try {
             $this->connection->client()->publish($prefixed, $message->payload);

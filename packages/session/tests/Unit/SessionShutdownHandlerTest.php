@@ -2,29 +2,15 @@
 
 declare(strict_types=1);
 
-use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Session;
 use Marko\Session\SessionIdGenerator;
-use Marko\Testing\Fake\FakeConfigRepository;
+use Marko\Session\Tests\SessionConfigFactory;
 
 it('registers the session save handler shutdown function only once', function (): void {
     $GLOBALS['sessionSetSaveHandlerCallCount'] = 0;
 
-    $sessionConfig = new SessionConfig(new FakeConfigRepository([
-        'session.driver' => 'array',
-        'session.lifetime' => 120,
-        'session.expire_on_close' => false,
-        'session.path' => '/tmp',
-        'session.cookie.name' => 'PHPSESSID',
-        'session.cookie.path' => '/',
-        'session.cookie.domain' => '',
-        'session.cookie.secure' => false,
-        'session.cookie.httponly' => true,
-        'session.cookie.samesite' => 'lax',
-        'session.gc_probability' => 1,
-        'session.gc_divisor' => 100,
-    ]));
+    $sessionConfig = SessionConfigFactory::create(cookieName: 'PHPSESSID', cookieSecure: false, gcProbability: 1);
 
     $handler = new class () implements SessionHandlerInterface
     {

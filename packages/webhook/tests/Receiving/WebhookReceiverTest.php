@@ -7,8 +7,6 @@ namespace Marko\Webhook\Tests\Receiving;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Routing\Http\Request;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
-use Marko\Webhook\Config\WebhookConfig;
 use Marko\Webhook\Contracts\WebhookReplayGuardInterface;
 use Marko\Webhook\Exceptions\InvalidSignatureException;
 use Marko\Webhook\Exceptions\InvalidWebhookPayloadException;
@@ -16,6 +14,7 @@ use Marko\Webhook\Exceptions\WebhookPayloadTooLargeException;
 use Marko\Webhook\Receiving\WebhookReceiver;
 use Marko\Webhook\Receiving\WebhookVerifier;
 use Marko\Webhook\Sending\WebhookSignature;
+use Marko\Webhook\Tests\Fixtures\WebhookConfigs;
 use Time\Duration;
 
 function makeWebhookReceiver(
@@ -23,15 +22,7 @@ function makeWebhookReceiver(
     bool $replayProtection = false,
     ?WebhookReplayGuardInterface $replayGuard = null,
 ): WebhookReceiver {
-    $config = new WebhookConfig(new FakeConfigRepository([
-        'webhook.timeout' => 30,
-        'webhook.max_retries' => 3,
-        'webhook.retry_delay' => 60,
-        'webhook.timestamp_tolerance' => 300,
-        'webhook.max_body_bytes' => $maxBodyBytes,
-        'webhook.max_response_bytes' => 65536,
-        'webhook.replay_protection' => $replayProtection,
-    ]));
+    $config = WebhookConfigs::create(maxBodyBytes: $maxBodyBytes, replayProtection: $replayProtection);
 
     $clock = new FakeClock('@' . webhookReceiverNow());
 

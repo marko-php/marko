@@ -149,7 +149,7 @@ return [
 | Any positive integer | Claims are kept that many days. |
 | `null` | Claims are kept forever. |
 
-Any other value throws a `ConfigException`. After the retention period the claim is deleted and the same notification can be sent again.
+Any other value stops the boot with a `ConfigException`. After the retention period the claim is deleted and the same notification can be sent again.
 
 No scheduled command is needed to clean up. Each new claim first deletes a small batch of expired ones, oldest first.
 
@@ -225,9 +225,11 @@ The primary key is a hash, so MySQL's index size limit does not apply and its ca
 
 ### NotificationDatabaseConfig
 
-| Method | Description |
+A [typed config object](/docs/packages/config/#typed-config-objects) for `config/notification-database.php`, marked `#[ConfigSection('notification-database')]`. It is a `readonly` class with one public property:
+
+| Property | Description |
 |---|---|
-| `claimRetentionDays(): ?int` | Days a claim is kept, from `notification-database.claim_retention_days`. `null` keeps claims forever. |
+| `?int $claimRetentionDays` | Days a claim is kept, from `notification-database.claim_retention_days`. `null` keeps claims forever. A value below 1 stops the boot. |
 
 ### ReadState
 

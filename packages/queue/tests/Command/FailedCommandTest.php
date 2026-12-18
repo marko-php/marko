@@ -6,7 +6,6 @@ use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Container\Container;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Command\FailedCommand;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\FailedJob;
@@ -17,8 +16,8 @@ use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobInterface;
 use Marko\Queue\JobRunner;
 use Marko\Queue\Tests\Command\Helpers;
+use Marko\Queue\Tests\Fixtures\EncryptionConfigs;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeLogger;
 
@@ -54,7 +53,7 @@ function createFailedCommandEnvelope(
     string $key = 'test-key-for-failed-command',
 ): JobEnvelope {
     return new JobEnvelope(
-        new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => []])),
+        EncryptionConfigs::create(key: $key),
     );
 }
 

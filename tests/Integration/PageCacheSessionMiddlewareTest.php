@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Time\Durations;
 use Marko\PageCache\CacheabilityChecker;
 use Marko\PageCache\Config\PageCacheConfig;
 use Marko\Routing\Http\Request;
@@ -136,20 +137,20 @@ function makePageCacheabilityChecker(): CacheabilityChecker
 
 function makeSessionConfig(): SessionConfig
 {
-    return new SessionConfig(new FakeConfigRepository([
-        'session.driver' => 'array',
-        'session.lifetime' => 120,
-        'session.expire_on_close' => false,
-        'session.path' => '/tmp',
-        'session.cookie.name' => 'marko_session',
-        'session.cookie.path' => '/',
-        'session.cookie.domain' => '',
-        'session.cookie.secure' => true,
-        'session.cookie.httponly' => true,
-        'session.cookie.samesite' => 'lax',
-        'session.gc_probability' => 2,
-        'session.gc_divisor' => 100,
-    ]));
+    return new SessionConfig(
+        driver: 'array',
+        lifetime: Durations::ofMinutes(120, 'session.lifetime'),
+        expireOnClose: false,
+        path: '/tmp',
+        cookieName: 'marko_session',
+        cookiePath: '/',
+        cookieDomain: '',
+        cookieSecure: true,
+        cookieHttpOnly: true,
+        cookieSameSite: 'lax',
+        gcProbability: 2,
+        gcDivisor: 100,
+    );
 }
 
 it(
@@ -162,7 +163,7 @@ it(
         $middleware = new SessionMiddleware($session, $sessionConfig, $clock);
         $request = new Request(
             server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
-            cookies: [$sessionConfig->cookieName() => 'existing-session-id'],
+            cookies: [$sessionConfig->cookieName => 'existing-session-id'],
         );
 
         $response = $middleware->handle($request, fn (Request $request): Response => new Response(

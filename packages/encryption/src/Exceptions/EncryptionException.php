@@ -41,15 +41,6 @@ class EncryptionException extends MarkoException
         );
     }
 
-    public static function invalidPreviousKeys(): self
-    {
-        return new self(
-            message: 'Invalid encryption.previous_keys configuration',
-            context: 'encryption.previous_keys must be a list of base64-encoded key strings',
-            suggestion: 'Set ENCRYPTION_PREVIOUS_KEYS to a comma-separated list of base64 keys, or leave it empty',
-        );
-    }
-
     public static function emptySigningKey(): self
     {
         return new self(

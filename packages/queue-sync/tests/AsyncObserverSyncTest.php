@@ -11,7 +11,6 @@ use Marko\Core\Event\Event;
 use Marko\Core\Event\EventDispatcher;
 use Marko\Core\Event\ObserverDefinition;
 use Marko\Core\Event\ObserverRegistry;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\AsyncObserverJob;
 use Marko\Queue\Exceptions\JobFailedException;
 use Marko\Queue\FailedJobHandler;
@@ -22,6 +21,7 @@ use Marko\Queue\QueueConfig;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\Sync\NullFailedJobRepository;
 use Marko\Queue\Sync\SyncQueue;
+use Marko\Queue\Sync\Tests\Fixtures\EncryptionConfigs;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
@@ -64,9 +64,7 @@ function dispatchThroughSyncQueue(
 ): void {
     $container = new Container();
     $jobEnvelope = new JobEnvelope(
-        new EncryptionConfig(
-            new FakeConfigRepository(['encryption.key' => 'sync-async-key', 'encryption.previous_keys' => []]),
-        ),
+        EncryptionConfigs::create(key: 'sync-async-key'),
     );
     $container->instance(ContainerInterface::class, $container);
     $container->instance(JobEnvelope::class, $jobEnvelope);

@@ -119,7 +119,7 @@ describe('CsrfMiddleware', function (): void {
     it('follows the session cookie secure flag for the XSRF-TOKEN cookie', function (): void {
         $middleware = Helpers::createCsrfMiddleware(
             createStubTokenManager('session-token'),
-            sessionCookieConfig: ['session.cookie.secure' => false],
+            sessionCookieSecure: false,
         );
 
         $response = $middleware->handle(
