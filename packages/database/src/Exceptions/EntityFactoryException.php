@@ -30,7 +30,7 @@ class EntityFactoryException extends MarkoException
         return new self(
             message: "Entity factory '$factoryClass' REPOSITORY constant does not name a repository (it names $named)",
             context: "Resolving the repository that create() persists through for '$factoryClass'",
-            suggestion: 'Set protected const string REPOSITORY = PostRepository::class; to a class or interface implementing Marko\Database\Repository\RepositoryInterface',
+            suggestion: 'Set protected const string REPOSITORY = PostRepository::class; to a class or interface implementing Marko\Database\Repository\EntityCommandsInterface',
         );
     }
 

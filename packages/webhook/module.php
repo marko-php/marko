@@ -17,6 +17,7 @@ use Marko\Webhook\Receiving\CacheReplayGuard;
 use Marko\Webhook\Receiving\WebhookReceiver;
 use Marko\Webhook\Repository\WebhookAttemptRepository;
 use Marko\Webhook\Sending\DnsHostResolver;
+use Marko\Webhook\Sending\WebhookDeliveryService;
 use Marko\Webhook\Sending\WebhookDispatcher;
 use Marko\Webhook\Sending\WebhookUrlPolicy;
 
@@ -40,6 +41,9 @@ return [
         },
     ],
     'arguments' => [
+        WebhookDeliveryService::class => [
+            'repository' => WebhookAttemptRepositoryInterface::class,
+        ],
         WebhookReceiver::class => [
             // The replay guard is only resolved when webhook.replay_protection is on, so marko/cache stays optional.
             'replayGuard' => fn (ContainerInterface $container): ?WebhookReplayGuardInterface => $container->get(

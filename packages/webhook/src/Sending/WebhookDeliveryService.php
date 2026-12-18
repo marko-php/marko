@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Marko\Webhook\Sending;
 
 use Marko\Database\Config\DatabaseTimezoneConfig;
+use Marko\Database\Repository\EntityCommandsInterface;
 use Marko\Http\HttpResponse;
-use Marko\Webhook\Contracts\WebhookAttemptRepositoryInterface;
 use Marko\Webhook\Entity\WebhookAttempt;
 use Marko\Webhook\Value\WebhookPayload;
 use Marko\Webhook\Value\WebhookResponse;
@@ -20,8 +20,11 @@ use Psr\Clock\ClockInterface;
  */
 readonly class WebhookDeliveryService
 {
+    /**
+     * @param EntityCommandsInterface<WebhookAttempt> $repository
+     */
     public function __construct(
-        private WebhookAttemptRepositoryInterface $repository,
+        private EntityCommandsInterface $repository,
         private ClockInterface $clock,
         private DatabaseTimezoneConfig $databaseTimezoneConfig,
     ) {}

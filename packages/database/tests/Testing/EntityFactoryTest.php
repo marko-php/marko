@@ -15,6 +15,7 @@ use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Database\Events\EntityCreated;
 use Marko\Database\Events\EntityCreating;
 use Marko\Database\Exceptions\EntityFactoryException;
+use Marko\Database\Repository\EntityCommandsInterface;
 use Marko\Database\Repository\Repository;
 use Marko\Database\Testing\EntityFactory;
 use Marko\Testing\Fake\FakeEventDispatcher;
@@ -251,6 +252,20 @@ describe('EntityFactory', function (): void {
             ->and($connection->executed[0])->toContain('INSERT INTO "factory_posts"');
         $events->assertDispatched(EntityCreating::class);
         $events->assertDispatched(EntityCreated::class);
+    });
+
+    it('can persist through a writer without any query methods', function (): void {
+        $writer = $this->createMock(EntityCommandsInterface::class);
+        $writer->expects($this->exactly(3))->method('save')->with($this->isInstanceOf(FactoryPost::class));
+
+        $container = new Container();
+        $container->instance(EntityCommandsInterface::class, $writer);
+        $factory = new class ($container) extends FactoryPostFactory {
+            protected const string REPOSITORY = EntityCommandsInterface::class;
+        };
+
+        $factory->create();
+        $factory->createMany(2);
     });
 
     it('creates a list of persisted entities with createMany', function (): void {

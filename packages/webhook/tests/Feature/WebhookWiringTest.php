@@ -14,6 +14,7 @@ use Marko\Webhook\Receiving\CacheReplayGuard;
 use Marko\Webhook\Repository\WebhookAttemptRepository;
 use Marko\Webhook\Sending\WebhookDeliveryService;
 use Marko\Webhook\Sending\WebhookQueue;
+use Marko\Webhook\Tests\Fixtures\WebhookAttemptHistory;
 use Marko\Webhook\Value\WebhookPayload;
 use PHPUnit\Framework\Assert;
 
@@ -217,6 +218,23 @@ it('finds attempts by event through the repository', function (): void {
         ->and($found)->toContainOnlyInstancesOf(WebhookAttempt::class)
         ->and(array_map(fn (WebhookAttempt $attempt): string => $attempt->event, $found))
         ->toBe(['order.created', 'order.created']);
+});
+
+it('reads the history for one endpoint and event through the query contract', function (): void {
+    $app = bootWebhookWiring()['app'];
+    migrateWebhookWiring($app);
+    $repository = $app->container->get(WebhookAttemptRepositoryInterface::class);
+
+    $selected = new WebhookAttempt(WEBHOOK_WIRING_URL, 'order.created');
+    $repository->save($selected);
+    $repository->save(new WebhookAttempt(WEBHOOK_WIRING_URL, 'order.created', 2));
+    $repository->save(new WebhookAttempt(WEBHOOK_WIRING_URL, 'order.shipped'));
+    $repository->save(new WebhookAttempt('https://example.com/other', 'order.created'));
+
+    $history = new WebhookAttemptHistory($repository);
+    $attempts = $history->forSameEndpointAndEvent($selected->id);
+
+    expect(array_column($attempts, 'attemptNumber'))->toEqualCanonicalizing([1, 2]);
 });
 
 it('uses the Preference of CacheReplayGuard for WebhookReplayGuardInterface', function (): void {

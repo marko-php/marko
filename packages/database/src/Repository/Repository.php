@@ -330,6 +330,7 @@ abstract class Repository implements RepositoryInterface
      * with, before any event and any statement, and when the row it updates does not exist. Saving
      * a loaded entity without changes runs no query and never throws.
      *
+     * @param Entity $entity The repository checks the entity type at runtime.
      * @throws EntityException|EntityRowMissingException|RepositoryException
      */
     public function save(
@@ -360,6 +361,7 @@ abstract class Repository implements RepositoryInterface
      * A value the server stores differently from how it is bound (JSON, FLOAT, a rounded decimal) is not
      * found, and the answer is false: the safe side.
      *
+     * @param Entity $entity The repository checks the entity type at runtime.
      * @param array<string, mixed> $expected The values the row must hold, keyed by property or column name
      * @return bool True when the row matched and was saved, false when it did not match or is gone
      *
@@ -1062,6 +1064,7 @@ abstract class Repository implements RepositoryInterface
      * when a loaded entity has no key, before any event and any statement. An entity built by hand
      * with its key is deleted. Deleting an entity whose row is already gone does not throw.
      *
+     * @param Entity $entity The repository checks the entity type at runtime.
      * @throws EntityException|RepositoryException
      */
     public function delete(

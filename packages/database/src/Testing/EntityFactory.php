@@ -8,7 +8,7 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Exceptions\EntityFactoryException;
 use Marko\Database\Exceptions\RepositoryException;
-use Marko\Database\Repository\RepositoryInterface;
+use Marko\Database\Repository\EntityCommandsInterface;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
 
@@ -44,7 +44,7 @@ abstract class EntityFactory
 {
     /**
      * The repository create() persists through: a class or interface
-     * implementing RepositoryInterface, resolved from the container.
+     * implementing EntityCommandsInterface, resolved from the container.
      */
     protected const string REPOSITORY = '';
 
@@ -171,10 +171,10 @@ abstract class EntityFactory
     }
 
     /**
-     * @return RepositoryInterface<TEntity>
+     * @return EntityCommandsInterface<TEntity>
      * @throws EntityFactoryException|ContainerExceptionInterface|NotFoundExceptionInterface
      */
-    private function repository(): RepositoryInterface
+    private function repository(): EntityCommandsInterface
     {
         if ($this->container === null) {
             throw EntityFactoryException::noContainer(static::class);
@@ -184,12 +184,12 @@ abstract class EntityFactory
 
         if (
             $repository === ''
-            || !is_a($repository, RepositoryInterface::class, true)
+            || !is_a($repository, EntityCommandsInterface::class, true)
         ) {
             throw EntityFactoryException::invalidRepository(static::class, $repository);
         }
 
-        /** @var RepositoryInterface<TEntity> */
+        /** @var EntityCommandsInterface<TEntity> */
         return $this->container->get($repository);
     }
 }
