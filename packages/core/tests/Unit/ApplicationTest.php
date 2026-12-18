@@ -14,6 +14,7 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Error\LoggedExceptions;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Exceptions\CircularDependencyException;
+use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Id\RandomUuidGenerator;
 use Marko\Core\Id\UuidGeneratorInterface;
 use Marko\Core\Plugin\PluginInterceptor;
@@ -395,7 +396,7 @@ use Marko\\Core\\Attributes\\Before;
 class TargetPlugin$uniqueId
 {
     #[Before]
-    public function beforeDoSomething(): void
+    public function doSomething(): void
     {
         // Plugin logic
     }
@@ -2051,7 +2052,7 @@ use Marko\\Core\\Attributes\\Before;
 class TargetPlugin$uniqueId
 {
     #[Before]
-    public function beforeDoSomething(): void {}
+    public function doSomething(): void {}
 }
 PHP;
     file_put_contents($modulePath . '/src/TargetPlugin.php', $pluginCode);
@@ -2396,6 +2397,111 @@ PHP);
         appTestCleanupDirectory($baseDir);
     }
 });
+
+/**
+ * Writes a project whose plugin hooks gone(), which the plugin's target does not declare. When
+ * $replacementDeclares is true a Preference on the target declares gone().
+ *
+ * @return array{baseDir: string, plugin: string, target: string}
+ */
+function appTestWriteDeadHookProject(
+    bool $replacementDeclares,
+): array {
+    $uniqueId = bin2hex(random_bytes(8));
+    $namespace = "AcmeDeadHook$uniqueId";
+    $baseDir = sys_get_temp_dir() . '/marko-test-' . $uniqueId;
+    $modulePath = $baseDir . '/vendor/acme/dead-hook';
+    appTestCreateModule($modulePath, 'acme/dead-hook');
+    mkdir($modulePath . '/src', 0755, true);
+
+    file_put_contents($modulePath . '/src/Target.php', <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace $namespace;
+
+class Target
+{
+    public function run(): string
+    {
+        return 'original';
+    }
+}
+PHP);
+    file_put_contents($modulePath . '/src/GonePlugin.php', <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace $namespace;
+
+use Marko\\Core\\Attributes\\Before;
+use Marko\\Core\\Attributes\\Plugin;
+
+#[Plugin(target: Target::class)]
+class GonePlugin
+{
+    #[Before]
+    public function gone(): void {}
+}
+PHP);
+
+    if ($replacementDeclares) {
+        file_put_contents($modulePath . '/src/Replacement.php', <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace $namespace;
+
+use Marko\\Core\\Attributes\\Preference;
+
+#[Preference(replaces: Target::class)]
+class Replacement extends Target
+{
+    public function gone(): void {}
+}
+PHP);
+    }
+
+    require_once $modulePath . '/src/Target.php';
+
+    return [
+        'baseDir' => $baseDir,
+        'plugin' => "$namespace\\GonePlugin",
+        'target' => "$namespace\\Target",
+    ];
+}
+
+it('stops the boot when a plugin hooks a method the target does not have', function (
+    bool $replacementDeclares,
+): void {
+    $project = appTestWriteDeadHookProject($replacementDeclares);
+    $app = new Application(vendorPath: $project['baseDir'] . '/vendor');
+    $thrown = null;
+
+    try {
+        $app->initialize();
+    } catch (PluginException $exception) {
+        $thrown = $exception;
+    } finally {
+        $app->bootstrapErrorHandler->unregister();
+        appTestCleanupDirectory($project['baseDir']);
+    }
+
+    expect($thrown)->toBeInstanceOf(PluginException::class)
+        ->and($thrown->getMessage())
+        ->toContain("Plugin '{$project['plugin']}'")
+        ->toContain('#[Before]')
+        ->toContain("{$project['plugin']}::gone()")
+        ->toContain("{$project['target']}::gone()")
+        ->and($thrown->getContext())
+        ->toBe("While registering plugin '{$project['plugin']}' targeting '{$project['target']}'");
+})->with([
+    'a method the target does not have' => [false],
+    'a method only the Preference replacing the target declares' => [true],
+]);
 
 it('shares one LoggedExceptions instance in a booted app', function (): void {
     $baseDir = sys_get_temp_dir() . '/marko-boot-test-' . bin2hex(random_bytes(8));

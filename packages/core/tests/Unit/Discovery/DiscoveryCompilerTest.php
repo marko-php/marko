@@ -10,6 +10,7 @@ use Marko\Core\Discovery\DiscoveryCache;
 use Marko\Core\Discovery\DiscoveryCompiler;
 use Marko\Core\Discovery\DiscoveryEnvironment;
 use Marko\Core\Event\ObserverDiscovery;
+use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Path\ProjectPaths;
@@ -204,6 +205,15 @@ class ServicePlugin
 }
 PHP;
             file_put_contents($module['dir'] . '/src/ServicePlugin.php', $pluginCode);
+
+            // The plugin's target declares the methods the plugin hooks
+            compilerTestWriteClass(
+                $module,
+                'DiscoveryCompilerTest\\AllTypes',
+                'TargetService',
+                'class TargetService { public function beforeProcess(): void {} public function afterProcess(): void {} }',
+            );
+            require_once $module['dir'] . '/src/TargetService.php';
 
             // Observer class
             $observerCode = <<<'PHP'
@@ -449,6 +459,29 @@ PHP;
         expect($compile)->toThrow(
             PreferenceConflictException::class,
             'DiscoveryCompilerTest\\OnInterface\\CountableReplacement',
+        );
+
+        compilerTestCleanup($module['dir']);
+    });
+
+    it('refuses to compile a plugin that hooks a method the target does not have', function (): void {
+        $module = makeCompilerTestModule('test/dead-hook-module', 'app');
+        $namespace = 'DiscoveryCompilerTest\\DeadHook';
+        compilerTestWriteClass($module, $namespace, 'Target', 'class Target { public function run(): void {} }');
+        compilerTestWriteClass(
+            $module,
+            $namespace,
+            'GonePlugin',
+            "use Marko\\Core\\Attributes\\After;\nuse Marko\\Core\\Attributes\\Plugin;\n\n"
+            . "#[Plugin(target: Target::class)]\nclass GonePlugin\n{\n    #[After]\n    public function gone(): void {}\n}",
+        );
+        require_once $module['dir'] . '/src/Target.php';
+
+        $compile = fn () => new DiscoveryCompiler(new Container())->compile([$module['manifest']]);
+
+        expect($compile)->toThrow(
+            PluginException::class,
+            "Plugin '$namespace\\GonePlugin' hooks '$namespace\\Target::gone()' with #[After]",
         );
 
         compilerTestCleanup($module['dir']);

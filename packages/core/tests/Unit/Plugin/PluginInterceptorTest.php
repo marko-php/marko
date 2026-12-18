@@ -1441,21 +1441,15 @@ class PITS_StopBeforePlugin
 }
 
 /**
- * A registry with the price plugin on PITS_PricedInterface, hooking the given methods too.
- *
- * @param array<string> $methods
+ * A registry with the price plugin on PITS_PricedInterface.
  */
-function pitsPricedRegistry(
-    array $methods = ['price'],
-): PluginRegistry {
+function pitsPricedRegistry(): PluginRegistry
+{
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
         pluginClass: PITS_PriceAfterPlugin::class,
         targetClass: PITS_PricedInterface::class,
-        afterMethods: array_combine($methods, array_map(
-            fn (string $method): array => ['pluginMethod' => $method, 'sortOrder' => 10],
-            $methods,
-        )),
+        afterMethods: ['price' => ['pluginMethod' => 'price', 'sortOrder' => 10]],
     ));
 
     return $registry;
@@ -1527,16 +1521,6 @@ it('keeps returning a wrapper for a class that cannot be extended', function (
         PITS_ReservedPropertyPriced::class,
     ],
 ]);
-
-it('ignores a hook on a method the class does not have', function (): void {
-    $proxy = makePluginInterceptor(new Container(), pitsPricedRegistry(['price', 'missing']))->createProxy(
-        PITS_Base::class,
-        PITS_Base::class,
-        new PITS_Base(),
-    );
-
-    expect($proxy->price())->toBe(90);
-});
 
 it('keeps the plugins of an interceptor that a closure binding returns', function (): void {
     $registry = pitsPricedRegistry();
