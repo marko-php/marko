@@ -97,6 +97,8 @@ $errors->isEmpty();           // true if no errors
 $errors->count();             // total error count across all fields
 ```
 
+In JSON, `ValidationErrors` is an object of messages by field, the same as `all()`, and `{}` when there are no errors.
+
 To see which rules failed, call `failedRules()`. It returns each rule name once, in the order the rules first failed:
 
 ```php
@@ -971,7 +973,7 @@ When the rule fails, the validator adds each message to the field's errors inste
 ### ValidationErrors
 
 ```php
-class ValidationErrors implements Countable, IteratorAggregate
+class ValidationErrors implements Countable, IteratorAggregate, JsonSerializable
 {
     public function add(
         string $field,
@@ -988,6 +990,7 @@ class ValidationErrors implements Countable, IteratorAggregate
     public function isNotEmpty(): bool;
     public function count(): int;
     public function toFlatArray(): array;
+    public function jsonSerialize(): mixed;
 }
 ```
 

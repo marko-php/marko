@@ -218,6 +218,9 @@ HTML;
         return htmlspecialchars($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
+    /**
+     * @param array<array<string, mixed>> $trace
+     */
     private function formatStackTrace(
         array $trace,
     ): string {

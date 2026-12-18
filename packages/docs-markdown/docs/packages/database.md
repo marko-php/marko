@@ -1488,6 +1488,24 @@ $posts->toArray();               // list<Post>
 
 `sortBy()` orders a backed enum property by its backing value. `groupBy()` keys each group by the property's string value: a backed enum groups by its backing value, a date groups by its `Y-m-d H:i:s` string, and an object with `__toString()` groups by that string. Any other object throws an `EntityException`. PHP turns a numeric string key into an integer, so grouping by an integer property gives integer keys.
 
+### Collections in JSON
+
+A collection goes into a JSON response as it is, and becomes a list of its entities:
+
+```php
+return Response::json(['posts' => $postRepository->with('comments')->findAll()]);
+```
+
+```json
+{"posts": [{"id": 1, "title": "Hello World", "comments": [{"id": 7, "postId": 1, "body": "Nice", "post": null}]}]}
+```
+
+- **An entity shows all its public properties**, on its own and in a collection alike. That includes the decrypted value of an [`#[Encrypted]`](#encrypted-columns) property and a column such as a password hash. To choose the fields, use an [API resource](/docs/packages/api/).
+- **Only loaded relations are written.** Encoding never runs a query. A relation without a default value that was not loaded is left out, and one declared `= null` is written as `null`.
+- **Entities that refer to each other** cannot be written, for example a post whose comments hold that same post. `Response::json()` and `JsonEncoder` throw a `JsonException` with the message `Recursion detected`. Plain `json_encode()` returns `false` unless you pass `JSON_THROW_ON_ERROR`. Leave one direction unset, or use an API resource.
+
+A subclass can implement `jsonSerialize()` to choose another form.
+
 ## Query Specifications
 
 `QuerySpecification` is an interface for encapsulating reusable query logic. Use `matching()` on the repository to apply one or more specifications.

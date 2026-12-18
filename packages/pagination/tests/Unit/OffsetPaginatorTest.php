@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Support\JsonEncoder;
 use Marko\Pagination\Contracts\PaginatorInterface;
 use Marko\Pagination\Exceptions\PaginationException;
 use Marko\Pagination\OffsetPaginator;
@@ -196,3 +197,30 @@ it('throws PaginationException for negative perPage', function () {
         currentPage: 1,
     );
 })->throws(PaginationException::class);
+
+it('encodes an offset paginator as its toArray form', function () {
+    $paginator = new OffsetPaginator(
+        items: ['a', 'b'],
+        total: 5,
+        perPage: 2,
+        currentPage: 1,
+    );
+    $expected = '{"items":["a","b"],"meta":{"total":5,"per_page":2,"current_page":1,"last_page":3},"links":{"previous":null,"next":2}}';
+
+    expect(json_encode($paginator, JSON_THROW_ON_ERROR))->toBe($expected)
+        ->and(JsonEncoder::encode($paginator))->toBe($expected);
+});
+
+it('encodes a paginator subclass with its own toArray form', function () {
+    $paginator = new class (items: ['a'], total: 1, perPage: 1, currentPage: 1) extends OffsetPaginator
+    {
+        public function toArray(): array
+        {
+            return ['rows' => $this->items(), 'page' => $this->currentPage()];
+        }
+    };
+    $expected = '{"rows":["a"],"page":1}';
+
+    expect(json_encode($paginator, JSON_THROW_ON_ERROR))->toBe($expected)
+        ->and(JsonEncoder::encode($paginator))->toBe($expected);
+});

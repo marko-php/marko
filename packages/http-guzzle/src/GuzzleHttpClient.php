@@ -507,7 +507,7 @@ class GuzzleHttpClient implements HttpClientInterface
         return (string) preg_replace_callback(
             self::URL_PATTERN,
             static fn (array $matches): string => $matches[1]
-                . (($matches[2] ?? '') !== '' ? '***@' : '')
+                . ($matches[2] !== '' ? '***@' : '')
                 . $matches[3]
                 . (str_starts_with($matches[4] ?? '', '?') ? '?…' : ''),
             $message,

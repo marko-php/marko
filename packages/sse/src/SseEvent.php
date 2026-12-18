@@ -12,6 +12,7 @@ use NoDiscard;
 readonly class SseEvent
 {
     /**
+     * @param string|array<mixed> $data
      * @throws SseException
      */
     public function __construct(

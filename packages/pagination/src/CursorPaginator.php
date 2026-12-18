@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Marko\Pagination;
 
+use JsonException;
+use JsonSerializable;
 use Marko\Pagination\Contracts\CursorInterface;
 use Marko\Pagination\Contracts\CursorPaginatorInterface;
 use Marko\Pagination\Exceptions\PaginationException;
 
-class CursorPaginator implements CursorPaginatorInterface
+class CursorPaginator implements CursorPaginatorInterface, JsonSerializable
 {
     /**
      * @param array<mixed> $items
@@ -74,5 +76,14 @@ class CursorPaginator implements CursorPaginatorInterface
                 'next' => $this->nextCursor?->encode(),
             ],
         ];
+    }
+
+    /**
+     * @return array{items: array<mixed>, meta: array<string, mixed>, links: array<string, mixed>}
+     * @throws JsonException
+     */
+    public function jsonSerialize(): mixed
+    {
+        return $this->toArray();
     }
 }

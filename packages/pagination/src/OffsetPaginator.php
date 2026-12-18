@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Marko\Pagination;
 
+use JsonSerializable;
 use Marko\Pagination\Contracts\PaginatorInterface;
 use Marko\Pagination\Exceptions\PaginationException;
 
-class OffsetPaginator implements PaginatorInterface
+class OffsetPaginator implements PaginatorInterface, JsonSerializable
 {
     private readonly int $lastPage;
 
@@ -102,5 +103,13 @@ class OffsetPaginator implements PaginatorInterface
                 'next' => $this->nextPage(),
             ],
         ];
+    }
+
+    /**
+     * @return array{items: array<mixed>, meta: array<string, mixed>, links: array<string, mixed>}
+     */
+    public function jsonSerialize(): mixed
+    {
+        return $this->toArray();
     }
 }

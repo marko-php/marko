@@ -6,6 +6,7 @@ parameters:
         - packages/admin-auth/src
         - packages/admin-panel/src
         - packages/amphp/src
+        - packages/api/src
         - packages/authentication/src
         - packages/authentication-database/src
         - packages/authentication-passkey/src
@@ -13,6 +14,9 @@ parameters:
         - packages/authentication-two-factor/src
         - packages/authorization/src
         - packages/broadcasting/src
+        - packages/broadcasting-amphp/src
+        - packages/broadcasting-mercure/src
+        - packages/broadcasting-pusher/src
         - packages/cache/src
         - packages/cache-array/src
         - packages/cache-file/src
@@ -30,6 +34,7 @@ parameters:
         - packages/database-sqlite/src
         - packages/debugbar/src
         - packages/devai/src
+        - packages/devserver/src
         - packages/docs/src
         - packages/docs-fts/src
         - packages/docs-markdown/src
@@ -38,6 +43,7 @@ parameters:
         - packages/env/src
         - packages/errors/src
         - packages/errors-advanced/src
+        - packages/errors-simple/src
         - packages/filesystem/src
         - packages/filesystem-local/src
         - packages/filesystem-s3/src
@@ -45,6 +51,8 @@ parameters:
         - packages/hashing/src
         - packages/health/src
         - packages/http/src
+        - packages/http-guzzle/src
+        - packages/inertia/src
         - packages/inertia-react/src
         - packages/inertia-svelte/src
         - packages/inertia-vue/src
@@ -84,6 +92,8 @@ parameters:
         - packages/session/src
         - packages/session-database/src
         - packages/session-file/src
+        - packages/sse/src
+        - packages/testing/src
         - packages/translation/src
         - packages/translation-file/src
         - packages/validation/src
@@ -92,6 +102,7 @@ parameters:
         - packages/view-latte/src
         - packages/view-twig/src
         - packages/vite/src
+        - packages/webhook/src
     excludePaths:
         analyse:
             - packages/core/tests
@@ -199,4 +210,16 @@ parameters:
         -
             identifier: generator.valueType
             path: packages/view-latte/src/Extensions/SlotExtension.php
+        # Pest binds these closures to the test object, although a static method creates them.
+        -
+            message: '#^Undefined variable\: \$this$#'
+            identifier: variable.undefined
+            path: packages/testing/src/Database/RefreshDatabase.php
+        -
+            identifier: isset.variable
+            path: packages/testing/src/Database/RefreshDatabase.php
+        # The assertion only adds to PHPUnit's count, it checks nothing.
+        -
+            identifier: staticMethod.alreadyNarrowedType
+            path: packages/testing/src/Http/AssertionCounter.php
     tmpDir: .phpstan-cache

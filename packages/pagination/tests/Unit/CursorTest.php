@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Exceptions\HttpExceptionInterface;
+use Marko\Core\Support\JsonEncoder;
 use Marko\Pagination\Contracts\CursorInterface;
 use Marko\Pagination\Cursor;
 use Marko\Pagination\Exceptions\InvalidCursorException;
@@ -149,3 +150,10 @@ it('still throws for text that is not a cursor', function (string $cursor) {
     'underscores' => ['not_a_cursor'],
     'valid base64 but not JSON' => ['abcd'],
 ]);
+
+it('encodes a cursor as its cursor string', function () {
+    $cursor = new Cursor(['id' => 3]);
+
+    expect(json_encode($cursor, JSON_THROW_ON_ERROR))->toBe('"eyJpZCI6M30"')
+        ->and(JsonEncoder::encode($cursor))->toBe('"eyJpZCI6M30"');
+});

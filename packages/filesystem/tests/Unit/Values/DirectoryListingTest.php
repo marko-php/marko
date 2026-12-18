@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Support\JsonEncoder;
 use Marko\Filesystem\Contracts\DirectoryListingInterface;
 use Marko\Filesystem\Values\DirectoryEntry;
 use Marko\Filesystem\Values\DirectoryListing;
@@ -77,4 +78,15 @@ it('handles empty listing', function () {
     expect($listing->entries())->toBe([])
         ->and($listing->files())->toBe([])
         ->and($listing->directories())->toBe([]);
+});
+
+it('encodes a directory listing as a json list of its entries', function () {
+    $listing = new DirectoryListing([
+        4 => new DirectoryEntry(path: 'docs/a.txt', isDirectory: false, size: 3, lastModified: 100),
+        9 => new DirectoryEntry(path: 'docs/sub', isDirectory: true, size: 0, lastModified: 200),
+    ]);
+    $expected = '[{"path":"docs\/a.txt","isDirectory":false,"size":3,"lastModified":100},{"path":"docs\/sub","isDirectory":true,"size":0,"lastModified":200}]';
+
+    expect(json_encode($listing, JSON_THROW_ON_ERROR))->toBe($expected)
+        ->and(JsonEncoder::encode($listing))->toBe($expected);
 });

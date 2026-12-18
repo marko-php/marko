@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Marko\Filesystem\Values;
 
 use ArrayIterator;
+use JsonSerializable;
 use Marko\Filesystem\Contracts\DirectoryListingInterface;
 use Traversable;
 
-readonly class DirectoryListing implements DirectoryListingInterface
+readonly class DirectoryListing implements DirectoryListingInterface, JsonSerializable
 {
     /**
      * @param array<DirectoryEntry> $entries
@@ -45,6 +46,14 @@ readonly class DirectoryListing implements DirectoryListingInterface
             $this->entries,
             static fn (DirectoryEntry $entry): bool => $entry->isDirectory,
         ));
+    }
+
+    /**
+     * @return list<DirectoryEntry>
+     */
+    public function jsonSerialize(): mixed
+    {
+        return array_values($this->entries);
     }
 
     /**

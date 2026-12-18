@@ -7,7 +7,11 @@ namespace Marko\Database\Tests\Entity;
 use Countable;
 use DateTimeImmutable;
 use IteratorAggregate;
+use JsonException;
+use JsonSerializable;
+use Marko\Core\Support\JsonEncoder;
 use Marko\Database\Attributes\Column;
+use Marko\Database\Attributes\Encrypted;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityCollection;
@@ -83,6 +87,55 @@ enum CollectionPlain
 class CollectionValue extends Entity
 {
     public mixed $value = null;
+}
+
+class JsonCollectionComment extends Entity
+{
+    public int $id;
+
+    public DateTimeImmutable $postedAt;
+}
+
+class JsonCollectionArticle extends Entity
+{
+    public int $id;
+
+    /** @var list<JsonCollectionComment> */
+    public array $comments;
+
+    public EntityCollection $replies;
+}
+
+class JsonCollectionAccount extends Entity
+{
+    /** @noinspection PhpUnused - Entity property for structural definition */
+    public string $name = 'Alice';
+
+    /** @noinspection PhpUnused - Hidden from json on purpose */
+    protected string $internalNote = 'staff only';
+
+    /** @noinspection PhpUnused - Hidden from json on purpose */
+    private string $passwordHash = 'x1y2';
+
+    /** @noinspection PhpUnused - Entity property for structural definition */
+    #[Column]
+    #[Encrypted]
+    public string $token = 'sealed';
+}
+
+class JsonCollectionFriend extends Entity
+{
+    public int $id;
+
+    public EntityCollection $friends;
+}
+
+class JsonCollectionSummary extends EntityCollection implements JsonSerializable
+{
+    public function jsonSerialize(): mixed
+    {
+        return ['total' => $this->count()];
+    }
 }
 
 // Fixture entity for tests
@@ -516,5 +569,90 @@ describe('Grouping & Chunking', function (): void {
 
         expect($chunks)->toHaveCount(1)
             ->and($chunks[0]->toArray())->toBe($entities);
+    });
+});
+
+describe('JSON encoding', function (): void {
+    it('encodes a collection as a json list of its entities', function (): void {
+        $collection = new EntityCollection([makeEntity(1, 'Alice', 'admin'), makeEntity(2, 'Bob')]);
+        $expected = '[{"id":1,"name":"Alice","role":"admin"},{"id":2,"name":"Bob","role":null}]';
+
+        expect(json_encode($collection, JSON_THROW_ON_ERROR))->toBe($expected)
+            ->and(JsonEncoder::encode($collection))->toBe($expected);
+    });
+
+    it('encodes an empty collection as an empty json list', function (): void {
+        $collection = new EntityCollection();
+
+        expect(json_encode($collection, JSON_THROW_ON_ERROR))->toBe('[]')
+            ->and(JsonEncoder::encode($collection))->toBe('[]');
+    });
+
+    it('encodes a loaded relation inside an entity with its rows and dates', function (): void {
+        $comment = new JsonCollectionComment();
+        $comment->id = 7;
+        $comment->postedAt = new DateTimeImmutable('2026-12-18T09:30:00-05:00');
+        $article = new JsonCollectionArticle();
+        $article->id = 1;
+        $article->comments = [$comment];
+        $article->replies = new EntityCollection([$comment]);
+        $collection = new EntityCollection([$article]);
+
+        expect(json_encode($collection, JSON_THROW_ON_ERROR))->toBe(
+            '[{"id":1,"comments":[{"id":7,"postedAt":{"date":"2026-12-18 09:30:00.000000","timezone_type":1,"timezone":"-05:00"}}],"replies":[{"id":7,"postedAt":{"date":"2026-12-18 09:30:00.000000","timezone_type":1,"timezone":"-05:00"}}]}]',
+        )->and(JsonEncoder::encode($collection))->toBe(
+            '[{"id":1,"comments":[{"id":7,"postedAt":"2026-12-18T09:30:00-05:00"}],"replies":[{"id":7,"postedAt":"2026-12-18T09:30:00-05:00"}]}]',
+        );
+    });
+
+    it('leaves a relation that was not loaded out of the json', function (): void {
+        $article = new JsonCollectionArticle();
+        $article->id = 1;
+        $collection = new EntityCollection([$article]);
+
+        expect(json_encode($collection, JSON_THROW_ON_ERROR))->toBe('[{"id":1}]')
+            ->and(JsonEncoder::encode($collection))->toBe('[{"id":1}]');
+    });
+
+    it('encodes an entity in a collection exactly as the entity on its own', function (): void {
+        $account = new JsonCollectionAccount();
+        $collection = new EntityCollection([$account]);
+
+        expect(json_encode($collection, JSON_THROW_ON_ERROR))->toBe(
+            '[' . json_encode($account, JSON_THROW_ON_ERROR) . ']',
+        )
+            ->and(JsonEncoder::encode($collection))->toBe('[' . JsonEncoder::encode($account) . ']')
+            ->and(json_encode($collection, JSON_THROW_ON_ERROR))->toBe('[{"name":"Alice","token":"sealed"}]');
+    });
+
+    it('reports recursion for entities that refer to each other through a collection', function (): void {
+        $first = new JsonCollectionFriend();
+        $first->id = 1;
+        $second = new JsonCollectionFriend();
+        $second->id = 2;
+        $first->friends = new EntityCollection([$second]);
+        $second->friends = new EntityCollection([$first]);
+        $collection = new EntityCollection([$first]);
+
+        $codes = [];
+        foreach ([
+            fn (): string => json_encode($collection, JSON_THROW_ON_ERROR),
+            fn (): string => JsonEncoder::encode($collection),
+        ] as $encode) {
+            try {
+                $encode();
+            } catch (JsonException $exception) {
+                $codes[] = $exception->getCode();
+            }
+        }
+
+        expect($codes)->toBe([JSON_ERROR_RECURSION, JSON_ERROR_RECURSION]);
+    });
+
+    it('keeps the json form of a subclass that already implements JsonSerializable', function (): void {
+        $collection = new JsonCollectionSummary([makeEntity(1, 'Alice'), makeEntity(2, 'Bob')]);
+
+        expect(json_encode($collection, JSON_THROW_ON_ERROR))->toBe('{"total":2}')
+            ->and(JsonEncoder::encode($collection))->toBe('{"total":2}');
     });
 });
