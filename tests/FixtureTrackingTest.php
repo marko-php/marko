@@ -43,9 +43,9 @@ function fixtureFiles(): array
     );
 
     foreach ($fixtureRoots as $fixtureRoot) {
-        // Symlinks are deliberately not followed: the roadrunner fixture links
-        // vendor/marko/roadrunner back at the package itself, so descending
-        // through it would recurse without end.
+        // Symlinks are deliberately not followed: fixtures link to package files
+        // (vendor/marko/roadrunner/src), and a link must never be walked as if
+        // it were a fixture file of its own.
         $iterator = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($fixtureRoot, FilesystemIterator::SKIP_DOTS),
             RecursiveIteratorIterator::LEAVES_ONLY,
@@ -53,7 +53,10 @@ function fixtureFiles(): array
 
         /** @var SplFileInfo $file */
         foreach ($iterator as $file) {
-            if ($file->isLink() || !$file->isFile()) {
+            if (
+                $file->isLink()
+                || !$file->isFile()
+            ) {
                 continue;
             }
 
@@ -70,8 +73,9 @@ function fixtureFiles(): array
  * @param list<string> $paths
  * @return list<string> the subset git would refuse to track
  */
-function ignoredByGit(array $paths): array
-{
+function ignoredByGit(
+    array $paths,
+): array {
     // --no-index also reports paths that are tracked today but would be ignored
     // if re-added, which is the latent form of this bug.
     $process = proc_open(
@@ -95,6 +99,63 @@ function ignoredByGit(array $paths): array
 
     return array_values(array_filter(explode("\n", trim($ignored))));
 }
+
+/**
+ * @return list<string> fixture symlinks whose target is, or contains, the directory holding the link
+ */
+function loopingFixtureLinks(): array
+{
+    $fixtureRoots = array_filter(
+        glob(monorepoRoot() . '/packages/*/tests/*', GLOB_ONLYDIR) ?: [],
+        static fn (string $dir): bool => in_array(basename($dir), ['Fixtures', 'fixtures'], true),
+    );
+
+    $looping = [];
+
+    foreach ($fixtureRoots as $fixtureRoot) {
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($fixtureRoot, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::SELF_FIRST,
+        );
+
+        /** @var SplFileInfo $entry */
+        foreach ($iterator as $entry) {
+            if (!$entry->isLink()) {
+                continue;
+            }
+
+            $target = realpath($entry->getPathname());
+            $holder = realpath(dirname($entry->getPathname()));
+
+            if (
+                $target !== false
+                && $holder !== false
+                && (
+                    $holder === $target
+                    || str_starts_with($holder, $target . '/')
+                )
+            ) {
+                $looping[] = $entry->getPathname();
+            }
+        }
+    }
+
+    sort($looping);
+
+    return $looping;
+}
+
+it('has no package test fixture link that leads back to a directory that contains it', function (): void {
+    $looping = loopingFixtureLinks();
+
+    expect($looping)->toBeEmpty(sprintf(
+        'These fixture symlinks point at a directory that contains them, so any tool that follows links '
+            . "(such as PHPStan scanning the autoload directories) walks a loop:\n  %s\n\n"
+            . 'Link the parts of the package the fixture needs (composer.json, src, ...), '
+            . 'not the package that contains the fixture.',
+        implode("\n  ", $looping),
+    ));
+});
 
 it('keeps every package test fixture reachable by git', function (): void {
     $files = fixtureFiles();
