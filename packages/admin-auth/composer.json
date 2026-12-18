@@ -12,7 +12,9 @@
         "marko/database": "self.version",
         "marko/config": "self.version",
         "marko/routing": "self.version",
-        "marko/session": "self.version"
+        "marko/session": "self.version",
+        "psr/clock": "^1.0",
+        "psr/container": "^2.0"
     },
     "require-dev": {
         "pestphp/pest": "^5.3",

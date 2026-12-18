@@ -12,7 +12,8 @@
         "marko/lsp": "self.version",
         "marko/docs": "self.version",
         "marko/claude-plugins": "self.version",
-        "marko/process": "self.version"
+        "marko/process": "self.version",
+        "marko/codeindexer": "self.version"
     },
     "require-dev": {
         "marko/testing": "self.version",

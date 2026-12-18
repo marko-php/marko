@@ -1,0 +1,8 @@
+{
+    "name": "marko/epsilon",
+    "autoload": {
+        "psr-4": {
+            "Marko\\Epsilon\\": "src/"
+        }
+    }
+}

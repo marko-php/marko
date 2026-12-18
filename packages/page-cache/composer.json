@@ -13,6 +13,9 @@
         "pestphp/pest": "^5.3",
         "marko/testing": "self.version"
     },
+    "suggest": {
+        "marko/page-cache-entity": "Auto-purges page-cache tags on entity save/delete (the identity bridge)"
+    },
     "autoload": {
         "psr-4": {
             "Marko\\PageCache\\": "src/"

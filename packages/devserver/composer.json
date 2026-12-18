@@ -15,6 +15,10 @@
         "marko/pubsub-redis": "self.version",
         "pestphp/pest": "^5.3"
     },
+    "suggest": {
+        "marko/pubsub": "Lets dev:up start pubsub:listen when a pub/sub driver is installed",
+        "marko/amphp": "Provides the message handler that pubsub:listen needs"
+    },
     "autoload": {
         "psr-4": {
             "Marko\\DevServer\\": "src/"

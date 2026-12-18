@@ -7,7 +7,9 @@
         "php": "^8.6.0",
         "marko/view": "self.version",
         "twig/twig": "^3.31.1",
-        "marko/routing": "self.version"
+        "marko/routing": "self.version",
+        "marko/config": "self.version",
+        "marko/core": "self.version"
     },
     "require-dev": {
         "marko/testing": "self.version",
