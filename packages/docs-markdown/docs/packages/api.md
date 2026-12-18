@@ -189,6 +189,7 @@ class PostResource extends JsonResource
 
 - Every item in a `ResourceCollection` is resolved through its resource's filtered output, so `ResourceCollection::toArray()` and `toResponse()` hide the same fields as `JsonResource::toResponse()`.
 - A resource or resource collection returned as a field value inside `toArray()` is filtered the same way.
+- A `ResourceCollection` inside other response data, such as `Response::json(['posts' => new ResourceCollection($posts, PostResource::class)])`, becomes a list of its filtered items. The `data` key and the `meta` from `withPagination()` and `additional()` are only added by `toResponse()`.
 - Filtering recurses into nested plain arrays. Hidden entries removed from a list are re-indexed, so the list still encodes as a JSON array.
 
 ```php
@@ -269,13 +270,14 @@ use Marko\Api\Contracts\ResourceCollectionInterface;
 use Marko\Pagination\Contracts\PaginatorInterface;
 use Marko\Routing\Http\Response;
 
-class ResourceCollection implements ResourceCollectionInterface
+class ResourceCollection implements ResourceCollectionInterface, JsonSerializable
 {
     public function __construct(
         array $items,
         string $resourceClass,
     );
     public function toArray(): array;
+    public function jsonSerialize(): mixed;
     public function toResponse(): Response;
     public function withPagination(PaginatorInterface $paginator): static;
     public function additional(array $meta): static;

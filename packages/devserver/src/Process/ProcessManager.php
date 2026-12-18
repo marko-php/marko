@@ -350,7 +350,7 @@ class ProcessManager
 
         $log = $this->logDirectory !== null ? ProcessLog::in($this->logDirectory, $name) : null;
         $log?->prepare();
-        $logPath = $log?->path ?? '/dev/null';
+        $logPath = $log->path ?? '/dev/null';
 
         // With a log the exit status stays next to it for the life of the process; without one it is
         // kept in a temp directory that is removed once the probe window is over

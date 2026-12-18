@@ -882,6 +882,8 @@ return Response::json([
 
 An object that implements `JsonSerializable` chooses its own form. That includes date classes that do, such as Carbon. A plain date inside the array that `jsonSerialize()` returns is written like any other date.
 
+An [`EntityCollection`](/docs/packages/database/#collections-in-json) becomes a list of its entities, and a [paginator](/docs/packages/pagination/#api-response-serialization) its `items`, `meta` and `links`, so both can go into `Response::json()` as they are. Any other object becomes its public properties. An object without any, such as a closure, a generator or a `Uri`, becomes `{}` without an error: pass its value instead, for example `$uri->toString()`.
+
 Inertia props, server-sent events, broadcasts, webhook deliveries and the HTTP client's `json` option write dates the same way. To get the same JSON in your own code, use [`JsonEncoder`](/docs/packages/core/#encoding-json-for-clients).
 
 ### Reading JSON Bodies

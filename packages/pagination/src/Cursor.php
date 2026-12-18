@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Pagination;
 
 use JsonException;
+use JsonSerializable;
 use Marko\Pagination\Contracts\CursorInterface;
 use Marko\Pagination\Exceptions\InvalidCursorException;
 use Marko\Pagination\Exceptions\PaginationException;
@@ -12,7 +13,7 @@ use Marko\Pagination\Exceptions\PaginationException;
 /**
  * @phpstan-consistent-constructor
  */
-readonly class Cursor implements CursorInterface
+readonly class Cursor implements CursorInterface, JsonSerializable
 {
     /**
      * @param array<string, mixed> $params
@@ -44,6 +45,15 @@ readonly class Cursor implements CursorInterface
             strtr(base64_encode(json_encode($this->params, JSON_THROW_ON_ERROR)), '+/', '-_'),
             '=',
         );
+    }
+
+    /**
+     * @return string the cursor string that `links.next` holds
+     * @throws JsonException
+     */
+    public function jsonSerialize(): mixed
+    {
+        return $this->encode();
     }
 
     /**
