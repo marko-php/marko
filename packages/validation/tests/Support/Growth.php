@@ -18,8 +18,10 @@ class Growth
      * How much more CPU time one run for `$factor` times as many elements takes than `$factor` runs
      * for `$size` elements. Both sides do the same amount of work when the cost is linear, so they
      * take equally long and load touches both alike: the ratio is about 1 when linear and about
-     * `$factor` when quadratic. The smallest ratio of several attempts is kept: any clean pair
-     * proves the work is linear, and quadratic work never yields one.
+     * `$factor` when quadratic. Load can only make a run slower, so the fastest run of each side
+     * over several attempts is the cleanest one, and the ratio of those two is returned. Noise has
+     * to hit every attempt of one side to change the result. The smallest ratio of the attempts
+     * would be wrong: it is the one whose small side was slowed down.
      *
      * @param Closure(int): void $work Runs the work for the given number of elements
      */
@@ -28,7 +30,8 @@ class Growth
         int $size,
         int $factor = 8,
     ): float {
-        $smallest = INF;
+        $fastestSmall = PHP_INT_MAX;
+        $fastestLarge = PHP_INT_MAX;
 
         for ($attempt = 0; $attempt < self::ATTEMPTS; $attempt++) {
             $small = self::cpuTime(static function () use ($work, $size, $factor): void {
@@ -38,10 +41,11 @@ class Growth
             });
             $large = self::cpuTime(static fn () => $work($size * $factor));
 
-            $smallest = min($smallest, $large / max($small, 1));
+            $fastestSmall = min($fastestSmall, $small);
+            $fastestLarge = min($fastestLarge, $large);
         }
 
-        return $smallest;
+        return $fastestLarge / max($fastestSmall, 1);
     }
 
     /**
