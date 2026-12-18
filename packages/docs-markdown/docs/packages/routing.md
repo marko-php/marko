@@ -193,7 +193,7 @@ public function dashboard(#[Tenant] TenantContext $tenant): Response
 
 `validate()` runs for every route, with the final controller and action, when routes are discovered: on a live boot and when `discovery:cache` compiles the cache. A boot from the cache does not run it again, and a route you add by hand never runs it, so `resolve()` must not rely on it. Report a misuse with `RouteException::invalidParameterAttribute()`.
 
-Two more checks run at the same time. A parameter that has more than one attribute supplying its value (two parameter attributes, or one with `#[FromQuery]`, `#[FromBody]` or `#[FromInput]`) throws `RouteException`. A parameter of a routed action whose attribute class does not exist throws `RouteException` as well, even for a class of a Marko package that is not installed: PHP would otherwise ignore the attribute and bind the parameter without it.
+Two more checks run at the same time. A parameter that has more than one attribute supplying its value (two parameter attributes, or one with `#[FromQuery]`, `#[FromBody]` or `#[FromInput]`) throws `RouteException`. A parameter of a routed action whose attribute class does not exist throws `RouteException` as well, even for a class of a Marko package that is not installed: PHP would otherwise ignore the attribute and bind the parameter without it. The same goes for a class that an argument of the attribute needs, such as `RouteNames::REPORTS`.
 
 PHP does not inherit parameter attributes. An action overridden in a `#[Preference]` class must repeat the attribute on its own parameter, also with `#[InheritRoute]`, and `validate()` runs against the overriding action.
 
@@ -726,6 +726,8 @@ The router treats the subclass like `#[Middleware]` itself. The same works for `
 A subclass and a plain `#[Middleware]`, or several subclasses, on one class or method merge in declaration order, and a class that appears twice runs once. The same attribute class twice on one element is a PHP error, as before.
 
 The router checks the attributes on a controller and its parent classes. If the class of one cannot be found, usually a missing `use` line, boot fails with a `RouteException`. An attribute from a Marko package that is not installed is skipped.
+
+The same goes for a class that an attribute argument needs: a constant, an enum case or `new`. If `#[Get('/reports', name: RouteNames::REPORTS)]` names a `RouteNames` that does not exist, boot and `discovery:cache` fail with a `RouteException` that names the controller, the action, the attribute and the missing class. Install the package that provides the class, or fix its name. This covers attributes on controllers and their parent classes, on methods and on the parameters of routed actions. `RouteNames::class` is only a string, so it is not checked here.
 
 ### Skipping Middleware
 

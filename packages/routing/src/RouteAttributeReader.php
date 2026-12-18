@@ -20,9 +20,11 @@ class RouteAttributeReader
     /**
      * The attributes on a class, method or parameter that are of the given type or extend it, in declaration order.
      *
-     * An attribute whose class, or whose parent class, cannot be loaded does not match. Not reporting it
-     * here is safe: discoverFromClass() instantiates every attribute of every method that is not
-     * disabled, and the class-level and parameter checks cover the other two.
+     * An attribute whose class, or whose parent class, cannot be loaded does not match. This method does
+     * not report it. A caller that decides whether discoverFromClass() runs at all, such as
+     * RouteCollector, relies on the type alone, and discoverFromClass() then reports a bad attribute:
+     * it reads every attribute of every method that is not disabled. The class-level and parameter
+     * checks cover the other two.
      *
      * @param class-string $type
      * @return list<ReflectionAttribute>
@@ -71,12 +73,51 @@ class RouteAttributeReader
     }
 
     /**
+     * Whether the router reads the attribute: false for one from a Marko package that is not installed,
+     * which is skipped. Any other attribute whose class cannot be loaded, or whose argument names a
+     * class that cannot be loaded, is an error.
+     *
+     * @throws RouteException
+     */
+    public function isReadable(
+        ReflectionAttribute $attribute,
+        string $controller,
+        ?string $action,
+    ): bool {
+        $previous = null;
+
+        try {
+            $exists = class_exists($attribute->getName());
+        } catch (Error $error) {
+            MarkoException::extractMissingClass($error) ?? throw $error;
+            $exists = false;
+            $previous = $error;
+        }
+
+        if ($exists) {
+            $this->assertArgumentsLoad($attribute, $controller, $action);
+
+            return true;
+        }
+
+        if ($this->isFromUninstalledMarkoPackage($attribute->getName())) {
+            return false;
+        }
+
+        throw RouteException::attributeClassNotFound($controller, $attribute->getName(), $previous);
+    }
+
+    /**
      * @throws RouteException
      */
     public function assertClassAttributesExist(
         ReflectionClass $class,
     ): void {
-        $this->assertAttributesExist($class->getAttributes(), $class->getName(), skipUninstalledMarkoPackages: true);
+        $this->assertAttributesExist(
+            $class->getAttributes(),
+            $class->getName(),
+            skipUninstalledMarkoPackages: true,
+        );
     }
 
     /**
@@ -89,29 +130,72 @@ class RouteAttributeReader
         ReflectionParameter $parameter,
         string $controller,
     ): void {
-        $this->assertAttributesExist($parameter->getAttributes(), $controller, skipUninstalledMarkoPackages: false);
+        $this->assertAttributesExist(
+            $parameter->getAttributes(),
+            $controller,
+            skipUninstalledMarkoPackages: false,
+            declaringController: $parameter->getDeclaringClass()?->getName(),
+            action: $parameter->getDeclaringFunction()->getName(),
+            parameter: $parameter->getName(),
+        );
+    }
+
+    /**
+     * Evaluates the arguments of an attribute whose class loads, without running its constructor.
+     *
+     * @throws RouteException When an argument names a class that cannot be loaded
+     */
+    private function assertArgumentsLoad(
+        ReflectionAttribute $attribute,
+        string $controller,
+        ?string $action,
+        ?string $parameter = null,
+    ): void {
+        try {
+            $attribute->getArguments();
+        } catch (Error $error) {
+            $missingClass = MarkoException::extractMissingClass($error) ?? throw $error;
+
+            throw RouteException::attributeArgumentClassNotFound(
+                controller: $controller,
+                action: $action,
+                attribute: $attribute->getName(),
+                missingClass: $missingClass,
+                previous: $error,
+                parameter: $parameter,
+            );
+        }
     }
 
     /**
      * @param array<ReflectionAttribute> $attributes
+     * @param ?string $declaringController The class that declares the attributes' target, when it is not $controller
      * @throws RouteException
      */
     private function assertAttributesExist(
         array $attributes,
         string $controller,
         bool $skipUninstalledMarkoPackages,
+        ?string $declaringController = null,
+        ?string $action = null,
+        ?string $parameter = null,
     ): void {
         foreach ($attributes as $attribute) {
             $missingClass = $attribute->getName();
             $previous = null;
 
             try {
-                if (class_exists($attribute->getName())) {
-                    continue;
-                }
+                $exists = class_exists($attribute->getName());
             } catch (Error $error) {
                 $missingClass = MarkoException::extractMissingClass($error) ?? throw $error;
                 $previous = $error;
+                $exists = false;
+            }
+
+            if ($exists) {
+                $this->assertArgumentsLoad($attribute, $declaringController ?? $controller, $action, $parameter);
+
+                continue;
             }
 
             if (

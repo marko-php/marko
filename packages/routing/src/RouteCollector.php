@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Marko\Routing;
 
-use Error;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Core\Attributes\Preference;
 use Marko\Core\Container\ContainerInterface;
@@ -206,20 +205,10 @@ readonly class RouteCollector
     private function hasRouteAttributes(
         ReflectionClass $reflection,
     ): bool {
-        foreach ($reflection->getMethods() as $method) {
-            foreach ($method->getAttributes() as $attribute) {
-                try {
-                    $instance = $attribute->newInstance();
-                } catch (Error) {
-                    continue;
-                }
-                if ($instance instanceof Route) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return array_any(
+            $reflection->getMethods(),
+            fn (ReflectionMethod $method): bool => $this->attributeReader->matching($method, Route::class) !== [],
+        );
     }
 
     /**
