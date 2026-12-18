@@ -122,7 +122,7 @@ readonly class TruncateDatabase
 
         sort($tables);
 
-        return array_values($tables);
+        return $tables;
     }
 
     /**

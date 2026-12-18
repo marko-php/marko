@@ -18,6 +18,9 @@ use Marko\Sse\Exceptions\SseException;
 use Psr\Clock\ClockInterface;
 use Time\Duration;
 
+/**
+ * @implements IteratorAggregate<int, string>
+ */
 readonly class SseStream implements IteratorAggregate
 {
     private const int DEFAULT_HEARTBEAT_SECONDS = 15;

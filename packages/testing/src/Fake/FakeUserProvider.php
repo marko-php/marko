@@ -18,6 +18,7 @@ class FakeUserProvider implements UserProviderInterface
 
     /**
      * @param array<int|string, AuthenticatableInterface> $users keyed by identifier
+     * @param (callable(AuthenticatableInterface, array<string, mixed>): bool)|null $credentialValidator decides instead of the default, which accepts every user
      */
     public function __construct(
         private readonly array $users = [],
