@@ -232,7 +232,7 @@ describe('queue commands on Redis', function (): void {
 
         [, $output] = runRedisQueueCommand($harness, StatusCommand::class, 'queue:status');
 
-        expect($output)->toContain('Queue Driver: redis')
+        expect($output)->toContain('Queue Driver: marko/queue-redis')
             ->and($output)->toContain('Pending Jobs: 2')
             ->and($output)->toContain('Failed Jobs: 1');
     });

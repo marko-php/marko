@@ -138,7 +138,6 @@ function makePageCacheabilityChecker(): CacheabilityChecker
 function makeSessionConfig(): SessionConfig
 {
     return new SessionConfig(
-        driver: 'array',
         lifetime: Durations::ofMinutes(120, 'session.lifetime'),
         expireOnClose: false,
         path: '/tmp',

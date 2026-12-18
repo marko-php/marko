@@ -57,7 +57,6 @@ function createTestCacheConfig(
         new FakeConfigRepository([
             'cache.path' => $path,
             'cache.default_ttl' => $defaultTtl,
-            'cache.driver' => 'file',
         ]),
         new ProjectPaths(),
     );

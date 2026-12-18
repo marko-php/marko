@@ -7,17 +7,6 @@ use Marko\Config\Env;
 return [
     /*
     |--------------------------------------------------------------------------
-    | Mail Driver
-    |--------------------------------------------------------------------------
-    |
-    | The default mail driver used for sending emails. Drivers ship as
-    | separate packages: "smtp" (marko/mail-smtp), "log" (marko/mail-log).
-    |
-    */
-    'driver' => 'smtp',
-
-    /*
-    |--------------------------------------------------------------------------
     | Global "From" Address
     |--------------------------------------------------------------------------
     |

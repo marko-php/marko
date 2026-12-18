@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Marko\Config\Env;
 
 return [
-    'driver' => 'sync',
     'queue' => 'default',
     'retry_after' => 90,
 

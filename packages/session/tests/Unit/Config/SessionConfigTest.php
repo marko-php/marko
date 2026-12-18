@@ -34,14 +34,13 @@ function shippedSessionValues(): array
 }
 
 describe('SessionConfig', function (): void {
-    it('hydrates SessionConfig from the shipped config file', function (): void {
+    it('hydrates SessionConfig from a section without a driver', function (): void {
         $configFile = require dirname(__DIR__, 3) . '/config/session.php';
         $cookie = $configFile['cookie'];
 
         $config = new ConfigHydrator(new FakeConfigRepository(shippedSessionValues()))->hydrate(SessionConfig::class);
 
-        expect($config->driver)->toBe($configFile['driver'])
-            ->and($config->expireOnClose)->toBe($configFile['expire_on_close'])
+        expect($config->expireOnClose)->toBe($configFile['expire_on_close'])
             ->and($config->path)->toBe($configFile['path'])
             ->and($config->cookieName)->toBe($cookie['name'])
             ->and($config->cookiePath)->toBe($cookie['path'])
@@ -50,6 +49,17 @@ describe('SessionConfig', function (): void {
             ->and($config->cookieSameSite)->toBe($cookie['samesite'])
             ->and($config->gcProbability)->toBe($configFile['gc_probability'])
             ->and($config->gcDivisor)->toBe($configFile['gc_divisor']);
+    });
+
+    it('ignores a leftover driver key', function (): void {
+        $config = new ConfigHydrator(new FakeConfigRepository([
+            ...shippedSessionValues(),
+            'session.driver' => 'file',
+        ]))->hydrate(SessionConfig::class);
+
+        expect($config)->toBeInstanceOf(SessionConfig::class)
+            ->and(property_exists($config, 'driver'))->toBeFalse()
+            ->and($config->cookieName)->toBe('marko_session');
     });
 
     it('hydrates the session lifetime in minutes and names session.lifetime when it is negative', function (): void {

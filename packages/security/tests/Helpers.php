@@ -135,7 +135,6 @@ final class Helpers
             tokenManager: $tokenManager,
             session: $session ?? self::createResumedSession(),
             sessionConfig: new SessionConfig(
-                driver: 'file',
                 lifetime: Durations::ofMinutes(120, 'session.lifetime'),
                 expireOnClose: false,
                 path: 'storage/sessions',

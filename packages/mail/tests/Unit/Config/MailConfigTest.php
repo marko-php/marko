@@ -6,14 +6,6 @@ use Marko\Mail\Config\MailConfig;
 use Marko\Mail\Exceptions\MailException;
 use Marko\Testing\Fake\FakeConfigRepository;
 
-test('MailConfig loads driver setting', function (): void {
-    $config = new MailConfig(new FakeConfigRepository([
-        'mail.driver' => 'smtp',
-    ]));
-
-    expect($config->driver())->toBe('smtp');
-});
-
 test('MailConfig loads from address', function (): void {
     $config = new MailConfig(new FakeConfigRepository([
         'mail.from.address' => 'hello@example.com',
@@ -57,14 +49,6 @@ test('provides default configuration file', function (): void {
         ->and(is_array(require $configPath))->toBeTrue();
 });
 
-test('it reads driver from config without fallback', function (): void {
-    $config = new MailConfig(new FakeConfigRepository([
-        'mail.driver' => 'sendmail',
-    ]));
-
-    expect($config->driver())->toBe('sendmail');
-});
-
 test('it reads from address from config without fallback', function (): void {
     $config = new MailConfig(new FakeConfigRepository([
         'mail.from.address' => 'test@example.org',
@@ -81,7 +65,7 @@ test('it reads from name from config without fallback', function (): void {
     expect($config->fromName())->toBe('Test Sender');
 });
 
-test('config file contains all required keys with defaults', function (): void {
+it('ships a mail config file without a driver key', function (): void {
     $configPath = dirname(__DIR__, 3) . '/config/mail.php';
     $saved = [];
 
@@ -109,19 +93,30 @@ test('config file contains all required keys with defaults', function (): void {
     }
 
     expect($config)->toBeArray()
-        ->toHaveKey('driver')
+        ->not->toHaveKey('driver')
         ->toHaveKey('from')
         ->and($config['from'])->toBeArray()
         ->toHaveKey('address')
         ->toHaveKey('name')
-        ->and($config['driver'])->toBe('smtp')
         ->and($config['from']['address'])->toBe('')
         ->and($config['from']['name'])->toBe('Marko Application');
 });
 
-test('it uses FakeConfigRepository in MailConfigTest', function (): void {
-    $repo = new FakeConfigRepository(['mail.driver' => 'smtp']);
-    $config = new MailConfig($repo);
+it('reads the sender and the smtp settings from a mail config without a driver', function (): void {
+    $smtpConfig = [
+        'host' => 'smtp.example.com',
+        'port' => 587,
+    ];
+    $config = new MailConfig(new FakeConfigRepository([
+        'mail' => true,
+        'mail.from.address' => 'hello@example.com',
+        'mail.from.name' => 'Hello',
+        'mail.smtp' => $smtpConfig,
+    ]));
 
-    expect($config->driver())->toBe('smtp');
+    $config->ensureConfigExists();
+
+    expect($config->fromAddress())->toBe('hello@example.com')
+        ->and($config->fromName())->toBe('Hello')
+        ->and($config->driverConfig('smtp'))->toBe($smtpConfig);
 });

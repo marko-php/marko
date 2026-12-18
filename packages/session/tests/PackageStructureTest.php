@@ -81,9 +81,16 @@ it('has default session.php config file', function (): void {
     $config = require $configPath;
 
     expect($config)->toBeArray()
-        ->and($config)->toHaveKey('driver')
         ->and($config)->toHaveKey('lifetime')
         ->and($config)->toHaveKey('cookie');
+});
+
+it('ships a session config file without a driver key', function (): void {
+    $config = require dirname(__DIR__) . '/config/session.php';
+
+    expect($config)->toBeArray()
+        ->and($config)->not->toHaveKey('driver')
+        ->and($config)->toHaveKey('lifetime');
 });
 
 it('does not register any global middleware from the session interface package', function (): void {

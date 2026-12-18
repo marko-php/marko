@@ -844,6 +844,20 @@ ProjectPaths::normalize('/srv//app/./storage/../logs'); // "/srv/app/logs"
 
 `publicDirectory()` returns the normalized public directory, for error messages. `normalize()` is for lexical comparison only: it always prepends `/` and does not handle backslashes, so never use its result to open a file.
 
+### Naming the Bound Driver
+
+A driver package is chosen by installing it, so a status command should report the class that is really bound. `DriverInspector::inspect()` takes the driver object and returns a `BoundDriver` with the real class and the package that ships it. It unwraps plugin interceptors first. When a Preference replaced the driver, it names the replacement.
+
+```php
+use Marko\Core\Module\DriverInspector;
+
+$driver = $this->driverInspector->inspect($this->cache);
+
+$output->writeLine($driver->label()); // "marko/cache-file (Marko\Cache\File\Driver\FileCacheDriver)"
+```
+
+`$package` is `null` when no module owns the class, such as an anonymous class or a closure binding that returns one. `label()` then prints the class name alone.
+
 ### Working with Durations
 
 `Marko\Core\Time\Durations` is a static helper around PHP 8.6's `Time\Duration`. It builds a `Duration` from a configured integer, converts one back to the unit a backend needs, and does date arithmetic with it. Every method that rejects a negative value throws `Marko\Core\Exceptions\InvalidDurationException`, a `MarkoException` with a context and suggestion.
@@ -1137,6 +1151,30 @@ readonly class ProjectPaths
 ```
 
 `$base` defaults to `getcwd()`. See [Resolving Paths Against the Project Root](#resolving-paths-against-the-project-root) above.
+
+### DriverInspector
+
+```php
+use Marko\Core\Module\BoundDriver;
+use Marko\Core\Module\DriverInspector;
+
+readonly class DriverInspector
+{
+    public function __construct(ModuleRepositoryInterface $moduleRepository);
+
+    public function inspect(object $driver): BoundDriver;
+}
+
+readonly class BoundDriver
+{
+    public string $class;
+    public ?string $package;
+
+    public function label(): string;
+}
+```
+
+`inspect()` unwraps plugin interceptors and finds the module whose PSR-4 prefix is the longest match for the class. `label()` returns `package (class)`, or the class alone when `$package` is `null`. See [Naming the Bound Driver](#naming-the-bound-driver) above.
 
 ### EnvironmentVariables
 

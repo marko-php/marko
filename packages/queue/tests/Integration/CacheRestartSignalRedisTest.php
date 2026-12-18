@@ -33,7 +33,6 @@ function createRestartSignalRedisDriver(
         new CacheConfig(new FakeConfigRepository([
             'cache.path' => sys_get_temp_dir(),
             'cache.default_ttl' => 60,
-            'cache.driver' => 'redis',
         ]), new ProjectPaths(sys_get_temp_dir())),
         new CacheValueSigner(EncryptionConfigs::create(key: 'integration-signing-key')),
         new SystemClock(),
