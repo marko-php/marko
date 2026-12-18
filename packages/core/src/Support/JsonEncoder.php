@@ -11,7 +11,6 @@ use Closure;
 use DateTimeInterface;
 use JsonException;
 use JsonSerializable;
-use Marko\Core\Exceptions\HiddenPropertyException;
 use Marko\Core\Exceptions\UnencodableValueException;
 use ReflectionClass;
 use SimpleXMLElement;
@@ -58,7 +57,7 @@ class JsonEncoder
     private function __construct() {}
 
     /**
-     * @throws JsonException|HiddenPropertyException
+     * @throws JsonException
      */
     public static function encode(
         mixed $value,
@@ -74,7 +73,7 @@ class JsonEncoder
      * deeper than 512 levels, as json_encode() would, and a HiddenPropertyException for a #[Hidden]
      * attribute on a property that JSON never contains.
      *
-     * @throws JsonException|HiddenPropertyException
+     * @throws JsonException
      */
     public static function normalize(
         mixed $value,
@@ -87,7 +86,7 @@ class JsonEncoder
     /**
      * Returns the value itself unless something in it was replaced, and then sets $changed.
      *
-     * @throws JsonException|HiddenPropertyException
+     * @throws JsonException
      */
     private function walk(
         mixed $value,
@@ -119,7 +118,7 @@ class JsonEncoder
     /**
      * @param array<array-key, mixed> $items
      * @return array<array-key, mixed>
-     * @throws JsonException|HiddenPropertyException
+     * @throws JsonException
      */
     private function walkArray(
         array $items,
@@ -158,7 +157,7 @@ class JsonEncoder
     }
 
     /**
-     * @throws JsonException|HiddenPropertyException
+     * @throws JsonException
      */
     private function walkSerializable(
         JsonSerializable $object,
@@ -178,7 +177,7 @@ class JsonEncoder
 
     /**
      * @param bool $replace always return a new object, as when jsonSerialize() returned the object itself
-     * @throws JsonException|HiddenPropertyException
+     * @throws JsonException
      */
     private function walkObject(
         object $object,

@@ -1372,7 +1372,7 @@ Thrown by `JsonEncoder` for an object that JSON would write as `{}` although it 
 use Marko\Core\Exceptions\HiddenPropertyException;
 ```
 
-A `MarkoException` thrown for `#[Hidden]` on a private, protected or static property, and for `#[Hidden]` without its import. It is not a `JsonException`, so `catch (JsonException)` lets it through. See [Hidden Properties](#hidden-properties).
+Thrown for `#[Hidden]` on a private, protected or static property, and for `#[Hidden]` without its import. It extends `JsonException` and implements `DetailedExceptionInterface`, so `catch (JsonException)` catches it and the error page shows its context and suggestion. See [Hidden Properties](#hidden-properties).
 
 ### ArgumentException
 

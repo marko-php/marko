@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Marko\Core\Attributes\Hidden;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Marko\Core\Exceptions\HiddenPropertyException;
-use Marko\Core\Exceptions\MarkoException;
 use Marko\Core\Support\HiddenProperties;
 use Marko\Core\Tests\Unit\Support\Fixtures\HiddenLowerCaseWithoutImport;
 use Marko\Core\Tests\Unit\Support\Fixtures\HiddenWithoutImport;
@@ -135,7 +135,7 @@ describe('HiddenProperties', function (): void {
             try {
                 HiddenProperties::of($class);
             } catch (HiddenPropertyException $exception) {
-                expect($exception)->toBeInstanceOf(MarkoException::class)
+                expect($exception)->toBeInstanceOf(JsonException::class)
                     ->and($exception->getMessage())->toContain($declaring)
                     ->toContain($property)
                     ->and($exception->getContext())->not->toBeEmpty()
@@ -152,6 +152,22 @@ describe('HiddenProperties', function (): void {
         'protected' => [HiddenProtectedProperty::class, HiddenProtectedProperty::class, 'guarded'],
         'private in a parent' => [HiddenPrivateChild::class, HiddenPrivateProperty::class, 'secret'],
     ]);
+
+    it('throws an exception that is a JsonException with a context and a suggestion', function (): void {
+        try {
+            HiddenProperties::of(HiddenPrivateProperty::class);
+        } catch (HiddenPropertyException $exception) {
+            expect($exception)->toBeInstanceOf(JsonException::class)
+                ->toBeInstanceOf(DetailedExceptionInterface::class)
+                ->and($exception->getCode())->toBe(JSON_ERROR_UNSUPPORTED_TYPE)
+                ->and($exception->getContext())->toContain(HiddenPrivateProperty::class)
+                ->and($exception->getSuggestion())->toContain('$secret');
+
+            return;
+        }
+
+        $this->fail('No exception for a private hidden property');
+    });
 
     it('throws when the import of the attribute is missing', function (string $class): void {
         require_once __DIR__ . '/Fixtures/HiddenWithoutImport.php';
