@@ -55,7 +55,6 @@ class BackoffValidator
             }
         }
 
-        /** @var list<int> $backoff */
         return $backoff;
     }
 }

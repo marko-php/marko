@@ -16,9 +16,11 @@ use Marko\Routing\Exceptions\RouteException;
 use Marko\Routing\Http\Request;
 use Marko\Routing\RouteDefinition;
 use ReflectionClass;
+use ReflectionIntersectionType;
 use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionProperty;
+use ReflectionUnionType;
 use Throwable;
 
 /**
@@ -34,7 +36,7 @@ readonly class BindEntity implements ResolvesParameterInterface
     private const string UUID_PATTERN = '/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
 
     /**
-     * @param class-string<Repository> $repository
+     * @param class-string<Repository<covariant Entity>> $repository
      * @param ?string $by Entity property to look up; null is the primary key
      * @param ?string $param Route parameter; null is the name of the controller parameter
      * @param ?class-string<RouteBindingScopeInterface> $scope
@@ -413,6 +415,7 @@ readonly class BindEntity implements ResolvesParameterInterface
     private function typeNames(
         ReflectionProperty $property,
     ): array {
+        /** @var ReflectionNamedType|ReflectionUnionType|ReflectionIntersectionType|null $type */
         $type = $property->getType();
 
         if ($type === null) {
@@ -444,7 +447,7 @@ readonly class BindEntity implements ResolvesParameterInterface
     }
 
     /**
-     * @return class-string<Entity>
+     * @return class-string<Entity>|'' The empty string when the repository does not set ENTITY_CLASS
      */
     private function entityClass(): string
     {

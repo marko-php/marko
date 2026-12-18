@@ -68,9 +68,10 @@ class EntityHydrator
     /**
      * Hydrate an entity from a database row.
      *
-     * @template T of Entity
+     * @template T of Entity = Entity
      * @param class-string<T> $entityClass
      * @param array<string, mixed> $row Database row with column names as keys
+     * @param EntityMetadata<T> $metadata
      * @return T
      *
      * @throws EntityException
@@ -189,6 +190,7 @@ class EntityHydrator
      * again. Without a column default, or when the property is #[Encrypted] (the database
      * would store the default as plain text), it throws.
      *
+     * @param EntityMetadata<Entity> $metadata
      * @return array<string, mixed> Column name => value
      *
      * @throws EntityException
@@ -234,6 +236,7 @@ class EntityHydrator
      * the companion's own metadata (fetched on-demand via the factory). The existing
      * extract() signature is unchanged — new behavior lives here.
      *
+     * @param EntityMetadata<Entity> $parentMetadata
      * @return array<string, mixed> Merged column name => value for parent + all companions
      *
      * @throws EntityException
@@ -258,6 +261,8 @@ class EntityHydrator
 
     /**
      * Check if an entity is new (not yet persisted).
+     *
+     * @param EntityMetadata<Entity> $metadata
      */
     public function isNew(
         Entity $entity,
@@ -297,6 +302,7 @@ class EntityHydrator
      * Enables dirty-checking for entities that never passed through hydrate(),
      * such as freshly inserted entities. Idempotent — overwrites any prior snapshot.
      *
+     * @param EntityMetadata<Entity> $metadata
      * @throws EntityException
      */
     public function registerOriginalValues(
@@ -473,6 +479,7 @@ class EntityHydrator
     /**
      * Check if the entity has any changed properties.
      *
+     * @param EntityMetadata<Entity> $metadata
      * @throws EntityException
      */
     public function isDirty(
@@ -492,6 +499,7 @@ class EntityHydrator
      * A primary key missing from the snapshot never counts: it names the row, it is not a
      * value to write. Uninitialised properties are skipped.
      *
+     * @param EntityMetadata<Entity> $metadata
      * @return array<string>
      *
      * @throws EntityException
@@ -515,6 +523,7 @@ class EntityHydrator
     /**
      * Whether one property has changed, by the rules of getDirtyProperties().
      *
+     * @param EntityMetadata<Entity> $metadata
      * @throws EntityException
      */
     public function isPropertyDirty(
@@ -637,6 +646,7 @@ class EntityHydrator
     /**
      * Convert a value used to match a property in a query condition.
      *
+     * @param EntityMetadata<Entity> $metadata
      * @throws EntityException|EncryptionException
      */
     public function criteriaValue(

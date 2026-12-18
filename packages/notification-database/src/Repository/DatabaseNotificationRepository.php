@@ -237,6 +237,9 @@ class DatabaseNotificationRepository implements NotificationRepositoryInterface
         return (int) ($result[0]['count'] ?? 0);
     }
 
+    /**
+     * @param array<string, mixed> $row
+     */
     private function hydrate(
         array $row,
     ): DatabaseNotification {

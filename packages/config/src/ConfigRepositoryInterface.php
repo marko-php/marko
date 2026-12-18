@@ -68,6 +68,7 @@ interface ConfigRepositoryInterface
     /**
      * Get a configuration value as an array.
      *
+     * @return array<mixed>
      * @throws ConfigNotFoundException When the key does not exist
      */
     public function getArray(
@@ -75,6 +76,9 @@ interface ConfigRepositoryInterface
         ?string $scope = null,
     ): array;
 
+    /**
+     * @return array<mixed>
+     */
     public function all(?string $scope = null): array;
 
     /**

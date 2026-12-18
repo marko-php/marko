@@ -34,6 +34,9 @@ class ProcessManager
     /** @var array<string, int> Every running process this manager started, in start order */
     private array $pids = [];
 
+    /** @var array<string, int> The exit code of each started process that has exited, kept from the first status that showed it */
+    private array $exitCodes = [];
+
     /** @var array<string, int> Processes started with startDetached(), which have no proc_open() resource */
     private array $detached = [];
 
@@ -203,17 +206,19 @@ class ProcessManager
         stream_set_blocking($pipes[1], false);
         stream_set_blocking($pipes[2], false);
 
-        $status = proc_get_status($process);
+        $this->processes[$name] = ['resource' => $process, 'pipes' => $pipes];
+        unset($this->exitCodes[$name]);
+
+        $status = $this->processStatus($name);
         $pid = $status['pid'];
 
-        $this->processes[$name] = ['resource' => $process, 'pipes' => $pipes];
         $this->pids[$name] = $pid;
 
         // Watch the process for the probe window, returning early once it exits,
         // and fail if it exited because the command was not found or not executable
         $deadline = microtime(true) + $this->startProbeSeconds;
         while (
-            ($status = proc_get_status($process))['running']
+            ($status = $this->processStatus($name))['running']
             && microtime(true) < $deadline
         ) {
             usleep(self::POLL_INTERVAL_MICROS);
@@ -521,10 +526,10 @@ class ProcessManager
             . '$process = proc_open(["/bin/sh", "-c", base64_decode("' . base64_encode($command) . '")],'
             . ' [0 => ["pipe", "r"], 1 => ' . $output . ', 2 => ' . $output . '], $pipes);'
             . 'if (!is_resource($process)) { exit(126); }'
-            . 'pcntl_waitpid(proc_get_status($process)["pid"], $status);'
-            . '$code = pcntl_wifexited($status) ? pcntl_wexitstatus($status) : 128 + (int) pcntl_wtermsig($status);'
-            . '@file_put_contents(base64_decode("' . base64_encode($statusFile) . '"), (string) $code);'
-            . 'exit($code);';
+            . 'require base64_decode("' . base64_encode(__DIR__ . '/CommandExit.php') . '");'
+            . 'exit((new Marko\\DevServer\\Process\\CommandExit())->record($process, base64_decode("' . base64_encode(
+                $statusFile,
+            ) . '")));';
 
         return 'exec ' . escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code);
     }
@@ -615,7 +620,7 @@ class ProcessManager
                 proc_close($this->processes[$name]['resource']);
             }
 
-            unset($this->processes[$name], $this->detached[$name], $this->pids[$name], $this->logPaths[$name]);
+            unset($this->processes[$name], $this->exitCodes[$name], $this->detached[$name], $this->pids[$name], $this->logPaths[$name]);
         }
 
         if ($remaining !== []) {
@@ -664,11 +669,9 @@ class ProcessManager
             @posix_kill(-$pid, $signal);
         }
 
-        $process = $this->processes[$name]['resource'];
-
         // Once reaped, the PID may be reused by an unrelated process — only signal a live child
-        if (proc_get_status($process)['running']) {
-            proc_terminate($process, $signal);
+        if ($this->processStatus($name)['running']) {
+            proc_terminate($this->processes[$name]['resource'], $signal);
         }
     }
 
@@ -683,7 +686,7 @@ class ProcessManager
         }
 
         // proc_get_status() reaps the exited process, so a zombie never counts as running
-        return proc_get_status($this->processes[$name]['resource'])['running']
+        return $this->processStatus($name)['running']
             || $this->isProcessGroupAlive($this->pids[$name]);
     }
 
@@ -784,9 +787,7 @@ class ProcessManager
             return false;
         }
 
-        $status = proc_get_status($this->processes[$name]['resource']);
-
-        return $status['running'];
+        return $this->processStatus($name)['running'];
     }
 
     /**
@@ -849,11 +850,37 @@ class ProcessManager
             return null;
         }
 
+        return $this->processStatus($name)['running']
+            ? null
+            : ($this->exitCodes[$name] ?? null);
+    }
+
+    /**
+     * The status of a started process, remembering its exit code.
+     *
+     * Only the first proc_get_status() that sees the exit reports the exit code and
+     * the signal; later calls give exitcode -1. The code is kept from that first
+     * status, as 128 plus the signal when a signal ended the process.
+     *
+     * @return array{pid: int, running: bool, signaled: bool, termsig: int, exitcode: int}
+     */
+    private function processStatus(
+        string $name,
+    ): array {
         $status = proc_get_status($this->processes[$name]['resource']);
 
-        return ($status['running'] || $status['exitcode'] === -1)
-            ? null
-            : $status['exitcode'];
+        if (
+            !$status['running']
+            && !isset($this->exitCodes[$name])
+        ) {
+            $exitCode = $status['signaled'] ? 128 + $status['termsig'] : $status['exitcode'];
+
+            if ($exitCode !== -1) {
+                $this->exitCodes[$name] = $exitCode;
+            }
+        }
+
+        return $status;
     }
 
     /**

@@ -57,6 +57,9 @@ abstract class Repository implements RepositoryInterface
      */
     protected const string ENTITY_CLASS = '';
 
+    /**
+     * @var EntityMetadata<TEntity>
+     */
     protected readonly EntityMetadata $metadata;
 
     /**
@@ -200,6 +203,7 @@ abstract class Repository implements RepositoryInterface
         $sql = sprintf('SELECT * FROM %s', $this->quote($this->metadata->tableName));
         $rows = $this->connection->query($sql);
 
+        /** @var list<TEntity> $entities */
         $entities = array_map(
             $this->hydrator->hydrate(
                 static::ENTITY_CLASS,
@@ -238,6 +242,7 @@ abstract class Repository implements RepositoryInterface
 
         $rows = $this->connection->query($sql, $bindings);
 
+        /** @var list<TEntity> $entities */
         $entities = array_map(
             $this->hydrator->hydrate(
                 static::ENTITY_CLASS,
@@ -1090,6 +1095,7 @@ abstract class Repository implements RepositoryInterface
      * and provides entity hydration via getEntities() method. Relationships
      * named in with()->query() are kept and loaded by getEntities().
      *
+     * @return RepositoryQueryBuilder<TEntity>
      * @throws RepositoryException If no query builder factory was provided
      */
     public function query(): RepositoryQueryBuilder
@@ -1105,6 +1111,7 @@ abstract class Repository implements RepositoryInterface
      * Call-site relationships from with()->matching() are pre-seeded and merged
      * with any spec-declared relationships without duplicates.
      *
+     * @return EntityCollection<TEntity>
      * @throws RepositoryException If no query builder factory was provided
      */
     public function matching(
@@ -1123,6 +1130,7 @@ abstract class Repository implements RepositoryInterface
      * Build the query builder shared by query() and matching(), pre-seeded
      * with the relationships from with().
      *
+     * @return RepositoryQueryBuilder<TEntity>
      * @throws RepositoryException If no query builder factory was provided
      */
     private function newQueryBuilder(): RepositoryQueryBuilder
@@ -1134,6 +1142,7 @@ abstract class Repository implements RepositoryInterface
         $queryBuilder = $this->queryBuilderFactory->create();
         $queryBuilder->table($this->metadata->tableName);
 
+        /** @var RepositoryQueryBuilder<TEntity> $repositoryQueryBuilder */
         $repositoryQueryBuilder = new RepositoryQueryBuilder(
             $queryBuilder,
             $this->hydrator,
@@ -1446,7 +1455,7 @@ abstract class Repository implements RepositoryInterface
      * Take the dirty-checking snapshot of each companion, and log its previous state so a rollback
      * puts it back.
      *
-     * @param array<array{Entity, EntityMetadata}> $companions
+     * @param array<array{Entity, EntityMetadata<Entity>}> $companions
      * @throws EntityException
      */
     private function registerCompanionSnapshots(
@@ -1573,7 +1582,7 @@ abstract class Repository implements RepositoryInterface
      * A companion with a snapshot, even an empty one, writes its dirty properties. One without a
      * snapshot was attached after loading, or to a new entity: it writes every initialised property.
      *
-     * @return array{data: array<string, mixed>, dirty: array<string>, companions: array<array{Entity, EntityMetadata}>}
+     * @return array{data: array<string, mixed>, dirty: array<string>, companions: array<array{Entity, EntityMetadata<Entity>}>}
      * @throws EntityException|RepositoryException
      */
     private function collectChanges(
@@ -1639,7 +1648,7 @@ abstract class Repository implements RepositoryInterface
      * Refresh the snapshots of a saved entity and its participating companions, and record the save
      * for a transaction rollback.
      *
-     * @param array<array{Entity, EntityMetadata}> $companions
+     * @param array<array{Entity, EntityMetadata<Entity>}> $companions
      * @param list<string> $assigned
      * @throws EntityException
      */

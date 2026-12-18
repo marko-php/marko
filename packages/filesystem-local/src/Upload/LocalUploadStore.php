@@ -506,6 +506,7 @@ readonly class LocalUploadStore
     /**
      * A directory without a manifest was never finished: its own age counts.
      *
+     * @phpstan-impure Another request can touch the upload between two calls
      * @throws UploadNotFoundException
      */
     private function isIdle(

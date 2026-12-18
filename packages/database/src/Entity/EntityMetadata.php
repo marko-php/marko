@@ -7,7 +7,7 @@ namespace Marko\Database\Entity;
 /**
  * Holds parsed metadata from entity class attributes.
  *
- * @template T of Entity
+ * @template-covariant T of Entity
  *
  * @property ?class-string $extends The parent entity class this entity extends (set on an extender).
  * @property array<class-string> $extenders The list of extender classes registered on this entity (set on a parent).
@@ -63,6 +63,7 @@ readonly class EntityMetadata
      * Returns a new instance with the given extenders list, leaving the original unchanged.
      *
      * @param array<class-string> $extenders
+     * @return self<T>
      */
     public function withExtenders(
         array $extenders,

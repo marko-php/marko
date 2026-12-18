@@ -41,6 +41,7 @@ readonly class DatabaseSessionHandler implements SessionHandlerInterface
      * validateId() and read() its authenticated payload, so a connection that
      * can route reads elsewhere is told to use the primary.
      *
+     * @param array<mixed> $bindings
      * @return array<array<string, mixed>>
      */
     private function queryPrimary(

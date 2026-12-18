@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Validation\Database;
 
 use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityHydrator;
 use Marko\Database\Entity\EntityMetadata;
 use Marko\Database\Entity\EntityMetadataFactory;
@@ -131,6 +132,7 @@ class EntityRecordLookup implements RecordLookupInterface
     }
 
     /**
+     * @return EntityMetadata<Entity>
      * @throws RecordLookupException|EntityException|MissingPrimaryKeyException
      */
     private function metadata(
@@ -144,6 +146,7 @@ class EntityRecordLookup implements RecordLookupInterface
     }
 
     /**
+     * @param EntityMetadata<Entity> $metadata
      * @throws RecordLookupException
      */
     private function property(
@@ -160,6 +163,7 @@ class EntityRecordLookup implements RecordLookupInterface
     /**
      * The value as the column stores it: through the property's cast, with an integer string as an int.
      *
+     * @param EntityMetadata<Entity> $metadata
      * @throws RecordLookupException|EntityException
      */
     private function databaseValue(

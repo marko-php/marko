@@ -48,6 +48,7 @@ class DatabaseFailedJobRepository implements FailedJobRepositoryInterface
     }
 
     /**
+     * @return array<FailedJob>
      * @throws DateMalformedStringException
      */
     public function all(): array
@@ -59,6 +60,7 @@ class DatabaseFailedJobRepository implements FailedJobRepositoryInterface
     }
 
     /**
+     * @param array<string, mixed> $row
      * @throws DateMalformedStringException
      */
     private function hydrateFailedJob(

@@ -33,6 +33,8 @@ use SortDirection;
  * This class wraps a QueryBuilderInterface and adds the ability to return
  * hydrated entities instead of raw arrays, with optional eager loading and
  * query specification support.
+ *
+ * @template TEntity of Entity = Entity
  */
 class RepositoryQueryBuilder implements EntityQueryBuilderInterface
 {
@@ -51,6 +53,7 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
     /**
      * @param RelationshipExistsCompiler|null $relationshipExistsCompiler Builds whereHas()/whereDoesntHave()
      *     subqueries; Repository::query() and matching() pass one, and those methods throw without it
+     * @param EntityMetadata<TEntity> $metadata
      */
     public function __construct(
         private readonly QueryBuilderInterface $queryBuilder,
@@ -82,6 +85,7 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
     }
 
     /**
+     * @param array<mixed> $bindings
      * @throws InvalidBindingException|InvalidColumnException
      */
     public function selectRaw(
@@ -107,6 +111,7 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
     }
 
     /**
+     * @param array<mixed> $values
      * @throws EntityException|EncryptionException|InvalidBindingException|InvalidColumnException
      */
     public function whereIn(
@@ -119,6 +124,7 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
     }
 
     /**
+     * @param array<mixed> $values
      * @throws EntityException|EncryptionException|InvalidBindingException|InvalidColumnException
      */
     public function whereNotIn(
@@ -239,6 +245,7 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
     }
 
     /**
+     * @param array<mixed> $bindings
      * @throws InvalidBindingException|InvalidColumnException
      */
     public function whereRaw(
@@ -299,6 +306,7 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
     }
 
     /**
+     * @param array<mixed> $bindings
      * @throws InvalidBindingException|InvalidColumnException
      */
     public function having(
@@ -464,6 +472,9 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
         return $this->queryBuilder->getColumnCount();
     }
 
+    /**
+     * @param array<mixed> $bindings
+     */
     public function compileSubquery(
         array &$bindings,
     ): string {
@@ -471,6 +482,7 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
     }
 
     /**
+     * @param array<mixed> $bindings
      * @throws InvalidBindingException
      */
     public function raw(
@@ -560,7 +572,7 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
      * Specs receive $this (the RepositoryQueryBuilder) so they can call with()
      * to declare eager loading alongside other query modifiers.
      *
-     * @return EntityCollection<Entity>
+     * @return EntityCollection<TEntity>
      */
     public function matching(
         QuerySpecification ...$specifications,
@@ -575,12 +587,13 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
     /**
      * Execute the query and return hydrated entities as an EntityCollection.
      *
-     * @return EntityCollection<Entity>
+     * @return EntityCollection<TEntity>
      */
     public function getEntities(): EntityCollection
     {
         $rows = $this->queryBuilder->get();
 
+        /** @var list<TEntity> $entities */
         $entities = array_map(
             $this->hydrator->hydrate(
                 $this->entityClass,
@@ -597,6 +610,8 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
 
     /**
      * Execute the query and return the first hydrated entity or null.
+     *
+     * @return TEntity|null
      */
     public function firstEntity(): ?Entity
     {

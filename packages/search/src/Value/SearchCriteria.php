@@ -6,6 +6,9 @@ namespace Marko\Search\Value;
 
 use SortDirection;
 
+/**
+ * @phpstan-consistent-constructor
+ */
 readonly class SearchCriteria
 {
     /**

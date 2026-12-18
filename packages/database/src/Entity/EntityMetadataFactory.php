@@ -46,7 +46,7 @@ class EntityMetadataFactory
     ];
 
     /**
-     * @var array<class-string, EntityMetadata>
+     * @var array<class-string, EntityMetadata<Entity>>
      */
     private array $cache = [];
 
@@ -57,8 +57,9 @@ class EntityMetadataFactory
     /**
      * Parse an entity class and return its metadata.
      *
-     * @param class-string $entityClass
-     *
+     * @template T of Entity = Entity
+     * @param class-string<T> $entityClass
+     * @return EntityMetadata<T>
      * @throws EntityException|MissingPrimaryKeyException
      */
     public function parse(
@@ -414,7 +415,7 @@ class EntityMetadataFactory
     /**
      * Resolve and validate #[Timestamps] into [createdAt, updatedAt] property names.
      *
-     * @param ReflectionClass<object> $reflection
+     * @param ReflectionClass<covariant object> $reflection
      * @param array<string, PropertyMetadata> $properties
      * @return array{0: ?string, 1: ?string}
      *
@@ -540,6 +541,7 @@ class EntityMetadataFactory
      * @param class-string $parentClass
      * @param array<class-string> $extenders
      *
+     * @return EntityMetadata<Entity>
      * @throws EntityException|MissingPrimaryKeyException
      */
     public function linkExtenders(
@@ -600,7 +602,7 @@ class EntityMetadataFactory
     /**
      * Validate that the entity class is properly configured.
      *
-     * @param ReflectionClass<object> $reflection
+     * @param ReflectionClass<covariant object> $reflection
      * @param class-string $entityClass
      *
      * @throws EntityException
@@ -656,7 +658,7 @@ class EntityMetadataFactory
     /**
      * Extract the table name from the #[Table] attribute.
      *
-     * @param ReflectionClass<object> $reflection
+     * @param ReflectionClass<covariant object> $reflection
      *
      * @throws EntityException|MissingPrimaryKeyException
      */
