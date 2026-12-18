@@ -68,7 +68,7 @@ readonly class TestableRedisSubscriber extends RedisSubscriber
 function createSubscriberPubSubConfig(
     string $prefix = 'marko:',
 ): PubSubConfig {
-    return new PubSubConfig(driver: 'redis', prefix: $prefix);
+    return new PubSubConfig(prefix: $prefix);
 }
 
 function makeSubscriberTestEmptySubscription(): AmphpRedisSubscription

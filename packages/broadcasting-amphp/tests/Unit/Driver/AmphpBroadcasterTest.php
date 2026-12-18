@@ -140,7 +140,7 @@ describe('AmphpBroadcaster', function (): void {
     it('throws when the payload exceeds the PostgreSQL NOTIFY limit', function (): void {
         $publisher = new PgSqlPublisher(
             connection: new PgSqlPubSubConnection(),
-            config: new PubSubConfig(driver: 'pgsql', prefix: 'marko:'),
+            config: new PubSubConfig(prefix: 'marko:'),
         );
 
         amphpBroadcaster($publisher)->broadcast('shows.42', 'seat.sold', ['blob' => str_repeat('x', 8000)]);

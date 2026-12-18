@@ -100,7 +100,7 @@ function pubSubStreamLiveSkipReason(
 function pubSubStreamLiveFixture(
     string $driver,
 ): array {
-    $config = new PubSubConfig(driver: $driver, prefix: 'sse_' . bin2hex(random_bytes(4)) . '_');
+    $config = new PubSubConfig(prefix: 'sse_' . bin2hex(random_bytes(4)) . '_');
 
     if ($driver === 'redis') {
         $connection = new RedisPubSubConnection(
