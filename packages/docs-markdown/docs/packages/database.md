@@ -293,7 +293,7 @@ class Post extends Entity
 }
 ```
 
-JSON columns serialize on write and deserialize on read automatically using `JSON_THROW_ON_ERROR`. The value must be an array or null --- top-level JSON scalars are out of scope.
+JSON columns serialize on write and deserialize on read automatically using `JSON_THROW_ON_ERROR`. The value must be an array or null --- top-level JSON scalars are out of scope. Only arrays and scalar values come back as you stored them. An object, a date included, is read back as an array, so store a date as a string (`$date->format(DATE_ATOM)`).
 
 JSON is the pragmatic alternative to EAV tables and to running a separate document store. For structured-but-variable attributes (e.g., product options, user preferences, webhook payloads), a JSON column keeps everything in one place without the overhead of a second data layer.
 

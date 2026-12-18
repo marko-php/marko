@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Routing\Http;
 
 use JsonException;
+use Marko\Core\Support\JsonEncoder;
 use NoDiscard;
 
 /**
@@ -147,7 +148,7 @@ class Response
         int $statusCode = 200,
     ): self {
         return new self(
-            body: json_encode($data, JSON_THROW_ON_ERROR),
+            body: JsonEncoder::encode($data),
             statusCode: $statusCode,
             headers: ['Content-Type' => 'application/json'],
         );

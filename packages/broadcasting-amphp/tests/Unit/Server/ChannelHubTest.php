@@ -7,6 +7,7 @@ use function Amp\delay;
 
 use Amp\TimeoutCancellation;
 use Marko\Broadcasting\Amphp\AmphpBroadcastingConfig;
+use Marko\Broadcasting\Amphp\Driver\AmphpBroadcaster;
 use Marko\Broadcasting\Amphp\Server\AmphpSseServer;
 use Marko\Broadcasting\Amphp\Server\ChannelHub;
 use Marko\Broadcasting\Amphp\Server\ReplayBuffer;
@@ -325,5 +326,23 @@ describe('ChannelHub', function (): void {
             ->and(readFrame($expired))->toBeNull()
             ->and($expired->isClosed())->toBeTrue()
             ->and($valid->isClosed())->toBeFalse();
+    });
+
+    it('delivers a date string from a broadcast unchanged', function (): void {
+        $pubSub = new InMemoryPubSub();
+        $hub = channelHub($pubSub);
+        $connection = new SseConnection(1, ['shows.42'], '127.0.0.1');
+        $hub->join($connection);
+
+        new AmphpBroadcaster(
+            publisher: $pubSub,
+            amphpBroadcastingConfig: new AmphpBroadcastingConfig(channelPrefix: 'b.'),
+            clock: new FakeClock(),
+        )->broadcast('shows.42', 'seat.sold', [
+            'at' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York')),
+        ], 'evt-1');
+
+        expect(readFrame($connection))
+            ->toBe("id: evt-1\nevent: seat.sold\ndata: {\"at\":\"2026-12-18T09:30:00-05:00\"}\n\n");
     });
 });

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Sse;
 
 use JsonException;
+use Marko\Core\Support\JsonEncoder;
 use Marko\Sse\Exceptions\SseException;
 use NoDiscard;
 
@@ -64,7 +65,7 @@ readonly class SseEvent
         }
 
         $data = is_array($this->data)
-            ? json_encode($this->data, JSON_THROW_ON_ERROR)
+            ? JsonEncoder::encode($this->data)
             : $this->data;
 
         // The SSE spec treats CRLF, lone CR and lone LF all as line terminators, so

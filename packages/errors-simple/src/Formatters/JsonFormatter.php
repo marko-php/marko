@@ -6,6 +6,7 @@ namespace Marko\ErrorsSimple\Formatters;
 
 use JsonException;
 use Marko\Core\Exceptions\HttpExceptionInterface;
+use Marko\Core\Support\JsonEncoder;
 use Marko\Errors\Contracts\FormatterInterface;
 use Marko\Errors\ErrorReport;
 use Marko\ErrorsSimple\Environment;
@@ -37,9 +38,9 @@ class JsonFormatter implements FormatterInterface
             ? $this->productionData($report)
             : $this->developmentData($report);
 
-        return json_encode(
+        return JsonEncoder::encode(
             $data,
-            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE,
+            JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE,
         );
     }
 

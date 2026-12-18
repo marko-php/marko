@@ -30,6 +30,7 @@ use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\RequestStateResetter;
+use Marko\Core\Support\JsonEncoder;
 use Marko\Core\Support\UriReader;
 use Marko\Core\Time\Durations;
 use Marko\Routing\Exceptions\RouteConflictException;
@@ -713,7 +714,7 @@ class TestClient
             $method,
             $uri,
             headers: [...self::jsonHeaders(), ...$headers],
-            body: json_encode($data, JSON_THROW_ON_ERROR),
+            body: JsonEncoder::encode($data),
         );
     }
 

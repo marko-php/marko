@@ -56,6 +56,9 @@ function pusherAuthController(
                 $channelName === 'foobar'
                     && $user !== null => new PresenceMember(10, ['name' => 'Mr. Channels']),
                 $channelName === 'bare' => new PresenceMember('7'),
+                $channelName === 'dated' => new PresenceMember(11, [
+                    'joined' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York')),
+                ]),
                 default => null,
             };
         }
@@ -109,6 +112,19 @@ describe('PusherAuthController', function (): void {
                 'auth' => "278d425bdf160c739803:$signature",
                 'channel_data' => $channelData,
             ]);
+    });
+
+    it('signs and sends dates in presence member info as RFC 3339 strings', function (): void {
+        $response = pusherAuthController()->authorize(
+            pusherAuthRequest(['socket_id' => '1234.1234', 'channel_name' => 'presence-dated']),
+        );
+        $channelData = '{"user_id":"11","user_info":{"joined":"2026-12-18T09:30:00-05:00"}}';
+        $signature = hash_hmac('sha256', "1234.1234:presence-dated:$channelData", '7ad3773142a6692b25b8');
+
+        expect(json_decode($response->body(), true))->toBe([
+            'auth' => "278d425bdf160c739803:$signature",
+            'channel_data' => $channelData,
+        ]);
     });
 
     it('omits user_info from channel_data when the member has no info', function (): void {

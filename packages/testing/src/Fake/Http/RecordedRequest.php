@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Testing\Fake\Http;
 
 use JsonException;
+use Marko\Core\Support\JsonEncoder;
 use Marko\Http\RequestOptions;
 
 /**
@@ -65,7 +66,7 @@ readonly class RecordedRequest
         }
 
         if (array_key_exists(RequestOptions::JSON, $options)) {
-            return json_encode($options[RequestOptions::JSON], JSON_THROW_ON_ERROR);
+            return JsonEncoder::encode($options[RequestOptions::JSON]);
         }
 
         if (is_array($options[RequestOptions::FORM_PARAMS] ?? null)) {
