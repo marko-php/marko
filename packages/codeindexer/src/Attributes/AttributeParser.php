@@ -365,7 +365,7 @@ class AttributeParser
     }
 
     /**
-     * @param list<Node> $nodes
+     * @param array<mixed> $nodes The nodes of a subtree; an array of a node can also hold other values, such as null
      */
     private function walkNodes(
         array $nodes,

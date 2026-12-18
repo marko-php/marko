@@ -69,7 +69,7 @@ readonly class AttributeFeature
     /**
      * Returns diagnostics for invalid Command names in the document.
      *
-     * @return list<array{range: array, severity: int, message: string, code: string}>
+     * @return list<array{range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, severity: int, message: string, code: string}>
      */
     public function diagnostics(
         string $documentText,

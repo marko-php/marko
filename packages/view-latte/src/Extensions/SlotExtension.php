@@ -33,6 +33,9 @@ class SlotExtension extends Extension
     }
 }
 
+/**
+ * @phpstan-consistent-constructor
+ */
 class SlotNode extends StatementNode
 {
     public string $name;
