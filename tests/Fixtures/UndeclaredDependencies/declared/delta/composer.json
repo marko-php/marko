@@ -1,0 +1,13 @@
+{
+    "name": "marko/delta",
+    "require": {
+        "marko/epsilon": "self.version",
+        "marko/bundle": "self.version",
+        "psr/clock": "^1.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Marko\\Delta\\": "src/"
+        }
+    }
+}

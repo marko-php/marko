@@ -10,7 +10,8 @@
         "marko/filesystem": "self.version",
         "marko/database": "self.version",
         "marko/validation": "self.version",
-        "marko/config": "self.version"
+        "marko/config": "self.version",
+        "psr/clock": "^1.0"
     },
     "require-dev": {
         "pestphp/pest": "^5.3",

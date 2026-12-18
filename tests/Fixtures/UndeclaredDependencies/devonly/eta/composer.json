@@ -1,0 +1,14 @@
+{
+    "name": "marko/eta",
+    "require-dev": {
+        "marko/theta": "self.version"
+    },
+    "suggest": {
+        "psr/clock": "Clock"
+    },
+    "autoload": {
+        "psr-4": {
+            "Marko\\Eta\\": "src/"
+        }
+    }
+}

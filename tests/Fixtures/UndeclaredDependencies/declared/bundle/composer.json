@@ -1,0 +1,7 @@
+{
+    "name": "marko/bundle",
+    "type": "metapackage",
+    "require": {
+        "marko/zeta": "self.version"
+    }
+}

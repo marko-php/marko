@@ -1,0 +1,8 @@
+{
+    "name": "marko/omicron",
+    "autoload": {
+        "psr-4": {
+            "Marko\\Omicron\\": "src/"
+        }
+    }
+}

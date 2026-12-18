@@ -4,7 +4,8 @@
     "license": "MIT",
     "type": "library",
     "require": {
-        "php": "^8.6.0"
+        "php": "^8.6.0",
+        "marko/core": "self.version"
     },
     "require-dev": {
         "pestphp/pest": "^5.3"

@@ -6,6 +6,7 @@
     "require": {
         "php": "^8.6.0",
         "marko/authentication": "self.version",
+        "marko/config": "self.version",
         "marko/database": "self.version"
     },
     "require-dev": {

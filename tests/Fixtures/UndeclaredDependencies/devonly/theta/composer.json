@@ -1,0 +1,8 @@
+{
+    "name": "marko/theta",
+    "autoload": {
+        "psr-4": {
+            "Marko\\Theta\\": "src/"
+        }
+    }
+}

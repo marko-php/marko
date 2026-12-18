@@ -12,6 +12,8 @@
         "marko/core": "self.version",
         "marko/ratelimiter": "self.version",
         "marko/routing": "self.version",
+        "marko/session": "self.version",
+        "psr/clock": "^1.0",
         "spomky-labs/otphp": "^11.5.2"
     },
     "require-dev": {

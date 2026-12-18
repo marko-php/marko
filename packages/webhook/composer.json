@@ -12,7 +12,8 @@
         "marko/http": "self.version",
         "marko/queue": "self.version",
         "marko/config": "self.version",
-        "marko/encryption": "self.version"
+        "marko/encryption": "self.version",
+        "psr/clock": "^1.0"
     },
     "suggest": {
         "marko/cache": "Required for webhook.replay_protection (rejects a webhook delivery ID that was already received)",

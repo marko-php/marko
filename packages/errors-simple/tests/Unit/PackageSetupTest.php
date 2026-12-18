@@ -34,7 +34,7 @@ describe('Package Setup', function () {
     });
 
     it('has no other dependencies', function () use ($composerJson) {
-        $expectedDeps = ['php', 'marko/core', 'marko/clock', 'marko/errors'];
+        $expectedDeps = ['php', 'marko/core', 'marko/clock', 'marko/errors', 'psr/clock'];
         $actualDeps = array_keys($composerJson['require']);
         sort($expectedDeps);
         sort($actualDeps);
@@ -42,14 +42,14 @@ describe('Package Setup', function () {
     });
 
     it('has PSR-4 autoloading for Marko\\ErrorsSimple namespace', function () use ($composerJson) {
-        expect($composerJson['autoload']['psr-4'])->toHaveKey('Marko\\ErrorsSimple\\');
-        expect($composerJson['autoload']['psr-4']['Marko\\ErrorsSimple\\'])->toBe('src/');
+        expect($composerJson['autoload']['psr-4'])->toHaveKey('Marko\\ErrorsSimple\\')
+            ->and($composerJson['autoload']['psr-4']['Marko\\ErrorsSimple\\'])->toBe('src/');
     });
 
     it('auto-registers error handler via module boot hook', function () use ($modulePath) {
         $module = require $modulePath;
-        expect($module)->toHaveKey('boot');
-        expect($module['boot'])->toBeCallable();
+        expect($module)->toHaveKey('boot')
+            ->and($module['boot'])->toBeCallable();
     });
 
     it('declares its handler as a fallback', function () use ($modulePath) {
