@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Webhook\Tests\Value;
 
+use Marko\Core\Support\JsonEncoder;
 use Marko\Webhook\Exceptions\InvalidWebhookPayloadException;
 use Marko\Webhook\Value\WebhookPayload;
 
@@ -20,6 +21,23 @@ describe('WebhookPayload', function (): void {
             ->and($payload->event)->toBe('order.created')
             ->and($payload->data)->toBe(['order_id' => 123, 'total' => 99.99])
             ->and($payload->secret)->toBe('my-secret');
+    });
+
+    it('leaves the signing secret of a webhook payload out of json', function (): void {
+        $payload = new WebhookPayload(
+            url: 'https://example.com/webhook',
+            event: 'order.created',
+            data: ['order_id' => 123],
+            secret: 'my-signing-secret',
+            id: 'delivery-1',
+        );
+
+        $expected = '{"id":"delivery-1","url":"https:\/\/example.com\/webhook",'
+            . '"event":"order.created","data":{"order_id":123}}';
+
+        expect(json_encode($payload, JSON_THROW_ON_ERROR))->toBe($expected)
+            ->and(JsonEncoder::encode($payload))->toBe($expected)
+            ->and($payload->secret)->toBe('my-signing-secret');
     });
 
     it('generates a random UUID v4 delivery ID when none is given', function (): void {

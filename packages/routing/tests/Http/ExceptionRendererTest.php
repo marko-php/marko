@@ -2,11 +2,21 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Attributes\Hidden;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Http\ExceptionRenderer;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
+
+class ExceptionRendererMisplacedHidden
+{
+    public string $name = 'Ada';
+
+    /** @noinspection PhpUnused - Misplaced on purpose: JSON never contains a private property */
+    #[Hidden]
+    private string $secret = 'x';
+}
 
 function exceptionRendererJsonRequest(
     string $accept = 'application/json',
@@ -158,6 +168,24 @@ describe('ExceptionRenderer', function (): void {
                 'Retry-After' => '30',
             ])
             ->and(json_decode($response->body(), true))->toBe(['message' => 'Slow down']);
+    });
+
+    it('keeps the status of an http exception whose data has a misplaced hidden attribute', function (): void {
+        $exception = new HttpException(
+            statusCode: 404,
+            message: 'Post not found',
+            data: ['author' => new ExceptionRendererMisplacedHidden()],
+        );
+
+        $result = exceptionRendererErrorLog(
+            fn (): Response => (new ExceptionRenderer())->render($exception, exceptionRendererJsonRequest()),
+        );
+
+        expect($result['result']->statusCode())->toBe(404)
+            ->and(json_decode($result['result']->body(), true))->toBe(['message' => 'Post not found'])
+            ->and($result['log'])->toContain(ExceptionRendererMisplacedHidden::class)
+            ->toContain('Context: ')
+            ->toContain('Suggestion: ');
     });
 
     it('uses the reason phrase when the message itself cannot be encoded', function (mixed $message): void {

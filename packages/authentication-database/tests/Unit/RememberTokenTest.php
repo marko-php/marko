@@ -52,3 +52,16 @@ it('derives the remember token index names', function (): void {
 
     expect($indexes)->toBe([['remember_tokens_expires_at_index', ['expires_at'], 'Btree']]);
 });
+
+it('leaves the validator hash of a remember token out of json', function (): void {
+    $token = new RememberToken();
+    $token->id = 1;
+    $token->guard = 'web';
+    $token->userId = '7';
+    $token->selector = 'selector';
+    $token->validatorHash = str_repeat('a', 64);
+    $token->expiresAt = new DateTimeImmutable('2030-01-01 00:00:00');
+
+    expect(array_keys(json_decode(json_encode($token), true)))
+        ->toBe(['id', 'guard', 'userId', 'selector', 'expiresAt', 'userAgent', 'createdAt']);
+});

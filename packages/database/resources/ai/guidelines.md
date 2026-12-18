@@ -2,4 +2,5 @@
 - **Updating rows:** use the query builder's `update()` and `increment()`, with `Sql::expr()` for a value the database computes, not a raw `UPDATE`. [Updating with expressions](https://marko.build/docs/packages/database/#updating-with-expressions)
 - **Rows that several processes change:** use `saveIf()`, not a check followed by `save()`. [Guarded Updates](https://marko.build/docs/packages/database/#guarded-updates)
 - **Dates and enums in queries:** pass the object, not a formatted string. [Dates and enums](https://marko.build/docs/packages/database/#dates-and-enums-in-queries)
+- **Password, token or secret on an entity:** mark the public property `#[Hidden]` (`Marko\Core\Attributes`) to keep it out of JSON; `#[Encrypted]` alone does not. [Hidden Properties](https://marko.build/docs/packages/database/#hidden-properties)
 - **Test data:** use an `EntityFactory`, not hand-written inserts. [Entity Factories](https://marko.build/docs/packages/database/#entity-factories)

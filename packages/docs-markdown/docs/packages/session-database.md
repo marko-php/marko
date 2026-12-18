@@ -52,6 +52,8 @@ In development, `db:migrate` generates a migration for the table in `database/mi
 | `payload` | `TEXT` | Serialized session data |
 | `last_activity` | `INT` | Unix timestamp of the last write or refresh |
 
+The `id` and `payload` properties of the entity are marked [`#[Hidden]`](/docs/packages/database/#hidden-properties), so they stay out of JSON.
+
 The entity only owns the schema: `DatabaseSessionHandler` reads and writes the table with its own SQL. Because the table belongs to an entity, `db:diff` reports drift in it and [`TruncateDatabase`](/docs/packages/testing/#truncatedatabase) empties it between tests.
 
 A `sessions` table created from the SQL these docs gave before the entity existed already matches it, so `db:migrate` generates nothing. For a table with a different shape (for example `id VARCHAR(255)`), `db:migrate` in development generates a migration that changes it to the columns above, and `db:diff` shows that change first. Review the migration before you commit it.

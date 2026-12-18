@@ -7,6 +7,7 @@ namespace Marko\ErrorsSimple\Tests\Unit\HttpAware;
 use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
+use Marko\Core\Attributes\Hidden;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Core\Exceptions\UnencodableValueException;
 use Marko\Errors\ErrorReport;
@@ -78,6 +79,33 @@ class LockedUntilException extends RuntimeException implements HttpExceptionInte
             'message' => 'Locked.',
             'lockedUntil' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York')),
         ];
+    }
+}
+
+class MisplacedHiddenData
+{
+    public string $name = 'Ada';
+
+    /** @noinspection PhpUnused - Misplaced on purpose: JSON never contains a private property */
+    #[Hidden]
+    private string $secret = 'x';
+}
+
+class MisplacedHiddenDataException extends RuntimeException implements HttpExceptionInterface
+{
+    public function getStatusCode(): int
+    {
+        return 404;
+    }
+
+    public function getHeaders(): array
+    {
+        return [];
+    }
+
+    public function getResponseData(): array
+    {
+        return ['message' => 'Post not found.', 'author' => new MisplacedHiddenData()];
     }
 }
 
@@ -297,6 +325,20 @@ describe('JsonFormatter with unencodable data', function (): void {
             ->and($lines[0] ?? '')->toContain(
                 'The response data of ' . UnencodableDataException::class . ' could not be written as JSON: Closure cannot be written as JSON',
             )
+            ->toContain('. Context: ')
+            ->toContain('. Suggestion: ');
+    });
+
+    it('still answers when the error data has a misplaced hidden attribute', function (): void {
+        [$handler, $output, $lines] = handleWithErrorLog(
+            webEnvironment(production: true),
+            new MisplacedHiddenDataException(),
+        );
+
+        expect($handler->statusCodeSet)->toBe(404)
+            ->and(json_decode($output, true))->toBe(['message' => 'Post not found.'])
+            ->and($lines)->toHaveCount(1)
+            ->and($lines[0] ?? '')->toContain(MisplacedHiddenData::class)
             ->toContain('. Context: ')
             ->toContain('. Suggestion: ');
     });

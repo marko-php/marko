@@ -72,6 +72,7 @@ Implement `TwoFactorAuthenticatableInterface` on your user entity. Changes are s
 ```php title="app/web/src/Entity/User.php"
 use DateTimeImmutable;
 use Marko\AuthenticationTwoFactor\Contracts\TwoFactorAuthenticatableInterface;
+use Marko\Core\Attributes\Hidden;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Encrypted;
 use Marko\Database\Attributes\Table;
@@ -83,10 +84,12 @@ class User extends Entity implements TwoFactorAuthenticatableInterface
 {
     #[Column]
     #[Encrypted]
+    #[Hidden]
     public ?string $twoFactorSecret = null;
 
     /** @var list<string> SHA-256 hashes */
     #[Column]
+    #[Hidden]
     public array $twoFactorRecoveryCodes = [];
 
     #[Column]
@@ -112,6 +115,7 @@ class User extends Entity implements TwoFactorAuthenticatableInterface
 
 - **Repeat `#[SensitiveParameter]`** on `setTwoFactorSecret()` in your entity, as shown above. Attributes are not inherited from the interface, and the attribute keeps the secret out of any captured stack trace.
 - **The secret must be reversible**, because every login recomputes codes from it. Store it encrypted at rest with [`#[Encrypted]`](/docs/packages/database/#encrypted-columns) from marko/database (which needs an encryption driver such as [marko/encryption-openssl](/docs/packages/encryption-openssl/)). This package ships no entity, so it does not require marko/database; your entity does.
+- **Mark the secret and the recovery codes `#[Hidden]`**, as shown above, so that they stay out of JSON when the user is written as a response. `#[Encrypted]` says how the secret is stored, and JSON holds the decrypted value. See [Hidden Properties](/docs/packages/database/#hidden-properties).
 - **Recovery codes are stored as SHA-256 hashes**, never in plain text. They are single-use secrets you never need to show again, so they need not be reversible.
 - **`twoFactorLastUsedStep`** records the last accepted TOTP time step. A code for that step or an earlier one is rejected, so a code seen over someone's shoulder cannot be replayed. Redemption is atomic: of concurrent requests with the same TOTP code, only one succeeds. Each accepted step is claimed in the cache for the user, and a request that loses the claim is rejected like a wrong code. If the cache is cleared mid-window, only the concurrent window reopens; the stored step still blocks later replays.
 

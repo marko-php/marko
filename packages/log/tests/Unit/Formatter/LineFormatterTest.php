@@ -7,6 +7,8 @@ use Marko\Log\Formatter\LineFormatter;
 use Marko\Log\LogLevel;
 use Marko\Log\LogRecord;
 use Marko\Log\Tests\Fixtures\BrokenSerializable;
+use Marko\Log\Tests\Fixtures\HiddenPlain;
+use Marko\Log\Tests\Fixtures\HiddenSerializable;
 use Marko\Log\Tests\Fixtures\OrderStatus;
 use Marko\Log\Tests\Fixtures\SerializableAccount;
 use Marko\Log\Tests\Fixtures\UserWithCredentials;
@@ -541,5 +543,20 @@ it('redacts sensitive public properties of an object in the line format', functi
         ->and(json_decode(rtrim($output), true)['user'])->toMatchArray([
             'name' => 'john',
             'password' => '[redacted]',
+        ]);
+});
+
+it('leaves a hidden property out of the line context', function (): void {
+    $output = formatLineRecord('m', [
+        'plain' => new HiddenPlain(),
+        'serializable' => new HiddenSerializable(),
+        'nested' => ['rows' => [new HiddenPlain(), new HiddenSerializable()]],
+    ], format: '{context}');
+
+    expect($output)->not->toContain('hidden-value-123')
+        ->and(json_decode(rtrim($output), true))->toBe([
+            'plain' => ['name' => 'ada'],
+            'serializable' => ['name' => 'ada'],
+            'nested' => ['rows' => [['name' => 'ada'], ['name' => 'ada']]],
         ]);
 });
