@@ -80,7 +80,7 @@ it('delivers events through pubsub-redis', function (): void {
         port: (int) ($_ENV['REDIS_PORT'] ?? getenv('REDIS_PORT') ?: 6379),
     );
     $prefix = 'marko-test-' . bin2hex(random_bytes(4)) . ':';
-    $pubSubConfig = new PubSubConfig(driver: 'redis', prefix: $prefix);
+    $pubSubConfig = new PubSubConfig(prefix: $prefix);
     $config = new AmphpBroadcastingConfig(host: '127.0.0.1', port: 0, logInterval: Duration::fromSeconds(0));
     $server = new AmphpSseServer(
         $config,

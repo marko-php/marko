@@ -105,7 +105,7 @@ describe('pubsub-pgsql module bindings', function (): void {
             $container->instance(
                 ConfigRepositoryInterface::class,
                 new ConfigRepository([
-                    'pubsub' => ['driver' => 'pgsql', 'prefix' => 'marko_'],
+                    'pubsub' => ['prefix' => 'marko_'],
                     'pubsub-pgsql' => loadShippedPubSubPgSqlConfig(),
                 ]),
             );

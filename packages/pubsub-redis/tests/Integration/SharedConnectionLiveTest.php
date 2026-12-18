@@ -74,7 +74,7 @@ function sharedConnectionFixture(): array
         host: (string) getenv('REDIS_HOST'),
         port: (int) (getenv('REDIS_PORT') ?: 6379),
     );
-    $config = new PubSubConfig(driver: 'redis', prefix: $prefix);
+    $config = new PubSubConfig(prefix: $prefix);
 
     return [
         'connection' => $connection,

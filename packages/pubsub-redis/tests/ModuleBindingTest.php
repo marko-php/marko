@@ -22,7 +22,6 @@ function createPubSubRedisContainer(
     array $overrides = [],
 ): Container {
     $config = [
-        'pubsub.driver' => 'redis',
         'pubsub.prefix' => 'app:',
         'pubsub-redis.host' => 'redis.internal',
         'pubsub-redis.port' => 6380,

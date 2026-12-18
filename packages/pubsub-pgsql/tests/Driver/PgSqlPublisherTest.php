@@ -141,7 +141,7 @@ class PublisherStubPostgresResult implements PostgresResult, IteratorAggregate
 function createPgSqlPubSubConfig(
     string $prefix = 'marko_',
 ): PubSubConfig {
-    return new PubSubConfig(driver: 'pgsql', prefix: $prefix);
+    return new PubSubConfig(prefix: $prefix);
 }
 
 function createPgSqlPublisherWithStub(
