@@ -8,6 +8,9 @@ use DateTimeImmutable;
 
 readonly class LogRecord
 {
+    /**
+     * @param array<mixed> $context
+     */
     public function __construct(
         public LogLevel $level,
         public string $message,

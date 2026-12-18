@@ -68,7 +68,9 @@ readonly class AuthConfig
     }
 
     /**
-     * @return array<string, array<string, mixed>>
+     * The guards as configured. An entry is not checked here, so it may be something else than an array.
+     *
+     * @return array<string, mixed>
      */
     public function guards(): array
     {

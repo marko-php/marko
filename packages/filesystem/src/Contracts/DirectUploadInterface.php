@@ -7,6 +7,7 @@ namespace Marko\Filesystem\Contracts;
 use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Filesystem\Exceptions\UploadException;
 use Marko\Filesystem\Exceptions\UploadNotFoundException;
+use Marko\Filesystem\Exceptions\UploadStoredException;
 use Marko\Filesystem\Values\FileInfo;
 use Marko\Filesystem\Values\UploadSession;
 use Time\Duration;

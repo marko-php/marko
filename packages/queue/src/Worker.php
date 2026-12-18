@@ -385,7 +385,6 @@ class Worker implements WorkerInterface
             }
         }
 
-        /** @var list<string> $queues */
         return $queues;
     }
 

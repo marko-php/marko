@@ -115,6 +115,7 @@ readonly class Validator implements ValidatorInterface
      * @param string $field The concrete field being validated
      * @param list<string> $indexes The array keys the key's wildcards matched, in order
      * @param array<RuleInterface> $parsedRules
+     * @param array<array-key, mixed> $data
      *
      * @throws InvalidArgumentException
      */
