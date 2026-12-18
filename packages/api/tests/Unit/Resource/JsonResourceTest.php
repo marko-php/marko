@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Marko\Api\Exceptions\ApiResourceException;
 use Marko\Api\Resource\JsonResource;
+use Marko\Api\Value\ConditionalValue;
 use Marko\Routing\Http\Response;
 
 readonly class TestEntity
@@ -33,6 +35,17 @@ class TestJsonResource extends JsonResource
         return [
             'id' => $this->resource->id,
             'name' => $this->resource->name,
+        ];
+    }
+}
+
+class TestDatedJsonResource extends JsonResource
+{
+    public function toArray(): array
+    {
+        return [
+            'id' => $this->resource->id,
+            'createdAt' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York')),
         ];
     }
 }
@@ -221,4 +234,28 @@ it('filters resources nested inside plain arrays', function (): void {
     };
 
     expect($resource->toResponse()->body())->toBe('{"data":{"members":[{"id":1}]}}');
+});
+
+it('writes the dates of a resource as RFC 3339 strings, also in nested resources', function (): void {
+    $entity = new TestEntity(id: 1, name: 'Alice', email: 'alice@example.com');
+
+    $resource = new class ($entity) extends JsonResource
+    {
+        public function toArray(): array
+        {
+            return [
+                'publishedAt' => new DateTimeImmutable('2026-12-18 14:30:00', new DateTimeZone('UTC')),
+                'owner' => new TestDatedJsonResource($this->resource),
+            ];
+        }
+    };
+
+    expect($resource->toResponse()->body())->toBe(
+        '{"data":{"publishedAt":"2026-12-18T14:30:00+00:00","owner":{"id":1,"createdAt":"2026-12-18T09:30:00-05:00"}}}',
+    );
+});
+
+it('still throws ApiResourceException when a ConditionalValue reaches the encoder', function (): void {
+    expect(fn () => Response::json(['email' => new ConditionalValue(false, 'alice@example.com')]))
+        ->toThrow(ApiResourceException::class);
 });

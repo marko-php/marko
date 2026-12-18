@@ -801,7 +801,7 @@ it('shows a live show', function () {
 |--------|-------|
 | `get($uri, $query = [], $headers = [])`, `head(...)` | `$query` merged into the URI's query string |
 | `post($uri, $data = [], $headers = [])`, `put`, `patch`, `delete`, `options` | `$data` as form fields (`Request::post()`), form-encoded |
-| `postJson($uri, $data = [], $headers = [])`, `putJson`, `patchJson`, `deleteJson` | `json_encode($data)` as the body, with `Content-Type` and `Accept: application/json` |
+| `postJson($uri, $data = [], $headers = [])`, `putJson`, `patchJson`, `deleteJson` | `$data` as a JSON body (dates as [RFC 3339 strings](/docs/packages/routing/#dates-in-json)), with `Content-Type` and `Accept: application/json` |
 | `getJson($uri, $query = [], $headers = [])` | A GET with `Accept: application/json`; GET carries no body, so `$query` is the query string |
 | `json($method, $uri, $data = [], $headers = [])` | Any method with a JSON body |
 | `call($method, $uri, $data = [], $headers = [], ?string $body = null)` | Any method; pass `$body` for a raw body (e.g. XML). Passing both form `$data` and a `$body` throws |

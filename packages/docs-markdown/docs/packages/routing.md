@@ -850,6 +850,38 @@ Read cookies sent by the client with `Request::cookie()`, which mirrors `query()
 $sessionId = $request->cookie('session');
 ```
 
+### Dates in JSON
+
+`Response::json()` writes every `DateTimeInterface` as an RFC 3339 string with its offset, at any depth. This includes the date properties of an entity:
+
+```php
+return Response::json([
+    'title' => $post->title,
+    'published_at' => $post->publishedAt, // DateTimeImmutable, or null
+]);
+```
+
+```json
+{"title": "Hello World", "published_at": "2026-12-18T09:30:00-05:00"}
+```
+
+The date keeps its own timezone. Dates read from the database are in [`database.timezone`](/docs/packages/database/#datetimes-and-timezones), UTC by default, so they end in `+00:00`. Fractions of a second are left out.
+
+A client can send the string back as it is. The [`date`](/docs/packages/validation/) rule accepts it, and `new DateTimeImmutable($value)` gives the same instant, to the second. In a query string the client must encode it (`encodeURIComponent()` in JavaScript), because a plain `+` there means a space.
+
+For another format, format the date yourself. A string is never changed:
+
+```php
+return Response::json([
+    'published_on' => $post->publishedAt?->format('Y-m-d'),
+    'synced_at' => $syncedAt->format(DateTimeInterface::RFC3339_EXTENDED), // with milliseconds
+]);
+```
+
+An object that implements `JsonSerializable` chooses its own form. That includes date classes that do, such as Carbon. A plain date inside the array that `jsonSerialize()` returns is written like any other date.
+
+Inertia props, server-sent events, broadcasts, webhook deliveries and the HTTP client's `json` option write dates the same way. To get the same JSON in your own code, use [`JsonEncoder`](/docs/packages/core/#encoding-json-for-clients).
+
 ### Reading JSON Bodies
 
 A request whose `Content-Type` is `application/json` (or any `+json` type, such as `application/vnd.api+json`) has its body decoded once, the first time it is read. Read it with `json()`, using dot-notation for nested keys:

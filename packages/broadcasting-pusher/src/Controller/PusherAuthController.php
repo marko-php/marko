@@ -10,6 +10,7 @@ use Marko\Broadcasting\ChannelRegistry;
 use Marko\Broadcasting\Exceptions\BroadcastException;
 use Marko\Broadcasting\Pusher\Auth\PusherSignature;
 use Marko\Broadcasting\Pusher\Exceptions\PusherException;
+use Marko\Core\Support\JsonEncoder;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Http\Request;
@@ -109,7 +110,7 @@ readonly class PusherAuthController
             $channelData['user_info'] = $member->info;
         }
 
-        $encoded = json_encode($channelData, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $encoded = JsonEncoder::encode($channelData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
         return Response::json([
             'auth' => $this->pusherSignature->presenceChannelAuth($socketId, $channelName, $encoded),

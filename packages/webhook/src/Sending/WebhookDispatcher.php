@@ -6,6 +6,7 @@ namespace Marko\Webhook\Sending;
 
 use JsonException;
 use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Support\JsonEncoder;
 use Marko\Core\Time\Durations;
 use Marko\Http\Contracts\HttpClientInterface;
 use Marko\Http\Exceptions\ConnectionException;
@@ -57,7 +58,7 @@ readonly class WebhookDispatcher implements WebhookDispatcherInterface
         $address = $this->urlPolicy->validate($payload->url);
 
         try {
-            $body = json_encode(['event' => $payload->event, 'data' => $payload->data], JSON_THROW_ON_ERROR);
+            $body = JsonEncoder::encode(['event' => $payload->event, 'data' => $payload->data]);
         } catch (JsonException $e) {
             throw InvalidWebhookPayloadException::unencodable($payload->event, $e);
         }

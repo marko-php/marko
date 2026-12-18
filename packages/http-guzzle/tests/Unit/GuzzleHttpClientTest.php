@@ -382,6 +382,40 @@ describe('GuzzleHttpClient request options', function (): void {
             ->toThrow(InvalidRequestOptionException::class, 'guzzle');
     });
 
+    it('sends dates in the json option as RFC 3339 strings', function (): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+
+        $client->post('https://example.com/api', [
+            'json' => ['at' => new DateTimeImmutable('2026-12-18T09:30:00-05:00')],
+        ]);
+
+        expect((string) $history[0]['request']->getBody())->toBe('{"at":"2026-12-18T09:30:00-05:00"}')
+            ->and($history[0]['request']->getHeaderLine('Content-Type'))->toBe('application/json');
+    });
+
+    it('throws InvalidRequestOptionException for a json option that contains itself', function (): void {
+        $mock = new MockHandler([new Response(200)]);
+        $history = [];
+        $client = createTestableClient($mock, $history);
+        $loop = new stdClass();
+        $loop->self = $loop;
+
+        try {
+            $client->post('https://example.com/api', ['json' => $loop]);
+            $thrown = null;
+        } catch (InvalidRequestOptionException $e) {
+            $thrown = $e;
+        }
+
+        expect($thrown)->toBeInstanceOf(InvalidRequestOptionException::class)
+            ->and($thrown->getMessage())->toBe('json_encode error: Recursion detected')
+            ->and($thrown->getContext())->toBe('Guzzle rejected a request option value before sending the request')
+            ->and($thrown->getSuggestion())->toBe('Check the option types documented on RequestOptions')
+            ->and($history)->toBeEmpty();
+    });
+
     it('throws when two body options are given', function (): void {
         $mock = new MockHandler([new Response(200)]);
         $history = [];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\ErrorsSimple\Tests\Unit\HttpAware;
 
 use DateTimeImmutable;
+use DateTimeZone;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Errors\ErrorReport;
 use Marko\Errors\Severity;
@@ -54,6 +55,27 @@ class TeapotException extends RuntimeException implements HttpExceptionInterface
     public function getResponseData(): array
     {
         return ['message' => 'Slow down.'];
+    }
+}
+
+class LockedUntilException extends RuntimeException implements HttpExceptionInterface
+{
+    public function getStatusCode(): int
+    {
+        return 423;
+    }
+
+    public function getHeaders(): array
+    {
+        return [];
+    }
+
+    public function getResponseData(): array
+    {
+        return [
+            'message' => 'Locked.',
+            'lockedUntil' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York')),
+        ];
     }
 }
 
@@ -170,6 +192,21 @@ describe('JsonFormatter', function (): void {
         $json = (new JsonFormatter(webEnvironment(production: true)))->format($report);
 
         expect(json_decode($json, true))->toBe(['message' => 'Slow down.']);
+    });
+
+    it('writes dates in the response data of an HTTP exception as RFC 3339 strings', function (): void {
+        $report = ErrorReport::fromThrowable(
+            new LockedUntilException('internal detail'),
+            Severity::Error,
+            new DateTimeImmutable(),
+        );
+
+        $json = (new JsonFormatter(webEnvironment(production: true)))->format($report);
+
+        expect(json_decode($json, true))->toBe([
+            'message' => 'Locked.',
+            'lockedUntil' => '2026-12-18T09:30:00-05:00',
+        ]);
     });
 });
 

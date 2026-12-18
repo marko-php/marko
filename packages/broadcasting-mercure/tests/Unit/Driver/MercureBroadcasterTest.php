@@ -278,4 +278,24 @@ describe('MercureBroadcaster', function (): void {
             ->toThrow(BroadcastException::class, "Presence channel 'room.1' is not supported by Mercure.")
             ->and($httpClient->requests)->toBeEmpty();
     });
+
+    it('throws BroadcastException for a payload that contains itself', function (): void {
+        $httpClient = mercureHub();
+        $payload = new stdClass();
+        $payload->self = $payload;
+
+        expect(fn () => mercureBroadcaster($httpClient)->broadcast('shows.42', 'seat.sold', ['seat' => $payload]))
+            ->toThrow(fn (BroadcastException $e) => expect($e->getPrevious())->toBeInstanceOf(JsonException::class))
+            ->and($httpClient->requests)->toBeEmpty();
+    });
+
+    it('publishes dates as RFC 3339 strings', function (): void {
+        $httpClient = mercureHub();
+
+        mercureBroadcaster($httpClient)->broadcast('shows.42', 'seat.sold', [
+            'at' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York')),
+        ]);
+
+        expect(mercureFormFields($httpClient)['data'])->toBe('{"at":"2026-12-18T09:30:00-05:00"}');
+    });
 });
