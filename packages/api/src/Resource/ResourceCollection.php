@@ -18,6 +18,7 @@ class ResourceCollection implements ResourceCollectionInterface
 
     /**
      * @param class-string<JsonResource> $resourceClass
+     * @param array<mixed> $items
      */
     public function __construct(
         private readonly array $items,
