@@ -727,6 +727,29 @@ it('renders HTTP exceptions without asking the handler', function () {
         ->and($handler->rendered)->toBeEmpty();
 });
 
+it('answers through the pipeline without reporting an unexpected exception', function () {
+    $handler = new RecordingUnhandledExceptionHandler(response: new Response('rendered', 500));
+    $container = pipelineContainer($this->createStub(ContainerInterface::class), [
+        UnhandledExceptionHandlerInterface::class => $handler,
+    ]);
+    $response = null;
+
+    $log = captureErrorLog(function () use ($container, &$response): void {
+        $response = new MiddlewarePipeline($container)->process(
+            middlewareClasses: [],
+            request: new Request(server: ['HTTP_ACCEPT' => 'application/json']),
+            handler: function (Request $request): Response {
+                throw new HttpException(statusCode: 422, message: 'Invalid', data: ['link' => fn (): int => 1]);
+            },
+        );
+    });
+
+    expect($response?->statusCode())->toBe(422)
+        ->and($handler->reported)->toBeEmpty()
+        ->and($handler->rendered)->toBeEmpty()
+        ->and(substr_count($log, 'Closure cannot be written as JSON'))->toBe(1);
+});
+
 it('reports a failure while an HTTP exception is rendered', function () {
     $failure = new RuntimeException('renderer broke');
     $handler = new RecordingUnhandledExceptionHandler(response: new Response('rendered', 500));

@@ -21,6 +21,7 @@ class RebuildIndexCommand implements CommandInterface
         private readonly ?Output $errorOutput = null,
     ) {}
 
+    /** @throws IndexCacheException */
     public function execute(
         Input $input,
         Output $output,
@@ -40,6 +41,7 @@ class RebuildIndexCommand implements CommandInterface
         $preferences = count($this->cache->getPreferences());
         $commands = count($this->cache->getCommands());
         $routes = count($this->cache->getRoutes());
+        $middleware = count($this->cache->getMiddleware());
         $configKeys = count($this->cache->getConfigKeys());
         $templates = count($this->cache->getTemplates());
         $translationKeys = count($this->cache->getTranslationKeys());
@@ -52,6 +54,7 @@ class RebuildIndexCommand implements CommandInterface
         $output->writeLine("  $preferences preferences");
         $output->writeLine("  $commands commands");
         $output->writeLine("  $routes routes");
+        $output->writeLine("  $middleware middleware");
         $output->writeLine("  $configKeys config keys");
         $output->writeLine("  $templates templates");
         $output->writeLine("  $translationKeys translation keys");

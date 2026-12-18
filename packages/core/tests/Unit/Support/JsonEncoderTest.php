@@ -2,8 +2,17 @@
 
 declare(strict_types=1);
 
+use BcMath\Number;
+use Marko\Core\Attributes\Hidden;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
+use Marko\Core\Exceptions\HiddenPropertyException;
+use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Exceptions\UnencodableValueException;
 use Marko\Core\Support\JsonEncoder;
+use Random\Randomizer;
 use Time\Duration;
+use Uri\Rfc3986\Uri;
+use Uri\WhatWg\Url;
 
 enum JsonSuit: string
 {
@@ -88,6 +97,199 @@ class JsonCountingSerializable implements JsonSerializable
             'itself' => $this,
         };
     }
+}
+
+class JsonEmptyArrayObject extends ArrayObject {}
+
+class JsonAppException extends RuntimeException {}
+
+class JsonAppStorage extends SplObjectStorage {}
+
+class JsonHandlerHolder
+{
+    public function __construct(
+        public Closure $handler,
+    ) {}
+}
+
+class JsonSerializesHandler implements JsonSerializable
+{
+    /**
+     * @return array<string, Closure>
+     */
+    public function jsonSerialize(): array
+    {
+        return ['inner' => fn (): int => 1];
+    }
+}
+
+class JsonNoProperties {}
+
+class JsonOnlyStatic
+{
+    private static int $count = 3;
+
+    public static function count(): int
+    {
+        return self::$count;
+    }
+}
+
+class JsonPublicNotSet
+{
+    public int $id;
+}
+
+class JsonPublicNotSetPrivateSet
+{
+    public int $id;
+
+    /** @phpstan-ignore property.onlyWritten */
+    private string $secret = 'hunter2';
+}
+
+#[AllowDynamicProperties]
+class JsonDynamicPrivate
+{
+    /** @phpstan-ignore property.onlyWritten */
+    private string $secret = 'hunter2';
+}
+
+#[AllowDynamicProperties]
+class JsonDynamicParent {}
+
+class JsonDynamicInheritedPrivate extends JsonDynamicParent
+{
+    /** @phpstan-ignore property.onlyWritten */
+    private string $secret = 'hunter2';
+}
+
+class JsonPublicAndPrivate
+{
+    public string $name = 'Ada';
+
+    /** @phpstan-ignore property.onlyWritten */
+    private string $secret = 'hunter2';
+}
+
+class JsonPrivateSerializable implements JsonSerializable
+{
+    /** @phpstan-ignore property.onlyWritten */
+    private string $secret = 'hunter2';
+
+    /**
+     * @return array<string, int>
+     */
+    public function jsonSerialize(): array
+    {
+        return ['id' => 7];
+    }
+}
+
+class JsonPrivateSelfSerializable implements JsonSerializable
+{
+    /** @phpstan-ignore property.onlyWritten */
+    private string $secret = 'hunter2';
+
+    public function jsonSerialize(): self
+    {
+        return $this;
+    }
+}
+
+class JsonPrivateOnly
+{
+    /** @phpstan-ignore property.onlyWritten */
+    private string $secret = 'hunter2';
+}
+
+class JsonProtectedOnly
+{
+    /** @phpstan-ignore property.onlyWritten */
+    protected string $secret = 'hunter2';
+}
+
+class JsonPrivateNull
+{
+    /** @phpstan-ignore property.onlyWritten */
+    private ?string $secret = null;
+}
+
+class JsonPrivateEmptyArray
+{
+    /** @phpstan-ignore property.onlyWritten */
+    private array $items = [];
+}
+
+class JsonPrivateInParent extends JsonPrivateOnly {}
+
+class JsonHiddenAccount
+{
+    public string $name = 'Ada';
+
+    #[Hidden]
+    public string $password = 'secret';
+}
+
+class JsonHiddenSelfAccount implements JsonSerializable
+{
+    public string $name = 'Ada';
+
+    #[Hidden]
+    public string $password = 'secret';
+
+    public function jsonSerialize(): self
+    {
+        return $this;
+    }
+}
+
+class JsonHiddenOnly
+{
+    #[Hidden]
+    public string $password = 'secret';
+
+    private string $note = 'private';
+}
+
+class JsonHiddenOnlyPublic
+{
+    #[Hidden]
+    public string $password = 'secret';
+}
+
+class JsonHiddenMisplaced
+{
+    public string $name = 'Ada';
+
+    #[Hidden]
+    protected string $password = 'secret';
+}
+
+class JsonHiddenChosen implements JsonSerializable
+{
+    #[Hidden]
+    public string $password = 'secret';
+
+    /**
+     * @return array<string, string>
+     */
+    public function jsonSerialize(): array
+    {
+        return ['password' => $this->password];
+    }
+}
+
+function jsonEncodeFailure(
+    Closure $make,
+): ?JsonException {
+    try {
+        JsonEncoder::encode($make());
+    } catch (JsonException $exception) {
+        return $exception;
+    }
+
+    return null;
 }
 
 it('writes a date as an RFC 3339 string with its offset', function (DateTimeInterface $date, string $expected): void {
@@ -413,4 +615,329 @@ it('calls jsonSerialize once, with or without a date in the result', function (s
             yield "$mode at $place" => [$mode, $place];
         }
     }
+});
+
+it('keeps an empty object for empty engine objects that can hold JSON data', function (Closure $make): void {
+    expect(JsonEncoder::encode($make()))->toBe('{}');
+})->with([
+    'stdClass' => [fn (): object => new stdClass()],
+    'ArrayObject' => [fn (): object => new ArrayObject()],
+    'ArrayIterator' => [fn (): object => new ArrayIterator()],
+    'RecursiveArrayIterator' => [fn (): object => new RecursiveArrayIterator()],
+    'empty SimpleXMLElement' => [fn (): object => new SimpleXMLElement('<a/>')],
+    'ArrayObject subclass' => [fn (): object => new JsonEmptyArrayObject()],
+]);
+
+it('keeps the form of engine objects that JSON can show', function (Closure $make, bool $datesDiffer = false): void {
+    $value = $make();
+    $native = json_encode($value, JSON_THROW_ON_ERROR);
+
+    // A DatePeriod holds a date, which the encoder writes as RFC 3339 on purpose.
+    expect(JsonEncoder::encode($value))->toBe(
+        $datesDiffer ? str_replace(
+            '{"date":"2026-01-01 00:00:00.000000","timezone_type":3,"timezone":"UTC"}',
+            '"2026-01-01T00:00:00+00:00"',
+            $native,
+        ) : $native,
+    );
+})->with([
+    'Duration' => [fn (): object => Duration::fromSeconds(90)],
+    'BcMath Number' => [fn (): object => new Number('1.5')],
+    'DateInterval' => [fn (): object => new DateInterval('P1D')],
+    'DateTimeZone' => [fn (): object => new DateTimeZone('Europe/Paris')],
+    'DatePeriod' => [fn (): object => new DatePeriod(
+        new DateTimeImmutable('2026-01-01', new DateTimeZone('UTC')),
+        new DateInterval('P1D'),
+        2,
+    ), true],
+    'ReflectionClass' => [fn (): object => new ReflectionClass(stdClass::class)],
+    'filled SimpleXMLElement' => [fn (): object => new SimpleXMLElement('<a><b>1</b></a>')],
+]);
+
+it('throws for an engine object that would be written as an empty object', function (Closure $make): void {
+    expect(fn () => JsonEncoder::encode($make()))->toThrow(JsonException::class);
+})->with(function (): Generator {
+    $filled = new SplObjectStorage();
+    $filled[new stdClass()] = 1;
+
+    yield 'Closure' => [fn (): object => fn (): int => 1];
+    yield 'Generator' => [fn (): object => (fn (): Generator => yield 1)()];
+    yield 'Fiber' => [fn (): object => new Fiber(fn (): int => 1)];
+    yield 'WeakMap' => [fn (): object => new WeakMap()];
+    yield 'WeakReference' => [fn (): object => WeakReference::create(new stdClass())];
+    yield 'SplObjectStorage filled' => [fn (): object => $filled];
+    yield 'SplObjectStorage empty' => [fn (): object => new SplObjectStorage()];
+    yield 'SplQueue' => [fn (): object => new SplQueue()];
+    yield 'LimitIterator' => [fn (): object => new LimitIterator(new ArrayIterator([1]))];
+    yield 'RuntimeException' => [fn (): object => new RuntimeException('failed')];
+    yield 'app exception' => [fn (): object => new JsonAppException('failed')];
+    yield 'SplFileInfo' => [fn (): object => new SplFileInfo('/tmp')];
+    yield 'app class extending SplObjectStorage' => [fn (): object => new JsonAppStorage()];
+
+    if (extension_loaded('gmp')) {
+        yield 'GMP' => [fn (): object => gmp_init(5)];
+    }
+});
+
+it('names the class and the path of the value it cannot write', function (Closure $make, string $expected): void {
+    $message = null;
+
+    try {
+        JsonEncoder::encode($make());
+    } catch (JsonException $exception) {
+        $message = $exception->getMessage();
+    }
+
+    expect($message)->toBe($expected);
+})->with(function (): Generator {
+    $link = fn (): int => 1;
+
+    yield 'nested' => [
+        fn (): array => ['account' => ['tags' => ['a', 'b', ['link' => $link]]]],
+        'Closure cannot be written as JSON, at account.tags[2].link',
+    ];
+    yield 'the value itself' => [fn (): Closure => $link, 'Closure cannot be written as JSON'];
+    yield 'inside a public property' => [
+        fn (): JsonHandlerHolder => new JsonHandlerHolder($link),
+        'Closure cannot be written as JSON, at handler',
+    ];
+    yield 'inside the result of jsonSerialize' => [
+        fn (): array => ['item' => new JsonSerializesHandler()],
+        'Closure cannot be written as JSON, at item.inner',
+    ];
+    yield 'after a deeper sibling was walked' => [
+        fn (): array => ['first' => ['second' => ['third' => new stdClass()]], 'last' => $link],
+        'Closure cannot be written as JSON, at last',
+    ];
+    yield 'a key with a dot' => [
+        fn (): array => ['a.b' => $link],
+        'Closure cannot be written as JSON, at ["a.b"]',
+    ];
+    yield 'inside a Randomizer engine' => [
+        fn (): Randomizer => new Randomizer(),
+        get_debug_type(new Randomizer()->engine) . ' cannot be written as JSON, at engine',
+    ];
+});
+
+it('throws an exception that is a JsonException with a context and a suggestion', function (): void {
+    $exception = jsonEncodeFailure(fn (): array => ['link' => fn (): int => 1]);
+
+    expect($exception)
+        ->toBeInstanceOf(UnencodableValueException::class)
+        ->toBeInstanceOf(JsonException::class)
+        ->toBeInstanceOf(DetailedExceptionInterface::class)
+        ->and($exception->getCode())->toBe(JSON_ERROR_UNSUPPORTED_TYPE)
+        ->and($exception->getContext())->toBe('JSON would hold an empty object, {}, and the data would be lost')
+        ->and($exception->getSuggestion())->not->toBeEmpty()
+        ->and(is_subclass_of(MarkoException::class, DetailedExceptionInterface::class))->toBeTrue();
+});
+
+it(
+    'suggests how to replace a closure, an iterator and any other object',
+    function (Closure $make, string $expected): void {
+        expect(jsonEncodeFailure($make)?->getSuggestion())->toBe($expected);
+    },
+)->with([
+    'closure' => [fn (): Closure => fn (): int => 1, 'Call the closure and pass its result'],
+    'generator' => [
+        fn (): Generator => (fn (): Generator => yield 1)(),
+        'Pass an array, for example with iterator_to_array()',
+    ],
+    'iterator' => [
+        fn (): LimitIterator => new LimitIterator(new ArrayIterator([1])),
+        'Pass an array, for example with iterator_to_array()',
+    ],
+    'exception' => [
+        fn (): RuntimeException => new RuntimeException('failed'),
+        'Pass the data to send as an array, a string or a number',
+    ],
+]);
+
+it('throws from normalize too', function (): void {
+    expect(fn () => JsonEncoder::normalize(['account' => ['link' => fn (): int => 1]]))
+        ->toThrow(UnencodableValueException::class, 'Closure cannot be written as JSON, at account.link');
+});
+
+it('keeps an empty object for a class that has nothing to lose', function (Closure $make): void {
+    expect(JsonEncoder::encode($make()))->toBe('{}');
+})->with([
+    'no properties' => [fn (): object => new JsonNoProperties()],
+    'only a static property' => [fn (): object => new JsonOnlyStatic()],
+    'public typed properties that are not set' => [fn (): object => new JsonPublicNotSet()],
+    'public not set, private set' => [fn (): object => new JsonPublicNotSetPrivateSet()],
+    'private set, AllowDynamicProperties on the class' => [fn (): object => new JsonDynamicPrivate()],
+    'private set, AllowDynamicProperties on the parent' => [fn (): object => new JsonDynamicInheritedPrivate()],
+]);
+
+it('keeps writing only the public properties of a class that also has private ones', function (): void {
+    expect(JsonEncoder::encode(new JsonPublicAndPrivate()))->toBe('{"name":"Ada"}');
+});
+
+it(
+    'throws for a class that keeps all its state in non-public properties',
+    function (Closure $make): void {
+        expect(fn () => JsonEncoder::encode(['item' => $make()]))->toThrow(UnencodableValueException::class);
+    },
+)->with([
+    'private' => [fn (): object => new JsonPrivateOnly()],
+    'protected' => [fn (): object => new JsonProtectedOnly()],
+    'private in a parent' => [fn (): object => new JsonPrivateInParent()],
+    'private and null' => [fn (): object => new JsonPrivateNull()],
+    'private and empty' => [fn (): object => new JsonPrivateEmptyArray()],
+    'anonymous class' => [fn (): object => new class ()
+    {
+        /** @phpstan-ignore property.onlyWritten */
+        private string $secret = 'hunter2';
+    }],
+]);
+
+it(
+    'suggests JsonSerializable for a class with only non-public properties and never shows their values',
+    function (): void {
+        $exception = jsonEncodeFailure(fn (): array => ['item' => new JsonPrivateOnly()]);
+        $texts = [$exception?->getMessage(), $exception?->getContext(), $exception?->getSuggestion()];
+
+        expect($exception)
+            ->toBeInstanceOf(UnencodableValueException::class)
+            ->and($exception->getMessage())->toBe('JsonPrivateOnly cannot be written as JSON, at item')
+            ->and($exception->getContext())->toBe('JSON would hold an empty object, {}, and the data would be lost')
+            ->and($exception->getSuggestion())->toContain('JsonSerializable')
+            ->and(implode(' ', $texts))->not->toContain('hunter2');
+    },
+);
+
+it(
+    'keeps the form of a JsonSerializable class with only private state',
+    function (Closure $make, string $expected): void {
+        expect(JsonEncoder::encode($make()))->toBe($expected);
+    },
+)->with([
+    'returns an array' => [fn (): object => new JsonPrivateSerializable(), '{"id":7}'],
+]);
+
+it('throws for a class with only private state whose jsonSerialize returns the object itself', function (): void {
+    $exception = jsonEncodeFailure(fn (): array => ['item' => new JsonPrivateSelfSerializable()]);
+
+    expect($exception)
+        ->toBeInstanceOf(UnencodableValueException::class)
+        ->and($exception->getMessage())->toBe('JsonPrivateSelfSerializable cannot be written as JSON, at item');
+});
+
+it('writes a Uri as its string without normalizing it', function (): void {
+    $uri = new Uri('HTTPS://Example.com/%7eada?q=a%20b#top');
+
+    expect(JsonEncoder::encode($uri))->toBe('"HTTPS:\/\/Example.com\/%7eada?q=a%20b#top"');
+});
+
+it('writes a Url as its ASCII string', function (): void {
+    $url = new Url('https://münchen.example/a b');
+
+    expect(JsonEncoder::encode($url))->toBe('"https:\/\/xn--mnchen-3ya.example\/a%20b"');
+});
+
+it('replaces a Uri in normalize without changing the given object', function (): void {
+    $uri = new Uri('https://example.com/a');
+    $value = ['link' => $uri];
+
+    expect(JsonEncoder::normalize($value))->toBe(['link' => 'https://example.com/a'])
+        ->and($value['link'])->toBe($uri);
+});
+
+it('writes a Uri and a Url at any depth and in the result of jsonSerialize', function (): void {
+    $uri = new Uri('https://example.com/a');
+    $url = new Url('https://example.com/b');
+    $holder = new class ($uri)
+    {
+        public function __construct(
+            public Uri $link,
+        ) {}
+    };
+    $resource = new readonly class ($url) implements JsonSerializable
+    {
+        public function __construct(
+            private Url $link,
+        ) {}
+
+        /**
+         * @return array<string, mixed>
+         */
+        public function jsonSerialize(): array
+        {
+            return ['link' => $this->link];
+        }
+    };
+
+    $value = [
+        'list' => [[$uri]],
+        'holder' => $holder,
+        'resource' => $resource,
+        'bag' => new ArrayObject(['u' => $url]),
+    ];
+
+    expect(JsonEncoder::encode($value))->toBe(
+        '{"list":[["https:\/\/example.com\/a"]],"holder":{"link":"https:\/\/example.com\/a"},'
+        . '"resource":{"link":"https:\/\/example.com\/b"},"bag":{"u":"https:\/\/example.com\/b"}}',
+    );
+});
+
+it('leaves a hidden property out', function (mixed $value, string $json): void {
+    expect(JsonEncoder::encode($value))->toBe($json);
+})->with([
+    'the value itself' => [new JsonHiddenAccount(), '{"name":"Ada"}'],
+    'nested in arrays and objects' => [
+        ['list' => [[new JsonHiddenAccount()]], 'holder' => (object) ['account' => new JsonHiddenAccount()]],
+        '{"list":[[{"name":"Ada"}]],"holder":{"account":{"name":"Ada"}}}',
+    ],
+    'inside the result of jsonSerialize' => [
+        new readonly class (new JsonHiddenAccount()) implements JsonSerializable
+        {
+            public function __construct(
+                private JsonHiddenAccount $account,
+            ) {}
+
+            /**
+             * @return array<string, mixed>
+             */
+            public function jsonSerialize(): array
+            {
+                return ['account' => $this->account];
+            }
+        },
+        '{"account":{"name":"Ada"}}',
+    ],
+    'next to a date' => [
+        (object) ['at' => new DateTimeImmutable('2026-12-18T09:30:00-05:00'), 'account' => new JsonHiddenAccount()],
+        '{"at":"2026-12-18T09:30:00-05:00","account":{"name":"Ada"}}',
+    ],
+    'when jsonSerialize returns the object itself' => [
+        new JsonHiddenSelfAccount(),
+        '{"name":"Ada"}',
+    ],
+]);
+
+it('leaves a hidden property out when normalizing', function (): void {
+    $account = new JsonHiddenAccount();
+
+    $result = JsonEncoder::normalize(['account' => $account]);
+
+    expect($result['account'])->toEqual((object) ['name' => 'Ada'])
+        ->and($account->password)->toBe('secret');
+});
+
+it('writes an empty object when every property is hidden', function (object $value): void {
+    expect(JsonEncoder::encode($value))->toBe('{}');
+})->with([
+    'only hidden' => [new JsonHiddenOnlyPublic()],
+    'with private state next to it' => [new JsonHiddenOnly()],
+]);
+
+it('throws for a misplaced hidden attribute', function (Closure $call): void {
+    expect($call)->toThrow(HiddenPropertyException::class);
+})->with([
+    'encode' => [fn (): string => JsonEncoder::encode(new JsonHiddenMisplaced())],
+    'normalize' => [fn (): mixed => JsonEncoder::normalize([new JsonHiddenMisplaced()])],
+]);
+
+it('keeps the form a class chooses in jsonSerialize, also for a hidden property', function (): void {
+    expect(JsonEncoder::encode(new JsonHiddenChosen()))->toBe('{"password":"secret"}');
 });

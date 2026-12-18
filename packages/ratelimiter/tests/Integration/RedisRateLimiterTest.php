@@ -38,7 +38,6 @@ function createRateLimiterRedisCache(
             new FakeConfigRepository([
                 'cache.path' => '/tmp/cache',
                 'cache.default_ttl' => 3600,
-                'cache.driver' => 'redis',
             ]),
             new ProjectPaths(),
         ),

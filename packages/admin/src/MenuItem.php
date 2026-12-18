@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Marko\Admin;
 
+use JsonSerializable;
 use Marko\Admin\Contracts\MenuItemInterface;
 
-readonly class MenuItem implements MenuItemInterface
+readonly class MenuItem implements MenuItemInterface, JsonSerializable
 {
     public function __construct(
         private string $id,
@@ -45,5 +46,20 @@ readonly class MenuItem implements MenuItemInterface
     public function getPermission(): string
     {
         return $this->permission;
+    }
+
+    /**
+     * @return array<string, string|int>
+     */
+    public function jsonSerialize(): mixed
+    {
+        return [
+            'id' => $this->getId(),
+            'label' => $this->getLabel(),
+            'url' => $this->getUrl(),
+            'icon' => $this->getIcon(),
+            'sort_order' => $this->getSortOrder(),
+            'permission' => $this->getPermission(),
+        ];
     }
 }

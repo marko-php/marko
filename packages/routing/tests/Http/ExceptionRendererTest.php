@@ -2,15 +2,52 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Attributes\Hidden;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Http\ExceptionRenderer;
 use Marko\Routing\Http\Request;
+use Marko\Routing\Http\Response;
+
+class ExceptionRendererMisplacedHidden
+{
+    public string $name = 'Ada';
+
+    /** @noinspection PhpUnused - Misplaced on purpose: JSON never contains a private property */
+    #[Hidden]
+    private string $secret = 'x';
+}
 
 function exceptionRendererJsonRequest(
     string $accept = 'application/json',
 ): Request {
     return new Request(server: ['HTTP_ACCEPT' => $accept]);
+}
+
+/**
+ * Run the callback with error_log() pointed at a fresh file.
+ *
+ * @return array{result: Response, log: string}
+ */
+function exceptionRendererErrorLog(
+    Closure $callback,
+): array {
+    $file = sys_get_temp_dir() . '/exception-renderer-log-' . bin2hex(random_bytes(8));
+    $previous = ini_set('error_log', $file);
+
+    try {
+        $result = $callback();
+    } finally {
+        ini_set('error_log', $previous === false ? '' : $previous);
+    }
+
+    $log = is_file($file) ? (string) file_get_contents($file) : '';
+
+    if (is_file($file)) {
+        unlink($file);
+    }
+
+    return ['result' => $result, 'log' => $log];
 }
 
 describe('ExceptionRenderer', function (): void {
@@ -111,6 +148,96 @@ describe('ExceptionRenderer', function (): void {
         $response = (new ExceptionRenderer())->render($exception, exceptionRendererJsonRequest());
 
         expect(json_decode($response->body(), true))->toBe(['message' => 'Gone', 'code' => 'gone']);
+    });
+
+    it('answers with the status, headers and message when the response data cannot be encoded', function (): void {
+        $exception = new HttpException(
+            statusCode: 429,
+            message: 'Slow down',
+            headers: ['Retry-After' => '30'],
+            data: ['link' => fn (): int => 1],
+        );
+
+        $response = exceptionRendererErrorLog(
+            fn (): Response => (new ExceptionRenderer())->render($exception, exceptionRendererJsonRequest()),
+        )['result'];
+
+        expect($response->statusCode())->toBe(429)
+            ->and($response->headers())->toBe([
+                'Content-Type' => 'application/json',
+                'Retry-After' => '30',
+            ])
+            ->and(json_decode($response->body(), true))->toBe(['message' => 'Slow down']);
+    });
+
+    it('keeps the status of an http exception whose data has a misplaced hidden attribute', function (): void {
+        $exception = new HttpException(
+            statusCode: 404,
+            message: 'Post not found',
+            data: ['author' => new ExceptionRendererMisplacedHidden()],
+        );
+
+        $result = exceptionRendererErrorLog(
+            fn (): Response => (new ExceptionRenderer())->render($exception, exceptionRendererJsonRequest()),
+        );
+
+        expect($result['result']->statusCode())->toBe(404)
+            ->and(json_decode($result['result']->body(), true))->toBe(['message' => 'Post not found'])
+            ->and($result['log'])->toContain(ExceptionRendererMisplacedHidden::class)
+            ->toContain('Context: ')
+            ->toContain('Suggestion: ');
+    });
+
+    it('uses the reason phrase when the message itself cannot be encoded', function (mixed $message): void {
+        $exception = new class ($message) extends RuntimeException implements HttpExceptionInterface
+        {
+            public function __construct(
+                private readonly mixed $responseMessage,
+            ) {
+                parent::__construct('secret internals');
+            }
+
+            public function getStatusCode(): int
+            {
+                return 422;
+            }
+
+            public function getHeaders(): array
+            {
+                return [];
+            }
+
+            public function getResponseData(): array
+            {
+                return ['message' => $this->responseMessage];
+            }
+        };
+
+        $response = exceptionRendererErrorLog(
+            fn (): Response => (new ExceptionRenderer())->render($exception, exceptionRendererJsonRequest()),
+        )['result'];
+
+        expect($response->statusCode())->toBe(422)
+            ->and(json_decode($response->body(), true))->toBe(['message' => 'Unprocessable Content']);
+    })->with([
+        'a closure' => [fn (): Closure => fn (): int => 1],
+        'invalid UTF-8' => ["bad \xB1\x31"],
+    ]);
+
+    it('writes why the response data could not be encoded to the error log once', function (): void {
+        $exception = new HttpException(statusCode: 422, message: 'Invalid', data: ['link' => fn (): int => 1]);
+
+        $log = exceptionRendererErrorLog(
+            fn (): Response => (new ExceptionRenderer())->render($exception, exceptionRendererJsonRequest()),
+        )['log'];
+
+        expect(substr_count($log, "\n"))->toBe(1)
+            ->and($log)
+            ->toContain('could not be written as JSON')
+            ->toContain(HttpException::class)
+            ->toContain('Closure cannot be written as JSON')
+            ->toContain('Context: ')
+            ->toContain('Suggestion: ');
     });
 
     it('never reads the exception message directly', function (): void {

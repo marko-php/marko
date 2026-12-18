@@ -1,1 +1,2 @@
 - **Current user in a controller:** use `#[CurrentUser] User $user` with `AuthMiddleware`, not `AuthManager::user()` with an `instanceof` check. [The Current User in Controllers](https://marko.build/docs/packages/authentication/#the-current-user-in-controllers)
+- **Password and remember token on a user entity:** mark the public properties `#[Hidden]` so they stay out of JSON. [Hidden Properties](https://marko.build/docs/packages/database/#hidden-properties)

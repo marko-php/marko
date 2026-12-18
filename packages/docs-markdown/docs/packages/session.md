@@ -18,11 +18,12 @@ composer require marko/session
 
 This package is inert on its own --- it defines contracts only and does not register `SessionMiddleware` or bind `SessionInterface`. Session handling activates when you install a driver package, which requires this package automatically.
 
+The driver package you install decides where sessions are stored. There is no setting to choose it, and installing two fails at boot with a `BindingConflictException` unless your app binds the interface itself.
+
 ## Configuration
 
 ```php title="config/session.php"
 return [
-    'driver' => 'file', // informational: the installed driver package decides where sessions are stored
     'lifetime' => 120, // minutes
     'expire_on_close' => false,
     'path' => 'storage/sessions', // relative to the project root; never inside public/
@@ -52,7 +53,6 @@ class MyService
 
     public function setup(): void
     {
-        $driver = $this->sessionConfig->driver;
         $lifetime = $this->sessionConfig->lifetime; // a Time\Duration
         $expireOnClose = $this->sessionConfig->expireOnClose;
         $cookieName = $this->sessionConfig->cookieName;
@@ -583,7 +583,6 @@ A [typed config object](/docs/packages/config/#typed-config-objects) for the `se
 
 | Property | Description |
 |---|---|
-| `string $driver` | `session.driver` |
 | `Duration $lifetime` | `session.lifetime`, in minutes in the config file |
 | `bool $expireOnClose` | `session.expire_on_close` |
 | `string $path` | `session.path` |

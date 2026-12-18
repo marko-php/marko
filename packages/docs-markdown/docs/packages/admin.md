@@ -319,6 +319,8 @@ interface MenuItemInterface
 
 A concrete `MenuItem` class is provided with all properties accepted as constructor parameters. The `icon`, `sortOrder`, and `permission` parameters are optional (defaulting to `''`, `0`, and `''` respectively).
 
+`MenuItem` implements `JsonSerializable`. In JSON it has the keys `id`, `label`, `url`, `icon`, `sort_order` and `permission`, the same as the menu items of the admin API. Its properties are private, so your own `MenuItemInterface` class needs `JsonSerializable` too when it goes into JSON, for example into an Inertia prop or `Response::json()`. Without it, [encoding throws](/docs/packages/core/#objects-that-cannot-be-written).
+
 ### DashboardWidgetInterface
 
 ```php

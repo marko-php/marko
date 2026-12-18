@@ -6,6 +6,8 @@ use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\Core\Module\DriverInspector;
+use Marko\Core\Module\ModuleRepository;
 use Marko\Queue\Command\StatusCommand;
 use Marko\Queue\FailedJob;
 use Marko\Queue\FailedJobRepositoryInterface;
@@ -48,11 +50,9 @@ function getStatusOutputContent(
  * Create a QueueConfig for StatusCommand tests.
  */
 function createStatusQueueConfig(
-    string $driver = 'database',
     string $queue = 'default',
 ): QueueConfig {
     return new QueueConfig(new FakeConfigRepository([
-        'queue.driver' => $driver,
         'queue.queue' => $queue,
     ]));
 }
@@ -192,23 +192,12 @@ it('implements CommandInterface', function (): void {
     expect($reflection->implementsInterface(CommandInterface::class))->toBeTrue();
 });
 
-it('shows driver', function (): void {
-    $command = new StatusCommand(
-        config: createStatusQueueConfig(),
-        queue: createStatusQueue(),
-        failedJobRepository: createStatusFailedJobRepository(),
-    );
-
-    ['output' => $output] = executeStatusCommand($command);
-
-    expect($output)->toContain('Queue Driver: database');
-});
-
 it('shows queue name', function (): void {
     $command = new StatusCommand(
         config: createStatusQueueConfig(queue: 'high-priority'),
         queue: createStatusQueue(),
         failedJobRepository: createStatusFailedJobRepository(),
+        driverInspector: new DriverInspector(new ModuleRepository([])),
     );
 
     ['output' => $output] = executeStatusCommand($command);
@@ -221,6 +210,7 @@ it('shows pending count', function (): void {
         config: createStatusQueueConfig(),
         queue: createStatusQueue(size: 42),
         failedJobRepository: createStatusFailedJobRepository(),
+        driverInspector: new DriverInspector(new ModuleRepository([])),
     );
 
     ['output' => $output] = executeStatusCommand($command);
@@ -233,6 +223,7 @@ it('shows failed count', function (): void {
         config: createStatusQueueConfig(),
         queue: createStatusQueue(),
         failedJobRepository: createStatusFailedJobRepository(count: 2),
+        driverInspector: new DriverInspector(new ModuleRepository([])),
     );
 
     ['output' => $output] = executeStatusCommand($command);

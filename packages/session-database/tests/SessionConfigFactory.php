@@ -9,7 +9,7 @@ use Marko\Core\Time\Durations;
 use Marko\Session\Config\SessionConfig;
 
 /**
- * Builds a SessionConfig for the database driver tests with the shipped session.php values, except for the driver, an
+ * Builds a SessionConfig for the database driver tests with the shipped session.php values, except for an
  * empty path and PHP's own garbage collection, which is off.
  */
 class SessionConfigFactory
@@ -21,7 +21,6 @@ class SessionConfigFactory
         int $lifetimeMinutes = 120,
     ): SessionConfig {
         return new SessionConfig(
-            driver: 'database',
             lifetime: Durations::ofMinutes($lifetimeMinutes, 'session.lifetime'),
             expireOnClose: false,
             path: '',

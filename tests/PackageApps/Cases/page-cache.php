@@ -52,7 +52,7 @@ return new PackageCase(
         $third = $client->get('/news');
         $fourth = $client->get('/news');
 
-        expect($status['output'])->toContain('Driver: file')
+        expect($status['output'])->toContain('Driver: marko/page-cache-file')
             ->and($byTag['exitCode'])->toBe(0)
             ->and($byTag['output'])->toContain("Tag 'news' purged.")
             ->and($third->body())->toBe('render 2')

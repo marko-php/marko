@@ -11,14 +11,6 @@ use Marko\Core\Path\ProjectPaths;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
 
-it('reads driver from config without fallback', function (): void {
-    $config = new CacheConfig(new FakeConfigRepository([
-        'cache.driver' => 'redis',
-    ]), new ProjectPaths('/srv/app'));
-
-    expect($config->driver())->toBe('redis');
-});
-
 it('reads path from config without fallback', function (): void {
     $config = new CacheConfig(new FakeConfigRepository([
         'cache.path' => '/var/cache',
@@ -89,12 +81,6 @@ it('throws InvalidDurationException naming cache.default_ttl when the configured
     $config->defaultTtl();
 })->throws(InvalidDurationException::class, 'cache.default_ttl');
 
-it('throws ConfigNotFoundException when driver is missing', function (): void {
-    $config = new CacheConfig(new FakeConfigRepository([]), new ProjectPaths('/srv/app'));
-
-    $config->driver();
-})->throws(ConfigNotFoundException::class);
-
 it('throws ConfigNotFoundException when path is missing', function (): void {
     $config = new CacheConfig(new FakeConfigRepository([]), new ProjectPaths('/srv/app'));
 
@@ -110,7 +96,12 @@ it('throws ConfigNotFoundException when default_ttl is missing', function (): vo
 it('config file contains all required keys with defaults', function (): void {
     $configFile = require dirname(__DIR__, 2) . '/config/cache.php';
 
-    expect($configFile)->toHaveKey('driver')
-        ->and($configFile)->toHaveKey('path')
-        ->and($configFile)->toHaveKey('default_ttl');
+    expect($configFile)->toHaveKey('path')
+        ->toHaveKey('default_ttl');
+});
+
+it('ships a cache config file without a driver key', function (): void {
+    $configFile = require dirname(__DIR__, 2) . '/config/cache.php';
+
+    expect($configFile)->not->toHaveKey('driver');
 });

@@ -20,14 +20,6 @@ readonly class PageCacheConfig
     /**
      * @throws ConfigNotFoundException
      */
-    public function driver(): string
-    {
-        return $this->configRepository->getString('page-cache.driver');
-    }
-
-    /**
-     * @throws ConfigNotFoundException
-     */
     public function path(): string
     {
         return $this->configRepository->getString('page-cache.path');

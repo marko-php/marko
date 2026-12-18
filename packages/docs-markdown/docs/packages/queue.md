@@ -20,6 +20,8 @@ composer require marko/queue
 
 Note: You typically install a driver package (like `marko/queue-database`) which requires this automatically.
 
+The driver package you install is the one that runs. There is no setting to choose it, and installing two fails at boot with a `BindingConflictException` unless your app binds the interface itself.
+
 [Unique jobs](#unique-jobs) need [`marko/cache`](/docs/packages/cache/) (for `LockFactoryInterface`) plus a cache driver that provides the lock store. These are jobs you opt into with `UniqueJobInterface` so that a duplicate push is skipped; ordinary jobs don't need it. `marko/queue` only suggests `marko/cache`, so install it yourself if you use unique jobs:
 
 ```bash
@@ -881,7 +883,7 @@ When an async observer fires, `QueueAsyncObserverDispatcher` serializes the even
 | `marko queue:retry <id>` | Retry a failed job (resets its attempt and exception counts so it gets its full `maxAttempts` and `maxExceptions`, and clears its retry deadline so a fresh one is captured on push). When the push is skipped, for example because a copy of a [unique job](#unique-jobs) is already queued, the failed-job row is kept, the skip reason is printed and the command returns exit code 1 |
 | `marko queue:retry --all` | Retry every failed job. Rows whose payload could not be serialized or [verified](#when-a-payload-cannot-be-verified-or-decoded), rows whose push was skipped, and jobs whose `handle()` or `failed()` is not usable, are kept and reported, and the command goes on with the rest. The command returns exit code 1 if any were skipped |
 | `marko queue:clear` | Clear all jobs from a queue |
-| `marko queue:status` | Show queue size |
+| `marko queue:status` | Show the package and class of the driver that is bound, the default queue, and the number of pending and failed jobs |
 
 ### Time and Testing
 
@@ -929,7 +931,6 @@ Queue behavior is controlled by `config/queue.php`:
 
 ```php title="config/queue.php"
 return [
-    'driver'       => 'database',   // name shown by queue:status; the installed driver package is what runs
     'queue'        => 'default',
     'retry_after'  => 90,           // seconds before a reserved-but-unfinished job is reclaimed
     'queues'       => [],           // per-queue settings, e.g. ['engine' => ['retry_after' => 3900]]
@@ -943,7 +944,6 @@ return [
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `driver` | `sync` | Driver name that `queue:status` prints. It doesn't select the backend: the installed driver package binds `QueueInterface`, so set this to match it |
 | `queue` | `default` | Default queue name, used by `push()`, `later()` and `pop()` when no queue is given |
 | `retry_after` | `90` | Seconds after which a reserved job that has not been deleted or released is considered crashed and becomes eligible for re-reservation. The reclaimed reservation still counts as an attempt |
 | `queues` | `[]` | Per-queue settings, keyed by queue name. A queue's `retry_after` replaces the global `retry_after` for that queue only; it must be a positive integer. See [Per-Queue Retry After](#per-queue-retry-after) |
@@ -966,7 +966,6 @@ class MyService
 
     public function setup(): void
     {
-        $driver = $this->queueConfig->driver();
         $defaultQueue = $this->queueConfig->queue();
         $retryAfter = $this->queueConfig->retryAfter(); // Duration
         $timeout = $this->queueConfig->timeout(); // Duration
@@ -1291,7 +1290,6 @@ public function count(): int;
 use Marko\Queue\QueueConfig;
 use Time\Duration;
 
-public function driver(): string;
 public function queue(): string;
 public function retryAfter(?string $queue = null): Duration; // the queue's queues.<name>.retry_after, else retry_after
 public function retryAfterKey(?string $queue = null): string; // the config key that value comes from

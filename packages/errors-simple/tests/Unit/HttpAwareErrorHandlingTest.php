@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Marko\ErrorsSimple\Tests\Unit\HttpAware;
 
+use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
+use Marko\Core\Attributes\Hidden;
 use Marko\Core\Exceptions\HttpExceptionInterface;
+use Marko\Core\Exceptions\UnencodableValueException;
 use Marko\Errors\ErrorReport;
 use Marko\Errors\Severity;
 use Marko\ErrorsSimple\Environment;
@@ -79,6 +82,57 @@ class LockedUntilException extends RuntimeException implements HttpExceptionInte
     }
 }
 
+class MisplacedHiddenData
+{
+    public string $name = 'Ada';
+
+    /** @noinspection PhpUnused - Misplaced on purpose: JSON never contains a private property */
+    #[Hidden]
+    private string $secret = 'x';
+}
+
+class MisplacedHiddenDataException extends RuntimeException implements HttpExceptionInterface
+{
+    public function getStatusCode(): int
+    {
+        return 404;
+    }
+
+    public function getHeaders(): array
+    {
+        return [];
+    }
+
+    public function getResponseData(): array
+    {
+        return ['message' => 'Post not found.', 'author' => new MisplacedHiddenData()];
+    }
+}
+
+class UnencodableDataException extends RuntimeException implements HttpExceptionInterface
+{
+    public function __construct(
+        private readonly mixed $responseMessage,
+    ) {
+        parent::__construct('internal detail');
+    }
+
+    public function getStatusCode(): int
+    {
+        return 422;
+    }
+
+    public function getHeaders(): array
+    {
+        return ['X-Reason' => 'bad'];
+    }
+
+    public function getResponseData(): array
+    {
+        return ['message' => $this->responseMessage, 'link' => static fn (): int => 1];
+    }
+}
+
 /**
  * @param array<string, string> $server
  */
@@ -107,6 +161,34 @@ function handleWith(
     $output = (string) ob_get_clean();
 
     return [$handler, $output];
+}
+
+/**
+ * Like handleWith(), but captures what error_log() writes as a third element.
+ *
+ * @return array{0: CapturingErrorHandler, 1: string, 2: list<string>}
+ */
+function handleWithErrorLog(
+    Environment $environment,
+    Throwable $throwable,
+): array {
+    $logFile = sys_get_temp_dir() . '/marko-json-formatter-' . bin2hex(random_bytes(8)) . '.log';
+    $previous = ini_set('error_log', $logFile);
+
+    try {
+        [$handler, $output] = handleWith($environment, $throwable);
+    } finally {
+        ini_set('error_log', (string) $previous);
+    }
+
+    $lines = [];
+
+    if (is_file($logFile)) {
+        $lines = file($logFile, FILE_IGNORE_NEW_LINES);
+        unlink($logFile);
+    }
+
+    return [$handler, $output, $lines];
 }
 
 describe('Environment::acceptsJson()', function (): void {
@@ -207,6 +289,74 @@ describe('JsonFormatter', function (): void {
             'message' => 'Locked.',
             'lockedUntil' => '2026-12-18T09:30:00-05:00',
         ]);
+    });
+});
+
+describe('JsonFormatter with unencodable data', function (): void {
+    it('writes only the message when the response data of an HTTP exception cannot be encoded', function (): void {
+        [$handler, $output] = handleWithErrorLog(
+            webEnvironment(production: true),
+            new UnencodableDataException('Please fix the form.'),
+        );
+
+        expect($handler->statusCodeSet)->toBe(422)
+            ->and($handler->headersSent['X-Reason'])->toBe('bad')
+            ->and($handler->headersSent['Content-Type'])->toBe('application/json')
+            ->and(json_decode($output, true))->toBe(['message' => 'Please fix the form.']);
+    });
+
+    it('writes a generic message when the message itself cannot be encoded', function (): void {
+        [$handler, $output] = handleWithErrorLog(
+            webEnvironment(production: true),
+            new UnencodableDataException(static fn (): int => 2),
+        );
+
+        expect($handler->statusCodeSet)->toBe(422)
+            ->and(json_decode($output, true))->toBe(['message' => 'Error']);
+    });
+
+    it('writes why the response data could not be encoded to the error log once', function (): void {
+        [, , $lines] = handleWithErrorLog(
+            webEnvironment(production: true),
+            new UnencodableDataException('Please fix the form.'),
+        );
+
+        expect($lines)->toHaveCount(1)
+            ->and($lines[0] ?? '')->toContain(
+                'The response data of ' . UnencodableDataException::class . ' could not be written as JSON: Closure cannot be written as JSON',
+            )
+            ->toContain('. Context: ')
+            ->toContain('. Suggestion: ');
+    });
+
+    it('still answers when the error data has a misplaced hidden attribute', function (): void {
+        [$handler, $output, $lines] = handleWithErrorLog(
+            webEnvironment(production: true),
+            new MisplacedHiddenDataException(),
+        );
+
+        expect($handler->statusCodeSet)->toBe(404)
+            ->and(json_decode($output, true))->toBe(['message' => 'Post not found.'])
+            ->and($lines)->toHaveCount(1)
+            ->and($lines[0] ?? '')->toContain(MisplacedHiddenData::class)
+            ->toContain('. Context: ')
+            ->toContain('. Suggestion: ');
+    });
+
+    it('renders an UnencodableValueException as JSON in production and development', function (): void {
+        $exception = UnencodableValueException::forObject(
+            class: Closure::class,
+            path: 'link',
+            context: 'While writing JSON',
+            suggestion: 'Write a string instead',
+        );
+
+        [, $production] = handleWith(webEnvironment(production: true), $exception);
+        [, $development] = handleWith(webEnvironment(production: false), $exception);
+
+        expect(json_decode($production, true))->toBe(['message' => 'Server Error'])
+            ->and(json_decode($development, true)['message'])->toContain('Closure cannot be written as JSON')
+            ->and(json_decode($development, true)['exception'])->toBe(UnencodableValueException::class);
     });
 });
 

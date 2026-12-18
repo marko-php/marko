@@ -266,8 +266,8 @@ Any other name (for example `staging`) is none of these. Code that should only a
 
 [marko/errors-simple](/docs/packages/errors-simple/) registers the error handler from its boot callback, also when [marko/errors-advanced](/docs/packages/errors-advanced/) is installed. The boot callback runs near the end of boot. To cover everything before that (`.env` loading, discovery, `module.php` files, earlier boot callbacks), `Application::initialize()` first installs `Marko\Core\Error\BootstrapErrorHandler`:
 
-- Outside development (including an unset environment) it sets `display_errors` to `0` and answers an uncaught exception with a generic `500`: `Server Error` as plain text, or `{"message":"Server Error"}` when the request wants JSON by the [JSON or HTML](/docs/packages/routing/#json-or-html) rule (a JSON body without an `Accept` preference counts). The full exception, stack trace included, goes to `error_log()`. The context and suggestion of a `MarkoException` are logged too, in every environment. The trace follows `php.ini`: call arguments appear only when `zend.exception_ignore_args` is off, and `#[SensitiveParameter]` arguments are always masked. In production, use `php.ini-production` or set `zend.exception_ignore_args=1`; PHP with no `php.ini` loaded records arguments by default. Mark your own secret parameters with `#[SensitiveParameter]`.
-- In development (`development`, `dev`, `local`, including when set only in `.env`) it shows the exception's class and message, escaped. For a `MarkoException` it also shows the context and suggestion, as `Context:` and `Suggestion:` lines, or as `context` and `suggestion` keys in JSON. An empty one is left out.
+- Outside development (including an unset environment) it sets `display_errors` to `0` and answers an uncaught exception with a generic `500`: `Server Error` as plain text, or `{"message":"Server Error"}` when the request wants JSON by the [JSON or HTML](/docs/packages/routing/#json-or-html) rule (a JSON body without an `Accept` preference counts). The full exception, stack trace included, goes to `error_log()`. The context and suggestion of a `MarkoException`, or of any exception that implements [`DetailedExceptionInterface`](#detailedexceptioninterface), are logged too, in every environment. The trace follows `php.ini`: call arguments appear only when `zend.exception_ignore_args` is off, and `#[SensitiveParameter]` arguments are always masked. In production, use `php.ini-production` or set `zend.exception_ignore_args=1`; PHP with no `php.ini` loaded records arguments by default. Mark your own secret parameters with `#[SensitiveParameter]`.
+- In development (`development`, `dev`, `local`, including when set only in `.env`) it shows the exception's class and message, escaped. For a `MarkoException`, or any exception that implements `DetailedExceptionInterface`, it also shows the context and suggestion, as `Context:` and `Suggestion:` lines, or as `context` and `suggestion` keys in JSON. An empty one is left out.
 - The process exits with status `255`, so a failed boot in a CLI command or deploy script is still a failure.
 
 The errors module's boot callback removes the bootstrap handler before registering its own, so the two never stack. Without an errors module, `initialize()` removes it once boot succeeds. When boot fails, the handler stays installed so it can handle the uncaught exception. A test that expects `initialize()` to throw and catches the exception removes it with `$app->bootstrapErrorHandler->unregister()`.
@@ -712,6 +712,8 @@ throw new MarkoException(
 );
 ```
 
+An exception that must extend another class implements `DetailedExceptionInterface` (`getContext()` and `getSuggestion()`) to get the same output. See [DetailedExceptionInterface](#detailedexceptioninterface).
+
 ### Unsupported Features
 
 A driver that cannot do what its interface declares throws `UnsupportedFeatureException::forDriver()`, or a package subclass that also implements `UnsupportedFeatureExceptionInterface`. Both expose `getFeature()`, `getDriver()`, `getContext()` and `getSuggestion()`:
@@ -842,6 +844,20 @@ ProjectPaths::normalize('/srv//app/./storage/../logs'); // "/srv/app/logs"
 
 `publicDirectory()` returns the normalized public directory, for error messages. `normalize()` is for lexical comparison only: it always prepends `/` and does not handle backslashes, so never use its result to open a file.
 
+### Naming the Bound Driver
+
+A driver package is chosen by installing it, so a status command should report the class that is really bound. `DriverInspector::inspect()` takes the driver object and returns a `BoundDriver` with the real class and the package that ships it. It unwraps plugin interceptors first. When a Preference replaced the driver, it names the replacement.
+
+```php
+use Marko\Core\Module\DriverInspector;
+
+$driver = $this->driverInspector->inspect($this->cache);
+
+$output->writeLine($driver->label()); // "marko/cache-file (Marko\Cache\File\Driver\FileCacheDriver)"
+```
+
+`$package` is `null` when no module owns the class, such as an anonymous class or a closure binding that returns one. `label()` then prints the class name alone.
+
 ### Working with Durations
 
 `Marko\Core\Time\Durations` is a static helper around PHP 8.6's `Time\Duration`. It builds a `Duration` from a configured integer, converts one back to the unit a backend needs, and does date arithmetic with it. Every method that rejects a negative value throws `Marko\Core\Exceptions\InvalidDurationException`, a `MarkoException` with a context and suggestion.
@@ -879,7 +895,7 @@ A `Duration` cannot be a constant expression, so it cannot be an attribute argum
 
 ### Encoding JSON for Clients
 
-`JsonEncoder::encode()` is `json_encode()` with two differences: it writes every `DateTimeInterface` as an RFC 3339 string instead of PHP's `{"date", "timezone_type", "timezone"}`, and it always throws a `JsonException` on failure. Marko uses it wherever it turns your values into JSON for a client or another system, so you only need it when you encode such JSON yourself, for example for a pub/sub message that a browser reads:
+`JsonEncoder::encode()` is `json_encode()` with three differences: it writes every `DateTimeInterface` as an RFC 3339 string instead of PHP's `{"date", "timezone_type", "timezone"}`, it writes a URI as its string, and it always throws a `JsonException` on failure, including for an object that JSON would write as `{}` and lose its data. Marko uses it wherever it turns your values into JSON for a client or another system, so you only need it when you encode such JSON yourself, for example for a pub/sub message that a browser reads:
 
 ```php
 use Marko\Core\Support\JsonEncoder;
@@ -890,9 +906,111 @@ JsonEncoder::encode(['id' => 7, 'at' => new DateTimeImmutable('2026-12-18 09:30:
 JsonEncoder::encode($data, JSON_UNESCAPED_SLASHES); // the json_encode() flags
 ```
 
-`JsonEncoder::normalize()` returns the value with its dates replaced, for code that passes it to another JSON encoder. Neither method changes the arrays and objects you pass in. An object that implements `JsonSerializable` keeps the form it chose.
+`JsonEncoder::normalize()` returns the value with its dates and URIs replaced, for code that passes it to another JSON encoder. It throws the same exceptions as `encode()`. Neither method changes the arrays and objects you pass in. An object that implements `JsonSerializable` keeps the form it chose. A property marked [`#[Hidden]`](#hidden-properties) is left out.
+
+#### Objects That Cannot Be Written
+
+JSON writes an object as its public properties. When an object can hold data that JSON would drop, `JsonEncoder` throws `Marko\Core\Exceptions\UnencodableValueException` instead of writing `{}`. It checks every level. The message names the class and where it is in the value:
+
+```
+Closure cannot be written as JSON, at account.tags[2].link
+```
+
+The exception extends `JsonException`, so `catch (JsonException)` still works. It also has `getContext()` and `getSuggestion()`. `Response::json()`, Inertia props, server-sent events, broadcasts, webhooks and the HTTP client's `json` option all use `JsonEncoder`, so they throw it too.
+
+| Throws | Stays `{}` |
+|--------|------------|
+| A closure, a generator or another iterator | `stdClass` |
+| An exception | An empty `ArrayObject` |
+| `SplObjectStorage`, `WeakMap` and other engine objects that show nothing in JSON | A class without properties |
+| A class whose properties are all private or protected, even when they are empty | An object whose public properties are not set yet, such as an entity with nothing loaded |
+| | A class with `#[AllowDynamicProperties]` |
+
+A class whose properties are all private or protected fails because of its class, not its data, so it fails in development too. A class with both public and private properties writes only the public ones. A class that implements `JsonSerializable` writes what its `jsonSerialize()` returns. An object whose `jsonSerialize()` returns the object itself is checked like any other object, so one with only private state throws. An object whose only public properties are [hidden](#hidden-properties) stays `{}`.
+
+To fix it:
+
+- For a closure, call it and pass the result.
+- For a generator or iterator, use `iterator_to_array()`.
+- For your own class, implement `JsonSerializable`, make the properties public, or pass an array.
+
+```php
+use JsonSerializable;
+
+readonly class Money implements JsonSerializable
+{
+    public function __construct(
+        private int $cents,
+        private string $currency,
+    ) {}
+
+    /**
+     * @return array<string, int|string>
+     */
+    public function jsonSerialize(): array
+    {
+        return [
+            'cents' => $this->cents,
+            'currency' => $this->currency,
+        ];
+    }
+}
+```
+
+A `Uri\Rfc3986\Uri` is written with `toRawString()`, so its case and percent-encoding stay as they are; an IPv6 host is written in its long form. A `Uri\WhatWg\Url` is written with `toAsciiString()`. A user name and password in the URI are part of that string. `Time\Duration`, `BcMath\Number`, `DateInterval` and `DateTimeZone` are written as their fields, as `json_encode()` does. Convert them yourself, for example `(string) $number`.
+
+Plain `json_encode()` has none of these checks. It leaves out a hidden property only for a class that implements `JsonSerializable` as shown below, and for every entity.
 
 Use plain `json_encode()` for JSON that your app stores and reads back itself, such as a JSON column or a cache entry, so that its format does not change. See [Dates in JSON](/docs/packages/routing/#dates-in-json).
+
+#### Hidden Properties
+
+`#[Hidden]` on a public property leaves it out wherever its object is written as JSON:
+
+```php
+use Marko\Core\Attributes\Hidden;
+
+class Invitation
+{
+    public function __construct(
+        public string $email,
+        #[Hidden] public string $token,
+    ) {}
+}
+```
+
+`JsonEncoder`, and so `Response::json()`, Inertia props, server-sent events, broadcasts and webhooks, writes an `Invitation` as `{"email":"ada@example.com"}`. Plain `json_encode()` honours the attribute only when the class implements `JsonSerializable`:
+
+```php
+use JsonSerializable;
+use Marko\Core\Attributes\Hidden;
+use Marko\Core\Support\HiddenProperties;
+
+class Invitation implements JsonSerializable
+{
+    public function __construct(
+        public string $email,
+        #[Hidden] public string $token,
+    ) {}
+
+    public function jsonSerialize(): mixed
+    {
+        return HiddenProperties::omit($this);
+    }
+}
+```
+
+Every `Entity` already does this. `HiddenProperties::of($class)` returns the names of the hidden properties.
+
+- **Nothing else changes.** The property is read, saved and compared as before. `serialize()` keeps it, so queue payloads, cache entries and sessions still hold the value.
+- **Your own `jsonSerialize()` is not filtered.** It can return the value on purpose. So can an [API resource](/docs/packages/api/), which reads the property itself.
+- **A subclass keeps it hidden**, also when it redeclares the property without the attribute, and for a Preference.
+- **Only public properties.** `#[Hidden]` on a private, protected or static property throws `HiddenPropertyException`, because JSON never holds those. So does `#[Hidden]` without `use Marko\Core\Attributes\Hidden;`. For an entity it is thrown when its metadata is parsed, for other objects on the first encoding.
+- **Logs.** A hidden property is left out of the log context too. See [Context Normalization](/docs/packages/log/#context-normalization).
+- **`#[Encrypted]`** says how a value is stored, not who may see it. Add `#[Hidden]` as well to keep the decrypted value out of JSON.
+- **Not covered:** `print_r()` and `var_dump()`.
+
+See [Hidden Properties](/docs/packages/database/#hidden-properties) for entities.
 
 ### Reading a URL
 
@@ -928,6 +1046,7 @@ UriReader::origin('cdn.example.com');                        // null: no scheme
 #[Plugin(target: ClassName::class)]            // Mark class as plugin
 #[Before]                                       // Run before target method
 #[After]                                        // Run after target method
+#[Hidden]                                       // On a public property: leave it out of JSON
 #[Subject]                                      // On the first parameter of a #[Before]/#[After] method: receive the intercepted instance
 #[Observer(event: EventClass::class)]           // React to events (synchronous)
 #[Observer(event: EventClass::class, async: true)] // Queue it (needs marko/queue; throws EventException without it)
@@ -1083,6 +1202,30 @@ readonly class ProjectPaths
 
 `$base` defaults to `getcwd()`. See [Resolving Paths Against the Project Root](#resolving-paths-against-the-project-root) above.
 
+### DriverInspector
+
+```php
+use Marko\Core\Module\BoundDriver;
+use Marko\Core\Module\DriverInspector;
+
+readonly class DriverInspector
+{
+    public function __construct(ModuleRepositoryInterface $moduleRepository);
+
+    public function inspect(object $driver): BoundDriver;
+}
+
+readonly class BoundDriver
+{
+    public string $class;
+    public ?string $package;
+
+    public function label(): string;
+}
+```
+
+`inspect()` unwraps plugin interceptors and finds the module whose PSR-4 prefix is the longest match for the class. `label()` returns `package (class)`, or the class alone when `$package` is `null`. See [Naming the Bound Driver](#naming-the-bound-driver) above.
+
 ### EnvironmentVariables
 
 ```php
@@ -1184,7 +1327,7 @@ interface EventDispatcherInterface
 ### MarkoException
 
 ```php
-class MarkoException extends Exception
+class MarkoException extends Exception implements DetailedExceptionInterface
 {
     public function __construct(
         string $message,
@@ -1202,6 +1345,34 @@ class MarkoException extends Exception
     public static function inferBasePackageName(string $className): ?string; // Marko\Cache\Redis\Driver\RedisCacheDriver → marko/cache
 }
 ```
+
+### DetailedExceptionInterface
+
+```php
+interface DetailedExceptionInterface extends Throwable
+{
+    public function getContext(): string;
+    public function getSuggestion(): string;
+}
+```
+
+`MarkoException` implements it. An exception that has to extend another class, such as `JsonException`, can implement it too. The error page, error reports and logs then show its context and suggestion like those of a `MarkoException`. `UnencodableValueException` is one such exception.
+
+### UnencodableValueException
+
+```php
+use Marko\Core\Exceptions\UnencodableValueException;
+```
+
+Thrown by `JsonEncoder` for an object that JSON would write as `{}` although it can hold data. It extends `JsonException` and implements `DetailedExceptionInterface`. The message names the class and the path in the value. See [Objects That Cannot Be Written](#objects-that-cannot-be-written).
+
+### HiddenPropertyException
+
+```php
+use Marko\Core\Exceptions\HiddenPropertyException;
+```
+
+Thrown for `#[Hidden]` on a private, protected or static property, and for `#[Hidden]` without its import. It extends `JsonException` and implements `DetailedExceptionInterface`, so `catch (JsonException)` catches it and the error page shows its context and suggestion. See [Hidden Properties](#hidden-properties).
 
 ### ArgumentException
 

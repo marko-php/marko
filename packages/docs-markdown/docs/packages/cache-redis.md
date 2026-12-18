@@ -31,13 +31,11 @@ marko encryption:key --write
 
 ## Configuration
 
-Installing the package binds `CacheInterface` to the Redis driver. The `driver` key does not select the driver; it is the name `marko cache:status` prints, so set it to match:
+Installing the package binds `CacheInterface` to the Redis driver; there is no driver setting. The default lifetime comes from `config/cache.php`:
 
 ```php title="config/cache.php"
 return [
-    'driver' => 'redis',
     'default_ttl' => 3600,
-    'path' => 'storage/cache',
 ];
 ```
 

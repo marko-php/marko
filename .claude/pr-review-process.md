@@ -49,7 +49,7 @@ composer phpstan                                           # static analysis
 composer test:integration                                  # real Postgres/MySQL/Redis (see .claude/testing.md)
 ```
 
-All tests must pass, lint must be clean, and **PHPStan must report zero errors** (it covers the packages listed in `phpstan.neon`; a new package must be on the list). Fix ALL lint errors in touched files before merging, including pre-existing ones.
+All tests must pass, lint must be clean, and **PHPStan must report zero errors** (it covers the `src` directory of every package). Fix ALL lint errors in touched files before merging, including pre-existing ones.
 
 **PHPStan is not optional and is not covered by `composer test`.** It went unrun for months precisely because this checklist omitted it, and `packages/core` accumulated 12 errors through normal PR review — type-level drift that PHP tolerates at runtime, so no test could have caught it. `composer ci` runs the whole gate in one command; prefer it.
 

@@ -133,7 +133,7 @@ config/cache.php                        → Project overrides (wins)
 The four locations do two different jobs:
 
 - **A module's `config/` ships defaults with its code.** The file belongs to the module and travels with it, so every project that installs the module gets the same starting values.
-- **The project-root `config/` holds settings for this installation.** Database credentials, the cache or mail driver, the app URL and anything read from the environment belong to the deployment, not to any one module.
+- **The project-root `config/` holds settings for this installation.** Database credentials, the mail server, the app URL and anything read from the environment belong to the deployment, not to any one module.
 
 When you're deciding where a value goes:
 

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 return [
-    'driver' => 'database',
     'lifetime' => 120,
     'expire_on_close' => false,
     'path' => 'storage/sessions',

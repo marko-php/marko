@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Error\BootstrapErrorHandler;
 use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Exceptions\UnencodableValueException;
 
 const BOOTSTRAP_HANDLER_NEGOTIATION_KEYS = ['HTTP_ACCEPT', 'CONTENT_TYPE', 'HTTP_CONTENT_TYPE'];
 
@@ -188,6 +189,25 @@ describe('BootstrapErrorHandler', function (): void {
 
         expect($output)->toBe(
             "Server Error: Marko\\Core\\Exceptions\\MarkoException: The message\n"
+            . "Context: The context\n"
+            . "Suggestion: The suggestion\n",
+        );
+    });
+
+    it('shows the context and suggestion of an UnencodableValueException', function (): void {
+        $handler = new BootstrapErrorHandler(new AppEnvironment(['APP_ENV' => 'local']));
+
+        $output = bootstrapHandlerRender(
+            $handler,
+            new UnencodableValueException(
+                message: 'The message',
+                context: 'The context',
+                suggestion: 'The suggestion',
+            ),
+        );
+
+        expect($output)->toBe(
+            "Server Error: Marko\\Core\\Exceptions\\UnencodableValueException: The message\n"
             . "Context: The context\n"
             . "Suggestion: The suggestion\n",
         );

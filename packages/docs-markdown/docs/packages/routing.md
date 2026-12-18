@@ -193,7 +193,7 @@ public function dashboard(#[Tenant] TenantContext $tenant): Response
 
 `validate()` runs for every route, with the final controller and action, when routes are discovered: on a live boot and when `discovery:cache` compiles the cache. A boot from the cache does not run it again, and a route you add by hand never runs it, so `resolve()` must not rely on it. Report a misuse with `RouteException::invalidParameterAttribute()`.
 
-Two more checks run at the same time. A parameter that has more than one attribute supplying its value (two parameter attributes, or one with `#[FromQuery]`, `#[FromBody]` or `#[FromInput]`) throws `RouteException`. A parameter of a routed action whose attribute class does not exist throws `RouteException` as well, even for a class of a Marko package that is not installed: PHP would otherwise ignore the attribute and bind the parameter without it.
+Two more checks run at the same time. A parameter that has more than one attribute supplying its value (two parameter attributes, or one with `#[FromQuery]`, `#[FromBody]` or `#[FromInput]`) throws `RouteException`. A parameter of a routed action whose attribute class does not exist throws `RouteException` as well, even for a class of a Marko package that is not installed: PHP would otherwise ignore the attribute and bind the parameter without it. The same goes for a class that an argument of the attribute needs, such as `RouteNames::REPORTS`.
 
 PHP does not inherit parameter attributes. An action overridden in a `#[Preference]` class must repeat the attribute on its own parameter, also with `#[InheritRoute]`, and `validate()` runs against the overriding action.
 
@@ -727,6 +727,8 @@ A subclass and a plain `#[Middleware]`, or several subclasses, on one class or m
 
 The router checks the attributes on a controller and its parent classes. If the class of one cannot be found, usually a missing `use` line, boot fails with a `RouteException`. An attribute from a Marko package that is not installed is skipped.
 
+The same goes for a class that an attribute argument needs: a constant, an enum case or `new`. If `#[Get('/reports', name: RouteNames::REPORTS)]` names a `RouteNames` that does not exist, boot and `discovery:cache` fail with a `RouteException` that names the controller, the action, the attribute and the missing class. Install the package that provides the class, or fix its name. This covers attributes on controllers and their parent classes, on methods and on the parameters of routed actions. `RouteNames::class` is only a string, so it is not checked here.
+
 ### Skipping Middleware
 
 Modules register **global** middleware that runs on every route. `marko/session-file` and `marko/session-database` register the session middleware, for example. `#[WithoutMiddleware]` removes middleware from one route, or from every route in a class. It accepts a class name or an array, and it works on global and route middleware alike:
@@ -878,11 +880,17 @@ return Response::json([
 ]);
 ```
 
-An object that implements `JsonSerializable` chooses its own form. That includes date classes that do, such as Carbon. A plain date inside the array that `jsonSerialize()` returns is written like any other date.
+An object that implements `JsonSerializable` is written as its `jsonSerialize()` result, which `#[Hidden]` does not filter. That includes date classes that do, such as Carbon. A plain date inside the array that `jsonSerialize()` returns is written like any other date.
 
-An [`EntityCollection`](/docs/packages/database/#collections-in-json) becomes a list of its entities, and a [paginator](/docs/packages/pagination/#api-response-serialization) its `items`, `meta` and `links`, so both can go into `Response::json()` as they are. Any other object becomes its public properties. An object without any, such as a closure, a generator or a `Uri`, becomes `{}` without an error: pass its value instead, for example `$uri->toString()`.
+An [`EntityCollection`](/docs/packages/database/#collections-in-json) becomes a list of its entities, and a [paginator](/docs/packages/pagination/#api-response-serialization) its `items`, `meta` and `links`, so both can go into `Response::json()` as they are. A `Uri\Rfc3986\Uri` or `Uri\WhatWg\Url` becomes its string. Any other object becomes its public properties, without those marked [`#[Hidden]`](/docs/packages/core/#hidden-properties).
 
 Inertia props, server-sent events, broadcasts, webhook deliveries and the HTTP client's `json` option write dates the same way. To get the same JSON in your own code, use [`JsonEncoder`](/docs/packages/core/#encoding-json-for-clients).
+
+### Values That Cannot Be Written as JSON
+
+`Response::json()` throws `Marko\Core\Exceptions\UnencodableValueException` for an object that JSON would write as `{}` although it can hold data, at any depth. Examples are a closure, a generator, an exception, and a class whose properties are all private. The message names the class and the path, such as `Closure cannot be written as JSON, at account.tags[2].link`. The exception extends `JsonException`.
+
+Call the closure and pass its result, use `iterator_to_array()` for an iterator, or make your own class implement `JsonSerializable`. `stdClass`, an empty `ArrayObject` and a class without properties still become `{}`. See [Objects That Cannot Be Written](/docs/packages/core/#objects-that-cannot-be-written) for the full rule.
 
 ### Reading JSON Bodies
 
@@ -1357,6 +1365,8 @@ class SubscriptionExpiredException extends RuntimeException implements HttpExcep
 ```
 
 Only `getResponseData()` reaches the client. The exception message, file, and trace are never rendered, in any environment.
+
+When `getResponseData()` holds a value that cannot be [written as JSON](#values-that-cannot-be-written-as-json), the exception is still answered with its own status and headers, and the body holds only `message`. The reason goes to PHP's error log.
 
 #### JSON or HTML
 

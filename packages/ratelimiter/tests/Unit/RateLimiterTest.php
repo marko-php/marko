@@ -137,11 +137,9 @@ describe('RateLimiter', function (): void {
         $config = new FakeConfigRepository([
             'cache.path' => '/tmp/cache',
             'cache.default_ttl' => 3600,
-            'cache.driver' => 'array',
         ]);
 
         expect($config)->toBeInstanceOf(FakeConfigRepository::class)
-            ->and($config->get('cache.driver'))->toBe('array')
             ->and($config->get('cache.default_ttl'))->toBe(3600)
             ->and($config->get('cache.path'))->toBe('/tmp/cache');
     });

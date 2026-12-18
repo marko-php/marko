@@ -61,7 +61,6 @@ function cacheRedisConfig(
     $config = [
         'cache-redis.connection' => $connection,
         'cache-redis.prefix' => 'app:cache:',
-        'cache.driver' => 'redis',
         'cache.path' => '/tmp/cache',
         'cache.default_ttl' => 3600,
         'encryption.key' => 'test-signing-key',

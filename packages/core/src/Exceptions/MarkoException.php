@@ -8,7 +8,7 @@ use Error;
 use Exception;
 use Throwable;
 
-class MarkoException extends Exception
+class MarkoException extends Exception implements DetailedExceptionInterface
 {
     /** Namespace segments whose package name has no hyphen, so kebab-casing the segment would miss it */
     private const array UNHYPHENATED_PACKAGES = [

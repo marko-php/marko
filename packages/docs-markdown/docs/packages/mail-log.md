@@ -36,6 +36,21 @@ return [
 
 Use a real driver such as [`marko/mail-smtp`](/docs/packages/mail-smtp/) in production. Because `marko/mail-log` is a `require-dev` dependency, `composer install --no-dev` leaves it out of production builds and the production driver's binding is the only one.
 
+In development both packages are then installed, and two drivers that bind `MailerInterface` fail at boot with a `BindingConflictException`. Settle it in an app module:
+
+```php title="app/mail/module.php"
+use Marko\Mail\Contracts\MailerInterface;
+use Marko\Mail\Log\LogMailer;
+use Marko\Mail\Smtp\SmtpMailer;
+
+return [
+    'bindings' => [
+        // marko/mail-log is only there in development
+        MailerInterface::class => class_exists(LogMailer::class) ? LogMailer::class : SmtpMailer::class,
+    ],
+];
+```
+
 ### Production Guard
 
 If `marko/mail-log` is installed while the application runs in production (`MARKO_ENV`/`APP_ENV` set to `production` or `prod`, or unset), the application refuses to boot with a `MailLogException` explaining the risk. The guard checks whether the package is installed, not which mailer a binding resolves to: an app module that overrides `MailerInterface` for production still trips it, so keep the package out of production builds rather than overriding its binding.

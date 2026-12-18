@@ -22,6 +22,7 @@ function makeStubCache(
     array $configKeys = [],
     array $templates = [],
     array $translationKeys = [],
+    array $middleware = [],
 ): IndexCache {
     return new class (
         $modules,
@@ -33,6 +34,7 @@ function makeStubCache(
         $configKeys,
         $templates,
         $translationKeys,
+        $middleware,
     ) extends IndexCache
     {
         public function __construct(
@@ -45,6 +47,7 @@ function makeStubCache(
             private array $stubConfigKeys,
             private array $stubTemplates,
             private array $stubTranslationKeys,
+            private readonly array $stubMiddleware,
         ) {
             // skip parent constructor — no real dependencies needed
         }
@@ -79,6 +82,11 @@ function makeStubCache(
         public function getRoutes(): array
         {
             return $this->stubRoutes;
+        }
+
+        public function getMiddleware(): array
+        {
+            return $this->stubMiddleware;
         }
 
         public function getConfigKeys(): array
@@ -172,6 +180,11 @@ it('invokes IndexCache::rebuild and writes to disk', function (): void {
         }
 
         public function getRoutes(): array
+        {
+            return [];
+        }
+
+        public function getMiddleware(): array
         {
             return [];
         }
@@ -271,4 +284,23 @@ it('exits with non-zero and a helpful message on failure', function (): void {
 
     expect($result)->toBe(1)
         ->and($errPrinted)->toContain('Cannot write to index cache');
+});
+
+it('reports the number of middleware in the rebuild output', function (): void {
+    $cache = makeStubCache(
+        routes: ['r1', 'r2', 'r3'],
+        configKeys: ['c1'],
+        middleware: ['m1', 'm2'],
+    );
+
+    $stream = fopen('php://memory', 'w+');
+    $output = new Output($stream);
+    $command = new RebuildIndexCommand($cache);
+    $command->execute(new Input([]), $output);
+
+    rewind($stream);
+    $printed = stream_get_contents($stream);
+    fclose($stream);
+
+    expect($printed)->toContain("  3 routes\n  2 middleware\n  1 config keys\n");
 });

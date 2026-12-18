@@ -401,7 +401,7 @@ class OrderService
 
 ### Admin User Entity
 
-`AdminUser` implements `AdminUserInterface` and integrates with the [authentication](/docs/packages/authentication/) system:
+`AdminUser` implements `AdminUserInterface` and integrates with the [authentication](/docs/packages/authentication/) system. Its `password` and `rememberToken` are marked [`#[Hidden]`](/docs/packages/database/#hidden-properties), so they stay out of JSON:
 
 ```php title="DashboardController.php"
 use Marko\AdminAuth\AdminGuardResolver;

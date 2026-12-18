@@ -44,7 +44,7 @@ The server advertises the following on `initialize`:
 
 | Capability | What it provides |
 |------------|------------------|
-| `completionProvider` | Completion for config keys, template names, translation keys, and the classes in `#[Observer(event: ...)]` and `#[Plugin(target: ...)]` |
+| `completionProvider` | Completion for config keys, template names, translation keys, middleware classes in `#[Middleware(...)]`, the classes in `#[Observer(event: ...)]` and `#[Plugin(target: ...)]`, and route paths in `#[Get]`, `#[Post]` and the other route attributes |
 | `definitionProvider` | Go-to-definition for config keys, templates, and translations |
 | `diagnosticProvider` | Diagnostics for unknown config keys, unresolved templates, missing translations, and badly formatted command names |
 | `codeLensProvider` | Counts above each class: how many observers listen for it and how many plugins target it |

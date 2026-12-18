@@ -80,7 +80,8 @@ Provides IDE-style completions, hover, go-to-definition, diagnostics, and code l
 - Config key completions, hover documentation, and go-to-definition
 - Template name completions and go-to-definition
 - Translation key completions and go-to-definition
-- Class completions inside `#[Observer(event: ...)]` and `#[Plugin(target: ...)]`
+- Class completions inside `#[Middleware(...)]`, `#[Observer(event: ...)]` and `#[Plugin(target: ...)]`
+- Route path completions inside `#[Get]`, `#[Post]` and the other route attributes
 - Inline diagnostics for invalid config keys, templates, translation keys, and command names
 
 See the [LSP reference](/docs/ai-assisted-development/lsp/) for the full feature list.

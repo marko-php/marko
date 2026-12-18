@@ -10,6 +10,9 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Event\EventDispatcherInterface;
 use Marko\Core\Id\RandomUuidGenerator;
 use Marko\Core\Id\UuidGeneratorInterface;
+use Marko\Core\Module\ManifestParser;
+use Marko\Core\Module\ModuleRepository;
+use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\Log\Contracts\LoggerInterface;
 use Marko\Queue\FailedJobRepositoryInterface;
 use Marko\Queue\QueueInterface;
@@ -57,7 +60,6 @@ class QueueHarness
             'encryption.previous_keys' => [],
             'encryption.cipher' => 'aes-256-gcm',
             'encryption.aad_fallback' => true,
-            'queue.driver' => 'redis',
             'queue.queue' => 'default',
             'queue.retry_after' => 90,
             'queue.timeout' => 0,
@@ -71,6 +73,11 @@ class QueueHarness
         ]));
 
         $packages = dirname(__DIR__, 3);
+        $parser = new ManifestParser();
+        $this->container->instance(ModuleRepositoryInterface::class, new ModuleRepository([
+            $parser->parse("$packages/queue"),
+            $parser->parse("$packages/queue-redis"),
+        ]));
 
         foreach (['queue', 'queue-redis'] as $package) {
             $module = require "$packages/$package/module.php";

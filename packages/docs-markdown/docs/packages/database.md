@@ -74,6 +74,7 @@ class Post extends Entity
 | `#[ForeignKey]` | Composite foreign keys, or a single-column key with a custom name: `#[ForeignKey(array $columns, string $references, array $referencedColumns, ?string $onDelete = null, ?string $onUpdate = null, ?string $name = null)]` (see [Composite and Named Foreign Keys](#composite-and-named-foreign-keys)) |
 | `#[Cast]` | Converts a property with a custom cast class (see [Casts](#casts)) |
 | `#[Encrypted]` | Stores a property encrypted (see [Encrypted Columns](#encrypted-columns)) |
+| `#[Hidden]` | Keeps a public property out of JSON (see [Hidden Properties](#hidden-properties)) |
 | `#[Timestamps]` | Fills `createdAt`/`updatedAt` automatically (see [Automatic Timestamps](#automatic-timestamps)) |
 | `#[BindEntity]` | On a controller parameter: loads the entity a route parameter names (see [Entities from Route Parameters](#entities-from-route-parameters)) |
 | `#[HasOne]` | Declares a has-one relationship to another entity |
@@ -599,6 +600,46 @@ composer require marko/encryption-openssl
 - **Always set.** An unset `#[Encrypted]` property throws `EntityException` on save, also when its column has a default. The database would store the default as plain text, and the next load could not decrypt it. See [Column Defaults](#column-defaults).
 - **`NULL` is not encrypted.** A nullable encrypted column reveals whether a value is set.
 - **Decryption failures** (wrong key, a row written before encryption was enabled) throw `EntityException` naming the entity, property and column.
+- **JSON holds the decrypted value.** `#[Encrypted]` says how a value is stored, not who may see it. Add [`#[Hidden]`](#hidden-properties) as well to keep it out of JSON.
+
+### Hidden Properties
+
+`#[Hidden]` keeps a public property out of JSON. The property is left out wherever its entity is written as JSON:
+
+```php
+use Marko\Core\Attributes\Hidden;
+use Marko\Database\Attributes\Column;
+use Marko\Database\Attributes\Table;
+use Marko\Database\Entity\Entity;
+
+#[Table('accounts')]
+class Account extends Entity
+{
+    #[Column(primaryKey: true, autoIncrement: true)]
+    public ?int $id = null;
+
+    #[Column]
+    public string $name;
+
+    #[Column]
+    #[Hidden]
+    public string $passwordHash;
+}
+```
+
+```php
+json_encode($account); // {"id":1,"name":"Ada"}
+```
+
+Every `Entity` implements `JsonSerializable`, so this works with plain `json_encode()` as well as `Response::json()`. It covers an entity on its own, in a [collection](#collections-in-json), in a paginator and in a loaded relation. It also covers Inertia props, server-sent events, broadcasts and webhooks.
+
+- **Nothing else changes.** The property is read, saved, cast and compared as before. `serialize()` keeps it, so queue payloads, cache entries and sessions still hold the value.
+- **An API resource can include it on purpose.** A [resource](/docs/packages/api/) reads the property itself. So does an entity's own `jsonSerialize()`, which the attribute does not filter.
+- **A subclass keeps it hidden.** This also holds for a Preference, and when it redeclares the property without the attribute. To show the value there, use an API resource or an own `jsonSerialize()`.
+- **Stored JSON.** An entity inside a JSON column or a stored notification is written without its hidden properties as well.
+- **Only public properties.** `#[Hidden]` on a private, protected or static property throws `HiddenPropertyException`, because JSON never holds those. So does `#[Hidden]` without `use Marko\Core\Attributes\Hidden;`. For an entity it is thrown when its metadata is parsed.
+
+Objects that are not entities can use the attribute too. See [Hidden Properties](/docs/packages/core/#hidden-properties) in `marko/core`.
 
 ## Table Extension
 
@@ -1500,11 +1541,13 @@ return Response::json(['posts' => $postRepository->with('comments')->findAll()])
 {"posts": [{"id": 1, "title": "Hello World", "comments": [{"id": 7, "postId": 1, "body": "Nice", "post": null}]}]}
 ```
 
-- **An entity shows all its public properties**, on its own and in a collection alike. That includes the decrypted value of an [`#[Encrypted]`](#encrypted-columns) property and a column such as a password hash. To choose the fields, use an [API resource](/docs/packages/api/).
+- **An entity shows its public properties**, on its own and in a collection alike, except those marked [`#[Hidden]`](#hidden-properties). Mark a column such as a password hash, and an [`#[Encrypted]`](#encrypted-columns) property, whose JSON holds the decrypted value. To choose the fields, use an [API resource](/docs/packages/api/).
 - **Only loaded relations are written.** Encoding never runs a query. A relation without a default value that was not loaded is left out, and one declared `= null` is written as `null`.
 - **Entities that refer to each other** cannot be written, for example a post whose comments hold that same post. `Response::json()` and `JsonEncoder` throw a `JsonException` with the message `Recursion detected`. Plain `json_encode()` returns `false` unless you pass `JSON_THROW_ON_ERROR`. Leave one direction unset, or use an API resource.
 
-A subclass can implement `jsonSerialize()` to choose another form.
+An entity whose properties are all private or protected throws `UnencodableValueException`, because JSON would write it as `{}`. Make the properties public or implement `jsonSerialize()`. See [Values That Cannot Be Written as JSON](/docs/packages/routing/#values-that-cannot-be-written-as-json).
+
+A subclass can implement `jsonSerialize()` to choose another form. The attribute does not filter what your own `jsonSerialize()` returns. Call `HiddenProperties::omit($this)` in it to keep the hidden properties out.
 
 ## Query Specifications
 

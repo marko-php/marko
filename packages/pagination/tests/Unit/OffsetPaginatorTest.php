@@ -2,10 +2,25 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Attributes\Hidden;
+use Marko\Core\Support\HiddenProperties;
 use Marko\Core\Support\JsonEncoder;
 use Marko\Pagination\Contracts\PaginatorInterface;
 use Marko\Pagination\Exceptions\PaginationException;
 use Marko\Pagination\OffsetPaginator;
+
+readonly class HiddenOffsetItem implements JsonSerializable
+{
+    public function __construct(
+        public string $name,
+        #[Hidden] public string $password,
+    ) {}
+
+    public function jsonSerialize(): object
+    {
+        return HiddenProperties::omit($this);
+    }
+}
 
 it('implements PaginatorInterface', function () {
     $paginator = new OffsetPaginator(
@@ -220,6 +235,20 @@ it('encodes a paginator subclass with its own toArray form', function () {
         }
     };
     $expected = '{"rows":["a"],"page":1}';
+
+    expect(json_encode($paginator, JSON_THROW_ON_ERROR))->toBe($expected)
+        ->and(JsonEncoder::encode($paginator))->toBe($expected);
+});
+
+it('leaves a hidden property out of the items of a paginator', function () {
+    $paginator = new OffsetPaginator(
+        items: [new HiddenOffsetItem(name: 'Alice', password: 'secret')],
+        total: 1,
+        perPage: 1,
+        currentPage: 1,
+    );
+    $expected = '{"items":[{"name":"Alice"}],"meta":{"total":1,"per_page":1,"current_page":1,"last_page":1},'
+        . '"links":{"previous":null,"next":null}}';
 
     expect(json_encode($paginator, JSON_THROW_ON_ERROR))->toBe($expected)
         ->and(JsonEncoder::encode($paginator))->toBe($expected);

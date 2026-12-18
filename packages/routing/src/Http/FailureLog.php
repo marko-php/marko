@@ -6,7 +6,7 @@ namespace Marko\Routing\Http;
 
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Error\LoggedExceptions;
-use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Throwable;
 
 /**
@@ -104,7 +104,7 @@ readonly class FailureLog
     ): string {
         $line = $throwable::class . ': ' . $throwable->getMessage() . ' in ' . $throwable->getFile() . ':' . $throwable->getLine();
 
-        if ($throwable instanceof MarkoException) {
+        if ($throwable instanceof DetailedExceptionInterface) {
             $line .= "\nContext: {$throwable->getContext()}\nSuggestion: {$throwable->getSuggestion()}";
         }
 

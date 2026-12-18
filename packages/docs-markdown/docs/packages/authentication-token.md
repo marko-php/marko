@@ -296,6 +296,8 @@ The package uses the `personal_access_tokens` table. Columns:
 | `expires_at` | string | Expiry timestamp in the database timezone, set by `TokenManager` from `expiresAt` or `token_expiration_days` (null = never) |
 | `created_at` | string | Creation timestamp, set by `TokenManager` from the clock |
 
+The `tokenHash` property of the `PersonalAccessToken` entity is marked [`#[Hidden]`](/docs/packages/database/#hidden-properties), so it stays out of JSON. `NewAccessToken::$plainTextToken` stays visible, because it exists to be shown once.
+
 ## API Reference
 
 ### TokenManager

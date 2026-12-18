@@ -67,7 +67,6 @@ it('has default cache.php config file', function () {
     $config = require $configPath;
 
     expect($config)->toBeArray()
-        ->and($config)->toHaveKey('driver')
         ->and($config)->toHaveKey('path')
         ->and($config)->toHaveKey('default_ttl');
 });

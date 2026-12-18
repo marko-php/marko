@@ -79,6 +79,7 @@ Use `indexer:rebuild` to pre-warm a cold cache or force a clean rebuild:
 - [ ] `marko lsp:serve` starts without error (blocks waiting for stdin — Ctrl+C to exit)
 - [ ] The editor's LSP configuration references `marko lsp:serve`
 - [ ] In a PHP file, type a config getter and place the cursor inside the quotes (e.g., `$config->get("|")`) — Marko config key completions appear (`textDocument/completion`)
+- [ ] Type `#[Middleware(` and place the cursor after the bracket — the middleware classes of your modules appear, and choosing one inserts `Name::class` and its `use` line
 - [ ] Hover over a quoted config key string — markdown hover with type, default, and source location appears (`textDocument/hover`)
 - [ ] Go-to-definition on a quoted config key navigates to its definition (`textDocument/definition`)
 

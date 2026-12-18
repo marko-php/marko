@@ -240,6 +240,7 @@ Set `LOG_FORMATTER=json` to write each record as one JSON object per line, for l
 Every built-in formatter (`LineFormatter` and `JsonFormatter`) turns the context into plain arrays and scalars before redaction, so redaction sees every value that is written:
 
 - **Objects** become their public properties, which are redacted by key name like any array. An object without public properties becomes its class name, and a `Stringable` object becomes its `__toString()` value.
+- **Hidden properties** --- a property marked [`#[Hidden]`](/docs/packages/core/#hidden-properties) is left out of the context. An entity is logged by its public properties, or as its string when it is `Stringable` and has no hidden property. When nothing is visible, the class name is written. `print_r()`, `var_dump()` and the debugbar for objects that are not entities do not leave hidden properties out.
 - **Depth and cycles** --- nesting deeper than 10 levels is replaced with `[max depth reached]`, and an object that contains itself is replaced with `[circular reference]` where it repeats.
 - **Dates** --- a `DateTimeInterface` becomes an ISO-8601 string (`2026-01-21T10:30:45+00:00`).
 - **Enums** --- a backed enum becomes its value, a unit enum its case name.

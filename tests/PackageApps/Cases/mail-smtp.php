@@ -18,7 +18,6 @@ return new PackageCase(
             declare(strict_types=1);
 
             return [
-                'driver' => 'smtp',
                 'smtp' => [
                     'host' => '127.0.0.1',
                     'port' => 1,

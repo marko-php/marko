@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Routing\Http;
 
 use JsonException;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
@@ -54,9 +55,19 @@ class ExceptionRenderer
             ...$data,
         ];
 
-        $response = $request->wantsJson()
-            ? $this->renderJson($statusCode, $data)
-            : $this->renderHtml($statusCode, $data);
+        if ($request->wantsJson()) {
+            try {
+                $response = $this->renderJson($statusCode, $data);
+            } catch (JsonException $failure) {
+                $this->logUnencodable($exception, $failure);
+                $response = $this->renderJson(
+                    $statusCode,
+                    ['message' => $this->encodableMessage($data['message'], $statusCode)],
+                );
+            }
+        } else {
+            $response = $this->renderHtml($statusCode, $data);
+        }
 
         return $response->withHeaders($exception->getHeaders());
     }
@@ -99,6 +110,28 @@ class ExceptionRenderer
 HTML;
 
         return Response::html($html, $statusCode);
+    }
+
+    private function logUnencodable(
+        HttpExceptionInterface $exception,
+        JsonException $failure,
+    ): void {
+        $line = 'The response data of ' . $exception::class . ' could not be written as JSON: ' . $failure->getMessage();
+
+        if ($failure instanceof DetailedExceptionInterface) {
+            $line .= '. Context: ' . $failure->getContext() . '. Suggestion: ' . $failure->getSuggestion();
+        }
+
+        error_log($line);
+    }
+
+    private function encodableMessage(
+        mixed $message,
+        int $statusCode,
+    ): string {
+        return (is_string($message) && $message !== '' && preg_match('//u', $message) === 1)
+            ? $message
+            : HttpStatus::reasonPhrase($statusCode);
     }
 
     private function escape(

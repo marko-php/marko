@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace Marko\Routing;
 
-use Error;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Core\Container\ContainerInterface;
-use Marko\Core\Exceptions\MarkoException;
 use Marko\Routing\Attributes\DisableRoute;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Attributes\Route;
@@ -53,14 +51,18 @@ class RouteDiscovery
             }
 
             foreach ($method->getAttributes() as $attribute) {
-                $instance = $this->instantiate($attribute, $className);
+                $instance = $this->instantiate(
+                    $attribute,
+                    $method->getDeclaringClass()->getName(),
+                    $method->getName(),
+                );
                 if ($instance instanceof Route) {
                     $inherited = $this->ancestorMethodAttributes($method);
                     $methodMiddleware = $this->getMethodMiddleware($method);
                     $prefix = $this->resolvePrefix($method->getDeclaringClass());
                     $routes[] = new RouteDefinition(
                         method: $instance->getMethod(),
-                        path: $this->joinPrefix($prefix?->prefix ?? '', $instance->path),
+                        path: $this->joinPrefix($prefix->prefix ?? '', $instance->path),
                         controller: $className,
                         action: $method->getName(),
                         middleware: array_values(array_unique(array_merge(
@@ -69,7 +71,7 @@ class RouteDiscovery
                             $instance->middleware,
                             $methodMiddleware,
                         ))),
-                        name: $instance->name === null ? null : ($prefix?->namePrefix ?? '') . $instance->name,
+                        name: $instance->name === null ? null : ($prefix->namePrefix ?? '') . $instance->name,
                         withoutMiddleware: array_values(array_unique(array_merge(
                             $classLevel['withoutMiddleware'],
                             $inherited['withoutMiddleware'],
@@ -120,6 +122,7 @@ class RouteDiscovery
      * Class-level middleware and exclusions from the class and every ancestor,
      * so a #[Preference] subclass keeps its parent's middleware and exclusions.
      *
+     * @param ReflectionClass<object> $reflection
      * @return array{middleware: array<int, string>, withoutMiddleware: array<int, string>}
      * @throws RouteException
      */
@@ -146,24 +149,17 @@ class RouteDiscovery
      * Instantiate an attribute, or null when it belongs to an uninstalled
      * Marko package.
      *
+     * @param ReflectionAttribute<object> $attribute
      * @throws RouteException
      */
     private function instantiate(
         ReflectionAttribute $attribute,
         string $controller,
+        ?string $action = null,
     ): ?object {
-        try {
-            return $attribute->newInstance();
-        } catch (Error $e) {
-            $missingClass = MarkoException::extractMissingClass($e);
-            if ($missingClass === null) {
-                throw $e;
-            }
-            if (MarkoException::inferPackageName($missingClass) !== null) {
-                return null;
-            }
-            throw RouteException::attributeClassNotFound($controller, $missingClass, $e);
-        }
+        return $this->attributeReader->isReadable($attribute, $controller, $action)
+            ? $attribute->newInstance()
+            : null;
     }
 
     /**
@@ -198,7 +194,7 @@ class RouteDiscovery
             $controller = $declaration->getDeclaringClass()->getName();
 
             foreach ($declaration->getAttributes() as $attribute) {
-                $instance = $this->instantiate($attribute, $controller);
+                $instance = $this->instantiate($attribute, $controller, $declaration->getName());
                 if ($instance instanceof Route) {
                     $middleware = array_merge($middleware, $instance->middleware);
                 }
@@ -209,7 +205,7 @@ class RouteDiscovery
             foreach ($this->attributeReader->matching($declaration, WithoutMiddleware::class) as $attribute) {
                 $withoutMiddleware = array_merge(
                     $withoutMiddleware,
-                    $this->instantiate($attribute, $controller)?->middleware ?? [],
+                    $this->instantiate($attribute, $controller, $declaration->getName())->middleware ?? [],
                 );
             }
         }
@@ -221,6 +217,7 @@ class RouteDiscovery
      * The #[RoutePrefix] for a method's declaring class, or for its nearest
      * ancestor that has one.
      *
+     * @param ReflectionClass<object> $class
      * @throws RouteException|ConfigException|ContainerExceptionInterface When the prefix is invalid or its config value cannot be read
      */
     private function resolvePrefix(
@@ -266,6 +263,7 @@ class RouteDiscovery
     /**
      * A #[RoutePrefix] whose prefix is the config value joined to the literal one.
      *
+     * @param ReflectionClass<object> $class
      * @throws RouteException|ConfigException|ContainerExceptionInterface
      */
     private function resolveConfiguredPrefix(
@@ -313,7 +311,8 @@ class RouteDiscovery
     /**
      * The class and its ancestors, root ancestor first.
      *
-     * @return array<int, ReflectionClass>
+     * @param ReflectionClass<object> $reflection
+     * @return array<int, ReflectionClass<object>>
      */
     private function classHierarchy(
         ReflectionClass $reflection,
@@ -332,13 +331,24 @@ class RouteDiscovery
     /**
      * Middleware excluded by #[WithoutMiddleware] on a class or method.
      *
+     * @param ReflectionClass<object>|ReflectionMethod $reflection
      * @return array<int, string>
+     * @throws RouteException
      */
     private function getWithoutMiddleware(
         ReflectionClass|ReflectionMethod $reflection,
     ): array {
+        $controller = $reflection instanceof ReflectionMethod
+            ? $reflection->getDeclaringClass()->getName()
+            : $reflection->getName();
+        $action = $reflection instanceof ReflectionMethod ? $reflection->getName() : null;
+
         return array_merge(...array_map(
-            fn (ReflectionAttribute $attribute): array => $attribute->newInstance()->middleware,
+            fn (ReflectionAttribute $attribute): array => $this->instantiate(
+                $attribute,
+                $controller,
+                $action,
+            )->middleware ?? [],
             $this->attributeReader->matching($reflection, WithoutMiddleware::class),
         ));
     }
@@ -346,6 +356,7 @@ class RouteDiscovery
     /**
      * Get middleware defined at the class level.
      *
+     * @param ReflectionClass<object> $reflection
      * @return array<string>
      * @throws RouteException
      */
@@ -370,6 +381,7 @@ class RouteDiscovery
     /**
      * The middleware of every Middleware attribute on the element, in declaration order, without duplicates.
      *
+     * @param ReflectionClass<object>|ReflectionMethod $element
      * @return array<string>
      * @throws RouteException
      */
@@ -380,7 +392,11 @@ class RouteDiscovery
         $middleware = [];
 
         foreach ($this->attributeReader->matching($element, Middleware::class) as $attribute) {
-            $middleware = array_merge($middleware, $this->instantiate($attribute, $controller)?->middleware ?? []);
+            $middleware = array_merge($middleware, $this->instantiate(
+                $attribute,
+                $controller,
+                $element instanceof ReflectionMethod ? $element->getName() : null,
+            )->middleware ?? []);
         }
 
         return array_values(array_unique($middleware));
