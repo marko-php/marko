@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Marko\Api\Resource;
 
 use JsonException;
+use JsonSerializable;
 use Marko\Api\Contracts\ResourceCollectionInterface;
 use Marko\Pagination\Contracts\PaginatorInterface;
 use Marko\Routing\Http\Response;
 
-class ResourceCollection implements ResourceCollectionInterface
+class ResourceCollection implements ResourceCollectionInterface, JsonSerializable
 {
     private ?PaginatorInterface $paginator = null;
 
@@ -36,6 +37,14 @@ class ResourceCollection implements ResourceCollectionInterface
             fn (mixed $item): array => new $this->resourceClass($item)->resolve(),
             $this->items,
         );
+    }
+
+    /**
+     * @return array<int|string, mixed>
+     */
+    public function jsonSerialize(): mixed
+    {
+        return $this->toArray();
     }
 
     /**

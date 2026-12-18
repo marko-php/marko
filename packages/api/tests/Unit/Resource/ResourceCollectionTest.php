@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Api\Resource\JsonResource;
 use Marko\Api\Resource\ResourceCollection;
 use Marko\Api\Value\ConditionalValue;
+use Marko\Core\Support\JsonEncoder;
 use Marko\Pagination\Contracts\PaginatorInterface;
 use Marko\Routing\Http\Response;
 
@@ -352,4 +353,14 @@ it('never exposes ConditionalValue internals in collection output', function ():
             expect($value)->not->toBeInstanceOf(ConditionalValue::class);
         }
     }
+});
+
+it('encodes a resource collection as a json list of its resolved resources', function (): void {
+    $collection = new ResourceCollection([
+        new CollectionTestSecretEntity(id: 1, token: 'abc', isOwner: false),
+        new CollectionTestSecretEntity(id: 2, token: 'def', isOwner: false),
+    ], CollectionTestConditionalResource::class);
+
+    expect(json_encode($collection, JSON_THROW_ON_ERROR))->toBe('[{"id":1},{"id":2}]')
+        ->and(JsonEncoder::encode($collection))->toBe('[{"id":1},{"id":2}]');
 });

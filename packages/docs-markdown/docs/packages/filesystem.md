@@ -445,6 +445,8 @@ foreach ($listing->directories() as $entry) {
 }
 ```
 
+In JSON, a listing is a list of all its entries, each with `path`, `isDirectory`, `size` and `lastModified`.
+
 ## CLI Commands
 
 | Command | Description |
