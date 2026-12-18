@@ -10,6 +10,8 @@ interface LoggerInterface
 {
     /**
      * System is unusable.
+     *
+     * @param array<mixed> $context
      */
     public function emergency(
         string $message,
@@ -18,6 +20,8 @@ interface LoggerInterface
 
     /**
      * Action must be taken immediately.
+     *
+     * @param array<mixed> $context
      */
     public function alert(
         string $message,
@@ -26,6 +30,8 @@ interface LoggerInterface
 
     /**
      * Critical conditions.
+     *
+     * @param array<mixed> $context
      */
     public function critical(
         string $message,
@@ -34,6 +40,8 @@ interface LoggerInterface
 
     /**
      * Runtime errors.
+     *
+     * @param array<mixed> $context
      */
     public function error(
         string $message,
@@ -42,6 +50,8 @@ interface LoggerInterface
 
     /**
      * Exceptional occurrences that are not errors.
+     *
+     * @param array<mixed> $context
      */
     public function warning(
         string $message,
@@ -50,6 +60,8 @@ interface LoggerInterface
 
     /**
      * Normal but significant events.
+     *
+     * @param array<mixed> $context
      */
     public function notice(
         string $message,
@@ -58,6 +70,8 @@ interface LoggerInterface
 
     /**
      * Interesting events.
+     *
+     * @param array<mixed> $context
      */
     public function info(
         string $message,
@@ -66,6 +80,8 @@ interface LoggerInterface
 
     /**
      * Detailed debug information.
+     *
+     * @param array<mixed> $context
      */
     public function debug(
         string $message,
@@ -74,6 +90,8 @@ interface LoggerInterface
 
     /**
      * Log with an arbitrary level.
+     *
+     * @param array<mixed> $context
      */
     public function log(
         LogLevel $level,

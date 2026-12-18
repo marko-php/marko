@@ -166,6 +166,7 @@ readonly class PasswordResetBroker implements PasswordResetBrokerInterface
      * The user matching $credentials, asserted to support password resets, or null when none matches.
      *
      * @param array<string, mixed> $credentials
+     * @return CanResetPasswordInterface|null
      * @throws AuthException|UserPersisterException|ConfigNotFoundException
      */
     private function resettableUser(

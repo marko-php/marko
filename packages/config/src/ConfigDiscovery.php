@@ -17,6 +17,7 @@ readonly class ConfigDiscovery
      * Load and merge every config file, in the order files() returns them.
      *
      * @param array<string> $modulePaths Paths to modules (containing config/ subdirectories)
+     * @return array<string, array<mixed>>
      * @throws ConfigLoadException
      */
     public function discover(
