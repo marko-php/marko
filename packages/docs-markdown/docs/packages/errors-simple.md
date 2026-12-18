@@ -7,7 +7,7 @@ The default error handler --- catches exceptions and displays them with full con
 
 - **CLI** --- Colored output with code snippets around the error
 - **Web** --- Clean HTML page with stack trace and context
-- **Development** --- Full details including suggestions from `MarkoException`
+- **Development** --- Full details including suggestions from `MarkoException` and any exception that implements `DetailedExceptionInterface`
 - **Production** --- Generic message with error ID (no sensitive paths or code)
 
 In the web SAPI the handler sets the HTTP status (`500`, or the status of an `HttpExceptionInterface` that reached it) and renders JSON instead of HTML when the client asks for it (see [Status Codes and JSON](#status-codes-and-json)).
@@ -87,7 +87,7 @@ When the request wants JSON (see [JSON or HTML](/docs/packages/routing/#json-or-
 }
 ```
 
-The development trace is trimmed to the first 20 frames. In production the body never contains the exception message, file, or trace; an `HttpExceptionInterface` contributes only its client-safe `getResponseData()`.
+The development trace is trimmed to the first 20 frames. In production the body never contains the exception message, file, or trace; an `HttpExceptionInterface` contributes only its client-safe `getResponseData()`. When that data cannot be [written as JSON](/docs/packages/core/#objects-that-cannot-be-written), the body holds only `message` and the reason goes to PHP's error log.
 
 ### Manual Handler Access
 

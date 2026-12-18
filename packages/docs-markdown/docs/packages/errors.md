@@ -35,6 +35,8 @@ throw new MarkoException(
 );
 ```
 
+An exception that has to extend another class can implement `Marko\Core\Exceptions\DetailedExceptionInterface` (`getContext()` and `getSuggestion()`) to carry the same texts.
+
 The registered error handler catches and formats these automatically.
 
 ### Type-Hinting the Handler
@@ -223,8 +225,8 @@ readonly class ErrorReport
     public int $line;
     public Severity $severity;
     public DateTimeImmutable $timestamp;
-    public string $context;      // From MarkoException
-    public string $suggestion;   // From MarkoException
+    public string $context;      // From a DetailedExceptionInterface exception, such as MarkoException
+    public string $suggestion;   // From a DetailedExceptionInterface exception, such as MarkoException
     public ?Throwable $previous;
     public ?RequestContext $request; // null outside the middleware pipeline
 
@@ -272,4 +274,4 @@ enum Severity: string
 
 - [marko/errors-simple](/docs/packages/errors-simple/) --- The default error handler
 - [marko/errors-advanced](/docs/packages/errors-advanced/) --- Rich error pages for development
-- [marko/core](/docs/packages/core/) --- Provides `MarkoException` with `context` and `suggestion` fields
+- [marko/core](/docs/packages/core/) --- Provides `MarkoException` and `DetailedExceptionInterface`, which carry the `context` and `suggestion` fields

@@ -6,7 +6,7 @@ namespace Marko\Core\Error;
 
 use Closure;
 use Marko\Core\Environment\AppEnvironment;
-use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Marko\Core\Http\JsonNegotiation;
 use Throwable;
 
@@ -21,9 +21,10 @@ use Throwable;
  * Outside development (an unset environment counts as production) it answers
  * with a generic 500 and no details, turns display_errors off, and writes the
  * full exception to error_log(). In development it shows the exception's
- * class and message, escaped. For a MarkoException, development also shows
- * its context and suggestion (when not empty), and the log includes them in
- * every environment. The logged trace follows php.ini
+ * class and message, escaped. For a DetailedExceptionInterface exception (a
+ * MarkoException is one), development also shows its context and suggestion
+ * (when not empty), and the log includes them in every environment. The
+ * logged trace follows php.ini
  * (zend.exception_ignore_args): arguments appear only when PHP captured them,
  * and #[SensitiveParameter] arguments are always masked.
  *
@@ -175,14 +176,14 @@ class BootstrapErrorHandler
     }
 
     /**
-     * The non-empty context and suggestion of a MarkoException, keyed 'context' and 'suggestion'.
+     * The non-empty context and suggestion of a DetailedExceptionInterface exception, keyed 'context' and 'suggestion'.
      *
      * @return array<string, string>
      */
     private function fixDetails(
         Throwable $throwable,
     ): array {
-        if (!$throwable instanceof MarkoException) {
+        if (!$throwable instanceof DetailedExceptionInterface) {
             return [];
         }
 

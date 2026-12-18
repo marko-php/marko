@@ -8,6 +8,7 @@ use Closure;
 use Marko\Clock\SystemClock;
 use Marko\Core\Container\Container;
 use Marko\Core\Error\LoggedExceptions;
+use Marko\Core\Exceptions\UnencodableValueException;
 use Marko\Errors\Contracts\ErrorReporterInterface;
 use Marko\Errors\ErrorReport;
 use Marko\Routing\Exceptions\ErrorReporterException;
@@ -445,6 +446,28 @@ describe('UnhandledExceptionHandler', function (): void {
             ['chained reporter is down', 'chain context', 'chain suggestion'],
         ],
     ]);
+
+    it('names the context and suggestion of an UnencodableValueException in the failure log', function (): void {
+        $logged = new LoggedExceptions();
+        $container = new Container();
+        $container->instance(LoggedExceptions::class, $logged);
+        $container->instance(LoggingReporter::class, new LoggingReporter($logged));
+        $container->instance(ThrowingReporter::class, new ThrowingReporter());
+        $original = new UnencodableValueException(
+            message: 'original boom',
+            context: 'unencodable context',
+            suggestion: 'unencodable suggestion',
+        );
+
+        $log = unhandledErrorLog(function () use ($container, $original): void {
+            unhandledHandler(['logging' => LoggingReporter::class, 'throwing' => ThrowingReporter::class], $container)
+                ->report($original, unhandledRequest());
+        });
+
+        expect($log)
+            ->toContain('Context: unencodable context')
+            ->toContain('Suggestion: unencodable suggestion');
+    });
 
     it('writes the original once when a reporter throws it again', function (array $reporters, int $fullCopies): void {
         $logged = new LoggedExceptions();

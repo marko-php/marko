@@ -88,7 +88,7 @@ For an Inertia request (`X-Inertia: true`), `render()` returns JSON:
 
 For a normal browser visit, `render()` returns the initial HTML shell with the page JSON embedded and Vite head tags included.
 
-Dates in props reach the browser and the SSR server as RFC 3339 strings, see [Dates in JSON](/docs/packages/routing/#dates-in-json).
+Dates in props reach the browser and the SSR server as RFC 3339 strings, see [Dates in JSON](/docs/packages/routing/#dates-in-json). A value that cannot be written as JSON throws, see [Lazy Props and Partial Reloads](#lazy-props-and-partial-reloads).
 
 ### Asset Entries
 
@@ -150,6 +150,17 @@ Props may be closures. They are evaluated for full loads and for partial reloads
 return $this->inertia->render($request, 'Reports/Index', [
     'filters' => $filters,
     'results' => fn (): array => $this->reportService->search($filters),
+]);
+```
+
+Only a prop itself may be a closure, and that includes a shared prop. It is resolved before the page is encoded. A closure nested inside a prop cannot be written as JSON, so `render()` throws `UnencodableValueException` (a `JsonException`) naming the path, such as `props.user.posts`. Make the whole prop a closure instead:
+
+```php
+return $this->inertia->render($request, 'Users/Show', [
+    'user' => fn (): array => [
+        'name' => $user->name,
+        'posts' => $this->postService->recentFor($user),
+    ],
 ]);
 ```
 

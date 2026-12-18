@@ -126,7 +126,7 @@ public function stream(
 }
 ```
 
-An array in `data` is sent as JSON, with dates as RFC 3339 strings, see [Dates in JSON](/docs/packages/routing/#dates-in-json). A string is sent as it is.
+An array in `data` is sent as JSON, with dates as RFC 3339 strings, see [Dates in JSON](/docs/packages/routing/#dates-in-json). A closure or another [value that cannot be written as JSON](/docs/packages/core/#objects-that-cannot-be-written) throws `UnencodableValueException`. A string is sent as it is.
 
 ### Client-side
 

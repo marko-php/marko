@@ -44,6 +44,8 @@ class MarkoException extends \Exception
 }
 ```
 
+`MarkoException` implements `DetailedExceptionInterface`. An exception that has to extend another class can implement the interface (`getContext()` and `getSuggestion()`) instead, and the error page, error reports and logs show both texts. See [marko/core](/docs/packages/core/#detailedexceptioninterface).
+
 ## Throwing Helpful Errors
 
 When creating exceptions in your modules, always include context and a suggestion:

@@ -882,9 +882,15 @@ return Response::json([
 
 An object that implements `JsonSerializable` chooses its own form. That includes date classes that do, such as Carbon. A plain date inside the array that `jsonSerialize()` returns is written like any other date.
 
-An [`EntityCollection`](/docs/packages/database/#collections-in-json) becomes a list of its entities, and a [paginator](/docs/packages/pagination/#api-response-serialization) its `items`, `meta` and `links`, so both can go into `Response::json()` as they are. Any other object becomes its public properties. An object without any, such as a closure, a generator or a `Uri`, becomes `{}` without an error: pass its value instead, for example `$uri->toString()`.
+An [`EntityCollection`](/docs/packages/database/#collections-in-json) becomes a list of its entities, and a [paginator](/docs/packages/pagination/#api-response-serialization) its `items`, `meta` and `links`, so both can go into `Response::json()` as they are. A `Uri\Rfc3986\Uri` or `Uri\WhatWg\Url` becomes its string. Any other object becomes its public properties.
 
 Inertia props, server-sent events, broadcasts, webhook deliveries and the HTTP client's `json` option write dates the same way. To get the same JSON in your own code, use [`JsonEncoder`](/docs/packages/core/#encoding-json-for-clients).
+
+### Values That Cannot Be Written as JSON
+
+`Response::json()` throws `Marko\Core\Exceptions\UnencodableValueException` for an object that JSON would write as `{}` although it can hold data, at any depth. Examples are a closure, a generator, an exception, and a class whose properties are all private. The message names the class and the path, such as `Closure cannot be written as JSON, at account.tags[2].link`. The exception extends `JsonException`.
+
+Call the closure and pass its result, use `iterator_to_array()` for an iterator, or make your own class implement `JsonSerializable`. `stdClass`, an empty `ArrayObject` and a class without properties still become `{}`. See [Objects That Cannot Be Written](/docs/packages/core/#objects-that-cannot-be-written) for the full rule.
 
 ### Reading JSON Bodies
 
@@ -1359,6 +1365,8 @@ class SubscriptionExpiredException extends RuntimeException implements HttpExcep
 ```
 
 Only `getResponseData()` reaches the client. The exception message, file, and trace are never rendered, in any environment.
+
+When `getResponseData()` holds a value that cannot be [written as JSON](#values-that-cannot-be-written-as-json), the exception is still answered with its own status and headers, and the body holds only `message`. The reason goes to PHP's error log.
 
 #### JSON or HTML
 
