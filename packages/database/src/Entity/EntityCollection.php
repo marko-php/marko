@@ -9,6 +9,7 @@ use BackedEnum;
 use Countable;
 use DateTimeInterface;
 use IteratorAggregate;
+use JsonSerializable;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Exceptions\EntityException;
 use SortDirection;
@@ -19,7 +20,7 @@ use Traversable;
  * @template T of Entity
  * @implements IteratorAggregate<int, T>
  */
-class EntityCollection implements Countable, IteratorAggregate
+class EntityCollection implements Countable, IteratorAggregate, JsonSerializable
 {
     /**
      * @var list<T>
@@ -51,6 +52,14 @@ class EntityCollection implements Countable, IteratorAggregate
     public function toArray(): array
     {
         return $this->entities;
+    }
+
+    /**
+     * @return list<T>
+     */
+    public function jsonSerialize(): mixed
+    {
+        return $this->toArray();
     }
 
     /**

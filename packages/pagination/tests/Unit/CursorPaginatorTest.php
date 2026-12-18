@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Support\JsonEncoder;
 use Marko\Pagination\Contracts\CursorPaginatorInterface;
 use Marko\Pagination\Cursor;
 use Marko\Pagination\CursorPaginator;
@@ -122,4 +123,17 @@ it('works correctly with empty items array', function () {
 
     expect($paginator->items())->toBe([])
         ->and($paginator->hasMorePages())->toBeFalse();
+});
+
+it('encodes a cursor paginator as its toArray form', function () {
+    $paginator = new CursorPaginator(
+        items: ['a', 'b'],
+        perPage: 2,
+        cursor: new Cursor(['id' => 1]),
+        nextCursor: new Cursor(['id' => 3]),
+    );
+    $expected = '{"items":["a","b"],"meta":{"per_page":2,"has_more":true},"links":{"previous":null,"next":"eyJpZCI6M30"}}';
+
+    expect(json_encode($paginator, JSON_THROW_ON_ERROR))->toBe($expected)
+        ->and(JsonEncoder::encode($paginator))->toBe($expected);
 });

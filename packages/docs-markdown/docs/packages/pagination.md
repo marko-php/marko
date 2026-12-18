@@ -85,7 +85,18 @@ $response = $paginator->toArray();
 // ['items' => [...], 'meta' => [...], 'links' => [...]]
 ```
 
-Offset paginators include `total`, `per_page`, `current_page`, and `last_page` in `meta`, with `previous` and `next` page numbers in `links`. Cursor paginators include `per_page` and `has_more` in `meta`, with URL-safe base64 `previous` and `next` cursor strings in `links`.
+In JSON, a paginator takes the same form, so it can go into a response as it is. Dates in the items are written as [RFC 3339 strings](/docs/packages/routing/#dates-in-json):
+
+```php
+return Response::json($paginator);
+return Response::json(['shows' => $paginator, 'genres' => $genres]);
+```
+
+An action that returns the paginator itself, without `Response::json()`, must return `$paginator->toArray()`.
+
+Offset paginators include `total`, `per_page`, `current_page`, and `last_page` in `meta`, with `previous` and `next` page numbers in `links`. Cursor paginators include `per_page` and `has_more` in `meta`, with URL-safe base64 `previous` and `next` cursor strings in `links`. A `Cursor` on its own becomes the same cursor string.
+
+`OffsetPaginator`, `CursorPaginator` and `Cursor` do this by implementing `JsonSerializable`. The interfaces do not require it: if you write your own paginator, implement `JsonSerializable` too, or its JSON is `{}` when its properties are private.
 
 ### Clamping Per-Page Values
 
@@ -126,6 +137,8 @@ class MyPaginator extends OffsetPaginator
     }
 }
 ```
+
+The JSON form follows `toArray()`, so it has the extra key too.
 
 ## API Reference
 
