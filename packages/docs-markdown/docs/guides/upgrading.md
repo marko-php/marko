@@ -9,7 +9,7 @@ To skip a release, update straight to the newest one, but work through every sec
 
 ## From 0.17 to 0.18
 
-0.18 adds features that apps had to write themselves. It also finds more mistakes at boot: wrong config values, plugin hooks that can never run, and Preferences on interfaces. Many config classes now have properties instead of getters. There is no database migration. Some of the changes give no error, so start with [Changes That Give No Error](#changes-that-give-no-error).
+0.18 adds features that apps had to write themselves. Dates in JSON are now plain strings that every client can read. The release also finds more mistakes at boot: wrong config values, plugin hooks that can never run, and Preferences on interfaces. Many config classes now have properties instead of getters. There is no database migration. Some of the changes give no error, so start with [Changes That Give No Error](#changes-that-give-no-error).
 
 What is new:
 
@@ -33,13 +33,14 @@ What is new:
 | [`.env` values end at a comment](#env-values-end-at-a-comment) | An unquoted value contains a space followed by `#` |
 | [Old Vite and Inertia keys are ignored](#old-vite-and-inertia-keys-are-ignored) | You skip 0.17 |
 | [Preferences on config getters have no effect](#preferences-that-override-a-config-getter) | A Preference extends a Marko config class, such as `EncryptionConfig` or `SessionConfig` |
+| [Dates in JSON are strings](#dates-in-json-are-strings) | Your app sends date objects in JSON responses, Inertia props, events, broadcasts or webhooks |
 | [Date objects in queries are converted](#date-objects-in-queries-are-converted) | You pass Carbon objects to the query builder |
 | [The flash template gets lists](#the-flash-template-of-the-admin-panel) | You override the flash template of the admin panel |
 | [A Preference on an interface throws](#a-preference-on-an-interface-throws) | A `#[Preference]` names an interface |
 | [Config classes have properties](#config-classes-have-properties) | Your code or tests use a Marko config class |
 | [Wrong config stops the boot](#wrong-config-stops-the-boot) | Nearly always: the check covers sessions, encryption, security and more |
 | [Plugin hooks that cannot run stop the boot](#plugin-hooks-that-cannot-run-stop-the-boot) | You have plugins |
-| [`notification.channels` is removed](#the-notification-channels-setting-is-removed) | You use `marko/notification` |
+| [Two unused settings are removed](#two-unused-settings-are-removed) | You read `notification.channels` or `pubsub.driver`, or build a `PubSubConfig` |
 | [`APP_URL` must be a full URL](#app_url-must-be-a-full-url) | `APP_URL` has no `http://` or `https://` |
 | [Missing attribute classes on parameters throw](#missing-attribute-classes-on-parameters) | A controller parameter has an attribute without its `use` line |
 | [Duplicate table names throw](#duplicate-table-names-throw) | Two entities declare the same table |
@@ -72,6 +73,7 @@ Composer also installs `marko/errors` with `marko/log`, and `marko/process` with
 - **Discovery cache.** If you use it, run `marko discovery:cache` as part of the deploy. A cache built by 0.17 stops the boot. The command checks config and plugins like a boot does, so run it with the production environment before you switch to the new code.
 - **Log files.** Set `LOG_MAX_FILES` before the first request if you want to keep files [older than 30 days](#old-log-files-are-deleted).
 - **`.env` files.** Check the files on your servers too, for [values that contain a comment sign](#env-values-end-at-a-comment) and for [`APP_URL`](#app_url-must-be-a-full-url).
+- **Page cache.** If you use it and cached JSON responses with dates, run `marko page-cache:clear`. Stored pages keep the [old date form](#dates-in-json-are-strings) until they expire.
 - **Running processes.** Restart queue workers, `schedule:work` and every other long-running process. Jobs, sessions and cached values of 0.17 stay valid.
 
 Then boot the app once in development. It stops on a Preference on an interface, a plugin hook that cannot run, wrong config and a missing attribute class. The other errors on this page come later, when the code in question runs. Run your static analysis too, if you have it: it finds the removed getters.
@@ -267,6 +269,30 @@ readonly class VaultEncryptionConfig extends EncryptionConfig
 
 See [Replacing a Section Class](/docs/packages/config/#replacing-a-section-class).
 
+#### Dates in JSON are strings
+
+**Before:** a date object in JSON was written in PHP's internal form.
+
+**After:** it is an RFC 3339 string with its offset, at any depth:
+
+```json
+// Before
+{"created_at": {"date": "2026-12-18 09:30:00.000000", "timezone_type": 3, "timezone": "America/New_York"}}
+
+// After
+{"created_at": "2026-12-18T09:30:00-05:00"}
+```
+
+This applies to `Response::json()` and arrays returned from an action, Inertia props, server-sent events with array data, broadcasts, webhook deliveries and the `json` option of the HTTP client. Your app gives no error, but a client that reads the old form breaks.
+
+**What to do:**
+
+- Change the clients that read `created_at.date` to read `created_at`. This includes JavaScript, mobile apps and the receivers of your webhooks. In JavaScript, `new Date(value)` reads the string.
+- Update tests that check the old form.
+- If a client needs the timezone name or fractions of a second, send them yourself, for example `$date->getTimezone()->getName()`.
+
+Nothing changes for dates that you format yourself, for date classes that implement `JsonSerializable`, such as Carbon, and for JSON that your app stores, such as JSON columns. See [Dates in JSON](/docs/packages/routing/#dates-in-json).
+
 #### Date objects in queries are converted
 
 The query builder now accepts any date object and converts it to `database.timezone`, as saving an entity does.
@@ -326,7 +352,7 @@ One rule decides which config classes changed. A class that only holds the setti
 | `media-imagick` | `ImagickConfig` | `allowedRasterFormats`, `maxWidth`, `maxHeight`, `maxPixels`, `maxFrames`, `memoryBytes`, `mapBytes`, `diskBytes`, `timeSeconds` |
 | `notification-database` | `NotificationDatabaseConfig` | `claimRetentionDays` |
 | `pagination` | `PaginationConfig` | `perPage`, `maxPerPage`. `clampPerPage()` stays a method |
-| `pubsub` | `PubSubConfig` | `driver`, `prefix` |
+| `pubsub` | `PubSubConfig` | `prefix`. `driver()` [is removed](#two-unused-settings-are-removed) |
 | `queue-redis` | `RedisQueueConfig` | `connection`, `prefix`, `blockFor` |
 | `ratelimiter` | `RateLimiterConfig` | `defaultMaxAttempts`, `defaultDecay`, `ipv6Prefix` |
 | `search` | `SearchConfig` | `maxPerPage`, `maxOffset`. `clampPerPage()` stays a method |
@@ -407,13 +433,20 @@ Some values now throw another exception. A negative webhook time or `queue-redis
 | Only a subclass, an implementation or a Preference has the method | Make that class the target. Such a hook did run in some cases |
 | The method is protected, private, static or the constructor | Hook a public method, or use a Preference |
 
-### The Notification Channels Setting Is Removed
+### Two Unused Settings Are Removed
 
-Nothing read `notification.channels`. Each notification names its channels in its own `channels()` method, and sending does not change.
+Nothing in Marko read these settings, so sending and publishing do not change. A leftover value has no effect.
 
-- Delete `config/notification.php` from your app. A leftover file has no effect.
-- If you inject `NotificationConfig` or read `notification.channels` yourself, move the list to your own config.
+**`notification.channels`.** Each notification names its channels in its own `channels()` method.
+
+- Delete `config/notification.php` from your app.
+- If you inject `NotificationConfig` or read the setting yourself, move the list to your own config.
 - `marko/notification` no longer installs `marko/config`. If your app uses it, require it directly.
+
+**`pubsub.driver`.** The installed package, `marko/pubsub-redis` or `marko/pubsub-pgsql`, is what runs. To change the driver, install the other package and remove the current one.
+
+- Delete `PUBSUB_DRIVER` from `.env` and `driver` from `config/pubsub.php`.
+- If you call `PubSubConfig::driver()` or read the setting yourself, move the value to your own config.
 
 ### APP_URL Must Be a Full URL
 
@@ -537,6 +570,7 @@ If you implement one of these interfaces, add the method. PHP stops with a fatal
 
 - **Repositories.** A class that extends `Repository` already has `saveIf()` and `findOneByOrFail(array $criteria): Entity`. If yours has a method with one of these names, its signature must match. `saveIf()` does not call `save()`, so repeat there what an overridden `save()` checks or changes.
 - **Query builders.** Extending `SqlQueryBuilder` gives you the new methods. A builder that implements the interface on its own must also convert values, because the database queue and the password reset tokens now pass date objects. Use `DatabaseTimezoneConfig::format()` for a `DateTimeInterface` and `->value` for a `BackedEnum`.
+- **Broadcasters and HTTP clients.** If your own driver encodes JSON, use `Marko\Core\Support\JsonEncoder::encode()` instead of `json_encode()`, so that it writes [dates as strings](#dates-in-json-are-strings) like Marko's drivers.
 - **Rotation strategies.** A subclass of `DailyRotation` or `SizeRotation` that changes the file name must override `ownsFile()`.
 - **Log config.** A negative `log.max_files` throws an `InvalidLogConfigException`.
 - **Database drivers.** Bind `DatabaseCreatorInterface` for parallel tests. Extend `AbstractDatabaseCreator`.
