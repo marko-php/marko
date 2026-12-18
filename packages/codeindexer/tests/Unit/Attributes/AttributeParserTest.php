@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\CodeIndexer\Attributes\AttributeParser;
+use Marko\CodeIndexer\ValueObject\MiddlewareEntry;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
 use Marko\CodeIndexer\ValueObject\PluginEntry;
 
@@ -414,4 +415,216 @@ it('knows the sort order of a plugin that does not set one', function (): void {
         ->and($plugins[0]->sortOrderKnown)->toBeTrue()
         ->and($plugins[1]->sortOrder)->toBe(0)
         ->and($plugins[1]->sortOrderKnown)->toBeTrue();
+});
+
+/**
+ * Index the middleware of modules built from the given source files.
+ *
+ * @param array<string, array{namespace: string, files: array<string, string>}> $modules module name => namespace and file name => source
+ * @return list<MiddlewareEntry>
+ */
+function attributeParserTestMiddleware(
+    array $modules,
+): array {
+    $base = sys_get_temp_dir() . '/marko-middleware-test-' . bin2hex(random_bytes(8));
+    $infos = [];
+    $files = [];
+
+    foreach ($modules as $name => $module) {
+        $path = $base . '/' . str_replace('/', '-', $name);
+        mkdir($path . '/src', 0777, true);
+
+        foreach ($module['files'] as $fileName => $source) {
+            $file = $path . '/src/' . $fileName . '.php';
+            file_put_contents($file, "<?php\n\ndeclare(strict_types=1);\n\n" . $source);
+            $files[] = $file;
+        }
+
+        $infos[] = new ModuleInfo(name: $name, path: $path, namespace: $module['namespace']);
+    }
+
+    try {
+        return new AttributeParser()->middleware($infos);
+    } finally {
+        foreach ($files as $file) {
+            unlink($file);
+        }
+
+        foreach ($infos as $info) {
+            rmdir($info->path . '/src');
+            rmdir($info->path);
+        }
+
+        rmdir($base);
+    }
+}
+
+it('lists a class that implements the middleware interface, also when no route uses it', function (): void {
+    $entries = attributeParserTestMiddleware([
+        'acme/web' => [
+            'namespace' => 'Acme\Web',
+            'files' => [
+                'Throttle' => <<<'PHP'
+                    namespace Acme\Web;
+
+                    use Marko\Routing\Middleware\MiddlewareInterface;
+
+                    class Throttle implements MiddlewareInterface {}
+                    PHP,
+            ],
+        ],
+    ]);
+
+    expect($entries)->toHaveCount(1)
+        ->and($entries[0])->toEqual(new MiddlewareEntry(class: 'Acme\Web\Throttle', module: 'acme/web'));
+});
+
+it('lists a class that inherits the interface from a class or an interface of another module', function (): void {
+    $entries = attributeParserTestMiddleware([
+        'acme/web' => [
+            'namespace' => 'Acme\Web',
+            'files' => [
+                'FromClass' => <<<'PHP'
+                    namespace Acme\Web;
+
+                    use Acme\Base\BaseThrottle;
+
+                    class FromClass extends BaseThrottle {}
+                    PHP,
+                'FromInterface' => <<<'PHP'
+                    namespace Acme\Web;
+
+                    use Acme\Base\Guard;
+
+                    class FromInterface implements Guard {}
+                    PHP,
+                'Deep' => <<<'PHP'
+                    namespace Acme\Web;
+
+                    class Deep extends FromClass {}
+                    PHP,
+            ],
+        ],
+        'acme/base' => [
+            'namespace' => 'Acme\Base',
+            'files' => [
+                'BaseThrottle' => <<<'PHP'
+                    namespace Acme\Base;
+
+                    use Marko\Routing\Middleware\MiddlewareInterface;
+
+                    class BaseThrottle implements MiddlewareInterface {}
+                    PHP,
+                'Guard' => <<<'PHP'
+                    namespace Acme\Base;
+
+                    use Marko\Routing\Middleware\MiddlewareInterface;
+
+                    interface Guard extends MiddlewareInterface {}
+                    PHP,
+            ],
+        ],
+    ]);
+
+    expect(array_map(fn (MiddlewareEntry $entry): string => $entry->class . '@' . $entry->module, $entries))
+        ->toEqualCanonicalizing([
+            'Acme\Web\FromClass@acme/web',
+            'Acme\Web\FromInterface@acme/web',
+            'Acme\Web\Deep@acme/web',
+            'Acme\Base\BaseThrottle@acme/base',
+        ]);
+});
+
+it('leaves out abstract classes, interfaces and classes that are not middleware', function (): void {
+    $entries = attributeParserTestMiddleware([
+        'acme/web' => [
+            'namespace' => 'Acme\Web',
+            'files' => [
+                'Real' => <<<'PHP'
+                    namespace Acme\Web;
+
+                    use Marko\Routing\Middleware\MiddlewareInterface;
+
+                    class Real implements MiddlewareInterface {}
+                    PHP,
+                'Template' => <<<'PHP'
+                    namespace Acme\Web;
+
+                    use Marko\Routing\Middleware\MiddlewareInterface;
+
+                    abstract class Template implements MiddlewareInterface {}
+                    PHP,
+                'Contract' => <<<'PHP'
+                    namespace Acme\Web;
+
+                    use Marko\Routing\Middleware\MiddlewareInterface;
+
+                    interface Contract extends MiddlewareInterface {}
+                    PHP,
+                'Other' => <<<'PHP'
+                    namespace Acme\Web;
+
+                    class Other implements \Countable
+                    {
+                        public function count(): int
+                        {
+                            return 0;
+                        }
+                    }
+                    PHP,
+                'Foreign' => <<<'PHP'
+                    namespace Elsewhere;
+
+                    use Marko\Routing\Middleware\MiddlewareInterface;
+
+                    class Foreign implements MiddlewareInterface {}
+                    PHP,
+                'Anonymous' => <<<'PHP'
+                    namespace Acme\Web;
+
+                    use Marko\Routing\Middleware\MiddlewareInterface;
+
+                    $anonymous = new class implements MiddlewareInterface {};
+                    PHP,
+            ],
+        ],
+    ]);
+
+    expect(array_map(fn (MiddlewareEntry $entry): string => $entry->class, $entries))
+        ->toBe(['Acme\Web\Real']);
+});
+
+it('does not loop on a class that extends itself', function (): void {
+    $entries = attributeParserTestMiddleware([
+        'acme/web' => [
+            'namespace' => 'Acme\Web',
+            'files' => [
+                'Loop' => <<<'PHP'
+                    namespace Acme\Web;
+
+                    class Loop extends Loop {}
+                    PHP,
+                'Ping' => <<<'PHP'
+                    namespace Acme\Web;
+
+                    class Ping extends Pong {}
+                    PHP,
+                'Pong' => <<<'PHP'
+                    namespace Acme\Web;
+
+                    class Pong extends Ping {}
+                    PHP,
+                'Real' => <<<'PHP'
+                    namespace Acme\Web;
+
+                    use Marko\Routing\Middleware\MiddlewareInterface;
+
+                    class Real implements MiddlewareInterface {}
+                    PHP,
+            ],
+        ],
+    ]);
+
+    expect(array_map(fn (MiddlewareEntry $entry): string => $entry->class, $entries))
+        ->toBe(['Acme\Web\Real']);
 });

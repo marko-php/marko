@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Lsp\Server;
 
+use JsonException;
+use Marko\CodeIndexer\Exceptions\IndexCacheException;
 use Marko\Lsp\Features\AttributeFeature;
 use Marko\Lsp\Features\CodeLensFeature;
 use Marko\Lsp\Features\ConfigKeyFeature;
@@ -34,6 +36,7 @@ class LspServer
         $this->registerHandlers();
     }
 
+    /** @throws JsonException */
     public function serve(): void
     {
         $this->protocol->serve();
@@ -70,7 +73,7 @@ class LspServer
             'capabilities' => [
                 'textDocumentSync' => 1,
                 'completionProvider' => [
-                    'triggerCharacters' => ['"', "'", ':', '.'],
+                    'triggerCharacters' => ['"', "'", ':', '.', '(', '[', '/', '\\'],
                     'resolveProvider' => false,
                 ],
                 'definitionProvider' => true,
@@ -107,7 +110,10 @@ class LspServer
         return $this->shuttingDown;
     }
 
-    /** @param array<string, mixed> $params */
+    /**
+     * @param array<string, mixed> $params
+     * @throws IndexCacheException|JsonException
+     */
     private function didOpen(
         array $params,
     ): null {
@@ -119,7 +125,10 @@ class LspServer
         return null;
     }
 
-    /** @param array<string, mixed> $params */
+    /**
+     * @param array<string, mixed> $params
+     * @throws IndexCacheException|JsonException
+     */
     private function didChange(
         array $params,
     ): null {
@@ -158,6 +167,7 @@ class LspServer
     /**
      * @param array<string, mixed> $params
      * @return array{isIncomplete: bool, items: list<array<string, mixed>>}
+     * @throws IndexCacheException
      */
     private function completion(
         array $params,
@@ -187,7 +197,10 @@ class LspServer
             $items = array_merge($items, $this->templates->complete($templatePartial));
         }
 
-        $items = array_merge($items, $this->attributes->complete($lineText, $character));
+        $items = array_merge(
+            $items,
+            $this->attributes->complete($this->documents->get($uri) ?? '', $line, $character),
+        );
 
         return ['isIncomplete' => false, 'items' => $items];
     }
@@ -198,6 +211,7 @@ class LspServer
      *
      * @param array<string, mixed> $params
      * @return array<string, mixed>|null
+     * @throws IndexCacheException
      */
     private function definition(
         array $params,
@@ -227,6 +241,7 @@ class LspServer
      *
      * @param array<string, mixed> $params
      * @return array<string, mixed>|null
+     * @throws IndexCacheException
      */
     private function hover(
         array $params,
@@ -258,6 +273,7 @@ class LspServer
     /**
      * @param array<string, mixed> $params
      * @return array{kind: string, items: list<array<string, mixed>>}
+     * @throws IndexCacheException
      */
     private function diagnostic(
         array $params,
@@ -279,6 +295,7 @@ class LspServer
     /**
      * @param array<string, mixed> $params
      * @return list<array<string, mixed>>
+     * @throws IndexCacheException
      */
     private function codeLensRequest(
         array $params,
@@ -292,6 +309,8 @@ class LspServer
     /**
      * Aggregate diagnostics from all features and publish a single
      * textDocument/publishDiagnostics notification for the given URI.
+     *
+     * @throws IndexCacheException|JsonException
      */
     private function publishDiagnosticsFor(
         string $uri,

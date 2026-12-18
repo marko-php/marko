@@ -20,7 +20,7 @@
     {
       "name": "marko-lsp",
       "source": "./packages/claude-plugins/plugins/marko-lsp",
-      "description": "Marko LSP bundle (PHP intelephense) for Claude Code.",
+      "description": "Marko language server for Claude Code: config keys, templates, translations and attributes.",
       "author": {
         "name": "Mark Shust",
         "email": "mark@shust.com"
