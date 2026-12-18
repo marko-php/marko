@@ -61,7 +61,7 @@ class SeatService
 }
 ```
 
-`$data` must be JSON-serializable. Dates in it are sent as RFC 3339 strings, see [Dates in JSON](/docs/packages/routing/#dates-in-json). The optional `$id` is passed to drivers that support event ids and replay (Mercure); the Pusher protocol has no event ids, so the Pusher driver does not transmit it.
+`$data` must be JSON-serializable. Dates in it are sent as RFC 3339 strings, see [Dates in JSON](/docs/packages/routing/#dates-in-json). A closure or another [value that cannot be written as JSON](/docs/packages/core/#objects-that-cannot-be-written) throws a `BroadcastException`, and nothing is sent. The optional `$id` is passed to drivers that support event ids and replay (Mercure); the Pusher protocol has no event ids, so the Pusher driver does not transmit it.
 
 ### Broadcastable Event Objects
 

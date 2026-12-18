@@ -7,6 +7,8 @@ namespace Marko\Errors\Tests\Unit;
 use DateTimeImmutable;
 use Exception;
 use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Exceptions\UnencodableValueException;
+use Marko\Core\Support\JsonEncoder;
 use Marko\Errors\ErrorReport;
 use Marko\Errors\RequestContext;
 use Marko\Errors\Severity;
@@ -84,6 +86,22 @@ describe('ErrorReport', function (): void {
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
 
         expect($report->suggestion)->toBe('Try restarting the server');
+    });
+
+    it('carries the context and suggestion of an UnencodableValueException in the error report', function (): void {
+        try {
+            JsonEncoder::encode(['callback' => fn (): int => 1]);
+        } catch (UnencodableValueException $exception) {
+        }
+
+        $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
+
+        expect($report->context)
+            ->toBe($exception->getContext())
+            ->not->toBe('')
+            ->and($report->suggestion)
+            ->toBe($exception->getSuggestion())
+            ->not->toBe('');
     });
 
     it('returns empty context for non-MarkoException', function (): void {

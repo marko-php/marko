@@ -16,7 +16,7 @@ Avoid `__get`, `__set`, `__call`. Be explicit.
 All parameters, return types, and properties require type declarations. Use the narrowest type.
 
 ## Loud Errors
-All exceptions extend `MarkoException` with `message`, `context`, `suggestion` named parameters.
+All exceptions extend `MarkoException` with `message`, `context`, `suggestion` named parameters. An exception that must extend another class implements `DetailedExceptionInterface` (`getContext()`, `getSuggestion()`) instead.
 
 ## Unsupported Features
 A driver that cannot do what its interface declares throws `UnsupportedFeatureException::forDriver()` (or a package subclass implementing `UnsupportedFeatureExceptionInterface`), naming feature, driver and a suggestion. A silent no-op is allowed only when the method's promise still holds, and it is documented.
@@ -40,7 +40,9 @@ Inject all dependencies via constructor; never call `Container::get()` in app co
 Defaults live in `config/*.php`; config getters throw `ConfigNotFoundException` — no fallback parameter. Reference `$_ENV` only inside config files. For plain reads of one section, prefer a `#[ConfigSection('name')]` class with typed constructor parameters over key-by-key reads, with public properties and no getters; a class that looks up by name (`MailConfig::driverConfig()`) or needs a service or another section keeps methods.
 
 ## JSON for Clients
-Marko writes dates in JSON responses, Inertia props, events, broadcasts, webhooks and HTTP client bodies as RFC 3339 strings. Encode JSON for a client yourself with `JsonEncoder::encode()` (`Marko\Core\Support`); use `json_encode()` only for JSON the app reads back itself.
+Marko writes dates in JSON responses, Inertia props, events, broadcasts, webhooks and HTTP client bodies as RFC 3339 strings, and URIs as their string. Encode JSON for a client yourself with `JsonEncoder::encode()` (`Marko\Core\Support`); use `json_encode()` only for JSON the app reads back itself.
+
+`JsonEncoder` throws `UnencodableValueException` (a `JsonException`) for an object JSON would write as `{}` although it can hold data, such as a closure, a generator, an exception or a class whose properties are all private. Call the closure, use `iterator_to_array()`, or implement `JsonSerializable`.
 
 ## Formatting and Linting
 The LSP and formatter enforce import ordering, PSR-12, multiline signatures, and similar rules automatically — you need not police them.

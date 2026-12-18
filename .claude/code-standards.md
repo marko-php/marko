@@ -430,6 +430,8 @@ class BindingConflictException extends MarkoException
 
 Use static factory methods for common cases. Include variable values in messages. Always use named parameters.
 
+An exception that must extend another class (for example `JsonException`) implements `Marko\Core\Exceptions\DetailedExceptionInterface` with `getContext()` and `getSuggestion()`, so the error page, error reports and logs still show both texts.
+
 ### Driver Capability (Unsupported Features)
 
 When a driver cannot do something its interface declares, follow four rules:

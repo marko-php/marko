@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Marko\Errors;
 
 use DateTimeImmutable;
-use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Throwable;
 
 readonly class ErrorReport
@@ -45,8 +45,8 @@ readonly class ErrorReport
             line: $throwable->getLine(),
             severity: $severity,
             timestamp: $timestamp,
-            context: $throwable instanceof MarkoException ? $throwable->getContext() : '',
-            suggestion: $throwable instanceof MarkoException ? $throwable->getSuggestion() : '',
+            context: $throwable instanceof DetailedExceptionInterface ? $throwable->getContext() : '',
+            suggestion: $throwable instanceof DetailedExceptionInterface ? $throwable->getSuggestion() : '',
             previous: $throwable->getPrevious(),
             request: $request,
         );

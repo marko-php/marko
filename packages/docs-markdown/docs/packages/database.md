@@ -1504,6 +1504,8 @@ return Response::json(['posts' => $postRepository->with('comments')->findAll()])
 - **Only loaded relations are written.** Encoding never runs a query. A relation without a default value that was not loaded is left out, and one declared `= null` is written as `null`.
 - **Entities that refer to each other** cannot be written, for example a post whose comments hold that same post. `Response::json()` and `JsonEncoder` throw a `JsonException` with the message `Recursion detected`. Plain `json_encode()` returns `false` unless you pass `JSON_THROW_ON_ERROR`. Leave one direction unset, or use an API resource.
 
+An entity whose properties are all private or protected throws `UnencodableValueException`, because JSON would write it as `{}`. Make the properties public or implement `jsonSerialize()`. See [Values That Cannot Be Written as JSON](/docs/packages/routing/#values-that-cannot-be-written-as-json).
+
 A subclass can implement `jsonSerialize()` to choose another form.
 
 ## Query Specifications

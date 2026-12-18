@@ -24,6 +24,7 @@ function createInertia(
     array $config = [],
     array $viteConfig = [],
     ?FlashedFormStateInterface $formState = null,
+    ?SsrTransportInterface $ssrTransport = null,
 ): Inertia {
     $mergedConfig = new FakeConfigRepository(array_merge([
         'inertia.version' => '1.0',
@@ -43,7 +44,7 @@ function createInertia(
 
     $paths = new ProjectPaths(dirname(__DIR__));
     $vite = new Vite($mergedConfig, $paths);
-    $ssrClient = new SsrClient($mergedConfig, new NullSsrTransport());
+    $ssrClient = new SsrClient($mergedConfig, $ssrTransport ?? new NullSsrTransport());
 
     return new Inertia($mergedConfig, $vite, $ssrClient, new FakeSession(), $formState);
 }
@@ -461,6 +462,98 @@ it(
             ->and($dataEncoded['url'])->toBe('/search?q=hello%20world');
     },
 );
+
+it(
+    'resolves a closure prop and a shared closure before encoding the root view and the SSR request',
+    function (): void {
+        $props = ['posts' => fn (): array => ['first' => 'Hello']];
+        $transport = new RecordingInertiaSsrTransport();
+        $withSsr = createInertia(config: ['inertia.ssr.enabled' => true], ssrTransport: $transport);
+        $withSsr->share('auth', fn (): array => ['name' => 'Ada']);
+        $withoutSsr = createInertia();
+        $withoutSsr->share('auth', fn (): array => ['name' => 'Ada']);
+
+        $withSsr->render(new Request(), 'Posts', $props);
+        $rootView = $withoutSsr->render(new Request(), 'Posts', $props)->body();
+        $sent = json_decode($transport->body, true);
+
+        expect($rootView)->toContain('"posts":{"first":"Hello"}')
+            ->toContain('"auth":{"name":"Ada"}')
+            ->and($sent['props']['posts'])->toBe(['first' => 'Hello'])
+            ->and($sent['props']['auth'])->toBe(['name' => 'Ada']);
+    },
+);
+
+it('resolves a closure prop that a partial reload asks for', function (): void {
+    $inertia = createInertia();
+    $request = new Request(server: [
+        'HTTP_X_INERTIA' => 'true',
+        'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'Posts',
+        'HTTP_X_INERTIA_PARTIAL_DATA' => 'posts',
+    ]);
+
+    $response = $inertia->render($request, 'Posts', [
+        'posts' => fn (): array => ['first' => 'Hello'],
+        'other' => fn (): array => ['second' => 'World'],
+    ]);
+
+    $props = json_decode($response->body(), true)['props'];
+
+    expect($props['posts'])->toBe(['first' => 'Hello'])
+        ->and($props)->not->toHaveKey('other');
+});
+
+it('does not call a closure prop that a partial reload excludes', function (): void {
+    $inertia = createInertia();
+    $calls = [];
+    $request = new Request(server: [
+        'HTTP_X_INERTIA' => 'true',
+        'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'Posts',
+        'HTTP_X_INERTIA_PARTIAL_EXCEPT' => 'expensive',
+    ]);
+
+    $response = $inertia->render($request, 'Posts', [
+        'posts' => function () use (&$calls): array {
+            $calls[] = 'posts';
+
+            return ['first' => 'Hello'];
+        },
+        'expensive' => function () use (&$calls): array {
+            $calls[] = 'expensive';
+
+            return ['second' => 'World'];
+        },
+    ]);
+
+    $props = json_decode($response->body(), true)['props'];
+
+    expect($calls)->toBe(['posts'])
+        ->and($props['posts'])->toBe(['first' => 'Hello'])
+        ->and($props)->not->toHaveKey('expensive');
+});
+
+it('throws for a closure inside a prop and names its path', function (): void {
+    $inertia = createInertia();
+    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
+
+    expect(fn () => $inertia->render($request, 'Posts', [
+        'user' => ['posts' => fn (): array => []],
+    ]))->toThrow(JsonException::class, 'Closure cannot be written as JSON, at props.user.posts');
+});
+
+class RecordingInertiaSsrTransport implements SsrTransportInterface
+{
+    public ?string $body = null;
+
+    public function post(
+        string $url,
+        string $body,
+    ): ?string {
+        $this->body = $body;
+
+        return '{"head":[],"body":"<div>Rendered</div>"}';
+    }
+}
 
 class NullSsrTransport implements SsrTransportInterface
 {

@@ -88,7 +88,9 @@ class Inertia implements ResettableInterface
      *
      * Props can include closures (\Closure) for lazy evaluation.
      * Lazy props are only resolved when the prop is included in a
-     * partial reload or on the initial full page load.
+     * partial reload or on the initial full page load. Only the prop
+     * itself may be a closure: one nested inside a prop cannot be
+     * written as JSON and throws, naming its path.
      *
      * @param array<string, mixed> $props
      *
