@@ -62,7 +62,7 @@ class RouteDiscovery
                     $prefix = $this->resolvePrefix($method->getDeclaringClass());
                     $routes[] = new RouteDefinition(
                         method: $instance->getMethod(),
-                        path: $this->joinPrefix($prefix?->prefix ?? '', $instance->path),
+                        path: $this->joinPrefix($prefix->prefix ?? '', $instance->path),
                         controller: $className,
                         action: $method->getName(),
                         middleware: array_values(array_unique(array_merge(
@@ -71,7 +71,7 @@ class RouteDiscovery
                             $instance->middleware,
                             $methodMiddleware,
                         ))),
-                        name: $instance->name === null ? null : ($prefix?->namePrefix ?? '') . $instance->name,
+                        name: $instance->name === null ? null : ($prefix->namePrefix ?? '') . $instance->name,
                         withoutMiddleware: array_values(array_unique(array_merge(
                             $classLevel['withoutMiddleware'],
                             $inherited['withoutMiddleware'],
@@ -205,7 +205,7 @@ class RouteDiscovery
             foreach ($this->attributeReader->matching($declaration, WithoutMiddleware::class) as $attribute) {
                 $withoutMiddleware = array_merge(
                     $withoutMiddleware,
-                    $this->instantiate($attribute, $controller, $declaration->getName())?->middleware ?? [],
+                    $this->instantiate($attribute, $controller, $declaration->getName())->middleware ?? [],
                 );
             }
         }
@@ -348,7 +348,7 @@ class RouteDiscovery
                 $attribute,
                 $controller,
                 $action,
-            )?->middleware ?? [],
+            )->middleware ?? [],
             $this->attributeReader->matching($reflection, WithoutMiddleware::class),
         ));
     }
@@ -396,7 +396,7 @@ class RouteDiscovery
                 $attribute,
                 $controller,
                 $element instanceof ReflectionMethod ? $element->getName() : null,
-            )?->middleware ?? []);
+            )->middleware ?? []);
         }
 
         return array_values(array_unique($middleware));
