@@ -166,7 +166,7 @@ readonly class AttributeFeature
             }
         }
 
-        return array_values(array_map(
+        return array_map(
             fn ($mw) => ['label' => $mw, 'kind' => 7],
             array_keys(array_filter(
                 $middleware,
@@ -174,6 +174,6 @@ readonly class AttributeFeature
                     || str_contains(strtolower($mw), strtolower($partial)),
                 ARRAY_FILTER_USE_KEY,
             )),
-        ));
+        );
     }
 }

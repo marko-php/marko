@@ -37,7 +37,7 @@ class MarkdownRepository
 
         sort($pages);
 
-        return array_values($pages);
+        return $pages;
     }
 
     /** @throws DocsMarkdownException */

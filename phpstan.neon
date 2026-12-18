@@ -16,12 +16,14 @@ parameters:
         - packages/clock/src
         - packages/core/src
         - packages/cors/src
+        - packages/database/src
         - packages/database-mysql/src
         - packages/database-pgsql/src
         - packages/database-readwrite/src
         - packages/database-sqlite/src
         - packages/docs/src
         - packages/docs-fts/src
+        - packages/docs-markdown/src
         - packages/encryption/src
         - packages/encryption-openssl/src
         - packages/env/src
@@ -40,11 +42,13 @@ parameters:
         - packages/queue-database/src
         - packages/queue-rabbitmq/src
         - packages/queue-sync/src
+        - packages/ratelimiter/src
         - packages/redis/src
         - packages/roadrunner/src
         - packages/scheduler/src
         - packages/search/src
         - packages/security/src
+        - packages/session/src
         - packages/session-database/src
         - packages/session-file/src
         - packages/translation/src
@@ -69,6 +73,11 @@ parameters:
         -
             identifier: property.uninitializedReadonly
             path: packages/core/src/Plugin/AbstractInterfaceInterceptor.php
+        # The column type was checked when the attribute was validated. A type that is not in the list
+        # still fails loudly, with the UnhandledMatchError the docblock names.
+        -
+            identifier: match.unhandled
+            path: packages/database/src/Attributes/BindEntity.php
         # PHPStan remembers the first PDO::inTransaction() result, but DO 0 makes the server report a
         # transaction that ended in the meantime.
         -

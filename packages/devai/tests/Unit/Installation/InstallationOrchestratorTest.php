@@ -545,6 +545,61 @@ it('records a helpful log line when the docs index build fails for the resolved 
         ->and($log)->toContain('disk full');
 });
 
+it('logs the failed docs index build with its stderr', function (): void {
+    mkdir($this->tempRoot . '/vendor/marko/docs-fts', 0755, true);
+    mkdir($this->tempRoot . '/vendor/marko/docs', 0755, true);
+    file_put_contents(
+        $this->tempRoot . '/vendor/marko/docs/known-drivers.php',
+        '<?php return [\'marko/docs-fts\' => \'FTS driver (recommended; fast full-text search)\'];',
+    );
+
+    $runner = new class () implements CommandRunnerInterface
+    {
+        public function run(
+            string $command,
+            array $args = [],
+        ): array {
+            return in_array('docs-fts:build', $args, true)
+                ? ['exitCode' => 1, 'stdout' => '', 'stderr' => 'index is locked']
+                : ['exitCode' => 0, 'stdout' => '', 'stderr' => ''];
+        }
+
+        public function isOnPath(
+            string $binary,
+        ): bool {
+            return false;
+        }
+    };
+
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+        runner: $runner,
+    );
+
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
+
+    expect($result['log'])
+        ->toContain('[docs-fts] index build failed (index is locked) — re-run `marko docs-fts:build` manually')
+        ->not->toContain('[docs-fts] built docs search index');
+});
+
+it('logs the built docs index without a hint when the build succeeds', function (): void {
+    mkdir($this->tempRoot . '/vendor/marko/docs-fts', 0755, true);
+    mkdir($this->tempRoot . '/vendor/marko/docs', 0755, true);
+    file_put_contents(
+        $this->tempRoot . '/vendor/marko/docs/known-drivers.php',
+        '<?php return [\'marko/docs-fts\' => \'FTS driver (recommended; fast full-text search)\'];',
+    );
+
+    $orchestrator = makeInstallOrchestrator(
+        makeInstallRegistry(['test-agent' => makeInstallSpyAgent(installed: true)]),
+    );
+
+    $result = $orchestrator->install(new InstallationContext(selectedAgents: ['test-agent']), $this->tempRoot);
+
+    expect($result['log'])->toContain('[docs-fts] built docs search index');
+});
+
 it('runs discovery:cache during install', function (): void {
     $runner = makeRecordingRunner();
     $orchestrator = makeInstallOrchestrator(

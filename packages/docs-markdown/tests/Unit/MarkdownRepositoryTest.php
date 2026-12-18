@@ -105,3 +105,9 @@ it('populates message, context, and suggestion on the traversal exception', func
         ->and($exception->getSuggestion())->toBeString()
         ->and(strlen($exception->getSuggestion()))->toBeGreaterThan(0);
 });
+
+it('lists the markdown pages sorted as a list of ids', function (): void {
+    $repo = new MarkdownRepository(dirname(__DIR__) . '/Fixtures/ordered-docs');
+
+    expect($repo->listAllPages())->toBe(['alpha', 'guides/mid', 'zeta']);
+});

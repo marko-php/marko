@@ -92,7 +92,7 @@ readonly class RunConsoleCommandTool implements ToolHandlerInterface
         string $command,
     ): ?string {
         $definition = $this->dispatcher->find($command);
-        $names = array_unique([$command, $definition?->name ?? $command]);
+        $names = array_unique([$command, $definition->name ?? $command]);
 
         if (array_intersect($names, $this->allowedCommands) === []) {
             $allowed = $this->allowedCommands !== [] ? implode(', ', $this->allowedCommands) : '(none)';

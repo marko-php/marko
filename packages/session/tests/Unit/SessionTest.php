@@ -1293,6 +1293,10 @@ describe('save result', function (): void {
         },
     )->with(['not started', 'new', 'resumed', 'regenerated']);
 
+    it('returns true from save when no handler resumed the session', function (): void {
+        expect(createStartedSession()->save())->toBeTrue();
+    });
+
     it('returns false from save when another request destroyed the session', function (): void {
         $handler = createInMemorySessionHandler();
         $storedId = str_repeat('b', 40);
