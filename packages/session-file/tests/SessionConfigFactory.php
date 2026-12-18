@@ -25,7 +25,6 @@ class SessionConfigFactory
         int $gcProbability = 0,
     ): SessionConfig {
         return new SessionConfig(
-            driver: 'file',
             lifetime: Durations::ofMinutes($lifetimeMinutes, 'session.lifetime'),
             expireOnClose: false,
             path: $path,

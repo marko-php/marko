@@ -19,7 +19,6 @@ class SessionConfigFactory
     public static function create(): SessionConfig
     {
         return new SessionConfig(
-            driver: 'file',
             lifetime: Durations::ofMinutes(120, 'session.lifetime'),
             expireOnClose: false,
             path: 'storage/sessions',

@@ -322,7 +322,6 @@ function createCacheConfig(
         new FakeConfigRepository([
             'cache.path' => '/tmp/cache',
             'cache.default_ttl' => $defaultTtl,
-            'cache.driver' => 'redis',
         ]),
         new ProjectPaths(),
     );

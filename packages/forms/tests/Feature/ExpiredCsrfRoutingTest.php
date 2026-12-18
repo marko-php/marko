@@ -54,7 +54,6 @@ function csrfRouter(
         'forms.fallback_redirect' => '/',
         'forms.csrf_expired.redirect' => $redirectExpired,
         'forms.csrf_expired.message' => 'Your session expired. Please try again.',
-        'session.driver' => 'array',
         'session.lifetime' => 120,
         'session.expire_on_close' => false,
         'session.path' => '/tmp',

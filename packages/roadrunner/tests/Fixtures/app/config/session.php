@@ -6,7 +6,6 @@ declare(strict_types=1);
 // (PID-based, not random) so the value is identical no matter how many
 // times ConfigRepositoryInterface is re-resolved during a single boot.
 return [
-    'driver' => 'file',
     'lifetime' => 120,
     'expire_on_close' => false,
     'path' => sys_get_temp_dir() . '/marko-roadrunner-harness/' . getmypid() . '/sessions',

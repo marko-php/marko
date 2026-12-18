@@ -18,11 +18,6 @@ readonly class CacheConfig
         private ProjectPaths $paths,
     ) {}
 
-    public function driver(): string
-    {
-        return $this->config->getString('cache.driver');
-    }
-
     /**
      * A relative cache.path resolves against the project root, never getcwd():
      * FPM, CGI and mod_php chdir into public/ before running the front controller.

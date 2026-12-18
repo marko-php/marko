@@ -21,7 +21,6 @@ This automatically installs `marko/page-cache`.
 use Marko\Config\Env;
 
 return [
-    'driver' => Env::string('PAGE_CACHE_DRIVER', 'file'),
     'path' => Env::string('PAGE_CACHE_PATH', 'storage/page-cache'),
     'default_ttl' => Env::int('PAGE_CACHE_TTL', 3600, min: 0),
     'cacheable_status_codes' => [200, 301],

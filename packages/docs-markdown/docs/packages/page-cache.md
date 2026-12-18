@@ -215,13 +215,12 @@ class Product implements IdentityInterface
 
 ## Configuration
 
-Add `config/page-cache.php` to your application:
+The driver package you install is the one that runs; there is no setting to choose it. Add `config/page-cache.php` to your application:
 
 ```php title="config/page-cache.php"
 use Marko\Config\Env;
 
 return [
-    'driver' => Env::string('PAGE_CACHE_DRIVER', 'file'),
     'path' => Env::string('PAGE_CACHE_PATH', 'storage/page-cache'),
     'default_ttl' => Env::int('PAGE_CACHE_TTL', 3600, min: 0),
     'max_variants_per_path' => 1000,
@@ -235,7 +234,6 @@ return [
 
 | Key | Env var | Default | Description |
 |---|---|---|---|
-| `driver` | `PAGE_CACHE_DRIVER` | `file` | Driver name |
 | `path` | `PAGE_CACHE_PATH` | `storage/page-cache` | Root storage directory |
 | `default_ttl` | `PAGE_CACHE_TTL` | `3600` | TTL in seconds used when `#[Cacheable]` has `ttlSeconds: 0`. `0` means pages never expire and are only removed by a purge or `page-cache:clear`. Negative values throw a `PageCacheException`. A `PAGE_CACHE_TTL` that is not a non-negative integer (`abc`, `1h`, `1.5`, `-1`) fails config load with a `ConfigException` rather than silently becoming `0`. |
 | `max_variants_per_path` | --- | `1000` | Maximum cached entries per URL path (all query variants, hosts, schemes and methods). Further variants of a path at the limit are served uncached. `0` disables the limit; negative values throw a `PageCacheException`. See [Query Parameters Must Be Listed](#query-parameters-must-be-listed). |
@@ -252,7 +250,7 @@ return [
 | `marko page-cache:clear` | Clear all cached pages |
 | `marko page-cache:purge <url>` | Purge a single URL |
 | `marko page-cache:purge --tag <tag>` | Purge all entries for a tag |
-| `marko page-cache:status` | Show active driver and storage path |
+| `marko page-cache:status` | Show the package and class of the driver that is bound, and the storage path |
 
 ### Examples
 
@@ -392,7 +390,6 @@ public function __construct(
 use Marko\PageCache\Config\PageCacheConfig;
 use Time\Duration;
 
-public function driver(): string;
 public function path(): string;
 public function defaultTtl(): Duration;
 public function cacheableStatusCodes(): array;

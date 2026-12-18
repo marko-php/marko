@@ -16,7 +16,6 @@ readonly class SessionConfig
     public ?string $cookieDomain;
 
     public function __construct(
-        public string $driver,
         #[ConfigKey(unit: DurationUnit::Minutes)] public Duration $lifetime,
         public bool $expireOnClose,
         public string $path,

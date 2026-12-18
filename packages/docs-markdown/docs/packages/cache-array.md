@@ -21,13 +21,11 @@ This automatically installs `marko/cache`.
 
 ## Configuration
 
-Installing the package binds `CacheInterface` to the array driver. The `driver` key does not select the driver; it is the name `marko cache:status` prints, so set it to match:
+Installing the package binds `CacheInterface` to the array driver; there is no driver setting. The default lifetime comes from `config/cache.php`:
 
 ```php title="config/cache.php"
 return [
-    'driver' => 'array',
     'default_ttl' => 3600,
-    'path' => 'storage/cache',
 ];
 ```
 

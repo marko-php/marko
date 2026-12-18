@@ -34,7 +34,6 @@ $store = new FileLockStore(new FileEntryStorage(
         new FakeConfigRepository([
             'cache.path' => $cachePath,
             'cache.default_ttl' => 3600,
-            'cache.driver' => 'file',
         ]),
         new ProjectPaths(),
     ),

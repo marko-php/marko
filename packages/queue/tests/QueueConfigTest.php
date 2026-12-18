@@ -9,16 +9,6 @@ use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
 
 describe('QueueConfig', function (): void {
-    it('loads driver setting', function (): void {
-        $config = new FakeConfigRepository([
-            'queue.driver' => 'database',
-        ]);
-
-        $queueConfig = new QueueConfig($config);
-
-        expect($queueConfig->driver())->toBe('database');
-    });
-
     it('loads queue name setting', function (): void {
         $config = new FakeConfigRepository([
             'queue.queue' => 'high-priority',
@@ -135,7 +125,6 @@ describe('QueueConfig', function (): void {
         // Defaults are now provided by config/queue.php, not fallback parameters
         // This test verifies the expected default values match config file
         $config = new FakeConfigRepository([
-            'queue.driver' => 'sync',
             'queue.queue' => 'default',
             'queue.retry_after' => 90,
             'queue.max_attempts' => 3,
@@ -143,8 +132,7 @@ describe('QueueConfig', function (): void {
 
         $queueConfig = new QueueConfig($config);
 
-        expect($queueConfig->driver())->toBe('sync')
-            ->and($queueConfig->queue())->toBe('default')
+        expect($queueConfig->queue())->toBe('default')
             ->and($queueConfig->retryAfter())->toEqual(Duration::fromSeconds(90))
             ->and($queueConfig->maxAttempts())->toBe(3);
     });
@@ -153,20 +141,18 @@ describe('QueueConfig', function (): void {
         $emptyConfig = new FakeConfigRepository();
         $queueConfig = new QueueConfig($emptyConfig);
 
-        expect(fn () => $queueConfig->driver())->toThrow(ConfigNotFoundException::class);
+        expect(fn () => $queueConfig->queue())->toThrow(ConfigNotFoundException::class);
     });
 
     it('allows custom config values to override defaults', function (): void {
         $customConfig = new FakeConfigRepository([
-            'queue.driver' => 'database',
             'queue.queue' => 'high-priority',
             'queue.retry_after' => 300,
             'queue.max_attempts' => 5,
         ]);
         $customQueueConfig = new QueueConfig($customConfig);
 
-        expect($customQueueConfig->driver())->toBe('database')
-            ->and($customQueueConfig->queue())->toBe('high-priority')
+        expect($customQueueConfig->queue())->toBe('high-priority')
             ->and($customQueueConfig->retryAfter())->toEqual(Duration::fromSeconds(300))
             ->and($customQueueConfig->maxAttempts())->toBe(5);
     });
@@ -290,6 +276,12 @@ describe('QueueConfig', function (): void {
 
         expect($config)->toHaveKey('queues')
             ->and($config['queues'])->toBe([]);
+    });
+
+    it('ships a queue config file without a driver key', function (): void {
+        $config = require dirname(__DIR__) . '/config/queue.php';
+
+        expect($config)->not->toHaveKey('driver');
     });
 
     it('ships a null backoff in config/queue.php', function (): void {

@@ -240,7 +240,7 @@ use Marko\Testing\Fake\FakeConfigRepository;
 
 $config = new FakeConfigRepository([
     'app.name' => 'Marko',
-    'mail.driver' => 'smtp',
+    'mail.from.name' => 'My App',
     'default.cache.ttl' => 3600,
     'scopes.store_1.cache.ttl' => 7200,
 ]);

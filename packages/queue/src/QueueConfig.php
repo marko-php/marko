@@ -18,11 +18,6 @@ readonly class QueueConfig
         private BackoffValidator $backoffValidator = new BackoffValidator(),
     ) {}
 
-    public function driver(): string
-    {
-        return $this->config->getString('queue.driver');
-    }
-
     public function queue(): string
     {
         return $this->config->getString('queue.queue');

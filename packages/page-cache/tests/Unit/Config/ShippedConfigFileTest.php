@@ -63,3 +63,9 @@ it('ships a max_variants_per_path limit of 1000', function (): void {
 
     expect($config['max_variants_per_path'])->toBe(1000);
 });
+
+it('ships a page cache config file without a driver key', function (): void {
+    $config = new ConfigLoader()->load(PAGE_CACHE_CONFIG_FILE);
+
+    expect($config)->not->toHaveKey('driver');
+});

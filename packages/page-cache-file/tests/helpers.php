@@ -17,7 +17,6 @@ function createPageCacheConfig(
     int $maxVariantsPerPath = 1000,
 ): PageCacheConfig {
     return new PageCacheConfig(new FakeConfigRepository([
-        'page-cache.driver' => 'file',
         'page-cache.path' => $path,
         'page-cache.default_ttl' => $defaultTtl,
         'page-cache.cacheable_status_codes' => [200],

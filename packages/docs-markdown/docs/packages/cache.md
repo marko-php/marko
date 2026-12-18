@@ -19,6 +19,8 @@ composer require marko/cache
 
 Note: You typically install a driver package (like `marko/cache-file`) which requires this automatically.
 
+The driver package you install is the one that runs. There is no setting to choose it, and installing two fails at boot with a `BindingConflictException` unless your app binds the interface itself.
+
 ## Usage
 
 ### Type-Hinting the Cache
@@ -175,7 +177,6 @@ class MyService
 
     public function setup(): void
     {
-        $driver = $this->cacheConfig->driver();
         $path = $this->cacheConfig->path();
         $defaultTtl = $this->cacheConfig->defaultTtl();
     }
@@ -300,7 +301,9 @@ Locks live alongside the cache entries, so `marko cache:clear` also frees every 
 | Command | Description |
 |---------|-------------|
 | `marko cache:clear` | Clear all cached items |
-| `marko cache:status` | Show cache driver and statistics |
+| `marko cache:status` | Show the driver that is bound, and the path, item count and size of the file driver |
+
+`cache:status` names the package and class that really run, such as `marko/cache-redis (Marko\Cache\Redis\Driver\RedisCacheDriver)`, also when your app replaces the driver. Without a driver it fails with a `NoDriverException` that lists the packages to install.
 
 ## API Reference
 
@@ -410,7 +413,6 @@ public function expiresAt(): ?DateTimeInterface;
 use Marko\Cache\Config\CacheConfig;
 use Time\Duration;
 
-public function driver(): string;
 public function path(): string;
 public function defaultTtl(): Duration;
 ```

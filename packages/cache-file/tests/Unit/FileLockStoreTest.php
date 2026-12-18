@@ -38,7 +38,6 @@ function fileLockTestConfig(
     return [
         'cache.path' => $path,
         'cache.default_ttl' => 3600,
-        'cache.driver' => 'file',
     ];
 }
 

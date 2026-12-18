@@ -54,7 +54,6 @@ class IntegrationSocket implements SocketInterface
 test('MailConfig loads from config file', function (): void {
     $configRepo = new FakeConfigRepository([
         'mail' => true, // Indicates config exists
-        'mail.driver' => 'smtp',
         'mail.from.address' => 'noreply@example.com',
         'mail.from.name' => 'Test Application',
         'mail.smtp' => [
@@ -72,8 +71,7 @@ test('MailConfig loads from config file', function (): void {
     // Should not throw when config exists
     $mailConfig->ensureConfigExists();
 
-    expect($mailConfig->driver())->toBe('smtp')
-        ->and($mailConfig->fromAddress())->toBe('noreply@example.com')
+    expect($mailConfig->fromAddress())->toBe('noreply@example.com')
         ->and($mailConfig->fromName())->toBe('Test Application')
         ->and($mailConfig->driverConfig('smtp'))->toBe([
             'host' => 'smtp.example.com',
@@ -114,7 +112,6 @@ test('SmtpConfig extracts SMTP settings from MailConfig', function (): void {
 test('SmtpMailerFactory connects the configured transport', function (): void {
     $configRepo = new FakeConfigRepository([
         'mail' => true,
-        'mail.driver' => 'smtp',
         'mail.smtp' => [
             'host' => 'smtp.factory.test',
             'port' => 587,
@@ -156,11 +153,4 @@ test('missing driver throws MailException', function (): void {
 
     expect(fn () => $mailConfig->ensureConfigExists())
         ->toThrow(MailException::class, 'Mail configuration file not found.');
-});
-
-test('it uses FakeConfigRepository in MailIntegrationTest', function (): void {
-    $repo = new FakeConfigRepository(['mail.driver' => 'smtp']);
-    $config = new MailConfig($repo);
-
-    expect($config->driver())->toBe('smtp');
 });

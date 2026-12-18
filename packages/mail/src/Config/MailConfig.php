@@ -25,11 +25,6 @@ readonly class MailConfig
         }
     }
 
-    public function driver(): string
-    {
-        return $this->config->getString('mail.driver');
-    }
-
     public function fromAddress(): string
     {
         return $this->config->getString('mail.from.address');
