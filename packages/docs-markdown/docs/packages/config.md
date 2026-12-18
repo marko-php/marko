@@ -139,7 +139,6 @@ Access nested configuration values using dot notation. The filename becomes the 
 declare(strict_types=1);
 
 return [
-    'driver' => 'smtp',
     'from' => [
         'address' => 'hello@example.com',
         'name' => 'My App',
@@ -150,7 +149,6 @@ return [
 ```php
 <?php
 // Access nested values (filename "mail" is the top-level key)
-$driver = $config->get('mail.driver'); // 'smtp'
 $address = $config->get('mail.from.address'); // 'hello@example.com'
 $name = $config->get('mail.from.name'); // 'My App'
 ```

@@ -28,7 +28,6 @@ function csrfProject(): string
 
     file_put_contents("$base/vendor/autoload.php", "<?php\n\nrequire '$root/vendor/autoload.php';\n");
     file_put_contents("$base/config/session.php", "<?php\n\nreturn " . var_export([
-        'driver' => 'file',
         'lifetime' => 120,
         'expire_on_close' => false,
         'path' => "$base/sessions",

@@ -5,33 +5,43 @@ declare(strict_types=1);
 namespace Marko\Cache\Command;
 
 use Marko\Cache\Config\CacheConfig;
+use Marko\Cache\Contracts\CacheInterface;
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\Core\Module\DriverInspector;
 
 /** @noinspection PhpUnused */
 #[Command(name: 'cache:status', description: 'Show cache statistics')]
 readonly class StatusCommand implements CommandInterface
 {
+    private const string FILE_DRIVER_CLASS = 'Marko\Cache\File\Driver\FileCacheDriver';
+
     public function __construct(
         private CacheConfig $config,
+        private CacheInterface $cache,
+        private DriverInspector $driverInspector,
     ) {}
 
     public function execute(
         Input $input,
         Output $output,
     ): int {
-        $driver = $this->config->driver();
+        $driver = $this->driverInspector->inspect($this->cache);
+
+        $output->writeLine("Cache Driver: {$driver->label()}");
+
+        // marko/cache must not depend on marko/cache-file, so the class is named by string.
+        if (!is_a($driver->class, self::FILE_DRIVER_CLASS, true)) {
+            return 0;
+        }
+
         $path = $this->config->path();
 
-        $output->writeLine("Cache Driver: $driver");
         $output->writeLine("Cache Path: $path");
 
-        if (
-            $driver === 'file'
-            && is_dir($path)
-        ) {
+        if (is_dir($path)) {
             $stats = $this->getFileStats($path);
             $output->writeLine("Items: {$stats['count']}");
             $output->writeLine("Total Size: {$stats['size']}");

@@ -25,7 +25,6 @@ require $autoload;
 $config = new FakeConfigRepository([
     'cache.path' => $cachePath,
     'cache.default_ttl' => 3600,
-    'cache.driver' => 'file',
 ]);
 
 $storage = new FileEntryStorage(

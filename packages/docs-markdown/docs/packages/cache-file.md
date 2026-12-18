@@ -31,11 +31,10 @@ marko encryption:key --write
 
 ## Configuration
 
-Installing the package binds `CacheInterface` to the file driver. The `driver` key does not select the driver; `marko cache:status` prints it, and shows the item count and size only when it is `file` (the default):
+Installing the package binds `CacheInterface` to the file driver; there is no driver setting. `marko cache:status` names the driver and shows its path, item count and size.
 
 ```php title="config/cache.php"
 return [
-    'driver' => 'file',
     'default_ttl' => 3600,
     'path' => 'storage/cache',
 ];

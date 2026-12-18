@@ -20,7 +20,6 @@ function fileEntryStorageTestConfig(
     return new FakeConfigRepository([
         'cache.path' => $path,
         'cache.default_ttl' => 3600,
-        'cache.driver' => 'file',
     ]);
 }
 

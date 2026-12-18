@@ -6,7 +6,6 @@ declare(strict_types=1);
 // random, so every re-read of the config resolves the same path). Tests that
 // boot this fixture remove the directory afterwards.
 return [
-    'driver' => 'file',
     'lifetime' => 120,
     'expire_on_close' => false,
     'path' => sys_get_temp_dir() . '/marko-testing-http-app/' . getmypid() . '/sessions',

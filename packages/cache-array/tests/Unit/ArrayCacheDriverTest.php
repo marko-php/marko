@@ -21,7 +21,6 @@ function createArrayCacheTestConfig(
         new FakeConfigRepository([
             'cache.path' => '/tmp/cache',
             'cache.default_ttl' => $defaultTtl,
-            'cache.driver' => 'array',
         ]),
         new ProjectPaths(),
     );

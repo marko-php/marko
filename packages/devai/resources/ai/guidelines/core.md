@@ -25,7 +25,7 @@ A driver that cannot do what its interface declares throws `UnsupportedFeatureEx
 Use explicit constructor composition instead; traits hide where behavior comes from.
 
 ## Interface Over Driver
-Depend on the interface package (e.g. `marko/log`), never the driver (e.g. `marko/log-file`); let the app choose the driver via its module config.
+Depend on the interface package (e.g. `marko/log`), never the driver (e.g. `marko/log-file`); the app chooses the driver by installing its package.
 
 ## Bind Interfaces, Prefer Classes
 Bind an interface to its implementation under `bindings` in `module.php`; replace a class with `#[Preference]`. A Preference on an interface throws. Use `fallbacks` only for a package's backup implementation, which any binding replaces.

@@ -108,6 +108,8 @@ Templates are rendered on mailers the container builds. A mailer made with `new`
 
 ### Configuration
 
+The driver package you install is the one that sends. There is no setting to choose it, and installing two fails at boot with a `BindingConflictException`.
+
 The `MailConfig` class provides typed access to mail configuration values:
 
 ```php
@@ -121,7 +123,6 @@ class MyService
 
     public function setup(): void
     {
-        $driver = $this->mailConfig->driver();
         $fromAddress = $this->mailConfig->fromAddress();
         $fromName = $this->mailConfig->fromName();
         $driverConfig = $this->mailConfig->driverConfig('smtp');
@@ -263,7 +264,6 @@ The `marko/mail-smtp` driver renders non-ASCII filenames with RFC 2231 encoding 
 use Marko\Mail\Config\MailConfig;
 
 public function ensureConfigExists(): void;
-public function driver(): string;
 public function fromAddress(): string;
 public function fromName(): string;
 public function driverConfig(string $driver): array;

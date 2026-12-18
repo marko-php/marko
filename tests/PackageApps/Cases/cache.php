@@ -28,7 +28,7 @@ return new PackageCase(
             ->and($second)->toBe('report 1')
             ->and($computed)->toBe(1)
             ->and($status['exitCode'])->toBe(0)
-            ->and($status['output'])->toContain('Cache Driver: file')
+            ->and($status['output'])->toContain('Cache Driver: marko/cache-file')
             ->toContain('Items: 1');
 
         $cleared = runIntegrationCommand($app, 'cache:clear', ['--no-interaction']);

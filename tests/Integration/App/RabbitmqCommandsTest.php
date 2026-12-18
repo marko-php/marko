@@ -67,7 +67,7 @@ it('runs every queue command on a fresh broker', function (
         ->and($result['output'])->toContain(...$expectedOutput);
 })->with([
     'queue:failed' => ['queue:failed', [], 0, ['No failed jobs.']],
-    'queue:status' => ['queue:status', [], 0, ['Pending Jobs: 0', 'Failed Jobs: 0']],
+    'queue:status' => ['queue:status', [], 0, ['Queue Driver: marko/queue-rabbitmq', 'Pending Jobs: 0', 'Failed Jobs: 0']],
     'queue:retry --all' => ['queue:retry', ['--all'], 0, ['No failed jobs to retry.']],
     'queue:retry some-id' => ['queue:retry', ['some-id'], 1, ['Job some-id not found.']],
     'queue:clear' => ['queue:clear', [], 0, ['Cleared 0 jobs from queue.']],

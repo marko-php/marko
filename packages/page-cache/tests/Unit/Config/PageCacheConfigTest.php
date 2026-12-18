@@ -8,14 +8,6 @@ use Marko\PageCache\Exceptions\PageCacheException;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
 
-it('returns the configured driver name', function (): void {
-    $config = new PageCacheConfig(new FakeConfigRepository([
-        'page-cache.driver' => 'redis',
-    ]));
-
-    expect($config->driver())->toBe('redis');
-});
-
 it('returns the configured storage path', function (): void {
     $config = new PageCacheConfig(new FakeConfigRepository([
         'page-cache.path' => '/tmp/page-cache',
@@ -116,5 +108,5 @@ it('returns the configured auth middleware patterns', function (): void {
 it('propagates ConfigNotFoundException when a key is missing', function (): void {
     $config = new PageCacheConfig(new FakeConfigRepository([]));
 
-    $config->driver();
+    $config->path();
 })->throws(ConfigNotFoundException::class);

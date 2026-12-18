@@ -21,7 +21,6 @@ Set the session file directory in your config:
 
 ```php title="config/session.php"
 return [
-    'driver' => 'file',
     'path' => 'storage/sessions', // Relative to project root, or absolute path
 ];
 ```

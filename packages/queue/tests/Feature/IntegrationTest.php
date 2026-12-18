@@ -63,7 +63,6 @@ function createIntegrationQueueConfig(
 ): QueueConfig {
     // Provide default config values (simulating what config/queue.php provides)
     $defaults = [
-        'queue.driver' => 'sync',
         'queue.queue' => 'default',
         'queue.retry_after' => 90,
         'queue.max_attempts' => 3,
@@ -592,7 +591,6 @@ describe('Integration Tests', function (): void {
         $queueConfig = createIntegrationQueueConfig();
 
         expect($queueConfig)->toBeInstanceOf(QueueConfig::class)
-            ->and($queueConfig->driver())->toBe('sync')
             ->and($queueConfig->queue())->toBe('default');
 
         // Verify SyncQueue implements QueueInterface
