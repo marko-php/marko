@@ -421,9 +421,17 @@ Templates get `signedRoute()` in [Latte](/docs/packages/view-latte/) and [Twig](
 
 #### The signing key
 
-`signing.key` (`URL_SIGNING_KEY`) is required and must be at least 32 bytes. Signing or validating with an empty or short key throws `UrlSigningException`; the signer never falls back to another key. Use a dedicated key rather than `ENCRYPTION_KEY`: one key, one purpose.
+`signing.key` (`URL_SIGNING_KEY`) is the secret that signs these URLs. Marko creates the signature with it and checks the signature with it, so anyone who knows the key can make a link your app accepts.
 
-Generate one with `routing:signing-key`:
+You need it only if the app uses signed URLs:
+
+- [email verification](/docs/packages/authentication/#email-verification) links
+- links you sign yourself, and routes with `ValidSignatureMiddleware`
+- [temporary URLs and direct uploads on a local disk](/docs/packages/filesystem-local/#signed-urls-and-direct-uploads). An S3 disk signs its URLs with its own credentials
+
+Otherwise leave it empty: the app boots and runs without it. The key is checked when a URL is signed or validated. An empty key, or one shorter than 32 bytes, throws `UrlSigningException` there; the signer never falls back to another key.
+
+Keep the key private, use a different one in each environment, and don't reuse `ENCRYPTION_KEY`: one key, one purpose. Generate one with `routing:signing-key`:
 
 ```bash
 marko routing:signing-key          # print a new key
