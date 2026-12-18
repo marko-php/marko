@@ -10,6 +10,7 @@ use Marko\CodeIndexer\Module\ModuleWalker;
 use Marko\CodeIndexer\Translations\TranslationScanner;
 use Marko\CodeIndexer\ValueObject\CommandEntry;
 use Marko\CodeIndexer\ValueObject\ConfigKeyEntry;
+use Marko\CodeIndexer\ValueObject\MiddlewareEntry;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
 use Marko\CodeIndexer\ValueObject\ObserverEntry;
 use Marko\CodeIndexer\ValueObject\PluginEntry;
@@ -190,6 +191,13 @@ it('it builds a fresh index by running all scanners and walkers', function () us
 
     $attributeParser = new class ($observer, $plugin, $preference, $command, $route) extends AttributeParser
     {
+        /** This stub never calls the parent constructor, so it has no parser to read the sources with. */
+        public function middleware(
+            array $modules,
+        ): array {
+            return [];
+        }
+
         public function __construct(
             private readonly ObserverEntry $observer,
             private readonly PluginEntry $plugin,
@@ -397,6 +405,13 @@ it('it loads cache from disk without re-scanning when cache is fresh', function 
     };
     $attributeParser = new class ($scanCount) extends AttributeParser
     {
+        /** This stub never calls the parent constructor, so it has no parser to read the sources with. */
+        public function middleware(
+            array $modules,
+        ): array {
+            return [];
+        }
+
         public function __construct(private int &$count) {}
 
         public function observers(
@@ -617,6 +632,13 @@ it(
         };
         $attributeParser = new class ($observer, $plugin, $preference, $command, $route) extends AttributeParser
         {
+            /** This stub never calls the parent constructor, so it has no parser to read the sources with. */
+            public function middleware(
+                array $modules,
+            ): array {
+                return [];
+            }
+
             public function __construct(
                 private readonly ObserverEntry $observer,
                 private readonly PluginEntry $plugin,
@@ -745,6 +767,13 @@ it(
         };
         $attributeParser = new class ($matchingObserver, $otherObserver, $matchingPlugin, $otherPlugin) extends AttributeParser
         {
+            /** This stub never calls the parent constructor, so it has no parser to read the sources with. */
+            public function middleware(
+                array $modules,
+            ): array {
+                return [];
+            }
+
             public function __construct(
                 private readonly ObserverEntry $obs1,
                 private readonly ObserverEntry $obs2,
@@ -1082,6 +1111,13 @@ it('it loads a valid cache file and reports its contents', function () use (&$tm
     };
     $attributeParser = new class ($observer) extends AttributeParser
     {
+        /** This stub never calls the parent constructor, so it has no parser to read the sources with. */
+        public function middleware(
+            array $modules,
+        ): array {
+            return [];
+        }
+
         public function __construct(private readonly ObserverEntry $observer) {}
 
         public function observers(
@@ -1556,6 +1592,13 @@ it(
         };
         $attributeParser = new class ($routes) extends AttributeParser
         {
+            /** This stub never calls the parent constructor, so it has no parser to read the sources with. */
+            public function middleware(
+                array $modules,
+            ): array {
+                return [];
+            }
+
             /** @param list<RouteEntry> $routes */
             public function __construct(private array &$routes) {}
 
@@ -1666,6 +1709,13 @@ it(
         };
         $attributeParser = new class ($routeList) extends AttributeParser
         {
+            /** This stub never calls the parent constructor, so it has no parser to read the sources with. */
+            public function middleware(
+                array $modules,
+            ): array {
+                return [];
+            }
+
             /** @param list<RouteEntry> $routes */
             public function __construct(private array &$routes) {}
 
@@ -1879,6 +1929,13 @@ it('it does not rebuild when no tracked file under app or modules changed', func
     // Count observers() calls — these only fire during build(), not during load() or isStale()
     $attributeParser = new class ($scanCount) extends AttributeParser
     {
+        /** This stub never calls the parent constructor, so it has no parser to read the sources with. */
+        public function middleware(
+            array $modules,
+        ): array {
+            return [];
+        }
+
         public function __construct(private int &$scanCount) {}
 
         public function observers(
@@ -1997,6 +2054,13 @@ it(
         // Count observers() calls — these only fire during build(), not during isStale()
         $attributeParser = new class ($scanCount) extends AttributeParser
         {
+            /** This stub never calls the parent constructor, so it has no parser to read the sources with. */
+            public function middleware(
+                array $modules,
+            ): array {
+                return [];
+            }
+
             public function __construct(private int &$scanCount) {}
 
             public function observers(
@@ -2108,6 +2172,13 @@ it(
         // Count observers() calls — only happen during build()
         $attributeParser = new class ($scanCount) extends AttributeParser
         {
+            /** This stub never calls the parent constructor, so it has no parser to read the sources with. */
+            public function middleware(
+                array $modules,
+            ): array {
+                return [];
+            }
+
             public function __construct(private int &$scanCount) {}
 
             public function observers(
@@ -2446,6 +2517,13 @@ it(
         };
         $attributeParser = new class ($scanCount) extends AttributeParser
         {
+            /** This stub never calls the parent constructor, so it has no parser to read the sources with. */
+            public function middleware(
+                array $modules,
+            ): array {
+                return [];
+            }
+
             public function __construct(private int &$count) {}
 
             public function observers(
@@ -2531,3 +2609,136 @@ it(
             ->and($scanCount)->toBe(0);
     },
 );
+
+// ── middleware ───────────────────────────────────────────────────────────────
+
+/**
+ * An index of one module whose parser reports the given middleware and nothing else.
+ *
+ * @param list<MiddlewareEntry> $middleware
+ */
+function makeMiddlewareIndexCache(
+    string $rootPath,
+    ModuleInfo $module,
+    array $middleware,
+): IndexCache {
+    /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
+    $walker = new class ($module) extends ModuleWalker
+    {
+        /** @noinspection PhpMissingParentConstructorInspection */
+        public function __construct(private readonly ModuleInfo $module) {}
+
+        public function walk(): array
+        {
+            return [$this->module];
+        }
+    };
+    /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
+    $attributeParser = new class ($middleware) extends AttributeParser
+    {
+        /**
+         * @param list<MiddlewareEntry> $middleware
+         * @noinspection PhpMissingParentConstructorInspection
+         */
+        public function __construct(private readonly array $middleware) {}
+
+        public function observers(
+            ModuleInfo $m,
+        ): array {
+            return [];
+        }
+
+        public function plugins(
+            ModuleInfo $m,
+        ): array {
+            return [];
+        }
+
+        public function preferences(
+            ModuleInfo $m,
+        ): array {
+            return [];
+        }
+
+        public function commands(
+            ModuleInfo $m,
+        ): array {
+            return [];
+        }
+
+        public function routes(
+            ModuleInfo $m,
+        ): array {
+            return [];
+        }
+
+        public function middleware(
+            array $modules,
+        ): array {
+            return $this->middleware;
+        }
+    };
+    $configScanner = new class () extends ConfigScanner
+    {
+        public function scan(
+            ModuleInfo $m,
+        ): array {
+            return [];
+        }
+    };
+    $templateScanner = new class () extends TemplateScanner
+    {
+        public function scan(
+            ModuleInfo $m,
+        ): array {
+            return [];
+        }
+    };
+    $translationScanner = new class () extends TranslationScanner
+    {
+        public function scan(
+            ModuleInfo $m,
+        ): array {
+            return [];
+        }
+    };
+
+    return makeIndexCache($rootPath, $walker, $attributeParser, $configScanner, $templateScanner, $translationScanner);
+}
+
+it('returns the middleware of a saved index after loading it from disk', function () use (&$tmpDirs): void {
+    $rootPath = makeTempDir();
+    $tmpDirs[] = $rootPath;
+    $module = makeModule($rootPath . '/module');
+    mkdir($module->path, 0755, true);
+    $middleware = [
+        new MiddlewareEntry(class: 'Test\Module\Throttle', module: 'test/module'),
+        new MiddlewareEntry(class: 'Test\Module\Auth', module: 'test/module'),
+    ];
+
+    makeMiddlewareIndexCache($rootPath, $module, $middleware)->build();
+
+    $loaded = makeMiddlewareIndexCache($rootPath, $module, []);
+
+    expect($loaded->load())->toBeTrue()
+        ->and($loaded->getMiddleware())->toEqual([$middleware[1], $middleware[0]]);
+});
+
+it('rebuilds an index file written before middleware was recorded', function () use (&$tmpDirs): void {
+    $rootPath = makeTempDir();
+    $tmpDirs[] = $rootPath;
+    $module = makeModule($rootPath . '/module');
+    mkdir($module->path, 0755, true);
+    $middleware = [new MiddlewareEntry(class: 'Test\Module\Throttle', module: 'test/module')];
+
+    makeMiddlewareIndexCache($rootPath, $module, $middleware)->build();
+
+    $payload = unserialize((string) file_get_contents($rootPath . '/.marko/index.cache'));
+    $payload['format'] = 5;
+    unset($payload['middleware']);
+    file_put_contents($rootPath . '/.marko/index.cache', serialize($payload));
+
+    $cache = makeMiddlewareIndexCache($rootPath, $module, $middleware);
+
+    expect($cache->getMiddleware())->toEqual($middleware);
+});

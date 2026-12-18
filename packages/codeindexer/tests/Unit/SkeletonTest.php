@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\CodeIndexer\Contract\IndexCacheInterface;
 use Marko\CodeIndexer\ValueObject\CommandEntry;
 use Marko\CodeIndexer\ValueObject\ConfigKeyEntry;
+use Marko\CodeIndexer\ValueObject\MiddlewareEntry;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
 use Marko\CodeIndexer\ValueObject\ObserverEntry;
 use Marko\CodeIndexer\ValueObject\PluginEntry;
@@ -81,7 +82,7 @@ it(
 );
 
 it(
-    'defines readonly value object types: ModuleInfo, ObserverEntry, PluginEntry, PreferenceEntry, CommandEntry, RouteEntry, ConfigKeyEntry, TemplateEntry, TranslationEntry',
+    'defines readonly value object types: ModuleInfo, ObserverEntry, PluginEntry, PreferenceEntry, CommandEntry, RouteEntry, ConfigKeyEntry, TemplateEntry, TranslationEntry, MiddlewareEntry',
     function (): void {
         $valueObjects = [
             ModuleInfo::class,
@@ -93,6 +94,7 @@ it(
             ConfigKeyEntry::class,
             TemplateEntry::class,
             TranslationEntry::class,
+            MiddlewareEntry::class,
         ];
 
         foreach ($valueObjects as $class) {
