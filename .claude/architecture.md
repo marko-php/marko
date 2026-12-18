@@ -986,6 +986,10 @@ Sort order determines execution sequence when multiple plugins target the same m
 
 Plugins are discovered via the `#[Plugin]` attribute on classes. Methods with `#[Before]` or `#[After]` attributes are interceptors. The method name determines which target method is intercepted — a method named `save()` with `#[Before]` intercepts `save()` on the target. Use `#[Before(method: 'targetMethod')]` to target a specific method when the plugin method has a different name. Before plugins have three return behaviors: `null` (pass through), `array` (modify arguments), or any other non-null value (short-circuit). After plugins receive the result and must return the (possibly modified) result; when multiple after plugins target the same method they chain — each one's return value becomes the next one's input.
 
+### Hooks Must Name a Real Method
+
+`PluginRegistry::register()` throws a `PluginException` (`hookOnMissingMethod`) at boot, live and cached, and `marko discovery:cache` fails, for a hook that can never run: the target class or interface has no method with that exact name (compared with its case; `__call()` does not count; a method only a subclass, an implementation or a Preference declares does not count, so target that class), or the method is protected, private, static or the constructor. The message names the plugin, the hook, the target and the closest method that can be hooked, and says when the name is a public property (plugins intercept methods, not properties). A common cause is a plugin method `beforeSave()` without `method: 'save'`, which hooks a method called `beforeSave`.
+
 ### Interface Targets Keep the Target's Other Interfaces
 
 When a plugin targets an interface, the container returns a generated wrapper around the real object. The wrapper implements the plugged interface and also the other interfaces of the concrete class behind it, so `instanceof` checks on a plugged service keep working (a plugin on `ConnectionInterface` does not stop the connection being a `TransactionInterface`). Only methods of the plugged interface go through the plugin chain; methods of the other interfaces are passed straight to the real object.
@@ -1008,7 +1012,7 @@ Plugin methods do not receive the intercepted instance by default: a before plug
 
 ```php
 #[After(method: 'query')]
-public function afterQuery(
+public function logQuery(
     #[Subject] ConnectionInterface $connection,
     array $result,
     string $sql,
@@ -1207,8 +1211,9 @@ readonly class CorsConfig
 ```
 
 - Every named section class in a module's `src/` is built and dropped at boot (`CheckConfigSectionsOnBoot`), so a missing key or wrong type stops the boot naming the key. A cached boot skips the check.
+- A config class that only holds the settings of its own section is a section class with public properties. A class that has to work something out when asked keeps methods: a lookup by name (`MailConfig::driverConfig()`), another service (`CacheConfig::path()`), another package's section (`PageCacheConfig::bypassCookies()`), or a check that can only run on use (`TwoFactorConfig::issuer()`). A check for a value that is wrong on any machine sits in the constructor (`PaginationConfig`). An empty secret or a setting of an unused feature never stops a boot: the check stays where the value is used.
 - The object is one value per key for the whole application: no scopes, no services as parameters.
-- PHP does not inherit class attributes: a Preference for a section class repeats `#[ConfigSection]`, or gives the replacement a constructor of its own.
+- PHP does not inherit class attributes: a Preference for a section class repeats `#[ConfigSection]`, or gives the replacement a constructor of its own. Code reads the properties, so a getter the replacement overrides is not called.
 - `arguments` and `make()` values for a class built by its attribute throw an `ArgumentException`.
 
 ### Scoped Configuration (Multi-tenant)

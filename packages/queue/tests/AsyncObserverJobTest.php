@@ -6,16 +6,15 @@ use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Exceptions\BindingException;
 use Marko\Core\Support\ErrorCapture;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\AsyncObserverJob;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\Job;
 use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobRunner;
+use Marko\Queue\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Tests\Fixtures\StoredAsyncObserver;
 use Marko\Queue\Tests\Fixtures\StoredAsyncObserverJobPayloads;
 use Marko\Queue\Tests\Fixtures\StoredObserverEvent;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 
 beforeEach(function (): void {
@@ -30,9 +29,7 @@ function createAsyncObserverJobEnvelope(
     array $previousKeys = [],
 ): JobEnvelope {
     return new JobEnvelope(
-        new EncryptionConfig(
-            new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => $previousKeys]),
-        ),
+        EncryptionConfigs::create(key: $key, previousKeys: $previousKeys),
     );
 }
 
@@ -170,10 +167,7 @@ describe('AsyncObserverJob', function (): void {
     });
 
     it('loads and runs an async observer job stored by 0.16 without a notice', function (): void {
-        $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => StoredAsyncObserverJobPayloads::ENCRYPTION_KEY,
-            'encryption.previous_keys' => [],
-        ])));
+        $envelope = new JobEnvelope(EncryptionConfigs::create(key: StoredAsyncObserverJobPayloads::ENCRYPTION_KEY));
         $container = new Container();
         $container->instance(ContainerInterface::class, $container);
         $container->instance(JobEnvelope::class, $envelope);

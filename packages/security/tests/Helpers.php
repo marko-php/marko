@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Security\Tests;
 
+use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Time\Durations;
 use Marko\Routing\Http\Cookie;
 use Marko\Routing\Http\Response;
 use Marko\Security\Config\SecurityConfig;
@@ -11,7 +13,6 @@ use Marko\Security\Contracts\CsrfTokenManagerInterface;
 use Marko\Security\Middleware\CsrfMiddleware;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionInterface;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeSession;
 
 /**
@@ -120,24 +121,33 @@ final class Helpers
      * A CsrfMiddleware over a started FakeSession (or the given session) and
      * session cookie config that defaults to the shipped session.php values.
      *
-     * @param array<string, mixed> $sessionCookieConfig
      * @param class-string<CsrfMiddleware> $middlewareClass
+     *
+     * @throws InvalidDurationException
      */
     public static function createCsrfMiddleware(
         CsrfTokenManagerInterface $tokenManager,
         ?SessionInterface $session = null,
-        array $sessionCookieConfig = [],
+        bool $sessionCookieSecure = true,
         string $middlewareClass = CsrfMiddleware::class,
     ): CsrfMiddleware {
         return new $middlewareClass(
             tokenManager: $tokenManager,
             session: $session ?? self::createResumedSession(),
-            sessionConfig: new SessionConfig(new FakeConfigRepository(array_merge([
-                'session.cookie.name' => self::SESSION_COOKIE,
-                'session.cookie.path' => '/',
-                'session.cookie.domain' => '',
-                'session.cookie.secure' => true,
-            ], $sessionCookieConfig))),
+            sessionConfig: new SessionConfig(
+                driver: 'file',
+                lifetime: Durations::ofMinutes(120, 'session.lifetime'),
+                expireOnClose: false,
+                path: 'storage/sessions',
+                cookieName: self::SESSION_COOKIE,
+                cookiePath: '/',
+                cookieDomain: '',
+                cookieSecure: $sessionCookieSecure,
+                cookieHttpOnly: true,
+                cookieSameSite: 'lax',
+                gcProbability: 2,
+                gcDivisor: 100,
+            ),
         );
     }
 
@@ -153,29 +163,23 @@ final class Helpers
         return null;
     }
 
-    /**
-     * @param array<string, mixed> $configData
-     */
     public static function createSecurityConfig(
-        array $configData = [],
+        string $csrfSessionKey = '_csrf_token',
+        string $headerXContentTypeOptions = 'nosniff',
+        string $headerXFrameOptions = 'SAMEORIGIN',
+        string $headerXXssProtection = '0',
+        string $headerStrictTransportSecurity = 'max-age=31536000; includeSubDomains',
+        string $headerReferrerPolicy = 'strict-origin-when-cross-origin',
+        string $headerContentSecurityPolicy = "default-src 'self'",
     ): SecurityConfig {
-        return new SecurityConfig(new FakeConfigRepository($configData));
-    }
-
-    /**
-     * @param array<string, mixed> $overrides
-     * @return array<string, mixed>
-     */
-    public static function defaultHeadersConfig(
-        array $overrides = [],
-    ): array {
-        return array_merge([
-            'security.headers.x_content_type_options' => 'nosniff',
-            'security.headers.x_frame_options' => 'SAMEORIGIN',
-            'security.headers.x_xss_protection' => '0',
-            'security.headers.strict_transport_security' => 'max-age=31536000; includeSubDomains',
-            'security.headers.referrer_policy' => 'strict-origin-when-cross-origin',
-            'security.headers.content_security_policy' => "default-src 'self'",
-        ], $overrides);
+        return new SecurityConfig(
+            csrfSessionKey: $csrfSessionKey,
+            headerXContentTypeOptions: $headerXContentTypeOptions,
+            headerXFrameOptions: $headerXFrameOptions,
+            headerXXssProtection: $headerXXssProtection,
+            headerStrictTransportSecurity: $headerStrictTransportSecurity,
+            headerReferrerPolicy: $headerReferrerPolicy,
+            headerContentSecurityPolicy: $headerContentSecurityPolicy,
+        );
     }
 }

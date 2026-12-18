@@ -32,6 +32,8 @@ function createRabbitmqContainer(
         'queue.queue' => 'emails',
         'encryption.key' => 'test-key',
         'encryption.previous_keys' => [],
+        'encryption.cipher' => 'aes-256-gcm',
+        'encryption.aad_fallback' => true,
         'queue-rabbitmq.host' => 'rabbit.internal',
         'queue-rabbitmq.port' => 5671,
         'queue-rabbitmq.user' => 'app',

@@ -342,17 +342,19 @@ public function handle(
 
 ### SecurityConfig
 
-```php
-use Marko\Security\Config\SecurityConfig;
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `security.*` keys, marked `#[ConfigSection('security')]`. It is a `readonly` class with public properties:
 
-public function csrfSessionKey(): string;
-public function headerXContentTypeOptions(): string;
-public function headerXFrameOptions(): string;
-public function headerXXssProtection(): string;
-public function headerStrictTransportSecurity(): string;
-public function headerReferrerPolicy(): string;
-public function headerContentSecurityPolicy(): string;
-```
+| Property | Description |
+|---|---|
+| `string $csrfSessionKey` | `security.csrf.session_key` |
+| `string $headerXContentTypeOptions` | `security.headers.x_content_type_options` |
+| `string $headerXFrameOptions` | `security.headers.x_frame_options` |
+| `string $headerXXssProtection` | `security.headers.x_xss_protection` |
+| `string $headerStrictTransportSecurity` | `security.headers.strict_transport_security` |
+| `string $headerReferrerPolicy` | `security.headers.referrer_policy` |
+| `string $headerContentSecurityPolicy` | `security.headers.content_security_policy` |
+
+A missing key or a value of the wrong type stops the boot.
 
 ### SecurityException
 

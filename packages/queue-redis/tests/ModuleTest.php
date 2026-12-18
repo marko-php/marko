@@ -26,6 +26,8 @@ describe('queue-redis module', function (): void {
         $config = new FakeConfigRepository([
             'encryption.key' => 'module-test-key',
             'encryption.previous_keys' => [],
+            'encryption.cipher' => 'aes-256-gcm',
+            'encryption.aad_fallback' => true,
             'queue-redis.connection' => 'default',
             'queue-redis.prefix' => 'marko:',
             'queue-redis.block_for' => 0,

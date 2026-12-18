@@ -7,15 +7,16 @@ use Marko\Cache\Exceptions\TamperedCacheValueException;
 use Marko\Cache\Signer\CacheValueSigner;
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Encryption\Exceptions\EncryptionException;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 function createCacheValueSigner(
     string $key = 'cache-signer-test-key',
 ): CacheValueSigner {
-    return new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
-        'encryption.key' => $key,
-        'encryption.previous_keys' => [],
-    ])));
+    return new CacheValueSigner(new EncryptionConfig(
+        key: $key,
+        cipher: 'aes-256-gcm',
+        previousKeys: [],
+        aadFallback: true,
+    ));
 }
 
 /**
@@ -25,10 +26,12 @@ function createRotatedCacheValueSigner(
     string $key,
     array $previousKeys,
 ): CacheValueSigner {
-    return new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
-        'encryption.key' => $key,
-        'encryption.previous_keys' => $previousKeys,
-    ])));
+    return new CacheValueSigner(new EncryptionConfig(
+        key: $key,
+        cipher: 'aes-256-gcm',
+        previousKeys: $previousKeys,
+        aadFallback: true,
+    ));
 }
 
 function cacheSignerSubkey(

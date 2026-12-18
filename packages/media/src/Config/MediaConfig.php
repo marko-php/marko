@@ -4,55 +4,23 @@ declare(strict_types=1);
 
 namespace Marko\Media\Config;
 
-use Marko\Config\ConfigRepositoryInterface;
-use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Config\Attributes\ConfigSection;
+use Marko\Config\Attributes\ListOf;
 
+#[ConfigSection('media')]
 readonly class MediaConfig
 {
+    /**
+     * @param string $disk The filesystem disk uploads are written to
+     * @param array<string> $allowedMimeTypes
+     * @param array<string> $allowedExtensions
+     * @param array<string, array<string>> $mimeExtensionMap The extensions each allowed MIME type may carry
+     */
     public function __construct(
-        private ConfigRepositoryInterface $config,
+        public string $disk,
+        public int $maxFileSize,
+        #[ListOf('string')] public array $allowedMimeTypes,
+        #[ListOf('string')] public array $allowedExtensions,
+        public array $mimeExtensionMap,
     ) {}
-
-    /**
-     * @throws ConfigNotFoundException
-     */
-    public function disk(): string
-    {
-        return $this->config->getString('media.disk');
-    }
-
-    /**
-     * @throws ConfigNotFoundException
-     */
-    public function maxFileSize(): int
-    {
-        return $this->config->getInt('media.max_file_size');
-    }
-
-    /**
-     * @return array<string>
-     * @throws ConfigNotFoundException
-     */
-    public function allowedMimeTypes(): array
-    {
-        return $this->config->getArray('media.allowed_mime_types');
-    }
-
-    /**
-     * @return array<string>
-     * @throws ConfigNotFoundException
-     */
-    public function allowedExtensions(): array
-    {
-        return $this->config->getArray('media.allowed_extensions');
-    }
-
-    /**
-     * @return array<string, array<string>>
-     * @throws ConfigNotFoundException
-     */
-    public function mimeExtensionMap(): array
-    {
-        return $this->config->getArray('media.mime_extension_map');
-    }
 }

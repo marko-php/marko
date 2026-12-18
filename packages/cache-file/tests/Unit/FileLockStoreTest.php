@@ -10,6 +10,7 @@ use Marko\Cache\Contracts\LockStoreInterface;
 use Marko\Cache\File\Driver\FileCacheDriver;
 use Marko\Cache\File\Lock\FileLockStore;
 use Marko\Cache\File\Storage\FileEntryStorage;
+use Marko\Cache\File\Tests\Fixtures\EncryptionConfigs;
 use Marko\Cache\Lock\LockFactory;
 use Marko\Cache\Lock\LockScope;
 use Marko\Cache\Signer\CacheValueSigner;
@@ -20,7 +21,6 @@ use Marko\Core\Container\Container;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Sleep\SleeperInterface;
 use Marko\Core\Sleep\UsleepSleeper;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeSleeper;
@@ -39,8 +39,6 @@ function fileLockTestConfig(
         'cache.path' => $path,
         'cache.default_ttl' => 3600,
         'cache.driver' => 'file',
-        'encryption.key' => FILE_LOCK_TEST_SIGNING_KEY,
-        'encryption.previous_keys' => [],
     ];
 }
 
@@ -53,7 +51,7 @@ function fileLockTestStorage(
     return new FileEntryStorage(
         new CacheConfig($config, new ProjectPaths()),
         $clock,
-        new CacheValueSigner(new EncryptionConfig($config)),
+        new CacheValueSigner(EncryptionConfigs::create(key: FILE_LOCK_TEST_SIGNING_KEY)),
     );
 }
 
@@ -229,7 +227,7 @@ describe('FileLockStore', function (): void {
         $driver = new FileCacheDriver(
             new CacheConfig($config, new ProjectPaths()),
             $this->clock,
-            new CacheValueSigner(new EncryptionConfig($config)),
+            new CacheValueSigner(EncryptionConfigs::create(key: FILE_LOCK_TEST_SIGNING_KEY)),
             new CacheOperations(),
         );
         $store = new FileLockStore(fileLockTestStorage($this->path, $this->clock));
@@ -265,13 +263,11 @@ describe('FileLockStore', function (): void {
         $legacyBytes = 'f366ba1c53b237aeb698c6fc8bcd38207d15719230b3586e8d02b01b084c6162.'
             . 'a:3:{s:5:"value";s:7:"owner-a";s:10:"expires_at";i:1767268860;s:10:"created_at";i:1767268800;}';
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-        $config = new FakeConfigRepository(
-            ['encryption.key' => 'legacy-cache-signing-key'] + fileLockTestConfig($this->path),
-        );
+        $config = new FakeConfigRepository(fileLockTestConfig($this->path));
         $store = new FileLockStore(new FileEntryStorage(
             new CacheConfig($config, new ProjectPaths()),
             $clock,
-            new CacheValueSigner(new EncryptionConfig($config)),
+            new CacheValueSigner(EncryptionConfigs::create(key: 'legacy-cache-signing-key')),
         ));
         $lockFile = $this->path . '/' . hash('xxh128', 'lock:video:42') . '.cache';
         mkdir($this->path, 0755, true);
@@ -297,13 +293,11 @@ describe('FileLockStore', function (): void {
     });
 
     it('writes the same lock bytes as before lock expiries became Durations', function (): void {
-        $config = new FakeConfigRepository(
-            ['encryption.key' => 'legacy-cache-signing-key'] + fileLockTestConfig($this->path),
-        );
+        $config = new FakeConfigRepository(fileLockTestConfig($this->path));
         $store = new FileLockStore(new FileEntryStorage(
             new CacheConfig($config, new ProjectPaths()),
             new FakeClock('2026-01-01 12:00:00 UTC'),
-            new CacheValueSigner(new EncryptionConfig($config)),
+            new CacheValueSigner(EncryptionConfigs::create(key: 'legacy-cache-signing-key')),
         ));
 
         $store->acquire('video:42', 'owner-a', Duration::fromSeconds(60));
@@ -328,7 +322,12 @@ describe('FileLockStore', function (): void {
         $container = new Container();
         $container->instance(
             ConfigRepositoryInterface::class,
-            new FakeConfigRepository(fileLockTestConfig($this->path)),
+            new FakeConfigRepository(fileLockTestConfig($this->path) + [
+                'encryption.key' => FILE_LOCK_TEST_SIGNING_KEY,
+                'encryption.cipher' => 'aes-256-gcm',
+                'encryption.previous_keys' => [],
+                'encryption.aad_fallback' => true,
+            ]),
         );
         $container->instance(ClockInterface::class, $this->clock);
         // marko/core binds the default sleeper in a real application.

@@ -16,7 +16,6 @@ use Marko\PubSub\PgSql\Driver\PgSqlSubscriber;
 use Marko\PubSub\PgSql\PgSqlPubSubConnection;
 use Marko\PubSub\PubSubConfig;
 use Marko\PubSub\SubscriberInterface;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 /**
  * Mock PostgresListener for testing — yields fixed notifications.
@@ -153,10 +152,7 @@ class SubscriberStubPostgresConnection implements PostgresConnection
 function createPgSqlSubscriberConfig(
     string $prefix = 'marko_',
 ): PubSubConfig {
-    return new PubSubConfig(new FakeConfigRepository([
-        'pubsub.driver' => 'pgsql',
-        'pubsub.prefix' => $prefix,
-    ]));
+    return new PubSubConfig(driver: 'pgsql', prefix: $prefix);
 }
 
 function createPgSqlSubscriberWithStub(

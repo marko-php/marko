@@ -13,7 +13,6 @@ declare(strict_types=1);
 use Marko\Cache\Redis\Config\RedisCacheConfig;
 use Marko\Cache\Redis\Lock\RedisLockStore;
 use Marko\Cache\Redis\Tests\Fixtures\IntegrationRedis;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
 
 [, $autoload, $prefix, $name, $owner, $startAt] = $argv;
@@ -22,10 +21,10 @@ require $autoload;
 
 $store = new RedisLockStore(
     IntegrationRedis::connectionFactory(),
-    new RedisCacheConfig(new FakeConfigRepository([
-        'cache-redis.connection' => IntegrationRedis::CONNECTION,
-        'cache-redis.prefix' => $prefix,
-    ])),
+    new RedisCacheConfig(
+        connection: IntegrationRedis::CONNECTION,
+        prefix: $prefix,
+    ),
 );
 
 // Connect before the start time, so the race is between the SET commands.

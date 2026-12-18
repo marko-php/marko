@@ -6,7 +6,6 @@ namespace Marko\Queue\Rabbitmq\Tests\Fixtures;
 
 use Exception;
 use Marko\Core\Support\ErrorCapture;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobInterface;
 use Marko\Queue\Rabbitmq\Exceptions\RabbitmqException;
@@ -14,7 +13,6 @@ use Marko\Queue\Rabbitmq\Exchange\ExchangeConfig;
 use Marko\Queue\Rabbitmq\Exchange\ExchangeType;
 use Marko\Queue\Rabbitmq\RabbitmqConnection;
 use Marko\Queue\Rabbitmq\RabbitmqQueue;
-use Marko\Testing\Fake\FakeConfigRepository;
 use RuntimeException;
 use Throwable;
 
@@ -111,10 +109,7 @@ class IntegrationRabbitmq
 
     public static function envelope(): JobEnvelope
     {
-        return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => 'test-hmac-key-for-queue-rabbitmq',
-            'encryption.previous_keys' => [],
-        ])));
+        return new JobEnvelope(EncryptionConfigs::create(key: 'test-hmac-key-for-queue-rabbitmq'));
     }
 
     public static function queue(

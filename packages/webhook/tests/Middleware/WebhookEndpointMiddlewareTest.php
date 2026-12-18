@@ -16,13 +16,13 @@ use Marko\Routing\Router;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Webhook\Attributes\WebhookEndpoint;
-use Marko\Webhook\Config\WebhookConfig;
 use Marko\Webhook\Contracts\WebhookReceiverInterface;
 use Marko\Webhook\Contracts\WebhookReplayGuardInterface;
 use Marko\Webhook\Middleware\WebhookEndpointMiddleware;
 use Marko\Webhook\Receiving\WebhookReceiver;
 use Marko\Webhook\Receiving\WebhookVerifier;
 use Marko\Webhook\Sending\WebhookSignature;
+use Marko\Webhook\Tests\Fixtures\WebhookConfigs;
 use Time\Duration;
 
 class OrdersWebhookController
@@ -79,24 +79,15 @@ function webhookEndpointNow(): int
 function webhookEndpointRouter(
     ?WebhookReplayGuardInterface $replayGuard = null,
 ): Router {
-    $values = [
-        'webhook.timeout' => 30,
-        'webhook.max_retries' => 3,
-        'webhook.retry_delay' => 60,
-        'webhook.timestamp_tolerance' => 300,
-        'webhook.max_body_bytes' => 1024,
-        'webhook.max_response_bytes' => 65536,
-        'webhook.replay_protection' => $replayGuard !== null,
-        'webhook.secrets.orders' => 'orders-signing-secret',
-    ];
-    $config = new FakeConfigRepository($values);
+    $config = new FakeConfigRepository(['webhook.secrets.orders' => 'orders-signing-secret']);
+    $webhookConfig = WebhookConfigs::create(maxBodyBytes: 1024, replayProtection: $replayGuard !== null);
     $clock = new FakeClock('@' . webhookEndpointNow());
 
     $container = new Container();
     $container->instance(ConfigRepositoryInterface::class, $config);
     $container->instance(
         WebhookReceiverInterface::class,
-        new WebhookReceiver(new WebhookVerifier($clock), new WebhookConfig($config), $clock, $replayGuard),
+        new WebhookReceiver(new WebhookVerifier($clock), $webhookConfig, $clock, $replayGuard),
     );
 
     $routes = new RouteCollection();

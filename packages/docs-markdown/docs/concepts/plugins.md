@@ -67,7 +67,7 @@ class PostRepositoryPlugin
 Plugins are discovered automatically from module `src/` directories — no manual registration needed.
 
 :::note[Migration note]
-Previously, plugin methods used `before`/`after` prefixes (e.g., `beforeSave`). The method name now matches the target directly.
+Previously, plugin methods used `before`/`after` prefixes (e.g., `beforeSave`). The method name now matches the target directly. A leftover `beforeSave()` hooks a method called `beforeSave` and stops boot: see [Hooks That Can Never Run](#hooks-that-can-never-run).
 :::
 
 ### Method Naming
@@ -136,6 +136,23 @@ Two plugins have conflicting sort order (0) for before hook on 'App\Blog\Reposit
 ```
 
 To fix it, give one of the plugins a different `sortOrder`. Because the default is `0`, two plugins that both leave it unset will conflict when they hook the same method. A `before` plugin and an `after` plugin with the same `sortOrder` don't conflict, because each timing is ordered separately.
+
+### Hooks That Can Never Run
+
+Every hook must name a method the target declares. If it does not, the application refuses to boot (and `marko discovery:cache` fails) with a `PluginException` that names the plugin, the hook, the target and the closest method that can be hooked:
+
+```text
+Plugin 'App\Blog\Plugin\PostSavePlugin' hooks 'App\Blog\Repository\PostRepository::beforeSave()' with #[Before] on 'App\Blog\Plugin\PostSavePlugin::beforeSave()', but 'App\Blog\Repository\PostRepository' has no method beforeSave()
+```
+
+This is the usual result of a leftover `beforeSave()` method name: without `method: 'save'`, the plugin hooks a method called `beforeSave`. The same error is thrown when:
+
+- the name differs in case from the target's method (`getpost` for `getPost()`)
+- the method is declared only by a subclass, an implementation or a Preference: target that class instead
+- the method exists but is protected, private, static or the constructor
+- the name is a public property of the target: plugins intercept methods, not properties
+
+A `__call()` on the target does not count as a method.
 
 ## Advanced: Explicit Method Targeting
 
@@ -384,6 +401,7 @@ The strategy depends on the target:
 | Interface (e.g., `HasherInterface`) | Generated class `implements` the interface and the other interfaces of the concrete class behind it, so `instanceof` checks on the plugged service keep working |
 | Non-final concrete class, readonly or not | Generated class `extends` the concrete class --- works even when the constructor has mandatory promoted dependencies resolved via DI |
 | Final class, or a hook on a final method | Error at registration — target the interface instead |
+| Hook on a method the target does not declare, or one that is not public and non-static | Error at registration — [hook a method the target declares](#hooks-that-can-never-run) |
 | Hook on a method with a by-reference parameter or return | Error at registration — hook another method, or use a Preference |
 
 An interface plugin gives one of two objects, depending on what is requested:

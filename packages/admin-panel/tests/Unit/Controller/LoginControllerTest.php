@@ -8,6 +8,7 @@ use Marko\Admin\Config\AdminConfigInterface;
 use Marko\AdminAuth\Http\AdminIntendedUrl;
 use Marko\AdminPanel\Controller\LoginController;
 use Marko\AdminPanel\Tests\Fixtures\FixedAdminGuardResolver;
+use Marko\AdminPanel\Tests\SessionConfigFactory;
 use Marko\Authentication\Exceptions\TooManyLoginAttemptsException;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\Container;
@@ -147,12 +148,7 @@ function loginCsrfMiddleware(): CsrfMiddleware
     return new CsrfMiddleware(
         tokenManager: new LoginStubCsrfTokenManager('test-csrf-token'),
         session: $session,
-        sessionConfig: new SessionConfig(new FakeConfigRepository([
-            'session.cookie.name' => 'marko_session',
-            'session.cookie.path' => '/',
-            'session.cookie.domain' => '',
-            'session.cookie.secure' => true,
-        ])),
+        sessionConfig: SessionConfigFactory::create(),
     );
 }
 
@@ -199,12 +195,7 @@ it('answers a forged login POST with 419 before it uses up a rate limit attempt'
     $rateLimiter = new CountingRateLimiter();
     $container->instance(CsrfTokenManagerInterface::class, new LoginStubCsrfTokenManager('test-csrf-token'));
     $container->instance(SessionInterface::class, $session);
-    $container->instance(SessionConfig::class, new SessionConfig(new FakeConfigRepository([
-        'session.cookie.name' => 'marko_session',
-        'session.cookie.path' => '/',
-        'session.cookie.domain' => '',
-        'session.cookie.secure' => true,
-    ])));
+    $container->instance(SessionConfig::class, SessionConfigFactory::create());
     $container->instance(RateLimitMiddleware::class, new RateLimitMiddleware(
         rateLimiter: $rateLimiter,
         rateLimitKeyResolver: new class () implements RateLimitKeyResolverInterface
@@ -215,7 +206,11 @@ it('answers a forged login POST with 419 before it uses up a rate limit attempt'
                 return '203.0.113.7';
             }
         },
-        rateLimiterConfig: new RateLimiterConfig(new FakeConfigRepository()),
+        rateLimiterConfig: new RateLimiterConfig(
+            defaultMaxAttempts: 60,
+            defaultDecay: Duration::fromSeconds(60),
+            ipv6Prefix: 64,
+        ),
     ));
     $router = new Router(
         matcher: new RouteMatcher($routes),

@@ -587,11 +587,32 @@ it('allows registering plugins that target non-plugin classes', function (): voi
 });
 
 // New test fixtures for interface-aware lookup tests
-interface RegistryLookupInterfaceA {}
-interface RegistryLookupInterfaceB {}
-class RegistryLookupClassDirect {}
-class RegistryLookupClassViaInterface implements RegistryLookupInterfaceA {}
-class RegistryLookupClassTwoInterfaces implements RegistryLookupInterfaceA, RegistryLookupInterfaceB {}
+interface RegistryLookupInterfaceA
+{
+    public function doSomething(): void;
+}
+
+interface RegistryLookupInterfaceB
+{
+    public function doSomething(): void;
+}
+
+class RegistryLookupClassDirect
+{
+    /** @noinspection PhpUnused - Test fixture */
+    public function doSomething(): void {}
+}
+
+class RegistryLookupClassViaInterface implements RegistryLookupInterfaceA
+{
+    public function doSomething(): void {}
+}
+
+class RegistryLookupClassTwoInterfaces implements RegistryLookupInterfaceA, RegistryLookupInterfaceB
+{
+    public function doSomething(): void {}
+}
+
 class RegistryLookupClassNoPlugins {}
 
 #[Plugin(target: RegistryLookupClassDirect::class)]
@@ -834,3 +855,223 @@ it('throws when a plugin hooks a method that returns by reference', function ():
         "Plugin 'ReferenceHookPlugin' cannot hook 'ReferenceHookTargetInterface::items()' because the method returns by reference",
     );
 });
+
+// ---------------------------------------------------------------------------
+// Hooks on methods the target does not have
+// ---------------------------------------------------------------------------
+
+interface MissingHookTargetInterface
+{
+    public function saveOrder(): void;
+
+    public function cancelOrder(): void;
+}
+
+class MissingHookTargetClass
+{
+    /** @noinspection PhpUnused - Test fixture */
+    public function saveOrder(): void {}
+
+    /** @noinspection PhpUnused - Test fixture */
+    public function cancelOrder(): void {}
+
+    // Closer to the hooked name than saveOrder(), but the interceptor never wraps it
+    /** @noinspection PhpUnused - Test fixture */
+    private function saveOrdr(): void {}
+}
+
+class MissingHookTargetMagicClass
+{
+    /** @noinspection PhpUnused - Test fixture */
+    public function saveOrder(): void {}
+
+    /** @noinspection PhpUnused - Test fixture */
+    public function cancelOrder(): void {}
+
+    /** @noinspection PhpUnused - Test fixture */
+    public function __call(
+        string $name,
+        array $arguments,
+    ): null {
+        return null;
+    }
+}
+
+class MissingHookPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function saveOrdre(): void {}
+}
+
+// Registers the plugin in a new registry; returns the exception that refuses it, or null when it is accepted
+function pluginRegistryTestRefusal(
+    PluginDefinition $plugin,
+): ?PluginException {
+    try {
+        new PluginRegistry()->register($plugin);
+    } catch (PluginException $exception) {
+        return $exception;
+    }
+
+    return null;
+}
+
+it('names the closest existing method for a hook on a missing method', function (string $targetClass): void {
+    $thrown = pluginRegistryTestRefusal(new PluginDefinition(
+        pluginClass: MissingHookPlugin::class,
+        targetClass: $targetClass,
+        beforeMethods: ['saveOrdre' => ['pluginMethod' => 'saveOrdre', 'sortOrder' => 10]],
+    ));
+
+    expect($thrown)->toBeInstanceOf(PluginException::class)
+        ->and($thrown->getSuggestion())
+        ->toContain('The closest method of')
+        ->toContain("'$targetClass' that can be hooked is saveOrder()");
+})->with([
+    'class' => [MissingHookTargetClass::class],
+    'interface' => [MissingHookTargetInterface::class],
+    'class with __call()' => [MissingHookTargetMagicClass::class],
+]);
+
+class PropertyHookTarget
+{
+    /** @noinspection PhpUnused - Test fixture */
+    public int $maxAge = 60;
+
+    /** @noinspection PhpUnused - Test fixture */
+    public function cacheKey(): string
+    {
+        return 'key';
+    }
+}
+
+class PropertyHookPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function maxAge(): void {}
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function getMaxAge(): void {}
+}
+
+it('says that a hooked getter became a property', function (string $hooked): void {
+    $thrown = pluginRegistryTestRefusal(new PluginDefinition(
+        pluginClass: PropertyHookPlugin::class,
+        targetClass: PropertyHookTarget::class,
+        afterMethods: [$hooked => ['pluginMethod' => $hooked, 'sortOrder' => 10]],
+    ));
+
+    expect($thrown)->toBeInstanceOf(PluginException::class)
+        ->and($thrown->getMessage())
+        ->toContain("'PropertyHookTarget::\$maxAge' is a property now");
+})->with([
+    'the property name' => ['maxAge'],
+    'the getter name' => ['getMaxAge'],
+]);
+
+class CaseHookTarget
+{
+    /** @noinspection PhpUnused - Test fixture */
+    public function save(): void {}
+}
+
+class CaseHookPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function Save(): void {}
+}
+
+it('refuses a hook whose name differs from the method only in case', function (): void {
+    $thrown = pluginRegistryTestRefusal(new PluginDefinition(
+        pluginClass: CaseHookPlugin::class,
+        targetClass: CaseHookTarget::class,
+        beforeMethods: ['Save' => ['pluginMethod' => 'Save', 'sortOrder' => 10]],
+    ));
+
+    expect($thrown)->toBeInstanceOf(PluginException::class)
+        ->and($thrown->getMessage())
+        ->toContain("'CaseHookTarget::Save()'")
+        ->and($thrown->getSuggestion())
+        ->toContain("'CaseHookTarget' that can be hooked is save()");
+});
+
+interface ParentHookInterface
+{
+    public function parentOperation(): void;
+}
+
+interface ChildHookInterface extends ParentHookInterface {}
+
+abstract class HookBase
+{
+    /** @noinspection PhpUnused - Test fixture */
+    public function inherited(): void {}
+
+    abstract public function declaredAbstract(): void;
+}
+
+class NotWrappedHookTarget extends HookBase implements ChildHookInterface
+{
+    public function __construct() {}
+
+    public function declaredAbstract(): void {}
+
+    public function parentOperation(): void {}
+
+    /** @noinspection PhpUnused - Test fixture */
+    public static function build(): void {}
+
+    /** @noinspection PhpUnused - Test fixture */
+    protected function guarded(): void {}
+
+    /** @noinspection PhpUnused - Test fixture */
+    private function hidden(): void {}
+}
+
+class NotWrappedHookPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function guarded(): void {}
+}
+
+it('refuses a hook on a method the interceptor never wraps', function (
+    string $method,
+    string $reason,
+): void {
+    $thrown = pluginRegistryTestRefusal(new PluginDefinition(
+        pluginClass: NotWrappedHookPlugin::class,
+        targetClass: NotWrappedHookTarget::class,
+        afterMethods: [$method => ['pluginMethod' => 'guarded', 'sortOrder' => 10]],
+    ));
+
+    expect($thrown)->toBeInstanceOf(PluginException::class)
+        ->and($thrown->getMessage())
+        ->toContain("hooks 'NotWrappedHookTarget::$method()' with #[After]")
+        ->toContain("$method() is $reason")
+        ->and($thrown->getSuggestion())
+        ->toContain('public method')
+        ->toContain('Preference');
+})->with([
+    'protected' => ['guarded', 'protected'],
+    'private' => ['hidden', 'private'],
+    'static' => ['build', 'static'],
+    'constructor' => ['__construct', 'the constructor'],
+]);
+
+it('accepts a hook on an inherited public method and on a method of a parent interface', function (
+    string $method,
+): void {
+    $registry = new PluginRegistry();
+
+    $registry->register(new PluginDefinition(
+        pluginClass: NotWrappedHookPlugin::class,
+        targetClass: NotWrappedHookTarget::class,
+        afterMethods: [$method => ['pluginMethod' => 'guarded', 'sortOrder' => 10]],
+    ));
+
+    expect($registry->hasPluginsFor(NotWrappedHookTarget::class))->toBeTrue();
+})->with([
+    'an inherited public method' => ['inherited'],
+    'an abstract method of the parent class' => ['declaredAbstract'],
+    'a method of a parent interface' => ['parentOperation'],
+]);

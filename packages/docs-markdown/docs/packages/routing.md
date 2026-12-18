@@ -421,9 +421,17 @@ Templates get `signedRoute()` in [Latte](/docs/packages/view-latte/) and [Twig](
 
 #### The signing key
 
-`signing.key` (`URL_SIGNING_KEY`) is required and must be at least 32 bytes. Signing or validating with an empty or short key throws `UrlSigningException`; the signer never falls back to another key. Use a dedicated key rather than `ENCRYPTION_KEY`: one key, one purpose.
+`signing.key` (`URL_SIGNING_KEY`) is the secret that signs these URLs. Marko creates the signature with it and checks the signature with it, so anyone who knows the key can make a link your app accepts.
 
-Generate one with `routing:signing-key`:
+You need it only if the app uses signed URLs:
+
+- [email verification](/docs/packages/authentication/#email-verification) links
+- links you sign yourself, and routes with `ValidSignatureMiddleware`
+- [temporary URLs and direct uploads on a local disk](/docs/packages/filesystem-local/#signed-urls-and-direct-uploads). An S3 disk signs its URLs with its own credentials
+
+Otherwise leave it empty: the app boots and runs without it. The key is checked when a URL is signed or validated. An empty key, or one shorter than 32 bytes, throws `UrlSigningException` there; the signer never falls back to another key.
+
+Keep the key private, use a different one in each environment, and don't reuse `ENCRYPTION_KEY`: one key, one purpose. Generate one with `routing:signing-key`:
 
 ```bash
 marko routing:signing-key          # print a new key
@@ -1049,7 +1057,7 @@ $source = new FilesystemFileSource($this->filesystemManager->disk('videos'), $pa
 return FileResponse::fromSource($request, $source);
 ```
 
-A request for a range is answered with `readRange()` when the disk has [ranged reads](/docs/packages/filesystem/#reading-a-byte-range). On S3 that is an HTTP `Range` request, so only the range is fetched. A plugin or Preference that changes what `readStream()` returns does not see these requests: cover `readRange()` too. On a disk without ranged reads, the bytes before the range are skipped: by seeking, or on a stream that cannot seek by reading and discarding them. Implement `FileSourceInterface` yourself for any other storage.
+A request for a range is answered with `readRange()` when the disk has [ranged reads](/docs/packages/filesystem/#reading-a-byte-range). On S3 that is an HTTP `Range` request, so only the range is fetched. On S3, a plugin or Preference that changes what `readStream()` returns does not see these requests: [cover `readRange()` too](/docs/packages/filesystem-s3/#customization). On a local disk it does, because `readRange()` [opens the file through `readStream()`](/docs/packages/filesystem-local/#customization). On a disk without ranged reads, the bytes before the range are skipped: by seeking, or on a stream that cannot seek by reading and discarding them. Implement `FileSourceInterface` yourself for any other storage.
 
 #### Content-Disposition
 
@@ -1288,6 +1296,7 @@ These framework exceptions implement `HttpExceptionInterface`, so they render wi
 | `Marko\Database\Exceptions\UniqueConstraintViolationException` | `409` | `{"message": "Conflict."}` (never the constraint, SQL or values) |
 | `Marko\Database\Exceptions\ForeignKeyConstraintViolationException` | `409` | `{"message": "Conflict."}` (never the constraint, SQL or values) |
 | `Marko\Authorization\Exceptions\AuthorizationException` | `403` | `{"message": "Forbidden."}` (never the ability or resource) |
+| `Marko\Pagination\Exceptions\InvalidCursorException` | `400` | `{"message": "Invalid cursor."}` (never the received cursor) |
 
 Your own exceptions can implement the interface too --- useful for domain exceptions in packages that should not depend on `marko/routing`:
 

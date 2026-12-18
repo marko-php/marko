@@ -7,7 +7,6 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\RequestStateResetter;
 use Marko\Core\Time\Durations;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Log\LogLevel;
 use Marko\Queue\AsyncObserverJob;
 use Marko\Queue\Event\JobFailedEvent;
@@ -28,6 +27,7 @@ use Marko\Queue\PushResult;
 use Marko\Queue\QueueConfig;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\RetryPolicy;
+use Marko\Queue\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Worker;
 use Marko\Queue\WorkerInterface;
 use Marko\Testing\Fake\FakeClock;
@@ -40,7 +40,7 @@ function createWorkerTestEnvelope(
     string $key = 'test-key-for-worker',
 ): JobEnvelope {
     return new JobEnvelope(
-        new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => []])),
+        EncryptionConfigs::create(key: $key),
     );
 }
 

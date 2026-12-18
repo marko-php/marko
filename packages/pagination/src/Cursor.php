@@ -6,6 +6,7 @@ namespace Marko\Pagination;
 
 use JsonException;
 use Marko\Pagination\Contracts\CursorInterface;
+use Marko\Pagination\Exceptions\InvalidCursorException;
 use Marko\Pagination\Exceptions\PaginationException;
 
 readonly class Cursor implements CursorInterface
@@ -43,7 +44,7 @@ readonly class Cursor implements CursorInterface
     }
 
     /**
-     * @throws PaginationException
+     * @throws InvalidCursorException
      */
     public static function decode(
         string $encoded,

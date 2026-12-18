@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Notification\Tests\Feature;
 
+use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Application;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Mail\Contracts\MailerInterface;
@@ -237,6 +238,12 @@ it('registers the mail channel on the manager the sender uses', function (): voi
     $app = notificationWiringBoot($this, NOTIFICATION_WIRING_MAIL_PACKAGES);
 
     expect($app->container->get(NotificationManager::class)->getRegisteredChannels())->toBe(['mail']);
+});
+
+it('adds no notification section to the config of a booted app', function (): void {
+    $app = notificationWiringBoot($this, NOTIFICATION_WIRING_MAIL_PACKAGES);
+
+    expect($app->container->get(ConfigRepositoryInterface::class)->has('notification'))->toBeFalse();
 });
 
 it('builds the sender when no queue driver is installed', function (): void {

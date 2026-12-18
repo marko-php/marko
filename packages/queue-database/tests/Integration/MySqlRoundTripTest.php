@@ -10,9 +10,9 @@ use Marko\Database\MySql\Introspection\MySqlIntrospector;
 use Marko\Database\MySql\Query\MySqlQueryBuilderFactory;
 use Marko\Database\MySql\Sql\MySqlGenerator;
 use Marko\Database\Schema\Index;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Database\DatabaseFailedJobRepository;
 use Marko\Queue\Database\DatabaseQueue;
+use Marko\Queue\Database\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Database\Tests\Fixtures\PrivateStateJob;
 use Marko\Queue\Database\Tests\Fixtures\QueueTables;
 use Marko\Queue\Database\Tests\Fixtures\TestFailedJobHandler;
@@ -20,7 +20,6 @@ use Marko\Queue\Database\Tests\Fixtures\TestRetryPolicy;
 use Marko\Queue\FailedJob;
 use Marko\Queue\JobEnvelope;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
 
 /*
@@ -81,16 +80,12 @@ function mysqlQueue(
     return new DatabaseQueue(
         connection: $connection,
         jobEnvelope: new JobEnvelope(
-            new EncryptionConfig(
-                new FakeConfigRepository(['encryption.key' => 'mysql-test-key', 'encryption.previous_keys' => []]),
-            ),
+            EncryptionConfigs::create(key: 'mysql-test-key'),
         ),
         failedJobHandler: TestFailedJobHandler::create(
             new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC')),
             new JobEnvelope(
-                new EncryptionConfig(
-                    new FakeConfigRepository(['encryption.key' => 'mysql-test-key', 'encryption.previous_keys' => []]),
-                ),
+                EncryptionConfigs::create(key: 'mysql-test-key'),
             ),
             $clock,
         ),

@@ -211,3 +211,9 @@ Functions from every other discovered `#[TemplateFunctions]` provider are availa
 | `auto_refresh` | `bool` | Recompile templates when source changes --- set `false` in production and run `view:cache` on deploy (from `marko/view`) |
 | `extension` | `string` | Template file extension (default `.latte`) |
 | `strict_types` | `bool` | Enable strict type checking in templates (default `true`) |
+
+### LatteViewConfig
+
+A [typed config object](/docs/packages/config/#typed-config-objects) for the Latte-specific `view.*` key, marked `#[ConfigSection('view')]`. It is a `readonly` class with one public property, `bool $strictTypes`, which holds `view.strict_types`.
+
+A missing key or a value of the wrong type stops the boot.

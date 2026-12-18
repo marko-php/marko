@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Config\ConfigHydrator;
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\PreferenceRegistry;
@@ -34,41 +35,27 @@ describe('SecurityConfig', function (): void {
         expect(file_exists(dirname(__DIR__, 2) . '/src/Middleware/CorsMiddleware.php'))->toBeFalse();
     });
 
-    it('creates SecurityConfig with headers settings from config repository', function (): void {
-        $config = new SecurityConfig(new FakeConfigRepository([
-            'security.headers.x_content_type_options' => 'nosniff',
-            'security.headers.x_frame_options' => 'DENY',
-            'security.headers.x_xss_protection' => '1; mode=block',
-            'security.headers.strict_transport_security' => 'max-age=31536000',
-            'security.headers.referrer_policy' => 'no-referrer',
-            'security.headers.content_security_policy' => "default-src 'self'",
-        ]));
+    it('hydrates SecurityConfig from the shipped config file', function (): void {
+        $configFile = require dirname(__DIR__, 2) . '/config/security.php';
+        $values = [];
 
-        expect($config->headerXContentTypeOptions())->toBe('nosniff')
-            ->and($config->headerXFrameOptions())->toBe('DENY')
-            ->and($config->headerXXssProtection())->toBe('1; mode=block')
-            ->and($config->headerStrictTransportSecurity())->toBe('max-age=31536000')
-            ->and($config->headerReferrerPolicy())->toBe('no-referrer')
-            ->and($config->headerContentSecurityPolicy())->toBe("default-src 'self'");
+        foreach ($configFile as $group => $settings) {
+            foreach ($settings as $key => $value) {
+                $values["security.$group.$key"] = $value;
+            }
+        }
+
+        $config = new ConfigHydrator(new FakeConfigRepository($values))->hydrate(SecurityConfig::class);
+
+        expect($config->csrfSessionKey)->toBe($configFile['csrf']['session_key'])
+            ->and($config->headerXContentTypeOptions)->toBe($configFile['headers']['x_content_type_options'])
+            ->and($config->headerXFrameOptions)->toBe($configFile['headers']['x_frame_options'])
+            ->and($config->headerXXssProtection)->toBe($configFile['headers']['x_xss_protection'])
+            ->and($config->headerStrictTransportSecurity)->toBe($configFile['headers']['strict_transport_security'])
+            ->and($config->headerReferrerPolicy)->toBe($configFile['headers']['referrer_policy'])
+            ->and($config->headerContentSecurityPolicy)->toBe($configFile['headers']['content_security_policy']);
     });
 
-    it('creates SecurityConfig with CSRF session key from config repository', function (): void {
-        $config = new SecurityConfig(new FakeConfigRepository([
-            'security.csrf.session_key' => '_csrf_token',
-        ]));
-
-        expect($config->csrfSessionKey())->toBe('_csrf_token');
-    });
-
-    it('uses FakeConfigRepository instead of inline config stub in SecurityConfigTest', function (): void {
-        $repo = new FakeConfigRepository([
-            'security.csrf.session_key' => '_token',
-        ]);
-        $config = new SecurityConfig($repo);
-
-        expect($repo)->toBeInstanceOf(FakeConfigRepository::class)
-            ->and($config->csrfSessionKey())->toBe('_token');
-    });
 });
 
 describe('composer.json', function (): void {
@@ -128,9 +115,7 @@ describe('module.php', function (): void {
         $container = new Container(new PreferenceRegistry());
         new BindingRegistry($container)->registerModule(new ManifestParser()->parse(dirname(__DIR__, 2)));
         $container->instance(SessionInterface::class, new FakeSession());
-        $container->instance(SecurityConfig::class, Helpers::createSecurityConfig([
-            'security.csrf.session_key' => '_csrf_token',
-        ]));
+        $container->instance(SecurityConfig::class, Helpers::createSecurityConfig(csrfSessionKey: '_csrf_token'));
 
         expect($container->get(CsrfTokenManagerInterface::class))
             ->toBe($container->get(CsrfTokenManagerInterface::class));
@@ -147,9 +132,7 @@ describe('module.php', function (): void {
         $container = new Container(new PreferenceRegistry());
         new BindingRegistry($container)->registerModule(new ManifestParser()->parse(dirname(__DIR__, 2)));
         $container->instance(SessionInterface::class, $session);
-        $container->instance(SecurityConfig::class, Helpers::createSecurityConfig([
-            'security.csrf.session_key' => '_custom_csrf',
-        ]));
+        $container->instance(SecurityConfig::class, Helpers::createSecurityConfig(csrfSessionKey: '_custom_csrf'));
 
         $token = $container->get(CsrfTokenManagerInterface::class)->get();
 

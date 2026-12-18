@@ -3,56 +3,30 @@
 declare(strict_types=1);
 
 use Marko\Amphp\AmphpConfig;
+use Marko\Config\ConfigHydrator;
+use Marko\Config\Exceptions\ConfigException;
 use Marko\Testing\Fake\FakeConfigRepository;
 
-describe('AmphpConfig', function (): void {
-    it('creates AmphpConfig wrapping ConfigRepositoryInterface', function (): void {
-        $config = new FakeConfigRepository([
-            'amphp.shutdown_timeout' => 30,
-        ]);
+it('hydrates AmphpConfig from the shipped config file', function (): void {
+    $configFile = require dirname(__DIR__) . '/config/amphp.php';
+    $values = [];
 
-        $amphpConfig = new AmphpConfig($config);
+    foreach ($configFile as $key => $value) {
+        $values["amphp.$key"] = $value;
+    }
 
-        expect($amphpConfig)->toBeInstanceOf(AmphpConfig::class);
-    });
+    $config = new ConfigHydrator(new FakeConfigRepository($values))->hydrate(AmphpConfig::class);
 
-    it('reads shutdown timeout from amphp.shutdown_timeout config key', function (): void {
-        $config = new FakeConfigRepository([
-            'amphp.shutdown_timeout' => 60,
-        ]);
+    expect($config->shutdownTimeout)->toBe($configFile['shutdown_timeout'])
+        ->and($config->channels)->toBe($configFile['channels']);
+});
 
-        $amphpConfig = new AmphpConfig($config);
+it('names amphp.channels when it is not a list', function (): void {
+    $hydrator = new ConfigHydrator(new FakeConfigRepository([
+        'amphp.shutdown_timeout' => 30,
+        'amphp.channels' => ['first' => 'orders'],
+    ]));
 
-        expect($amphpConfig->shutdownTimeout())->toBe(60);
-    });
-
-    it('provides default config file with shutdown_timeout value', function (): void {
-        $configPath = dirname(__DIR__) . '/config/amphp.php';
-
-        expect(file_exists($configPath))->toBeTrue();
-
-        $configData = require $configPath;
-
-        expect($configData)->toBeArray()
-            ->and($configData)->toHaveKey('shutdown_timeout')
-            ->and($configData['shutdown_timeout'])->toBeInt();
-    });
-
-    it('reads channels from amphp.channels config key', function (): void {
-        $config = new FakeConfigRepository([
-            'amphp.channels' => ['orders', 'notifications'],
-        ]);
-
-        $amphpConfig = new AmphpConfig($config);
-
-        expect($amphpConfig->channels())->toBe(['orders', 'notifications']);
-    });
-
-    it('provides default config file with channels key', function (): void {
-        $configPath = dirname(__DIR__) . '/config/amphp.php';
-        $configData = require $configPath;
-
-        expect($configData)->toHaveKey('channels')
-            ->and($configData['channels'])->toBeArray();
-    });
+    expect(fn () => $hydrator->hydrate(AmphpConfig::class))
+        ->toThrow(ConfigException::class, 'amphp.channels');
 });

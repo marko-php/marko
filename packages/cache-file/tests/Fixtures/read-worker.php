@@ -12,9 +12,9 @@ declare(strict_types=1);
 
 use Marko\Cache\Config\CacheConfig;
 use Marko\Cache\File\Storage\FileEntryStorage;
+use Marko\Cache\File\Tests\Fixtures\EncryptionConfigs;
 use Marko\Cache\Signer\CacheValueSigner;
 use Marko\Core\Path\ProjectPaths;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 
@@ -26,14 +26,12 @@ $config = new FakeConfigRepository([
     'cache.path' => $cachePath,
     'cache.default_ttl' => 3600,
     'cache.driver' => 'file',
-    'encryption.key' => $signingKey,
-    'encryption.previous_keys' => [],
 ]);
 
 $storage = new FileEntryStorage(
     new CacheConfig($config, new ProjectPaths()),
     new FakeClock(),
-    new CacheValueSigner(new EncryptionConfig($config)),
+    new CacheValueSigner(EncryptionConfigs::create(key: $signingKey)),
 );
 
 echo "started\n";

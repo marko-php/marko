@@ -30,10 +30,10 @@ function createRateLimiterRedisCache(
 ): RedisCacheDriver {
     return new RedisCacheDriver(
         IntegrationRedis::connectionFactory(),
-        new RedisCacheConfig(new FakeConfigRepository([
-            'cache-redis.connection' => IntegrationRedis::CONNECTION,
-            'cache-redis.prefix' => 'marko:test:' . bin2hex(random_bytes(6)) . ':',
-        ])),
+        new RedisCacheConfig(
+            connection: IntegrationRedis::CONNECTION,
+            prefix: 'marko:test:' . bin2hex(random_bytes(6)) . ':',
+        ),
         new CacheConfig(
             new FakeConfigRepository([
                 'cache.path' => '/tmp/cache',
@@ -42,10 +42,12 @@ function createRateLimiterRedisCache(
             ]),
             new ProjectPaths(),
         ),
-        new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => 'integration-signing-key',
-            'encryption.previous_keys' => [],
-        ]))),
+        new CacheValueSigner(new EncryptionConfig(
+            key: 'integration-signing-key',
+            cipher: 'aes-256-gcm',
+            previousKeys: [],
+            aadFallback: true,
+        )),
         $clock,
         new CacheOperations(),
     );

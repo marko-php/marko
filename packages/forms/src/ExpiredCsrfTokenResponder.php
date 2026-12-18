@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Marko\Forms;
 
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Forms\Config\FormsConfig;
 use Marko\Forms\Exceptions\FormsException;
@@ -45,7 +44,7 @@ readonly class ExpiredCsrfTokenResponder implements HttpExceptionResponderInterf
     ) {}
 
     /**
-     * @throws ConfigNotFoundException|FormsException|InvalidFlashDataException|RequestBodyTooLargeException
+     * @throws FormsException|InvalidFlashDataException|RequestBodyTooLargeException
      */
     public function respond(
         HttpExceptionInterface $exception,
@@ -53,7 +52,7 @@ readonly class ExpiredCsrfTokenResponder implements HttpExceptionResponderInterf
     ): ?Response {
         if (
             !$exception instanceof CsrfTokenMismatchException
-            || !$this->config->redirectsExpiredCsrfToken()
+            || !$this->config->redirectsExpiredCsrfToken
             || $request->wantsJson()
             || $request->isJson()
             || !$this->session->isAvailable()
@@ -69,16 +68,20 @@ readonly class ExpiredCsrfTokenResponder implements HttpExceptionResponderInterf
             $path === null ? [] : $request->post(),
         );
 
-        return Response::redirect($path ?? $this->config->fallbackRedirect(), 303);
+        return Response::redirect($path ?? $this->config->fallbackRedirect, 303);
     }
 
     /**
      * The text shown to the user. Override it in a Preference to translate it.
      *
-     * @throws ConfigNotFoundException|FormsException
+     * @throws FormsException When the message is empty or blank
      */
     protected function message(): string
     {
-        return $this->config->expiredCsrfTokenMessage();
+        if (trim($this->config->expiredCsrfTokenMessage) === '') {
+            throw FormsException::blankExpiredCsrfTokenMessage();
+        }
+
+        return $this->config->expiredCsrfTokenMessage;
     }
 }

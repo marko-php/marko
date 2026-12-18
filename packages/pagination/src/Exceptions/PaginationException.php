@@ -40,8 +40,8 @@ class PaginationException extends MarkoException
 
     public static function invalidCursor(
         string $encoded,
-    ): self {
-        return new self(
+    ): InvalidCursorException {
+        return new InvalidCursorException(
             message: 'Invalid cursor string provided',
             context: "The cursor string could not be decoded: '$encoded'",
             suggestion: 'Cursor strings must be valid base64-encoded JSON objects. Do not modify cursor values returned by the API.',

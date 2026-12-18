@@ -5,14 +5,16 @@ declare(strict_types=1);
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Encryption\Exceptions\NoDriverException;
 use Marko\Encryption\FallbackKeyGenerator;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 function createFallbackKeyGenerator(
     string $cipher = 'aes-256-gcm',
 ): FallbackKeyGenerator {
-    return new FallbackKeyGenerator(new EncryptionConfig(new FakeConfigRepository([
-        'encryption.cipher' => $cipher,
-    ])));
+    return new FallbackKeyGenerator(new EncryptionConfig(
+        key: '',
+        cipher: $cipher,
+        previousKeys: [],
+        aadFallback: true,
+    ));
 }
 
 describe('FallbackKeyGenerator', function (): void {

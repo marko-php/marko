@@ -4,79 +4,31 @@ declare(strict_types=1);
 
 namespace Marko\Session\Config;
 
-use Marko\Config\ConfigRepositoryInterface;
-use Marko\Core\Exceptions\InvalidDurationException;
-use Marko\Core\Time\Durations;
+use Marko\Config\Attributes\ConfigKey;
+use Marko\Config\Attributes\ConfigSection;
+use Marko\Config\DurationUnit;
 use Time\Duration;
 
+#[ConfigSection('session')]
 readonly class SessionConfig
 {
+    /** @var string|null Null when the config file holds an empty string */
+    public ?string $cookieDomain;
+
     public function __construct(
-        private ConfigRepositoryInterface $config,
-    ) {}
-
-    public function driver(): string
-    {
-        return $this->config->getString('session.driver');
-    }
-
-    /**
-     * @throws InvalidDurationException
-     */
-    public function lifetime(): Duration
-    {
-        return Durations::ofMinutes($this->config->getInt('session.lifetime'), 'session.lifetime');
-    }
-
-    public function expireOnClose(): bool
-    {
-        return $this->config->getBool('session.expire_on_close');
-    }
-
-    public function path(): string
-    {
-        return $this->config->getString('session.path');
-    }
-
-    public function cookieName(): string
-    {
-        return $this->config->getString('session.cookie.name');
-    }
-
-    public function cookiePath(): string
-    {
-        return $this->config->getString('session.cookie.path');
-    }
-
-    public function cookieDomain(): ?string
-    {
-        $domain = $this->config->getString('session.cookie.domain');
-
-        return $domain !== '' ? $domain : null;
-    }
-
-    public function cookieSecure(): bool
-    {
-        return $this->config->getBool('session.cookie.secure');
-    }
-
-    public function cookieHttpOnly(): bool
-    {
-        return $this->config->getBool('session.cookie.httponly');
-    }
-
-    public function cookieSameSite(): string
-    {
-        return $this->config->getString('session.cookie.samesite');
-    }
-
-    public function gcProbability(): int
-    {
-        return $this->config->getInt('session.gc_probability');
-    }
-
-    public function gcDivisor(): int
-    {
-        return $this->config->getInt('session.gc_divisor');
+        public string $driver,
+        #[ConfigKey(unit: DurationUnit::Minutes)] public Duration $lifetime,
+        public bool $expireOnClose,
+        public string $path,
+        #[ConfigKey('cookie.name')] public string $cookieName,
+        #[ConfigKey('cookie.path')] public string $cookiePath,
+        #[ConfigKey('cookie.domain')] string $cookieDomain,
+        #[ConfigKey('cookie.secure')] public bool $cookieSecure,
+        #[ConfigKey('cookie.httponly')] public bool $cookieHttpOnly,
+        #[ConfigKey('cookie.samesite')] public string $cookieSameSite,
+        public int $gcProbability,
+        public int $gcDivisor,
+    ) {
+        $this->cookieDomain = $cookieDomain !== '' ? $cookieDomain : null;
     }
 }

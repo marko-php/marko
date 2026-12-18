@@ -6,13 +6,12 @@ namespace Marko\Session\Tests\Feature;
 
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
-use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Session\Session;
 use Marko\Session\SessionIdGenerator;
+use Marko\Session\Tests\SessionConfigFactory;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use RuntimeException;
 
 /**
@@ -102,20 +101,7 @@ class CookieRenewalMemoryHandler implements SessionHandlerInterface
 function cookieRenewalHarness(): array
 {
     $handler = new CookieRenewalMemoryHandler();
-    $config = new SessionConfig(new FakeConfigRepository([
-        'session.driver' => 'array',
-        'session.lifetime' => 120,
-        'session.expire_on_close' => false,
-        'session.path' => '/tmp',
-        'session.cookie.name' => 'marko_session',
-        'session.cookie.path' => '/',
-        'session.cookie.domain' => '',
-        'session.cookie.secure' => true,
-        'session.cookie.httponly' => true,
-        'session.cookie.samesite' => 'lax',
-        'session.gc_probability' => 100,
-        'session.gc_divisor' => 100,
-    ]));
+    $config = SessionConfigFactory::create(gcProbability: 100);
     $session = new Session($handler, $config);
     $clock = new FakeClock('2026-03-02 12:00:00 UTC');
 

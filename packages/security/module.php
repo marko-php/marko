@@ -26,7 +26,7 @@ return [
         CsrfTokenManager::class => [
             'sessionKey' => fn (ContainerInterface $container): string => $container->get(
                 SecurityConfig::class,
-            )->csrfSessionKey(),
+            )->csrfSessionKey,
         ],
     ],
     'singletons' => [

@@ -58,7 +58,7 @@ function lattePrecompileProject(
             'auto_refresh' => $autoRefresh,
         ],
     ]));
-    $latteViewConfig = new LatteViewConfig(new ConfigRepository(['view' => ['strict_types' => true]]));
+    $latteViewConfig = new LatteViewConfig(strictTypes: true);
 
     $resolver = new ModuleTemplateResolver(new ModuleRepository($manifests), $viewConfig(false));
 

@@ -178,12 +178,14 @@ public function load(
 
 ### TranslationConfig
 
-```php
-use Marko\Translation\Config\TranslationConfig;
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `translation.*` keys, marked `#[ConfigSection('translation')]`. It is a `readonly` class with public properties:
 
-public string $locale;
-public string $fallbackLocale;
-```
+| Property | Description |
+|---|---|
+| `string $locale` | `translation.locale` |
+| `string $fallbackLocale` | `translation.fallback_locale` |
+
+A missing key or a value of the wrong type stops the boot.
 
 ### Exceptions
 

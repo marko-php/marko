@@ -4,16 +4,12 @@ declare(strict_types=1);
 
 namespace Marko\View\Latte;
 
-use Marko\Config\ConfigRepositoryInterface;
+use Marko\Config\Attributes\ConfigSection;
 
+#[ConfigSection('view')]
 readonly class LatteViewConfig
 {
     public function __construct(
-        private ConfigRepositoryInterface $config,
+        public bool $strictTypes,
     ) {}
-
-    public function strictTypes(): bool
-    {
-        return $this->config->getBool('view.strict_types');
-    }
 }

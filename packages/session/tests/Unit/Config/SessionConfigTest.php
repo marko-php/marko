@@ -2,173 +2,74 @@
 
 declare(strict_types=1);
 
-use Marko\Config\ConfigRepository;
+use Marko\Config\ConfigHydrator;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Time\Durations;
 use Marko\Session\Config\SessionConfig;
-use Time\Duration;
+use Marko\Testing\Fake\FakeConfigRepository;
 
-it('reads driver from config without fallback', function () {
-    $config = new ConfigRepository([
-        'session' => [
-            'driver' => 'array',
-        ],
-    ]);
+/**
+ * The values of the shipped config file, keyed the way the config repository holds them (flat dot keys).
+ *
+ * @return array<string, mixed>
+ */
+function shippedSessionValues(): array
+{
+    $configFile = require dirname(__DIR__, 3) . '/config/session.php';
+    $values = [];
 
-    $sessionConfig = new SessionConfig($config);
+    foreach ($configFile as $key => $value) {
+        if ($key === 'cookie') {
+            foreach ($value as $cookieKey => $cookieValue) {
+                $values["session.cookie.$cookieKey"] = $cookieValue;
+            }
 
-    expect($sessionConfig->driver())->toBe('array');
-});
+            continue;
+        }
 
-it('returns session.lifetime minutes as a Duration', function () {
-    $config = new ConfigRepository([
-        'session' => [
-            'lifetime' => 60,
-        ],
-    ]);
+        $values["session.$key"] = $value;
+    }
 
-    $sessionConfig = new SessionConfig($config);
+    return $values;
+}
 
-    expect($sessionConfig->lifetime())->toEqual(Duration::fromSeconds(3600));
-});
+describe('SessionConfig', function (): void {
+    it('hydrates SessionConfig from the shipped config file', function (): void {
+        $configFile = require dirname(__DIR__, 3) . '/config/session.php';
+        $cookie = $configFile['cookie'];
 
-it('returns a zero Duration for a session.lifetime of 0', function () {
-    $sessionConfig = new SessionConfig(new ConfigRepository(['session' => ['lifetime' => 0]]));
+        $config = new ConfigHydrator(new FakeConfigRepository(shippedSessionValues()))->hydrate(SessionConfig::class);
 
-    expect($sessionConfig->lifetime())->toEqual(Duration::fromSeconds(0));
-});
+        expect($config->driver)->toBe($configFile['driver'])
+            ->and($config->expireOnClose)->toBe($configFile['expire_on_close'])
+            ->and($config->path)->toBe($configFile['path'])
+            ->and($config->cookieName)->toBe($cookie['name'])
+            ->and($config->cookiePath)->toBe($cookie['path'])
+            ->and($config->cookieSecure)->toBe($cookie['secure'])
+            ->and($config->cookieHttpOnly)->toBe($cookie['httponly'])
+            ->and($config->cookieSameSite)->toBe($cookie['samesite'])
+            ->and($config->gcProbability)->toBe($configFile['gc_probability'])
+            ->and($config->gcDivisor)->toBe($configFile['gc_divisor']);
+    });
 
-it('throws InvalidDurationException naming session.lifetime when the lifetime is negative', function () {
-    $sessionConfig = new SessionConfig(new ConfigRepository(['session' => ['lifetime' => -1]]));
+    it('hydrates the session lifetime in minutes and names session.lifetime when it is negative', function (): void {
+        $hydrate = fn (int $minutes): SessionConfig => new ConfigHydrator(new FakeConfigRepository([
+            ...shippedSessionValues(),
+            'session.lifetime' => $minutes,
+        ]))->hydrate(SessionConfig::class);
 
-    expect(fn () => $sessionConfig->lifetime())->toThrow(InvalidDurationException::class, 'session.lifetime');
-});
+        expect(Durations::toSeconds($hydrate(120)->lifetime))->toBe(7200)
+            ->and(Durations::toSeconds($hydrate(0)->lifetime))->toBe(0)
+            ->and(fn () => $hydrate(-1))->toThrow(InvalidDurationException::class, 'session.lifetime');
+    });
 
-it('returns 7200 whole seconds for the shipped default lifetime', function () {
-    $shipped = require dirname(__DIR__, 3) . '/config/session.php';
-    $sessionConfig = new SessionConfig(new ConfigRepository(['session' => $shipped]));
+    it('holds null for an empty session cookie domain', function (): void {
+        $hydrate = fn (string $domain): SessionConfig => new ConfigHydrator(new FakeConfigRepository([
+            ...shippedSessionValues(),
+            'session.cookie.domain' => $domain,
+        ]))->hydrate(SessionConfig::class);
 
-    expect(Durations::toSeconds($sessionConfig->lifetime()))->toBe(7200);
-});
-
-it('reads expire_on_close from config without fallback', function () {
-    $config = new ConfigRepository([
-        'session' => [
-            'expire_on_close' => true,
-        ],
-    ]);
-
-    $sessionConfig = new SessionConfig($config);
-
-    expect($sessionConfig->expireOnClose())->toBeTrue();
-});
-
-it('reads path from config without fallback', function () {
-    $config = new ConfigRepository([
-        'session' => [
-            'path' => '/tmp/sessions',
-        ],
-    ]);
-
-    $sessionConfig = new SessionConfig($config);
-
-    expect($sessionConfig->path())->toBe('/tmp/sessions');
-});
-
-it('reads all cookie settings from config without fallback', function () {
-    $config = new ConfigRepository([
-        'session' => [
-            'cookie' => [
-                'name' => 'test_session',
-                'path' => '/app',
-                'domain' => 'example.com',
-                'secure' => false,
-                'httponly' => false,
-                'samesite' => 'strict',
-            ],
-        ],
-    ]);
-
-    $sessionConfig = new SessionConfig($config);
-
-    expect($sessionConfig->cookieName())->toBe('test_session')
-        ->and($sessionConfig->cookiePath())->toBe('/app')
-        ->and($sessionConfig->cookieDomain())->toBe('example.com')
-        ->and($sessionConfig->cookieSecure())->toBeFalse()
-        ->and($sessionConfig->cookieHttpOnly())->toBeFalse()
-        ->and($sessionConfig->cookieSameSite())->toBe('strict');
-});
-
-it('reads gc_probability from config without fallback', function () {
-    $config = new ConfigRepository([
-        'session' => [
-            'gc_probability' => 5,
-        ],
-    ]);
-
-    $sessionConfig = new SessionConfig($config);
-
-    expect($sessionConfig->gcProbability())->toBe(5);
-});
-
-it('reads gc_divisor from config without fallback', function () {
-    $config = new ConfigRepository([
-        'session' => [
-            'gc_divisor' => 200,
-        ],
-    ]);
-
-    $sessionConfig = new SessionConfig($config);
-
-    expect($sessionConfig->gcDivisor())->toBe(200);
-});
-
-it('returns null for empty cookie domain', function () {
-    $config = new ConfigRepository([
-        'session' => [
-            'cookie' => [
-                'domain' => '',
-            ],
-        ],
-    ]);
-
-    $sessionConfig = new SessionConfig($config);
-
-    expect($sessionConfig->cookieDomain())->toBeNull();
-});
-
-it('config file contains all required keys with defaults', function () {
-    $configPath = dirname(__DIR__, 3) . '/config/session.php';
-    $configValues = require $configPath;
-
-    // Check top-level keys
-    expect($configValues)->toHaveKey('driver')
-        ->and($configValues)->toHaveKey('lifetime')
-        ->and($configValues)->toHaveKey('expire_on_close')
-        ->and($configValues)->toHaveKey('path')
-        ->and($configValues)->toHaveKey('cookie')
-        ->and($configValues)->toHaveKey('gc_probability')
-        ->and($configValues)->toHaveKey('gc_divisor');
-
-    // Check cookie nested keys
-    expect($configValues['cookie'])->toHaveKey('name')
-        ->and($configValues['cookie'])->toHaveKey('path')
-        ->and($configValues['cookie'])->toHaveKey('domain')
-        ->and($configValues['cookie'])->toHaveKey('secure')
-        ->and($configValues['cookie'])->toHaveKey('httponly')
-        ->and($configValues['cookie'])->toHaveKey('samesite');
-
-    // Check default values are reasonable
-    expect($configValues['driver'])->toBe('file')
-        ->and($configValues['lifetime'])->toBe(120)
-        ->and($configValues['expire_on_close'])->toBeFalse()
-        ->and($configValues['path'])->toBe('storage/sessions')
-        ->and($configValues['cookie']['name'])->toBe('marko_session')
-        ->and($configValues['cookie']['path'])->toBe('/')
-        ->and($configValues['cookie']['domain'])->toBe('')
-        ->and($configValues['cookie']['secure'])->toBeTrue()
-        ->and($configValues['cookie']['httponly'])->toBeTrue()
-        ->and($configValues['cookie']['samesite'])->toBe('lax')
-        ->and($configValues['gc_probability'])->toBe(2)
-        ->and($configValues['gc_divisor'])->toBe(100);
+        expect($hydrate('')->cookieDomain)->toBeNull()
+            ->and($hydrate('example.com')->cookieDomain)->toBe('example.com');
+    });
 });

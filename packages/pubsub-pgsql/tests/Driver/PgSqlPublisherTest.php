@@ -14,7 +14,6 @@ use Marko\PubSub\PgSql\Driver\PgSqlPublisher;
 use Marko\PubSub\PgSql\PgSqlPubSubConnection;
 use Marko\PubSub\PublisherInterface;
 use Marko\PubSub\PubSubConfig;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 /**
  * Stub PostgresConnection for publisher testing — records notify calls.
@@ -142,10 +141,7 @@ class PublisherStubPostgresResult implements PostgresResult, IteratorAggregate
 function createPgSqlPubSubConfig(
     string $prefix = 'marko_',
 ): PubSubConfig {
-    return new PubSubConfig(new FakeConfigRepository([
-        'pubsub.driver' => 'pgsql',
-        'pubsub.prefix' => $prefix,
-    ]));
+    return new PubSubConfig(driver: 'pgsql', prefix: $prefix);
 }
 
 function createPgSqlPublisherWithStub(

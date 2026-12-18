@@ -74,7 +74,7 @@ public function index(#[FromQuery] ?string $cursor = null): Response
 }
 ```
 
-`Cursor::decode()` throws a `PaginationException` for a string that is not a cursor. That is not an HTTP exception, so a client that sends a bad cursor would get a `500`. To answer with a `400` instead, catch it and throw `HttpException::badRequest()`.
+A string that is not a cursor makes `Cursor::decode()` throw `InvalidCursorException`, and the client gets a `400`. You do not need to catch it.
 
 ### API Response Serialization
 
@@ -106,7 +106,7 @@ public function list(
 }
 ```
 
-`PaginationConfig` reads from the [config](/docs/packages/config/) repository using `pagination.per_page` and `pagination.max_per_page` keys. `pagination.max_per_page` must be 1 or more. If it is lower, `maxPerPage()` and `clampPerPage()` throw `PaginationException`.
+`PaginationConfig` reads from the [config](/docs/packages/config/) repository using `pagination.per_page` and `pagination.max_per_page` keys. `pagination.max_per_page` must be 1 or more. If it is lower, the application throws `PaginationException` at boot.
 
 ## Customization
 
@@ -166,11 +166,15 @@ public static function decode(string $encoded): static;
 
 ### PaginationConfig
 
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `pagination.*` keys, marked `#[ConfigSection('pagination')]`. It is a `readonly` class with public properties and one method:
+
 ```php
-public function perPage(): int;
-public function maxPerPage(): int; // throws PaginationException if pagination.max_per_page is below 1
-public function clampPerPage(int $requested): int; // throws PaginationException if pagination.max_per_page is below 1
+public int $perPage;    // from pagination.per_page
+public int $maxPerPage; // from pagination.max_per_page
+public function clampPerPage(int $requested): int; // between 1 and $maxPerPage
 ```
+
+A missing key, a value of the wrong type, and a `max_per_page` below 1 (`PaginationException`) stop the boot.
 
 ### PaginationException
 
@@ -182,3 +186,5 @@ Thrown when invalid values are provided. Extends [`MarkoException`](/docs/packag
 | `invalidPerPage(int $perPage)` | Per-page value less than 1 |
 | `invalidMaxPerPage(int $value)` | `pagination.max_per_page` less than 1 |
 | `invalidCursor(string $encoded)` | Cursor string that cannot be base64/JSON decoded |
+
+`invalidCursor()` returns `InvalidCursorException`, a subclass that is a `400` HTTP exception, so catching `PaginationException` still catches it. The other factories return plain `PaginationException` instances, which are not HTTP exceptions.

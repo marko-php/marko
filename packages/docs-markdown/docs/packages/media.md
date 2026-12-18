@@ -81,7 +81,7 @@ return [
 
 `disk` names a disk from [`config/filesystem.php`](/docs/packages/filesystem/). Uploads are written to that disk, its name is recorded on `Media::$disk`, and public URLs are built from that disk's `url`. The default `public` disk stores files in `storage/public` and serves them at `/storage` (run `marko storage:link` to expose it). Point `disk` at a private disk such as `local` only if you serve media through your own controller via `MediaManagerInterface::retrieve()` --- `UrlGenerator` refuses to build a URL for a private disk.
 
-The `MediaConfig` class provides typed access to these values:
+The `MediaConfig` class gives typed access to these values as public properties:
 
 ```php
 use Marko\Media\Config\MediaConfig;
@@ -94,11 +94,11 @@ class MyService
 
     public function setup(): void
     {
-        $disk = $this->mediaConfig->disk();
-        $maxSize = $this->mediaConfig->maxFileSize();
-        $mimeTypes = $this->mediaConfig->allowedMimeTypes();
-        $extensions = $this->mediaConfig->allowedExtensions();
-        $mimeExtensionMap = $this->mediaConfig->mimeExtensionMap(); // e.g. ['image/jpeg' => ['jpg', 'jpeg']]
+        $disk = $this->mediaConfig->disk;
+        $maxSize = $this->mediaConfig->maxFileSize;
+        $mimeTypes = $this->mediaConfig->allowedMimeTypes;
+        $extensions = $this->mediaConfig->allowedExtensions;
+        $mimeExtensionMap = $this->mediaConfig->mimeExtensionMap; // e.g. ['image/jpeg' => ['jpg', 'jpeg']]
     }
 }
 ```
@@ -540,15 +540,17 @@ public function assertSafePath(string $path): void;
 
 ### MediaConfig
 
-```php
-use Marko\Media\Config\MediaConfig;
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `media.*` keys, marked `#[ConfigSection('media')]`. It is a `readonly` class with public properties:
 
-public function disk(): string;
-public function maxFileSize(): int;
-public function allowedMimeTypes(): array;
-public function allowedExtensions(): array;
-public function mimeExtensionMap(): array; // Returns array<string, array<string>> (MIME type → allowed extensions)
-```
+| Property | Description |
+|---|---|
+| `string $disk` | `media.disk` |
+| `int $maxFileSize` | `media.max_file_size` |
+| `array $allowedMimeTypes` | `media.allowed_mime_types` |
+| `array $allowedExtensions` | `media.allowed_extensions` |
+| `array $mimeExtensionMap` | `media.mime_extension_map`, MIME type to its allowed extensions |
+
+A missing key or a value of the wrong type stops the boot.
 
 ### UploadedFileCheckerInterface
 

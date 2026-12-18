@@ -21,8 +21,7 @@ describe('LatteEngineFactory', function (): void {
         $viewConfig->method('cacheDirectory')->willReturn('/tmp/latte');
         $viewConfig->method('autoRefresh')->willReturn(true);
 
-        $latteViewConfig = $this->createStub(LatteViewConfig::class);
-        $latteViewConfig->method('strictTypes')->willReturn(true);
+        $latteViewConfig = new LatteViewConfig(strictTypes: true);
 
         $factory = new LatteEngineFactory(
             $viewConfig,
@@ -41,8 +40,7 @@ describe('LatteEngineFactory', function (): void {
         $viewConfig->method('cacheDirectory')->willReturn('/tmp/latte');
         $viewConfig->method('autoRefresh')->willReturn(true);
 
-        $latteViewConfig = $this->createStub(LatteViewConfig::class);
-        $latteViewConfig->method('strictTypes')->willReturn(true);
+        $latteViewConfig = new LatteViewConfig(strictTypes: true);
 
         $factory = new LatteEngineFactory(
             $viewConfig,
@@ -65,8 +63,7 @@ describe('LatteEngineFactory', function (): void {
         $viewConfig->method('autoRefresh')->willReturn(true);
 
         // Test with strict types enabled
-        $latteViewConfigTrue = $this->createStub(LatteViewConfig::class);
-        $latteViewConfigTrue->method('strictTypes')->willReturn(true);
+        $latteViewConfigTrue = new LatteViewConfig(strictTypes: true);
 
         $factory = new LatteEngineFactory(
             $viewConfig,
@@ -78,8 +75,7 @@ describe('LatteEngineFactory', function (): void {
         $engine = $factory->create();
 
         // Test with strict types disabled
-        $latteViewConfigFalse = $this->createStub(LatteViewConfig::class);
-        $latteViewConfigFalse->method('strictTypes')->willReturn(false);
+        $latteViewConfigFalse = new LatteViewConfig(strictTypes: false);
 
         $factory2 = new LatteEngineFactory(
             $viewConfig,
@@ -106,8 +102,7 @@ describe('LatteEngineFactory', function (): void {
         $viewConfig->method('cacheDirectory')->willReturn($cacheDir);
         $viewConfig->method('autoRefresh')->willReturn(true);
 
-        $latteViewConfig = $this->createStub(LatteViewConfig::class);
-        $latteViewConfig->method('strictTypes')->willReturn(true);
+        $latteViewConfig = new LatteViewConfig(strictTypes: true);
 
         $factory = new LatteEngineFactory(
             $viewConfig,
@@ -141,8 +136,7 @@ describe('LatteEngineFactory', function (): void {
         $viewConfig->method('cacheDirectory')->willReturn($cacheDir);
         $viewConfig->method('autoRefresh')->willReturn(true);
 
-        $latteViewConfig = $this->createStub(LatteViewConfig::class);
-        $latteViewConfig->method('strictTypes')->willReturn(true);
+        $latteViewConfig = new LatteViewConfig(strictTypes: true);
 
         $factory = new LatteEngineFactory(
             $viewConfig,
@@ -177,8 +171,7 @@ describe('LatteEngineFactory', function (): void {
         $viewConfig->method('cacheDirectory')->willReturn($cacheDir);
         $viewConfig->method('autoRefresh')->willReturn(true);
 
-        $latteViewConfig = $this->createStub(LatteViewConfig::class);
-        $latteViewConfig->method('strictTypes')->willReturn(true);
+        $latteViewConfig = new LatteViewConfig(strictTypes: true);
 
         $factory = new LatteEngineFactory(
             $viewConfig,
@@ -199,8 +192,7 @@ describe('LatteEngineFactory', function (): void {
         $viewConfig2->method('cacheDirectory')->willReturn($cacheDir);
         $viewConfig2->method('autoRefresh')->willReturn(false);
 
-        $latteViewConfig2 = $this->createStub(LatteViewConfig::class);
-        $latteViewConfig2->method('strictTypes')->willReturn(true);
+        $latteViewConfig2 = new LatteViewConfig(strictTypes: true);
 
         $factory2 = new LatteEngineFactory(
             $viewConfig2,
@@ -242,7 +234,7 @@ describe('LatteEngineFactory cache directory hardening', function (): void {
 
         $factory = new LatteEngineFactory(
             $viewConfig,
-            $this->createStub(LatteViewConfig::class),
+            new LatteViewConfig(strictTypes: true),
             ViewProviders::extension(),
             new CacheDirectoryGuard(new ProjectPaths($this->base)),
             new PathTemplateResolver(),
@@ -263,7 +255,7 @@ describe('LatteEngineFactory cache directory hardening', function (): void {
 
         $factory = new LatteEngineFactory(
             $viewConfig,
-            $this->createStub(LatteViewConfig::class),
+            new LatteViewConfig(strictTypes: true),
             ViewProviders::extension(),
             new CacheDirectoryGuard(new ProjectPaths($this->base)),
             new PathTemplateResolver(),
@@ -290,7 +282,7 @@ describe('LatteEngineFactory template loading', function (): void {
 
             return new LatteEngineFactory(
                 $viewConfig,
-                $this->createStub(LatteViewConfig::class),
+                new LatteViewConfig(strictTypes: true),
                 ViewProviders::extension(),
                 new CacheDirectoryGuard(new ProjectPaths(sys_get_temp_dir())),
                 $this->resolver,

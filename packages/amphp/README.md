@@ -62,11 +62,12 @@ Wraps `Revolt\EventLoop` for lifecycle management.
 
 ### `AmphpConfig`
 
-Reads amphp-related configuration values.
+A typed config object for the `amphp.*` keys, with public readonly properties.
 
-| Method | Return | Description |
-|--------|--------|-------------|
-| `shutdownTimeout()` | `int` | Returns `amphp.shutdown_timeout` from config (seconds). |
+| Property | Type | Description |
+|----------|------|-------------|
+| `$shutdownTimeout` | `int` | `amphp.shutdown_timeout` (seconds). |
+| `$channels` | `array` | `amphp.channels`, the channel names. |
 
 ### `PubSubListenCommand`
 

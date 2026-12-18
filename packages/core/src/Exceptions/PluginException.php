@@ -210,6 +210,50 @@ class PluginException extends MarkoException
         );
     }
 
+    /**
+     * @param 'Before'|'After' $hook
+     */
+    public static function hookOnMissingMethod(
+        string $pluginClass,
+        string $targetClass,
+        string $method,
+        string $hook,
+        string $pluginMethod,
+        ?string $closestMethod = null,
+        ?string $property = null,
+    ): self {
+        $closest = $closestMethod === null
+            ? ''
+            : "The closest method of '$targetClass' that can be hooked is $closestMethod(). ";
+        $propertyNote = $property === null
+            ? ''
+            : ": '$targetClass::\$$property' is a property now";
+
+        return new self(
+            message: "Plugin '$pluginClass' hooks '$targetClass::$method()' with #[$hook] on '$pluginClass::$pluginMethod()', but '$targetClass' has no method $method()$propertyNote",
+            context: "While registering plugin '$pluginClass' targeting '$targetClass'",
+            suggestion: $closest . "If $method() was removed or became a property, delete the hook: plugins intercept methods, not properties. To change the class itself, replace it with a Preference. A method that only a subclass or an implementation declares needs that class as the plugin target",
+        );
+    }
+
+    /**
+     * @param 'Before'|'After' $hook
+     */
+    public static function hookOnUnwrappedMethod(
+        string $pluginClass,
+        string $targetClass,
+        string $method,
+        string $hook,
+        string $pluginMethod,
+        string $reason,
+    ): self {
+        return new self(
+            message: "Plugin '$pluginClass' hooks '$targetClass::$method()' with #[$hook] on '$pluginClass::$pluginMethod()', but $method() is $reason, so the interceptor never runs the hook",
+            context: "While registering plugin '$pluginClass' targeting '$targetClass'",
+            suggestion: "Plugins only intercept public, non-static methods that are not the constructor. Hook a public method of '$targetClass' instead, or replace the class with a Preference",
+        );
+    }
+
     public static function cannotHookByReferenceParameter(
         string $pluginClass,
         string $targetClass,

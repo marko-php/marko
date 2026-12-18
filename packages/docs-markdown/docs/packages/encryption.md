@@ -154,7 +154,7 @@ To store an entity property encrypted, mark it `#[Encrypted]` instead of encrypt
 
 ### Configuration
 
-The `EncryptionConfig` class provides typed access to encryption configuration values:
+The `EncryptionConfig` class provides typed access to encryption configuration values as public properties:
 
 ```php
 use Marko\Encryption\Config\EncryptionConfig;
@@ -167,10 +167,10 @@ class MyService
 
     public function setup(): void
     {
-        $key = $this->encryptionConfig->key();
-        $cipher = $this->encryptionConfig->cipher();
-        $previousKeys = $this->encryptionConfig->previousKeys();
-        $aadFallback = $this->encryptionConfig->aadFallback();
+        $key = $this->encryptionConfig->key;
+        $cipher = $this->encryptionConfig->cipher;
+        $previousKeys = $this->encryptionConfig->previousKeys;
+        $aadFallback = $this->encryptionConfig->aadFallback;
     }
 }
 ```
@@ -231,15 +231,16 @@ public function accepts(#[SensitiveParameter] string $key): bool;
 
 ### EncryptionConfig
 
-```php
-use Marko\Encryption\Config\EncryptionConfig;
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `encryption.*` keys, marked `#[ConfigSection('encryption')]`. It is a `readonly` class with public properties:
 
-public function key(): string;
-public function cipher(): string;
-/** @return list<string> */
-public function previousKeys(): array;
-public function aadFallback(): bool;
-```
+| Property | Description |
+|---|---|
+| `string $key` | `encryption.key`, an empty string when none is set |
+| `string $cipher` | `encryption.cipher` |
+| `array $previousKeys` | `encryption.previous_keys`, a list of strings |
+| `bool $aadFallback` | `encryption.aad_fallback` |
+
+A missing `cipher` or `aad_fallback`, or a value of the wrong type, stops the boot. The `key` may be null or empty: the app still boots, and signing or encrypting throws `EncryptionException`. A `previous_keys` entry that is not a string stops the boot with a `ConfigException` naming `encryption.previous_keys.<index>`, never the key text.
 
 ### HmacSigner
 
@@ -282,7 +283,6 @@ use Marko\Encryption\Exceptions\EncryptionException;
 
 EncryptionException::invalidKeyLength(cipher: 'aes-128-gcm', expectedLength: 16);             // key missing, not base64, or wrong length
 EncryptionException::invalidPreviousKey(index: 0, cipher: 'aes-256-gcm', expectedLength: 32); // a previous_keys entry is invalid
-EncryptionException::invalidPreviousKeys();                                                    // previous_keys is not a list of strings
 EncryptionException::invalidCipher('not-a-cipher');                                            // unknown to OpenSSL
 EncryptionException::nonAeadCipher('aes-256-cbc');                                             // not an AEAD mode
 ```

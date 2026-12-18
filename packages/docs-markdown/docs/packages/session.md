@@ -39,7 +39,7 @@ return [
 ];
 ```
 
-The `SessionConfig` class provides typed access to all configuration values:
+The `SessionConfig` class provides typed access to all configuration values as public properties:
 
 ```php
 use Marko\Session\Config\SessionConfig;
@@ -52,10 +52,10 @@ class MyService
 
     public function setup(): void
     {
-        $driver = $this->sessionConfig->driver();
-        $lifetime = $this->sessionConfig->lifetime(); // a Time\Duration
-        $expireOnClose = $this->sessionConfig->expireOnClose();
-        $cookieName = $this->sessionConfig->cookieName();
+        $driver = $this->sessionConfig->driver;
+        $lifetime = $this->sessionConfig->lifetime; // a Time\Duration
+        $expireOnClose = $this->sessionConfig->expireOnClose;
+        $cookieName = $this->sessionConfig->cookieName;
     }
 }
 ```
@@ -555,7 +555,7 @@ class RedisSessionHandler implements SessionHandlerInterface
         string $id,
         string $data,
     ): bool {
-        $this->redis->expire('session:' . $id, Durations::toSeconds($this->sessionConfig->lifetime()), 'XX');
+        $this->redis->expire('session:' . $id, Durations::toSeconds($this->sessionConfig->lifetime), 'XX');
 
         return true;
     }
@@ -567,7 +567,7 @@ class RedisSessionHandler implements SessionHandlerInterface
         return $this->redis->set(
             'session:' . $id,
             $data,
-            ['xx', 'ex' => Durations::toSeconds($this->sessionConfig->lifetime())],
+            ['xx', 'ex' => Durations::toSeconds($this->sessionConfig->lifetime)],
         ) !== false;
     }
 
@@ -579,24 +579,24 @@ A handler that returns `true` from `validateId()` for every ID turns strict mode
 
 ### SessionConfig
 
-```php
-use Marko\Session\Config\SessionConfig;
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `session.*` keys, marked `#[ConfigSection('session')]`. It is a `readonly` class with public properties:
 
-public function driver(): string;
-public function lifetime(): Duration;
-public function expireOnClose(): bool;
-public function path(): string;
-public function cookieName(): string;
-public function cookiePath(): string;
-public function cookieDomain(): ?string;
-public function cookieSecure(): bool;
-public function cookieHttpOnly(): bool;
-public function cookieSameSite(): string;
-public function gcProbability(): int;
-public function gcDivisor(): int;
-```
+| Property | Description |
+|---|---|
+| `string $driver` | `session.driver` |
+| `Duration $lifetime` | `session.lifetime`, in minutes in the config file |
+| `bool $expireOnClose` | `session.expire_on_close` |
+| `string $path` | `session.path` |
+| `string $cookieName` | `session.cookie.name` |
+| `string $cookiePath` | `session.cookie.path` |
+| `?string $cookieDomain` | `session.cookie.domain`, `null` when the config holds an empty string |
+| `bool $cookieSecure` | `session.cookie.secure` |
+| `bool $cookieHttpOnly` | `session.cookie.httponly` |
+| `string $cookieSameSite` | `session.cookie.samesite` |
+| `int $gcProbability` | `session.gc_probability` |
+| `int $gcDivisor` | `session.gc_divisor` |
 
-`lifetime()` returns a PHP 8.6 `Time\Duration`, not a number of minutes. The `session.lifetime` config key is still in minutes. A negative value throws `Marko\Core\Exceptions\InvalidDurationException`. To get a number, use `Durations::toSeconds($config->lifetime())` from `Marko\Core\Time\Durations`.
+A missing key or a value of the wrong type stops the boot. `$lifetime` is a PHP 8.6 `Time\Duration`, not a number of minutes, and a negative value stops the boot as well. To get a number, use `Durations::toSeconds($config->lifetime)` from `Marko\Core\Time\Durations`.
 
 ### Exceptions
 

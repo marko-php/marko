@@ -14,10 +14,10 @@ use Marko\Cache\File\Driver\FileCacheDriver;
 use Marko\Cache\File\Exceptions\FileCacheException;
 use Marko\Cache\File\Lock\FileLockStore;
 use Marko\Cache\File\Storage\FileEntryStorage;
+use Marko\Cache\File\Tests\Fixtures\EncryptionConfigs;
 use Marko\Cache\Signer\CacheValueSigner;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Path\ProjectPaths;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
@@ -46,10 +46,7 @@ function cleanupCacheTestPath(
 function createTestCacheSigner(
     string $key = 'file-cache-test-signing-key',
 ): CacheValueSigner {
-    return new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
-        'encryption.key' => $key,
-        'encryption.previous_keys' => [],
-    ])));
+    return new CacheValueSigner(EncryptionConfigs::create(key: $key));
 }
 
 function createTestCacheConfig(
@@ -624,10 +621,7 @@ function createRotatedCacheDriver(
     string $key,
     array $previousKeys,
 ): FileCacheDriver {
-    $signer = new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
-        'encryption.key' => $key,
-        'encryption.previous_keys' => $previousKeys,
-    ])));
+    $signer = new CacheValueSigner(EncryptionConfigs::create(key: $key, previousKeys: $previousKeys));
 
     return new FileCacheDriver(createTestCacheConfig($cachePath), $clock, $signer, new CacheOperations());
 }

@@ -211,6 +211,8 @@ Choose `marko/media-gd` when `ext-gd` is sufficient and memory is constrained. C
 
 ## API Reference
 
+### ImagickImageProcessor
+
 ```php
 use Marko\MediaImagick\Driver\ImagickImageProcessor;
 
@@ -238,3 +240,21 @@ public function thumbnail(
 ```
 
 All methods return the absolute path to the processed output file in the system temp directory. All methods run the pre-read checks described under [Security](#security): they throw `ImageFormatException` (from `marko/media`) for unsafe paths and non-raster content, and `ImagickProcessingException` for formats outside `allowed_raster_formats`, images exceeding the configured `limits`, and processing failures. `convert()` also checks the target `$format` against `allowed_raster_formats`.
+
+### ImagickConfig
+
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `media-imagick.*` keys, marked `#[ConfigSection('media-imagick')]`. It is a `readonly` class with public properties:
+
+| Property | Description |
+|---|---|
+| `array $allowedRasterFormats` | `media-imagick.allowed_raster_formats`, upper-cased whatever case the config file uses |
+| `int $maxWidth` | `media-imagick.limits.max_width` |
+| `int $maxHeight` | `media-imagick.limits.max_height` |
+| `int $maxPixels` | `media-imagick.limits.max_pixels` |
+| `int $maxFrames` | `media-imagick.limits.max_frames` |
+| `int $memoryBytes` | `media-imagick.limits.memory_bytes` |
+| `int $mapBytes` | `media-imagick.limits.map_bytes` |
+| `int $diskBytes` | `media-imagick.limits.disk_bytes` |
+| `int $timeSeconds` | `media-imagick.limits.time_seconds` |
+
+A missing key or a value of the wrong type stops the boot.

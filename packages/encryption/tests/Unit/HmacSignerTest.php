@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Encryption\Exceptions\EncryptionException;
 use Marko\Encryption\HmacSigner;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 const HMAC_TEST_PURPOSE = 'marko-test-purpose';
 
@@ -17,7 +16,7 @@ function hmacTestKey(
 }
 
 /**
- * @param array<int|string, mixed> $previousKeys
+ * @param array<string> $previousKeys
  */
 function hmacSigner(
     string $key,
@@ -25,10 +24,12 @@ function hmacSigner(
     string $purpose = HMAC_TEST_PURPOSE,
 ): HmacSigner {
     return new HmacSigner(
-        new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => $key,
-            'encryption.previous_keys' => $previousKeys,
-        ])),
+        new EncryptionConfig(
+            key: $key,
+            cipher: 'aes-256-gcm',
+            previousKeys: $previousKeys,
+            aadFallback: true,
+        ),
         $purpose,
     );
 }
@@ -190,6 +191,5 @@ describe('HmacSigner', function (): void {
             EncryptionException::malformedPreviousSigningKey(1),
         ],
         'base64 of 15 bytes' => [hmacTestKey('f', 15), EncryptionException::malformedPreviousSigningKey(1)],
-        'an entry that is not a string' => [42, EncryptionException::invalidPreviousKeys()],
     ]);
 });

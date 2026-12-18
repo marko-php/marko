@@ -7,7 +7,6 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Error\LoggedExceptions;
 use Marko\Core\Event\Event;
 use Marko\Core\Event\EventDispatcherInterface;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Log\LogLevel;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Exceptions\FailedJobNotStoredException;
@@ -21,8 +20,8 @@ use Marko\Queue\FailedJobRepositoryInterface;
 use Marko\Queue\Job;
 use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobRunner;
+use Marko\Queue\Tests\Fixtures\EncryptionConfigs;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Marko\Testing\Fake\FakeLogger;
 
@@ -78,9 +77,7 @@ function failedJobTraceThrowMasked(
 function createFailedJobHandlerEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        new EncryptionConfig(
-            new FakeConfigRepository(['encryption.key' => 'failed-handler-key', 'encryption.previous_keys' => []]),
-        ),
+        EncryptionConfigs::create(key: 'failed-handler-key'),
     );
 }
 

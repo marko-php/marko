@@ -5,10 +5,10 @@ declare(strict_types=1);
 use Marko\Core\Container\Container;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilderFactory;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Database\DatabaseFailedJobRepository;
 use Marko\Queue\Database\DatabaseQueue;
 use Marko\Queue\Database\Tests\Fixtures\AlwaysFailingJob;
+use Marko\Queue\Database\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Database\Tests\Fixtures\FailableCrashJob;
 use Marko\Queue\Database\Tests\Fixtures\FailedHookRecorder;
 use Marko\Queue\Database\Tests\Fixtures\SqliteConnection;
@@ -21,16 +21,12 @@ use Marko\Queue\Exceptions\JobAttemptsExhaustedException;
 use Marko\Queue\Exceptions\JobRetryDeadlinePassedException;
 use Marko\Queue\JobEnvelope;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeEventDispatcher;
 use Time\Duration;
 
 function attemptsEnvelope(): JobEnvelope
 {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-        'encryption.key' => 'attempts-test-key',
-        'encryption.previous_keys' => [],
-    ])));
+    return new JobEnvelope(EncryptionConfigs::create(key: 'attempts-test-key'));
 }
 
 function attemptsQueue(

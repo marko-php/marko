@@ -45,7 +45,7 @@ readonly class FallbackKeyGenerator implements EncryptionKeyGeneratorInterface
      */
     private function keyLength(): int
     {
-        $cipher = strtolower($this->encryptionConfig->cipher());
+        $cipher = strtolower($this->encryptionConfig->cipher);
 
         return match (true) {
             str_starts_with($cipher, 'aes-128-') => 16,

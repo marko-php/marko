@@ -62,7 +62,7 @@ class ConfigSectionException extends ConfigException
         return new self(
             message: "$preference replaces the config section class $replaced and inherits its constructor, but has no #[ConfigSection] attribute",
             context: 'PHP does not inherit class attributes, so the container cannot build the replacement from config',
-            suggestion: "Add #[ConfigSection('$section')] to $preference, or give it a constructor of its own",
+            suggestion: "Add #[ConfigSection('$section')] to $preference, or give it a constructor of its own. Code reads the properties of a config section, so a getter the replacement overrides is not called: compute such a value in a constructor of its own",
         );
     }
 

@@ -338,7 +338,7 @@ use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 public function resolve(Request $request): string;
 ```
 
-Bound to `ClientIpKeyResolver` by default, which returns the client IP from `ClientIpResolver`, with IPv6 addresses masked to `ratelimiter.ipv6_prefix` bits (for example `2001:db8:aa:bb::/64`). Throws `ClientIpException` if `ipv6_prefix` is outside 1--128.
+Bound to `ClientIpKeyResolver` by default, which returns the client IP from `ClientIpResolver`, with IPv6 addresses masked to `ratelimiter.ipv6_prefix` bits (for example `2001:db8:aa:bb::/64`). An `ipv6_prefix` outside 1--128 throws `ClientIpException` at boot.
 
 ### ClientIpResolver
 
@@ -354,16 +354,15 @@ Throws `ClientIpException` if the request has no address. A wrong `routing.trust
 
 ### RateLimiterConfig
 
-```php
-use Marko\RateLimiter\Config\RateLimiterConfig;
-use Time\Duration;
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `ratelimiter.*` keys, marked `#[ConfigSection('ratelimiter')]`. It is a `readonly` class with public properties:
 
-public function defaultMaxAttempts(): int;
-public function defaultDecay(): Duration;
-public function ipv6Prefix(): int;
-```
+| Property | Description |
+|---|---|
+| `int $defaultMaxAttempts` | `ratelimiter.default_max_attempts` |
+| `Duration $defaultDecay` | `ratelimiter.default_decay_seconds` as a `Duration`. The config key stays an int in seconds |
+| `int $ipv6Prefix` | `ratelimiter.ipv6_prefix` |
 
-`defaultDecay()` converts the integer `ratelimiter.default_decay_seconds` config value to a `Duration`. It replaces `defaultDecaySeconds(): int`.
+A missing key, a value of the wrong type, and an `ipv6_prefix` outside 1--128 stop the boot, so a bad value never reaches the first request.
 
 ### RateLimitMiddleware
 

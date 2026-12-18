@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Marko\Notification\Database\Claim;
 
-use Marko\Config\Exceptions\ConfigException;
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Notification\Contracts\NotifiableInterface;
@@ -35,15 +33,13 @@ readonly class DatabaseNotificationClaimStore implements NotificationClaimStoreI
     /**
      * Each new claim also deletes a small batch of expired ones, so no scheduled command is needed. The cleanup
      * comes first, so an error in it leaves no claim behind.
-     *
-     * @throws ConfigException|ConfigNotFoundException
      */
     public function claim(
         string $onceKey,
         NotifiableInterface $notifiable,
         string $channel,
     ): bool {
-        $retentionDays = $this->notificationDatabaseConfig->claimRetentionDays();
+        $retentionDays = $this->notificationDatabaseConfig->claimRetentionDays;
 
         if ($retentionDays !== null) {
             $this->deleteExpired($this->cutoff($retentionDays));

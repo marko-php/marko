@@ -4,54 +4,30 @@ declare(strict_types=1);
 
 namespace Marko\RateLimiter\Config;
 
-use Marko\Config\ConfigRepositoryInterface;
-use Marko\Config\Exceptions\ConfigNotFoundException;
-use Marko\Core\Exceptions\InvalidDurationException;
-use Marko\Core\Time\Durations;
+use Marko\Config\Attributes\ConfigKey;
+use Marko\Config\Attributes\ConfigSection;
 use Marko\RateLimiter\Exceptions\ClientIpException;
 use Time\Duration;
 
+#[ConfigSection('ratelimiter')]
 readonly class RateLimiterConfig
 {
-    public function __construct(
-        private ConfigRepositoryInterface $configRepository,
-    ) {}
-
     /**
-     * @throws ConfigNotFoundException
-     */
-    public function defaultMaxAttempts(): int
-    {
-        return $this->configRepository->getInt('ratelimiter.default_max_attempts');
-    }
-
-    /**
-     * @throws ConfigNotFoundException|InvalidDurationException
-     */
-    public function defaultDecay(): Duration
-    {
-        return Durations::ofSeconds(
-            $this->configRepository->getInt('ratelimiter.default_decay_seconds'),
-            'ratelimiter.default_decay_seconds',
-        );
-    }
-
-    /**
-     * The network prefix length IPv6 clients are bucketed by (1-128).
+     * @param Duration $defaultDecay The window of the default limit; the config value is in seconds
+     * @param int $ipv6Prefix The network prefix length IPv6 clients are bucketed by (1-128)
      *
-     * @throws ClientIpException|ConfigNotFoundException
+     * @throws ClientIpException
      */
-    public function ipv6Prefix(): int
-    {
-        $prefix = $this->configRepository->getInt('ratelimiter.ipv6_prefix');
-
+    public function __construct(
+        public int $defaultMaxAttempts,
+        #[ConfigKey('default_decay_seconds')] public Duration $defaultDecay,
+        public int $ipv6Prefix,
+    ) {
         if (
-            $prefix < 1
-            || $prefix > 128
+            $ipv6Prefix < 1
+            || $ipv6Prefix > 128
         ) {
-            throw ClientIpException::invalidIpv6Prefix($prefix);
+            throw ClientIpException::invalidIpv6Prefix($ipv6Prefix);
         }
-
-        return $prefix;
     }
 }

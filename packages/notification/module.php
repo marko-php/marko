@@ -7,7 +7,6 @@ use Marko\Database\Connection\ConnectionInterface;
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Notification\Channel\DatabaseChannel;
 use Marko\Notification\Channel\MailChannel;
-use Marko\Notification\Config\NotificationConfig;
 use Marko\Notification\Contracts\ChannelInterface;
 use Marko\Notification\Contracts\NotificationClaimStoreInterface;
 use Marko\Notification\Contracts\NotificationSenderInterface;
@@ -18,7 +17,6 @@ use Marko\Queue\QueueInterface;
 return [
     'enabled' => true,
     'bindings' => [
-        NotificationConfig::class => NotificationConfig::class,
         NotificationManager::class => NotificationManager::class,
         NotificationSender::class => NotificationSender::class,
         NotificationSenderInterface::class => NotificationSender::class,

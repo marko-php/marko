@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Application;
+use Marko\Pagination\Cursor;
 use Marko\Testing\Http\TestClient;
 use Marko\Tests\PackageApps\PackageCase;
 
@@ -26,7 +27,9 @@ return new PackageCase(
             namespace PackageApps\Pagination;
 
             use Marko\Pagination\Config\PaginationConfig;
+            use Marko\Pagination\Cursor;
             use Marko\Pagination\OffsetPaginator;
+            use Marko\Routing\Attributes\FromQuery;
             use Marko\Routing\Attributes\Get;
             use Marko\Routing\Http\Request;
             use Marko\Routing\Http\Response;
@@ -44,12 +47,21 @@ return new PackageCase(
                     Request $request,
                 ): Response {
                     $perPage = $this->paginationConfig->clampPerPage(
-                        (int) $request->query('per_page', $this->paginationConfig->perPage()),
+                        (int) $request->query('per_page', $this->paginationConfig->perPage),
                     );
                     $page = (int) $request->query('page', 1);
                     $items = array_slice(range(1, self::TOTAL), ($page - 1) * $perPage, $perPage);
 
                     return Response::json(new OffsetPaginator($items, self::TOTAL, $perPage, $page)->toArray());
+                }
+
+                #[Get('/shows')]
+                public function shows(
+                    #[FromQuery] ?string $cursor = null,
+                ): Response {
+                    $id = $cursor === null ? null : Cursor::decode($cursor)->parameter('id');
+
+                    return Response::json(['id' => $id]);
                 }
             }
             PHP,
@@ -70,5 +82,15 @@ return new PackageCase(
         expect($last['items'])->toBe([9, 10, 11, 12])
             ->and($last['meta']['per_page'])->toBe(4)
             ->and($last['links']['next'])->toBe(4);
+
+        $valid = $client->withHeader('Accept', 'application/json')
+            ->get('/shows', ['cursor' => new Cursor(['id' => 12])->encode()]);
+        $malformed = $client->withHeader('Accept', 'application/json')
+            ->get('/shows', ['cursor' => 'not-a-cursor']);
+
+        expect($valid->status())->toBe(200)
+            ->and($valid->json())->toBe(['id' => 12])
+            ->and($malformed->status())->toBe(400)
+            ->and($malformed->json())->toBe(['message' => 'Invalid cursor.']);
     },
 );

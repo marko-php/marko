@@ -6,12 +6,11 @@ namespace Marko\Webhook\Tests\Receiving;
 
 use Marko\Routing\Http\Request;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
-use Marko\Webhook\Config\WebhookConfig;
 use Marko\Webhook\Exceptions\InvalidSignatureException;
 use Marko\Webhook\Receiving\WebhookReceiver;
 use Marko\Webhook\Receiving\WebhookVerifier;
 use Marko\Webhook\Sending\WebhookSignature;
+use Marko\Webhook\Tests\Fixtures\WebhookConfigs;
 
 function makeFreshRequest(
     string $secret,
@@ -40,15 +39,7 @@ function makeReceiverWithTolerance(
     ?FakeClock $clock = null,
 ): WebhookReceiver {
     $clock ??= new FakeClock('@' . freshnessNow());
-    $config = new WebhookConfig(new FakeConfigRepository([
-        'webhook.timeout' => 30,
-        'webhook.max_retries' => 3,
-        'webhook.retry_delay' => 60,
-        'webhook.timestamp_tolerance' => $tolerance,
-        'webhook.max_body_bytes' => 1048576,
-        'webhook.max_response_bytes' => 65536,
-        'webhook.replay_protection' => false,
-    ]));
+    $config = WebhookConfigs::create(timestampTolerance: $tolerance);
 
     return new WebhookReceiver(new WebhookVerifier($clock), $config, $clock);
 }

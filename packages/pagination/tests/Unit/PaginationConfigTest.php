@@ -2,40 +2,27 @@
 
 declare(strict_types=1);
 
-use Marko\Config\Exceptions\ConfigNotFoundException;
+use Marko\Config\ConfigHydrator;
 use Marko\Pagination\Config\PaginationConfig;
 use Marko\Pagination\Exceptions\PaginationException;
 use Marko\Testing\Fake\FakeConfigRepository;
 
-it('uses FakeConfigRepository in PaginationConfigTest', function (): void {
-    $config = new FakeConfigRepository(['pagination.per_page' => 15]);
+it('hydrates PaginationConfig from the shipped config file', function (): void {
+    $configFile = require dirname(__DIR__, 2) . '/config/pagination.php';
+    $values = [];
 
-    expect($config)->toBeInstanceOf(FakeConfigRepository::class);
-});
+    foreach ($configFile as $key => $value) {
+        $values["pagination.$key"] = $value;
+    }
 
-it('loads per_page from config', function (): void {
-    $config = new PaginationConfig(new FakeConfigRepository([
-        'pagination.per_page' => 25,
-        'pagination.max_per_page' => 100,
-    ]));
+    $config = new ConfigHydrator(new FakeConfigRepository($values))->hydrate(PaginationConfig::class);
 
-    expect($config->perPage())->toBe(25);
-});
-
-it('loads max_per_page from config', function (): void {
-    $config = new PaginationConfig(new FakeConfigRepository([
-        'pagination.per_page' => 15,
-        'pagination.max_per_page' => 200,
-    ]));
-
-    expect($config->maxPerPage())->toBe(200);
+    expect($config->perPage)->toBe($configFile['per_page'])
+        ->and($config->maxPerPage)->toBe($configFile['max_per_page']);
 });
 
 it('clamps requested perPage to max_per_page', function (): void {
-    $config = new PaginationConfig(new FakeConfigRepository([
-        'pagination.per_page' => 15,
-        'pagination.max_per_page' => 100,
-    ]));
+    $config = new PaginationConfig(perPage: 15, maxPerPage: 100);
 
     expect($config->clampPerPage(200))->toBe(100)
         ->and($config->clampPerPage(50))->toBe(50)
@@ -43,30 +30,11 @@ it('clamps requested perPage to max_per_page', function (): void {
 });
 
 it('clamps perPage to 1 minimum', function (): void {
-    $config = new PaginationConfig(new FakeConfigRepository([
-        'pagination.per_page' => 15,
-        'pagination.max_per_page' => 100,
-    ]));
+    $config = new PaginationConfig(perPage: 15, maxPerPage: 100);
 
     expect($config->clampPerPage(0))->toBe(1)
         ->and($config->clampPerPage(-5))->toBe(1);
 });
-
-it('throws ConfigNotFoundException when per_page is missing', function (): void {
-    $config = new PaginationConfig(new FakeConfigRepository([
-        'pagination.max_per_page' => 100,
-    ]));
-
-    $config->perPage();
-})->throws(ConfigNotFoundException::class);
-
-it('throws ConfigNotFoundException when max_per_page is missing', function (): void {
-    $config = new PaginationConfig(new FakeConfigRepository([
-        'pagination.per_page' => 15,
-    ]));
-
-    $config->maxPerPage();
-})->throws(ConfigNotFoundException::class);
 
 it('provides default config file with per_page and max_per_page', function (): void {
     $configFile = require dirname(__DIR__, 2) . '/config/pagination.php';
@@ -78,19 +46,12 @@ it('provides default config file with per_page and max_per_page', function (): v
         ->and($configFile['max_per_page'])->toBe(100);
 });
 
-it('throws PaginationException for a max_per_page below one', function (int $maxPerPage, string $method): void {
-    $config = new PaginationConfig(new FakeConfigRepository([
+it('rejects a max_per_page below 1 when PaginationConfig is built', function (int $maxPerPage): void {
+    $hydrator = new ConfigHydrator(new FakeConfigRepository([
         'pagination.per_page' => 15,
         'pagination.max_per_page' => $maxPerPage,
     ]));
 
-    match ($method) {
-        'maxPerPage' => $config->maxPerPage(),
-        'clampPerPage' => $config->clampPerPage(10),
-    };
-})->with([
-    'maxPerPage with 0' => [0, 'maxPerPage'],
-    'maxPerPage with -5' => [-5, 'maxPerPage'],
-    'clampPerPage with 0' => [0, 'clampPerPage'],
-    'clampPerPage with -5' => [-5, 'clampPerPage'],
-])->throws(PaginationException::class);
+    expect(fn (): PaginationConfig => $hydrator->hydrate(PaginationConfig::class))
+        ->toThrow(PaginationException::class, "pagination.max_per_page must be a positive integer, got $maxPerPage");
+})->with([0, -5]);

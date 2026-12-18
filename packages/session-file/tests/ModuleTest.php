@@ -6,13 +6,12 @@ use Marko\Clock\SystemClock;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
-use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionInterface;
 use Marko\Session\File\Handler\FileSessionHandler;
+use Marko\Session\File\Tests\SessionConfigFactory;
 use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Session\Session;
 use Marko\Session\SessionIdGenerator;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 it('binds SessionInterface to Session when the file session driver is installed', function (): void {
     $module = require dirname(__DIR__) . '/module.php';
@@ -32,22 +31,12 @@ it('starts a session and sets a session cookie end-to-end with the file driver i
     mkdir($sessionPath, 0700, true);
 
     try {
-        $config = new FakeConfigRepository([
-            'session.driver' => 'file',
-            'session.lifetime' => 120,
-            'session.expire_on_close' => false,
-            'session.path' => $sessionPath,
-            'session.cookie.name' => 'MARKO_SESSION',
-            'session.cookie.path' => '/',
-            'session.cookie.domain' => '',
-            'session.cookie.secure' => false,
-            'session.cookie.httponly' => true,
-            'session.cookie.samesite' => 'lax',
-            'session.gc_probability' => 1,
-            'session.gc_divisor' => 100,
-        ]);
-
-        $sessionConfig = new SessionConfig($config);
+        $sessionConfig = SessionConfigFactory::create(
+            path: $sessionPath,
+            cookieName: 'MARKO_SESSION',
+            cookieSecure: false,
+            gcProbability: 1,
+        );
         $handler = new FileSessionHandler(
             $sessionConfig,
             new SystemClock(),

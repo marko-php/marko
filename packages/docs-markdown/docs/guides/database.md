@@ -201,6 +201,46 @@ class PostRepository extends Repository
 
 `find()` and `findOneBy()` return `null` when no row matches. When the row must exist, use `findOrFail()` or `findOneByOrFail()`: they throw `EntityNotFoundException`, which is a `404`.
 
+### Narrow Repository Contracts
+
+A service that only reads posts does not have to depend on `save()` and `delete()`. Declare an interface with just the methods the service needs, and let the repository implement it:
+
+```php title="app/blog/src/Repository/PublishedPostsInterface.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Repository;
+
+use Marko\Database\Entity\EntityCollection;
+
+interface PublishedPostsInterface
+{
+    public function findPublished(): EntityCollection;
+}
+```
+
+Add `implements PublishedPostsInterface` to `PostRepository`, then bind the interface to it:
+
+```php title="app/blog/module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Blog\Repository\PostRepository;
+use App\Blog\Repository\PublishedPostsInterface;
+
+return [
+    'bindings' => [
+        PublishedPostsInterface::class => PostRepository::class,
+    ],
+];
+```
+
+The service injects `PublishedPostsInterface`, and a test double for it has one method to write. The interface does not need to extend `RepositoryInterface`.
+
+When a repository implements several interfaces, put its plugins on only one of them, or target the class itself. Marko throws a `PluginException` when two interfaces of the same class have plugins.
+
 ### Entities in Controllers
 
 A controller action that shows or changes one record does not need to load it. Put `#[BindEntity]` on the parameter, and the action gets the entity that the route names, or the visitor gets a `404`:

@@ -14,7 +14,7 @@ use Marko\Core\Plugin\PluginRegistry;
 // so each test row declares classes of its own through ropDeclare().
 //
 // Per name: First (first()), Other (no method), Parent (first(), returns 'f'), Impl (extends Parent,
-// implements First and Other) and Bound (no members, unrelated to Impl).
+// implements First and Other) and Bound (first() only, unrelated to Impl).
 
 class ROP_Plugin
 {
@@ -51,7 +51,7 @@ function ropDeclare(
         interface ROP_{$name}_Other {}
         class ROP_{$name}_Parent { public function first(): string { return 'f'; } }
         class ROP_{$name}_Impl extends ROP_{$name}_Parent implements ROP_{$name}_First, ROP_{$name}_Other {}
-        class ROP_{$name}_Bound {}
+        class ROP_{$name}_Bound { public function first(): string { return 'b'; } }
         interface ROP_{$name}_Static { public static function make(): string; }
         final class ROP_{$name}_FinalImpl extends ROP_{$name}_Parent implements ROP_{$name}_First, ROP_{$name}_Static
         {

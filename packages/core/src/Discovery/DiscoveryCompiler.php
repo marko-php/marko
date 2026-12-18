@@ -23,6 +23,7 @@ use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModulePriority;
 use Marko\Core\Plugin\PluginDefinition;
 use Marko\Core\Plugin\PluginDiscovery;
+use Marko\Core\Plugin\PluginRegistry;
 use Marko\Routing\Middleware\MiddlewareInterface;
 use Psr\Container\ContainerExceptionInterface;
 use ReflectionException;
@@ -96,6 +97,8 @@ readonly class DiscoveryCompiler
     }
 
     /**
+     * Every definition still goes through a registry, which rejects a hook that a boot would refuse.
+     *
      * @param array<ModuleManifest> $modules
      * @return PluginDefinition[]
      *
@@ -105,10 +108,14 @@ readonly class DiscoveryCompiler
         array $modules,
     ): array {
         $discovery = new PluginDiscovery();
+        $registry = new PluginRegistry();
         $definitions = [];
 
         foreach ($modules as $module) {
-            $definitions = array_merge($definitions, $discovery->discoverInModule($module));
+            foreach ($discovery->discoverInModule($module) as $definition) {
+                $registry->register($definition);
+                $definitions[] = $definition;
+            }
         }
 
         return $definitions;

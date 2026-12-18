@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Marko\PubSub\Redis\Driver;
 
 use Amp\Redis\RedisException;
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\PubSub\PubSubConfig;
 use Marko\PubSub\Redis\RedisPubSubConnection;
 use Marko\PubSub\SubscriberInterface;
@@ -29,12 +28,12 @@ readonly class RedisSubscriber implements SubscriberInterface
     }
 
     /**
-     * @throws ConfigNotFoundException|RedisException
+     * @throws RedisException
      */
     public function subscribe(
         string ...$channels,
     ): Subscription {
-        $prefix = $this->config->prefix();
+        $prefix = $this->config->prefix;
 
         $amphpSubscriptions = [];
         $channelNames = [];
@@ -48,12 +47,12 @@ readonly class RedisSubscriber implements SubscriberInterface
     }
 
     /**
-     * @throws ConfigNotFoundException|RedisException
+     * @throws RedisException
      */
     public function psubscribe(
         string ...$patterns,
     ): Subscription {
-        $prefix = $this->config->prefix();
+        $prefix = $this->config->prefix;
 
         $amphpSubscriptions = [];
         $patternNames = [];

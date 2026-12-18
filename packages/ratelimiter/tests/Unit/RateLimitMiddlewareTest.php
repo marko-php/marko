@@ -24,7 +24,6 @@ use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
 use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
 
 #[RateLimit(maxAttempts: 7, decaySeconds: 70)]
@@ -97,21 +96,18 @@ class RecordingRateLimiter implements RateLimiterInterface
 
 function createMiddlewareKeyResolver(): RateLimitKeyResolverInterface
 {
-    $config = new FakeConfigRepository([
-        'ratelimiter.ipv6_prefix' => 64,
-    ]);
-
-    return new ClientIpKeyResolver(new ClientIpResolver(), new RateLimiterConfig($config));
+    return new ClientIpKeyResolver(new ClientIpResolver(), createMiddlewareConfig());
 }
 
 function createMiddlewareConfig(
     int $maxAttempts = 60,
     int $decaySeconds = 60,
 ): RateLimiterConfig {
-    return new RateLimiterConfig(new FakeConfigRepository([
-        'ratelimiter.default_max_attempts' => $maxAttempts,
-        'ratelimiter.default_decay_seconds' => $decaySeconds,
-    ]));
+    return new RateLimiterConfig(
+        defaultMaxAttempts: $maxAttempts,
+        defaultDecay: Duration::fromSeconds($decaySeconds),
+        ipv6Prefix: 64,
+    );
 }
 
 function createRateLimitMiddleware(

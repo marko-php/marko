@@ -69,7 +69,9 @@ class PaymentAuditPlugin
 }
 ```
 
-A plugin that needs to know which instance a call ran on marks the first parameter of its `#[Before]` or `#[After]` method with `#[Subject]` (`Marko\Core\Attributes\Subject`), for example `afterQuery(#[Subject] ConnectionInterface $connection, array $result, string $sql, array $bindings = [])`. The subject is the instance the application holds, so calls on it go back through the plugin chain, and a plugin must not call the method it is hooked on. See [Plugins](/docs/concepts/plugins/#receiving-the-intercepted-instance) for details and errors.
+A plugin that needs to know which instance a call ran on marks the first parameter of its `#[Before]` or `#[After]` method with `#[Subject]` (`Marko\Core\Attributes\Subject`), for example `#[After] query(#[Subject] ConnectionInterface $connection, array $result, string $sql, array $bindings = [])`. The subject is the instance the application holds, so calls on it go back through the plugin chain, and a plugin must not call the method it is hooked on. See [Plugins](/docs/concepts/plugins/#receiving-the-intercepted-instance) for details and errors.
+
+Every hook must name a public, non-static method that the target declares, with the same case. Otherwise boot throws a `PluginException` instead of skipping the hook. See [Hooks That Can Never Run](/docs/concepts/plugins/#hooks-that-can-never-run).
 
 ### Reacting to Events
 

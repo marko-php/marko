@@ -141,13 +141,14 @@ public function isRunning(): bool;
 
 ### AmphpConfig
 
-```php
-use Marko\Config\ConfigRepositoryInterface;
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `amphp.*` keys, marked `#[ConfigSection('amphp')]`. It is a `readonly` class with public properties:
 
-public function __construct(private ConfigRepositoryInterface $config)
-public function shutdownTimeout(): int;
-public function channels(): array; // Returns list<string> of channel names
-```
+| Property | Description |
+|---|---|
+| `int $shutdownTimeout` | `amphp.shutdown_timeout`, in seconds |
+| `array $channels` | `amphp.channels`, a list of channel name strings |
+
+A missing key or a value of the wrong type stops the boot.
 
 ### PubSubListenCommand
 

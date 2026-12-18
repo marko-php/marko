@@ -19,7 +19,7 @@ return [
         CsrfTokenManagerInterface::class => function (ContainerInterface $container): CsrfTokenManagerInterface {
             return new CsrfTokenManager(
                 session: $container->get(SessionInterface::class),
-                sessionKey: $container->get(SecurityConfig::class)->csrfSessionKey(),
+                sessionKey: $container->get(SecurityConfig::class)->csrfSessionKey,
             );
         },
     ],

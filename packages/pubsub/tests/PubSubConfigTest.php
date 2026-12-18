@@ -2,51 +2,20 @@
 
 declare(strict_types=1);
 
+use Marko\Config\ConfigHydrator;
 use Marko\PubSub\PubSubConfig;
 use Marko\Testing\Fake\FakeConfigRepository;
 
-describe('PubSubConfig', function (): void {
-    it('creates PubSubConfig wrapping ConfigRepositoryInterface', function (): void {
-        $config = new FakeConfigRepository([
-            'pubsub.driver' => 'redis',
-        ]);
+it('hydrates PubSubConfig from the shipped config file', function (): void {
+    $configFile = require dirname(__DIR__) . '/config/pubsub.php';
+    $values = [];
 
-        $pubSubConfig = new PubSubConfig($config);
+    foreach ($configFile as $key => $value) {
+        $values["pubsub.$key"] = $value;
+    }
 
-        expect($pubSubConfig)->toBeInstanceOf(PubSubConfig::class);
-    });
+    $config = new ConfigHydrator(new FakeConfigRepository($values))->hydrate(PubSubConfig::class);
 
-    it('reads driver from pubsub.driver config key', function (): void {
-        $config = new FakeConfigRepository([
-            'pubsub.driver' => 'redis',
-        ]);
-
-        $pubSubConfig = new PubSubConfig($config);
-
-        expect($pubSubConfig->driver())->toBe('redis');
-    });
-
-    it('reads prefix from pubsub.prefix config key', function (): void {
-        $config = new FakeConfigRepository([
-            'pubsub.prefix' => 'myapp:',
-        ]);
-
-        $pubSubConfig = new PubSubConfig($config);
-
-        expect($pubSubConfig->prefix())->toBe('myapp:');
-    });
-
-    it('provides default config file with driver and prefix values', function (): void {
-        $configFile = dirname(__DIR__) . '/config/pubsub.php';
-
-        expect(file_exists($configFile))->toBeTrue();
-
-        $defaults = require $configFile;
-
-        expect($defaults)->toBeArray()
-            ->and($defaults)->toHaveKey('driver')
-            ->and($defaults)->toHaveKey('prefix')
-            ->and($defaults['driver'])->toBe('redis')
-            ->and($defaults['prefix'])->toBe('marko:');
-    });
+    expect($config->driver)->toBe($configFile['driver'])
+        ->and($config->prefix)->toBe($configFile['prefix']);
 });

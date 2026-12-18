@@ -2,49 +2,20 @@
 
 declare(strict_types=1);
 
+use Marko\Config\ConfigHydrator;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Translation\Config\TranslationConfig;
 
-it('uses FakeConfigRepository in TranslationConfigTest (2 instances)', function (): void {
-    $config1 = new FakeConfigRepository([
-        'translation.locale' => 'fr',
-        'translation.fallback_locale' => 'en',
-    ]);
-    $config2 = new FakeConfigRepository([
-        'translation.locale' => 'de',
-        'translation.fallback_locale' => 'en',
-    ]);
+it('hydrates TranslationConfig from the shipped config file', function (): void {
+    $configFile = require dirname(__DIR__) . '/config/translation.php';
+    $values = [];
 
-    expect($config1)->toBeInstanceOf(FakeConfigRepository::class)
-        ->and($config2)->toBeInstanceOf(FakeConfigRepository::class);
-});
+    foreach ($configFile as $key => $value) {
+        $values["translation.$key"] = $value;
+    }
 
-it('creates TranslationConfig with locale and fallback locale from config', function (): void {
-    $configRepo = new FakeConfigRepository([
-        'translation.locale' => 'fr',
-        'translation.fallback_locale' => 'en',
-    ]);
+    $config = new ConfigHydrator(new FakeConfigRepository($values))->hydrate(TranslationConfig::class);
 
-    $config = new TranslationConfig($configRepo);
-
-    expect($config)->toBeInstanceOf(TranslationConfig::class);
-});
-
-it('provides locale and fallbackLocale as readonly properties', function (): void {
-    $configRepo = new FakeConfigRepository([
-        'translation.locale' => 'fr',
-        'translation.fallback_locale' => 'en',
-    ]);
-
-    $config = new TranslationConfig($configRepo);
-
-    expect($config->locale)->toBe('fr')
-        ->and($config->fallbackLocale)->toBe('en');
-
-    $reflection = new ReflectionClass($config);
-    $localeProperty = $reflection->getProperty('locale');
-    $fallbackProperty = $reflection->getProperty('fallbackLocale');
-
-    expect($localeProperty->isReadOnly())->toBeTrue()
-        ->and($fallbackProperty->isReadOnly())->toBeTrue();
+    expect($config->locale)->toBe($configFile['locale'])
+        ->and($config->fallbackLocale)->toBe($configFile['fallback_locale']);
 });

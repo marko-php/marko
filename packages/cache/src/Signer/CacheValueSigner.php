@@ -157,7 +157,7 @@ readonly class CacheValueSigner
      */
     private function assertKeyIsSet(): void
     {
-        if ($this->encryptionConfig->key() === '') {
+        if ($this->encryptionConfig->key === '') {
             throw TamperedCacheValueException::emptySigningKey();
         }
     }

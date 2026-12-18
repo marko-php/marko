@@ -10,7 +10,6 @@ use Marko\Core\Event\EventDispatcher;
 use Marko\Core\Event\ObserverDefinition;
 use Marko\Core\Event\ObserverRegistry;
 use Marko\Core\RequestStateResetter;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\AsyncObserverJob;
 use Marko\Queue\FailedJob;
 use Marko\Queue\FailedJobHandler;
@@ -21,6 +20,7 @@ use Marko\Queue\QueueAsyncObserverDispatcher;
 use Marko\Queue\QueueConfig;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\RetryPolicy;
+use Marko\Queue\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Worker;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -52,9 +52,7 @@ class SendShippingEmail
 function createAsyncDispatchEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        new EncryptionConfig(
-            new FakeConfigRepository(['encryption.key' => 'async-dispatch-key', 'encryption.previous_keys' => []]),
-        ),
+        EncryptionConfigs::create(key: 'async-dispatch-key'),
     );
 }
 

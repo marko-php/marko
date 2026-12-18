@@ -102,7 +102,7 @@ readonly class JobEnvelope
      */
     private function assertKeyIsSet(): void
     {
-        if ($this->encryptionConfig->key() === '') {
+        if ($this->encryptionConfig->key === '') {
             throw SerializationException::emptySigningKey();
         }
     }
