@@ -8,6 +8,7 @@ use Marko\Core\Attributes\Plugin;
 use Marko\Core\Exceptions\PluginException;
 use ReflectionClass;
 use ReflectionException;
+use ReflectionMethod;
 use ReflectionParameter;
 
 class PluginRegistry
@@ -48,11 +49,39 @@ class PluginRegistry
         ]);
 
         foreach ($hookedMethods as $hookedMethod) {
-            if (!$reflection->hasMethod($hookedMethod)) {
-                continue;
+            $isBefore = isset($plugin->beforeMethods[$hookedMethod]);
+            $hook = $isBefore ? 'Before' : 'After';
+            $pluginMethod = ($isBefore ? $plugin->beforeMethods : $plugin->afterMethods)[$hookedMethod]['pluginMethod'];
+
+            // hasMethod() ignores case, the interceptor does not
+            if (
+                !$reflection->hasMethod($hookedMethod)
+                || $reflection->getMethod($hookedMethod)->getName() !== $hookedMethod
+            ) {
+                throw PluginException::hookOnMissingMethod(
+                    pluginClass: $plugin->pluginClass,
+                    targetClass: $targetClass,
+                    method: $hookedMethod,
+                    hook: $hook,
+                    pluginMethod: $pluginMethod,
+                    closestMethod: $this->closestHookableMethod($reflection, $hookedMethod),
+                    property: $this->publicPropertyBehind($reflection, $hookedMethod),
+                );
             }
 
             $method = $reflection->getMethod($hookedMethod);
+            $unwrappedReason = $this->unwrappedReason($method);
+
+            if ($unwrappedReason !== null) {
+                throw PluginException::hookOnUnwrappedMethod(
+                    pluginClass: $plugin->pluginClass,
+                    targetClass: $targetClass,
+                    method: $hookedMethod,
+                    hook: $hook,
+                    pluginMethod: $pluginMethod,
+                    reason: $unwrappedReason,
+                );
+            }
 
             if ($method->isFinal()) {
                 throw PluginException::cannotTargetFinalMethod(
@@ -244,6 +273,75 @@ class PluginRegistry
         sort($pluggedInterfaces);
 
         return $pluggedInterfaces;
+    }
+
+    /**
+     * Why the interceptor never wraps a method, or null when it does. It wraps public methods that
+     * are neither static nor the constructor.
+     */
+    private function unwrappedReason(
+        ReflectionMethod $method,
+    ): ?string {
+        return match (true) {
+            $method->isConstructor() => 'the constructor',
+            $method->isStatic() => 'static',
+            $method->isPrivate() => 'private',
+            $method->isProtected() => 'protected',
+            default => null,
+        };
+    }
+
+    /**
+     * The public property that a hooked name stands for, as it is or with a get/is prefix: both
+     * getMaxAge and maxAge stand for $maxAge.
+     *
+     * @param ReflectionClass<object> $reflection
+     *
+     * @throws ReflectionException
+     */
+    private function publicPropertyBehind(
+        ReflectionClass $reflection,
+        string $method,
+    ): ?string {
+        $names = [$method];
+
+        if (preg_match('/^(?:get|is)([A-Z].*)$/', $method, $matches) === 1) {
+            $names[] = lcfirst($matches[1]);
+        }
+
+        return array_find(
+            $names,
+            fn (string $name): bool => $reflection->hasProperty($name)
+                && $reflection->getProperty($name)->isPublic(),
+        );
+    }
+
+    /**
+     * The public, non-static, non-final method of the class whose name is nearest to the given one.
+     * Equally near methods are ordered by name.
+     *
+     * @param ReflectionClass<object> $reflection
+     */
+    private function closestHookableMethod(
+        ReflectionClass $reflection,
+        string $method,
+    ): ?string {
+        $names = array_map(
+            fn (ReflectionMethod $candidate): string => $candidate->getName(),
+            array_filter(
+                $reflection->getMethods(ReflectionMethod::IS_PUBLIC),
+                fn (ReflectionMethod $candidate): bool => !$candidate->isStatic()
+                    && !$candidate->isConstructor()
+                    && !$candidate->isFinal(),
+            ),
+        );
+
+        usort(
+            $names,
+            fn (string $a, string $b): int => [levenshtein($a, $method), $a] <=> [levenshtein($b, $method), $b],
+        );
+
+        return $names[0] ?? null;
     }
 
     /**

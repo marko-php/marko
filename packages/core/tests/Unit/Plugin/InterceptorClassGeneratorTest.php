@@ -830,7 +830,7 @@ it('generates a wrapper that also implements the other interfaces of the concret
 });
 
 it('delegates a method of another interface straight to the target without running plugins', function (): void {
-    $registry = wrapRegistryShortCircuiting(WrapPluggedInterface::class, 'other');
+    $registry = wrapRegistryShortCircuiting(WrapPluggedInterface::class, 'plugged');
     $container = $this->createStub(ContainerInterface::class);
     $container->method('get')->willReturn(new WrapShortCircuitPlugin());
     $target = new WrapConcrete();

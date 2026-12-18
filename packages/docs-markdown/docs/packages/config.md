@@ -367,7 +367,7 @@ readonly class PartnerCorsConfig extends CorsConfig
 
 What doesn't work on a section class:
 
-- **Plugins.** They intercept methods, and a section object is made of properties. A plugin for a method the class doesn't have never runs, and nothing reports it.
+- **Plugins.** They intercept methods, and a section object is made of properties. A plugin for a method the class doesn't have stops boot with a `PluginException` that says the class has no such method, and that a property of that name can't be hooked.
 - **A getter in a subclass.** Code reads the property, so a method you add isn't called.
 - **`arguments` in `module.php`.** They throw an `ArgumentException`, because the values come from config. So do values passed to `make()`.
 - **A Preference on a nested class.** Its section builds it, not the container.

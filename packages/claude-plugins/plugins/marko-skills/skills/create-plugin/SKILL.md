@@ -95,7 +95,10 @@ numbers run first; negatives are valid; default is `0`.
 ### Step 1 — Identify the target
 
 Determine which class and public method to intercept. Plugins cannot intercept
-`protected` or `private` methods, and the target class must not be `final`.
+`protected`, `private` or `static` methods, and the target class must not be `final`.
+The target must declare the method itself, spelled exactly (a `__call()` does not
+count); a method only a subclass or an implementation declares needs that class as
+the target. Otherwise boot throws a `PluginException`.
 
 ### Step 2 — Copy the plugin class template
 
@@ -125,7 +128,9 @@ the template shows both for illustration.
 ### Step 3 — Implement the interceptor methods
 
 Name each plugin method identically to the target method it intercepts (or use the
-`method:` argument on the attribute to override when names would collide).
+`method:` argument on the attribute to override when names would collide). Never
+add a `before`/`after` prefix such as `beforeSave()` without `method: 'save'`: that
+hooks a method called `beforeSave`, which the target lacks, and boot fails.
 
 Apply the correct return semantics from the table above.
 
