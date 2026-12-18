@@ -56,6 +56,8 @@ class OrderShippedNotification implements NotificationInterface
 }
 ```
 
+The channels come only from `channels()`. There is no default list in config.
+
 ### Making an Entity Notifiable
 
 Implement `NotifiableInterface` on any entity that should receive notifications:

@@ -24,12 +24,12 @@ describe('Package Scaffolding', function (): void {
             ->and($composer['autoload-dev']['psr-4']['Marko\\Notification\\Tests\\'])->toBe('tests/');
     });
 
-    it('requires marko/core and marko/config', function (): void {
+    it('requires marko/core and not marko/config', function (): void {
         $composerPath = dirname(__DIR__) . '/composer.json';
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['require'])->toHaveKey('marko/core')
-            ->and($composer['require'])->toHaveKey('marko/config');
+            ->and($composer['require'])->not->toHaveKey('marko/config');
     });
 
     it('has no hardcoded version in composer.json', function (): void {
