@@ -28,7 +28,8 @@ composer test:all
 # Lint (fix)
 ./vendor/bin/php-cs-fixer fix
 
-# Static analysis — NOT part of composer test; must be zero errors
+# Static analysis (PHPStan level 6) — NOT part of composer test; must be zero errors.
+# Covers only the packages listed in phpstan.neon, until #1193 adds the rest
 composer phpstan
 
 # Docs lint — fails on any Marko class in a README/docs PHP example that does not exist
@@ -45,7 +46,7 @@ composer deps:check
 composer test:integration
 ```
 
-Every PR is gated by the `CI` workflow on `Tests`, `Lint`, `Static analysis` and `Integration`, all required status checks. A red check blocks the merge; `develop` never carries a failing test, lint error, or PHPStan error. The `Integration` job runs the real-service suite against Postgres, MySQL, Redis and RabbitMQ.
+Every PR is gated by the `CI` workflow on `Tests`, `Lint`, `Static analysis` and `Integration`, all required status checks. A red check blocks the merge; `develop` never carries a failing test, lint error, or PHPStan error in the packages `phpstan.neon` lists. The `Integration` job runs the real-service suite against Postgres, MySQL, Redis and RabbitMQ.
 
 ## Key Conventions
 

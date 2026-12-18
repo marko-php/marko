@@ -236,6 +236,8 @@ The `dependencies` job in `.github/workflows/nightly.yml` ("Dependency advisorie
 
 The required checks on `develop` are `Tests`, `Lint`, `Static analysis` and `Integration`.
 
+The `Static analysis` job runs `composer phpstan`: PHPStan at level 6 over the `src` directory of the packages listed in `phpstan.neon`. A package that is not listed is not analysed, so a green run says nothing about it. #1193 adds the remaining packages. Tests, `module.php` and `config/` files are not analysed.
+
 The required `Tests` job runs `composer test` on PHP 8.6, with imagick built from a pinned upstream commit in its own "Build imagick" step, because no tagged imagick release compiles on PHP 8.6 yet (Imagick/imagick#804). Once a release does, replace the step with `imagick` in the setup-php `extensions` list. The `Lint`, `Static analysis` and `Integration` jobs install with `--ignore-platform-req=ext-imagick`, since they never load the extension. The composer test scripts pass `--passthru-php="-d memory_limit=2G"` so the paratest workers get the same memory limit as the parent process.
 
 ### Adding a case

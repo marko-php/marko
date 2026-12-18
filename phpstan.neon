@@ -1,8 +1,46 @@
 parameters:
     level: 6
     paths:
+        - packages/admin/src
+        - packages/admin-panel/src
+        - packages/amphp/src
+        - packages/authentication-database/src
+        - packages/authentication-passkey/src
+        - packages/authentication-token/src
+        - packages/authentication-two-factor/src
+        - packages/authorization/src
+        - packages/cache/src
+        - packages/cache-array/src
+        - packages/cache-file/src
+        - packages/clock/src
         - packages/core/src
+        - packages/cors/src
+        - packages/database-sqlite/src
+        - packages/docs/src
+        - packages/docs-fts/src
+        - packages/encryption/src
+        - packages/encryption-openssl/src
+        - packages/env/src
+        - packages/forms/src
+        - packages/http/src
+        - packages/log-file/src
+        - packages/log-stream/src
+        - packages/mail/src
+        - packages/mail-log/src
+        - packages/mail-smtp/src
+        - packages/media-imagick/src
+        - packages/page-cache-entity/src
+        - packages/page-cache-file/src
+        - packages/queue-rabbitmq/src
+        - packages/redis/src
         - packages/roadrunner/src
+        - packages/scheduler/src
+        - packages/security/src
+        - packages/session-file/src
+        - packages/translation/src
+        - packages/translation-file/src
+        - packages/view/src
+        - packages/view-twig/src
     excludePaths:
         analyse:
             - packages/core/tests
