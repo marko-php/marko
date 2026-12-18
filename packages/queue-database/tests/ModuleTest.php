@@ -51,6 +51,8 @@ function queueDatabaseModuleContainer(
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
         'encryption.key' => 'module-test-key',
         'encryption.previous_keys' => [],
+        'encryption.cipher' => 'aes-256-gcm',
+        'encryption.aad_fallback' => true,
         'queue.driver' => 'database',
         'queue.queue' => 'default',
         'queue.retry_after' => 90,

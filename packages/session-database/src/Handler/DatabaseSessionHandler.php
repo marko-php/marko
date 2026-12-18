@@ -146,7 +146,7 @@ readonly class DatabaseSessionHandler implements SessionHandlerInterface
     public function validateId(
         string $id,
     ): bool {
-        $activeSince = $this->clock->now()->getTimestamp() - Durations::toSeconds($this->config->lifetime());
+        $activeSince = $this->clock->now()->getTimestamp() - Durations::toSeconds($this->config->lifetime);
 
         return $this->queryPrimary(
             "SELECT 1 FROM {$this->table()} WHERE id = ? AND last_activity >= ?",

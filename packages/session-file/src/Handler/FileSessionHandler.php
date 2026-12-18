@@ -30,7 +30,7 @@ readonly class FileSessionHandler implements SessionHandlerInterface
         ProjectPaths $paths,
         private SessionIdGenerator $sessionIdGenerator,
     ) {
-        $raw = $config->path();
+        $raw = $config->path;
 
         if (str_contains($raw, '://')) {
             $this->path = $raw;
@@ -348,7 +348,7 @@ readonly class FileSessionHandler implements SessionHandlerInterface
         }
 
         $mtime = filemtime($path);
-        $expiresBefore = $this->clock->now()->getTimestamp() - Durations::toSeconds($this->config->lifetime());
+        $expiresBefore = $this->clock->now()->getTimestamp() - Durations::toSeconds($this->config->lifetime);
 
         return $mtime !== false
             && $mtime >= $expiresBefore;

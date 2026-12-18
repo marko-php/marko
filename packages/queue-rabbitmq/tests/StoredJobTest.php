@@ -6,7 +6,6 @@ use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Core\Container\Container;
 use Marko\Core\RequestStateResetter;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Command\RetryCommand;
 use Marko\Queue\FailedJob;
 use Marko\Queue\FailedJobHandler;
@@ -17,6 +16,7 @@ use Marko\Queue\Rabbitmq\Exchange\ExchangeConfig;
 use Marko\Queue\Rabbitmq\Exchange\ExchangeType;
 use Marko\Queue\Rabbitmq\RabbitmqFailedJobRepository;
 use Marko\Queue\Rabbitmq\RabbitmqQueue;
+use Marko\Queue\Rabbitmq\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Rabbitmq\Tests\Fixtures\StoredJobBroker;
 use Marko\Queue\RetryPolicy;
 use Marko\Queue\Tests\Fixtures\FakeProcessControl;
@@ -35,10 +35,7 @@ beforeEach(function (): void {
 
 function storedRabbitmqJobEnvelope(): JobEnvelope
 {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-        'encryption.key' => StoredJobPayloads::ENCRYPTION_KEY,
-        'encryption.previous_keys' => [],
-    ])));
+    return new JobEnvelope(EncryptionConfigs::create(key: StoredJobPayloads::ENCRYPTION_KEY));
 }
 
 /**

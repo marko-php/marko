@@ -395,6 +395,31 @@ describe('config section boot check', function (): void {
         },
     );
 
+    it('warns that a getter the Preference overrides is not called', function (): void {
+        $inheriting = configSectionBootProject(
+            [
+                'shop' => [
+                    'ShopSection' => configSectionBootClass('shop', 'ShopSection'),
+                    'InheritingSection' => configSectionBootClass(
+                        'none',
+                        'InheritingSection',
+                        null,
+                        replaces: 'ShopSection',
+                    ),
+                ],
+            ],
+            ['shop' => ['host' => 'localhost']],
+        );
+
+        /** @var ConfigSectionException $failure */
+        $failure = configSectionBootFailure($inheriting['base']);
+
+        expect($failure)->toBeInstanceOf(ConfigSectionException::class)
+            ->and($failure->getSuggestion())
+            ->toContain('a getter the replacement overrides is not called')
+            ->toContain('constructor of its own');
+    });
+
     it('does not check a class the container already holds an object for', function (): void {
         $project = configSectionBootProject(
             ['shop' => ['ShopSection' => configSectionBootClass('shop', 'ShopSection')]],

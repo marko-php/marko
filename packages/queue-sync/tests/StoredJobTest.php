@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Core\Container\Container;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Command\RetryCommand;
 use Marko\Queue\FailedJob;
 use Marko\Queue\FailedJobHandler;
@@ -14,6 +13,7 @@ use Marko\Queue\JobRunner;
 use Marko\Queue\QueueConfig;
 use Marko\Queue\Sync\NullFailedJobRepository;
 use Marko\Queue\Sync\SyncQueue;
+use Marko\Queue\Sync\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Sync\Tests\Fixtures\StoredJobFailedJobRepository;
 use Marko\Queue\Tests\Fixtures\StoredJob;
 use Marko\Queue\Tests\Fixtures\StoredJobPayloads;
@@ -33,10 +33,7 @@ beforeEach(function (): void {
 
 function storedSyncJobEnvelope(): JobEnvelope
 {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-        'encryption.key' => StoredJobPayloads::ENCRYPTION_KEY,
-        'encryption.previous_keys' => [],
-    ])));
+    return new JobEnvelope(EncryptionConfigs::create(key: StoredJobPayloads::ENCRYPTION_KEY));
 }
 
 function storedSyncJobQueue(): SyncQueue

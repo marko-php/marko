@@ -29,7 +29,7 @@ readonly class GarbageCollectCommand implements CommandInterface
         Input $input,
         Output $output,
     ): int {
-        $maxLifetime = Durations::toSeconds($this->config->lifetime());
+        $maxLifetime = Durations::toSeconds($this->config->lifetime);
 
         $result = $this->handler->gc($maxLifetime);
 

@@ -7,7 +7,6 @@ use Marko\Core\Command\Output;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\RequestStateResetter;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\AsyncObserverJob;
 use Marko\Queue\Command\WorkCommand;
 use Marko\Queue\FailedJob;
@@ -23,6 +22,7 @@ use Marko\Queue\QueueInterface;
 use Marko\Queue\RetryPolicy;
 use Marko\Queue\Sync\NullFailedJobRepository;
 use Marko\Queue\Sync\SyncQueue;
+use Marko\Queue\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Tests\Fixtures\FakeProcessControl;
 use Marko\Queue\Tests\Fixtures\InMemoryRestartSignal;
 use Marko\Queue\Worker;
@@ -37,7 +37,7 @@ function createIntegrationJobEnvelope(
     string $key = 'test-key-for-integration',
 ): JobEnvelope {
     return new JobEnvelope(
-        new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => []])),
+        EncryptionConfigs::create(key: $key),
     );
 }
 

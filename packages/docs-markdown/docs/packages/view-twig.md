@@ -212,3 +212,19 @@ Functions from every other discovered `#[TemplateFunctions]` provider are availa
 | `autoescape` | `string` | Auto-escaping strategy: `html`, `js`, `css`, `url`, `name`, or `false` (default `html`) |
 | `debug` | `bool` | Enable Twig debug mode (default `false`) |
 | `charset` | `string` | Template charset (default `UTF-8`) |
+
+### TwigViewConfig
+
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `view.*` keys, marked `#[ConfigSection('view')]`. It is a `readonly` class with public properties:
+
+| Property | Description |
+|---|---|
+| `string $cacheDirectory` | `view.cache_directory` |
+| `string $extension` | `view.extension` |
+| `bool $autoRefresh` | `view.auto_refresh` |
+| `bool $strictVariables` | `view.strict_variables` |
+| `string $autoescape` | `view.autoescape` |
+| `bool $debug` | `view.debug` |
+| `string $charset` | `view.charset` |
+
+A missing key or a value of the wrong type stops the boot.

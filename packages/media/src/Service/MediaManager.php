@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Marko\Media\Service;
 
 use JsonException;
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Filesystem\Contracts\FilesystemManagerInterface;
 use Marko\Filesystem\Exceptions\FileNotFoundException as FilesystemFileNotFoundException;
 use Marko\Filesystem\Exceptions\FilesystemException;
@@ -30,7 +29,7 @@ readonly class MediaManager implements MediaManagerInterface
     ) {}
 
     /**
-     * @throws UploadException|ConfigNotFoundException|FilesystemException|JsonException
+     * @throws UploadException|FilesystemException|JsonException
      */
     public function upload(
         UploadedFile $file,
@@ -41,17 +40,17 @@ readonly class MediaManager implements MediaManagerInterface
             throw UploadException::notAnUploadedFile($file->tmpPath);
         }
 
-        if ($file->size > $this->config->maxFileSize()) {
-            throw UploadException::fileTooLarge($file->size, $this->config->maxFileSize());
+        if ($file->size > $this->config->maxFileSize) {
+            throw UploadException::fileTooLarge($file->size, $this->config->maxFileSize);
         }
 
         $derivedMimeType = $this->deriveContentMimeType($file->tmpPath);
 
-        if (!in_array($derivedMimeType, $this->config->allowedMimeTypes(), true)) {
-            throw UploadException::invalidMimeType($derivedMimeType, $this->config->allowedMimeTypes());
+        if (!in_array($derivedMimeType, $this->config->allowedMimeTypes, true)) {
+            throw UploadException::invalidMimeType($derivedMimeType, $this->config->allowedMimeTypes);
         }
 
-        $mimeExtensionMap = $this->config->mimeExtensionMap();
+        $mimeExtensionMap = $this->config->mimeExtensionMap;
 
         if (
             isset($mimeExtensionMap[$derivedMimeType])
@@ -68,13 +67,13 @@ readonly class MediaManager implements MediaManagerInterface
             );
         }
 
-        if (!in_array($extension, $this->config->allowedExtensions(), true)) {
-            throw UploadException::invalidExtension($extension, $this->config->allowedExtensions());
+        if (!in_array($extension, $this->config->allowedExtensions, true)) {
+            throw UploadException::invalidExtension($extension, $this->config->allowedExtensions);
         }
 
         $path = $this->clock->now()->format('Y/m') . '/' . uniqid() . '.' . $extension;
 
-        $disk = $this->config->disk();
+        $disk = $this->config->disk;
 
         $this->filesystemManager->disk($disk)->write($path, (string) file_get_contents($file->tmpPath));
 

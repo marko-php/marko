@@ -31,7 +31,6 @@ use Marko\Queue\QueueInterface;
 use Marko\Queue\UniqueJobInterface;
 use Marko\Queue\UniqueJobLocks;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeLockFactory;
 use Marko\Testing\Fake\FakeLogger;
 use Time\Duration;
@@ -81,10 +80,12 @@ class UniqueJobStack
         $plugins->register(new PluginDiscovery()->parsePluginClass(UniqueJobPushPlugin::class));
         $this->interceptor = new PluginInterceptor($this->container, $plugins, new InterceptorClassGenerator());
 
-        $this->jobEnvelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => 'unique-job-stack-key',
-            'encryption.previous_keys' => [],
-        ])));
+        $this->jobEnvelope = new JobEnvelope(new EncryptionConfig(
+            key: 'unique-job-stack-key',
+            cipher: 'aes-256-gcm',
+            previousKeys: [],
+            aadFallback: true,
+        ));
     }
 
     /**

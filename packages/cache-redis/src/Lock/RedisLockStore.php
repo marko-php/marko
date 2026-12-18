@@ -43,8 +43,8 @@ readonly class RedisLockStore implements LockStoreInterface
         RedisConnectionFactoryInterface $redisConnectionFactory,
         RedisCacheConfig $redisCacheConfig,
     ) {
-        $this->connection = $redisConnectionFactory->connection($redisCacheConfig->connection());
-        $this->prefix = $redisCacheConfig->prefix() . LockStoreInterface::KEY_PREFIX;
+        $this->connection = $redisConnectionFactory->connection($redisCacheConfig->connection);
+        $this->prefix = $redisCacheConfig->prefix . LockStoreInterface::KEY_PREFIX;
     }
 
     /**

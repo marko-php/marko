@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Forms\Tests\Fixtures;
 
+use Marko\Config\ConfigHydrator;
 use Marko\Forms\Config\FormsConfig;
 use Marko\Forms\FlashedFormStateWriter;
 use Marko\Forms\SessionFlashedFormState;
@@ -43,10 +44,12 @@ class FormsHarness
         $this->session = new FakeSession();
         $this->session->start();
         $this->flashData = new SessionFlashData($this->session);
-        $this->config = new FormsConfig(new FakeConfigRepository(array_replace([
+        $this->config = new ConfigHydrator(new FakeConfigRepository(array_replace([
             'forms.never_flash' => ['password', 'password_confirmation', 'current_password'],
             'forms.fallback_redirect' => '/home',
-        ], $config)));
+            'forms.csrf_expired.redirect' => false,
+            'forms.csrf_expired.message' => 'Your session expired. Please try again.',
+        ], $config)))->hydrate(FormsConfig::class);
         $this->writer = new FlashedFormStateWriter($this->flashData, $this->config);
         $this->state = new SessionFlashedFormState($this->flashData, $this->session);
         $this->responder = new ValidationErrorResponder($this->session, $this->writer, $this->config);

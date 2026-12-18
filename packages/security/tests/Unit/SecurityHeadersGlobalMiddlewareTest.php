@@ -55,7 +55,7 @@ function globalHeadersRouter(): Router
     $container = new Container(new PreferenceRegistry());
     $container->instance(
         SecurityHeadersMiddleware::class,
-        new SecurityHeadersMiddleware(Helpers::createSecurityConfig(Helpers::defaultHeadersConfig())),
+        new SecurityHeadersMiddleware(Helpers::createSecurityConfig()),
     );
     $container->instance(GlobalHeadersController::class, new GlobalHeadersController());
 

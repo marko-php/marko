@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
-use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\FlashDataInterface;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Exceptions\InvalidFlashDataException;
 use Marko\Session\Flash\SessionFlashData;
 use Marko\Session\Session;
 use Marko\Session\SessionIdGenerator;
-use Marko\Testing\Fake\FakeConfigRepository;
+use Marko\Session\Tests\SessionConfigFactory;
 
 /**
  * Drives a real Session across requests: each request() call resumes the
@@ -101,12 +100,10 @@ class FlashDataRequestRunner
             }
         };
 
-        $this->session = new Session($handler, new SessionConfig(new FakeConfigRepository([
-            'session.lifetime' => 120,
-            'session.cookie.name' => 'PHPSESSID',
-            'session.gc_probability' => 1,
-            'session.gc_divisor' => 100,
-        ])));
+        $this->session = new Session(
+            $handler,
+            SessionConfigFactory::create(cookieName: 'PHPSESSID', gcProbability: 1),
+        );
     }
 
     public function request(

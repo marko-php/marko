@@ -331,10 +331,12 @@ function createCacheConfig(
 function createSigner(
     string $key = 'test-signing-key',
 ): CacheValueSigner {
-    return new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
-        'encryption.key' => $key,
-        'encryption.previous_keys' => [],
-    ])));
+    return new CacheValueSigner(new EncryptionConfig(
+        key: $key,
+        cipher: 'aes-256-gcm',
+        previousKeys: [],
+        aadFallback: true,
+    ));
 }
 
 function createDriver(
@@ -411,10 +413,10 @@ function createRedisCacheDriverConfig(
     string $connection = 'default',
     string $prefix = 'marko:cache:',
 ): RedisCacheConfig {
-    return new RedisCacheConfig(new FakeConfigRepository([
-        'cache-redis.connection' => $connection,
-        'cache-redis.prefix' => $prefix,
-    ]));
+    return new RedisCacheConfig(
+        connection: $connection,
+        prefix: $prefix,
+    );
 }
 
 describe('RedisCacheDriver', function (): void {

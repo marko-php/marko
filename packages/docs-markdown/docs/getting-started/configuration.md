@@ -71,7 +71,7 @@ readonly class BlogConfig
 }
 ```
 
-Inject `BlogConfig` where you need it and read `$this->blogConfig->postsPerPage`. See [typed config objects](/docs/packages/config/#typed-config-objects) for the types, nested sections and testing.
+Inject `BlogConfig` where you need it and read `$this->blogConfig->postsPerPage`. A config class that only holds the settings of its own section looks like this, with public properties and no getters. A class that has to work something out when asked, such as `MailConfig::driverConfig($driver)`, keeps methods and injects `ConfigRepositoryInterface`: see [properties or methods](/docs/packages/config/#properties-or-methods). See [typed config objects](/docs/packages/config/#typed-config-objects) for the types, nested sections and testing.
 
 ### Typed Accessors
 

@@ -18,7 +18,6 @@ use Marko\Routing\Http\ForwardedOrigin;
 use Marko\Routing\Http\Request;
 use Marko\Testing\Fake\FakeCache;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
 
 const THROTTLE_CREDENTIALS = ['email' => 'admin@example.com', 'password' => 'guess'];
@@ -216,7 +215,11 @@ describe('LoginThrottle', function (): void {
             $overrides = $withKeyResolver
                 ? ['rateLimitKeyResolver' => new ClientIpKeyResolver(
                     new ClientIpResolver(),
-                    new RateLimiterConfig(new FakeConfigRepository(['ratelimiter.ipv6_prefix' => 64])),
+                    new RateLimiterConfig(
+                        defaultMaxAttempts: 60,
+                        defaultDecay: Duration::fromSeconds(60),
+                        ipv6Prefix: 64,
+                    ),
                 )]
                 : [];
             $viaProxy = fn (string $visitor): Request => new Request(server: ['REMOTE_ADDR' => '10.0.0.1'])

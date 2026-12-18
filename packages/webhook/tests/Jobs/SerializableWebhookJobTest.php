@@ -9,7 +9,6 @@ use Marko\Core\Container\Container;
 use Marko\Core\RequestStateResetter;
 use Marko\Core\Support\ErrorCapture;
 use Marko\Database\Config\DatabaseTimezoneConfig;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Encryption\Contracts\EncryptorInterface;
 use Marko\Queue\FailedJob;
 use Marko\Queue\FailedJobHandler;
@@ -31,6 +30,7 @@ use Marko\Testing\Fake\FakeQueue;
 use Marko\Webhook\Contracts\WebhookDispatcherInterface;
 use Marko\Webhook\Jobs\DispatchWebhookJob;
 use Marko\Webhook\Sending\WebhookDeliveryService;
+use Marko\Webhook\Tests\Fixtures\EncryptionConfigs;
 use Marko\Webhook\Tests\Fixtures\FakeEncryptor;
 use Marko\Webhook\Tests\Fixtures\RecordingWebhookAttemptRepository;
 use Marko\Webhook\Tests\Fixtures\StoredWebhookJobPayloads;
@@ -60,9 +60,7 @@ final class SerializableWebhookJobTestHelpers
     public static function envelope(): JobEnvelope
     {
         return new JobEnvelope(
-            new EncryptionConfig(
-                new FakeConfigRepository(['encryption.key' => 'webhook-test-key', 'encryption.previous_keys' => []]),
-            ),
+            EncryptionConfigs::create(key: 'webhook-test-key'),
         );
     }
 
@@ -714,10 +712,7 @@ describe('DispatchWebhookJob serialization', function (): void {
 
 describe('DispatchWebhookJob stored before the upgrade', function (): void {
     it('loads a webhook job stored by 0.16 without a notice', function (): void {
-        $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => StoredWebhookJobPayloads::ENCRYPTION_KEY,
-            'encryption.previous_keys' => [],
-        ])));
+        $envelope = new JobEnvelope(EncryptionConfigs::create(key: StoredWebhookJobPayloads::ENCRYPTION_KEY));
         $serialized = $envelope->verifyAndUnwrap(StoredWebhookJobPayloads::STORED);
 
         $job = ErrorCapture::run($reason, fn (): mixed => unserialize($serialized));
@@ -727,10 +722,7 @@ describe('DispatchWebhookJob stored before the upgrade', function (): void {
     });
 
     it('loads, runs and retries a webhook job stored before the upgrade', function (): void {
-        $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => StoredWebhookJobPayloads::ENCRYPTION_KEY,
-            'encryption.previous_keys' => [],
-        ])));
+        $envelope = new JobEnvelope(EncryptionConfigs::create(key: StoredWebhookJobPayloads::ENCRYPTION_KEY));
 
         /** @var DispatchWebhookJob $job */
         $job = Job::unserialize($envelope->verifyAndUnwrap(StoredWebhookJobPayloads::STORED));

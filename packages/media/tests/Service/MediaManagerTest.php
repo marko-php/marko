@@ -20,7 +20,6 @@ use Marko\Media\Exceptions\UploadException;
 use Marko\Media\Service\MediaManager;
 use Marko\Media\Value\UploadedFile;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Throwable;
 
 function makeJpegContent(): string
@@ -61,15 +60,13 @@ function makeMediaConfig(
     array $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'],
     array $mimeExtensionMap = ['image/jpeg' => ['jpg', 'jpeg'], 'image/png' => ['png'], 'image/gif' => ['gif'], 'image/webp' => ['webp']],
 ): MediaConfig {
-    $configRepo = new FakeConfigRepository([
-        'media.disk' => $disk,
-        'media.max_file_size' => $maxFileSize,
-        'media.allowed_mime_types' => $allowedMimeTypes,
-        'media.allowed_extensions' => $allowedExtensions,
-        'media.mime_extension_map' => $mimeExtensionMap,
-    ]);
-
-    return new MediaConfig($configRepo);
+    return new MediaConfig(
+        disk: $disk,
+        maxFileSize: $maxFileSize,
+        allowedMimeTypes: $allowedMimeTypes,
+        allowedExtensions: $allowedExtensions,
+        mimeExtensionMap: $mimeExtensionMap,
+    );
 }
 
 function createJpegTempFile(): string

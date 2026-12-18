@@ -30,7 +30,7 @@ readonly class TwigEngineFactory
      */
     public function create(): Environment
     {
-        return $this->build($this->config->autoRefresh());
+        return $this->build($this->config->autoRefresh);
     }
 
     /**
@@ -51,12 +51,12 @@ readonly class TwigEngineFactory
         bool $autoReload,
     ): Environment {
         $environment = new Environment(new ModuleLoader($this->resolver), [
-            'cache' => $this->cacheDirectoryGuard->prepare($this->config->cacheDirectory()),
+            'cache' => $this->cacheDirectoryGuard->prepare($this->config->cacheDirectory),
             'auto_reload' => $autoReload,
-            'strict_variables' => $this->config->strictVariables(),
-            'autoescape' => $this->config->autoescape(),
-            'debug' => $this->config->debug(),
-            'charset' => $this->config->charset(),
+            'strict_variables' => $this->config->strictVariables,
+            'autoescape' => $this->config->autoescape,
+            'debug' => $this->config->debug,
+            'charset' => $this->config->charset,
         ]);
         $environment->addExtension(new SlotExtension());
         $environment->addExtension($this->templateFunctionExtension);

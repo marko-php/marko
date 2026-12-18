@@ -10,30 +10,17 @@ use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\File\Handler\FileSessionHandler;
+use Marko\Session\File\Tests\SessionConfigFactory;
 use Marko\Session\Flash\SessionFlashData;
 use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Session\Session;
 use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 function destroyedSessionConfig(
     string $path,
 ): SessionConfig {
-    return new SessionConfig(new FakeConfigRepository([
-        'session.driver' => 'file',
-        'session.lifetime' => 120,
-        'session.expire_on_close' => false,
-        'session.path' => $path,
-        'session.cookie.name' => 'marko_session',
-        'session.cookie.path' => '/',
-        'session.cookie.domain' => '',
-        'session.cookie.secure' => true,
-        'session.cookie.httponly' => true,
-        'session.cookie.samesite' => 'lax',
-        'session.gc_probability' => 0,
-        'session.gc_divisor' => 100,
-    ]));
+    return SessionConfigFactory::create(path: $path);
 }
 
 function destroyedSessionHandler(

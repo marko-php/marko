@@ -14,8 +14,6 @@ use Marko\AuthenticationToken\Event\AllTokensRevokedEvent;
 use Marko\AuthenticationToken\Event\TokenCreatedEvent;
 use Marko\AuthenticationToken\Event\TokenRevokedEvent;
 use Marko\AuthenticationToken\Service\TokenManager;
-use Marko\Config\ConfigRepository;
-use Marko\Config\Exceptions\ConfigException;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeClock;
@@ -81,9 +79,7 @@ function tokenManager(
 ): TokenManager {
     return new TokenManager(
         repository: $repository,
-        config: new TokenConfig(new ConfigRepository([
-            'authentication-token' => ['token_expiration_days' => $expirationDays],
-        ])),
+        config: new TokenConfig(expirationDays: $expirationDays),
         clock: $clock,
         databaseTimezoneConfig: DatabaseTimezoneConfig::fromName($databaseTimezone),
         eventDispatcher: $eventDispatcher,
@@ -288,18 +284,6 @@ it('stores the default expiry and created_at in the database timezone', function
 
     expect($repository->created[0]->createdAt)->toBe('2026-03-01 01:30:00')
         ->and($repository->created[0]->expiresAt)->toBe('2026-03-31 02:30:00');
-});
-
-it('fails loudly on an invalid token_expiration_days even when an explicit expiresAt is given', function (): void {
-    $repository = new FakeTokenRepository();
-    $manager = tokenManager($repository, expirationDays: 0);
-
-    expect(fn (): NewAccessToken => $manager->createToken(
-        new FakeAuthenticatable(),
-        'Token',
-        expiresAt: new DateTimeImmutable('2026-03-01 10:30:00'),
-    ))->toThrow(ConfigException::class)
-        ->and($repository->created)->toBeEmpty();
 });
 
 describe('token lifecycle events', function (): void {

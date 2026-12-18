@@ -10,16 +10,18 @@ use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
 use Marko\RateLimiter\RateLimiter;
 use Marko\Routing\Http\ForwardedOrigin;
 use Marko\Routing\Http\Request;
-use Marko\Testing\Fake\FakeConfigRepository;
+use Time\Duration;
 
 function createKeyResolver(
     int $ipv6Prefix = 64,
 ): ClientIpKeyResolver {
-    $config = new FakeConfigRepository([
-        'ratelimiter.ipv6_prefix' => $ipv6Prefix,
-    ]);
+    $config = new RateLimiterConfig(
+        defaultMaxAttempts: 60,
+        defaultDecay: Duration::fromSeconds(60),
+        ipv6Prefix: $ipv6Prefix,
+    );
 
-    return new ClientIpKeyResolver(new ClientIpResolver(), new RateLimiterConfig($config));
+    return new ClientIpKeyResolver(new ClientIpResolver(), $config);
 }
 
 describe('ClientIpKeyResolver', function (): void {

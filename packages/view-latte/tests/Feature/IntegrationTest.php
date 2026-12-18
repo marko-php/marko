@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Config\ConfigHydrator;
 use Marko\Config\ConfigRepository;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Core\Container\Container;
@@ -59,7 +60,7 @@ describe('View Integration', function (): void {
 
         // Wire up the full view stack
         $viewConfig = new ViewConfig($config);
-        $latteViewConfig = new LatteViewConfig($config);
+        $latteViewConfig = new ConfigHydrator($config)->hydrate(LatteViewConfig::class);
         $templateResolver = new ModuleTemplateResolver($moduleRepository, $viewConfig);
         $engineFactory = new LatteEngineFactory(
             $viewConfig,
@@ -205,7 +206,7 @@ describe('View Integration', function (): void {
 
         // Wire up the full view stack
         $viewConfig = new ViewConfig($config);
-        $latteViewConfig = new LatteViewConfig($config);
+        $latteViewConfig = new ConfigHydrator($config)->hydrate(LatteViewConfig::class);
         $templateResolver = new ModuleTemplateResolver($moduleRepository, $viewConfig);
         $engineFactory = new LatteEngineFactory(
             $viewConfig,

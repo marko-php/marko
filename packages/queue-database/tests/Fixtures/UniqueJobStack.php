@@ -15,7 +15,6 @@ use Marko\Core\Plugin\InterceptorClassGenerator;
 use Marko\Core\Plugin\PluginDiscovery;
 use Marko\Core\Plugin\PluginInterceptor;
 use Marko\Core\Plugin\PluginRegistry;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Event\JobProcessedEvent;
 use Marko\Queue\Event\JobProcessingEvent;
@@ -31,7 +30,6 @@ use Marko\Queue\QueueInterface;
 use Marko\Queue\UniqueJobInterface;
 use Marko\Queue\UniqueJobLocks;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeLockFactory;
 use Marko\Testing\Fake\FakeLogger;
 use Time\Duration;
@@ -81,10 +79,7 @@ class UniqueJobStack
         $plugins->register(new PluginDiscovery()->parsePluginClass(UniqueJobPushPlugin::class));
         $this->interceptor = new PluginInterceptor($this->container, $plugins, new InterceptorClassGenerator());
 
-        $this->jobEnvelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => 'unique-job-stack-key',
-            'encryption.previous_keys' => [],
-        ])));
+        $this->jobEnvelope = new JobEnvelope(EncryptionConfigs::create(key: 'unique-job-stack-key'));
     }
 
     /**

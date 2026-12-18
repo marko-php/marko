@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Marko\Core\Container\BindingRegistry;
 use Marko\Core\Container\Container;
 use Marko\Core\Module\ManifestParser;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Translation\Config\TranslationConfig;
 use Marko\Translation\Contracts\TranslationLoaderInterface;
 use Marko\Translation\Contracts\TranslatorInterface;
@@ -30,10 +29,7 @@ it('builds Translator with the configured locale and fallback locale', function 
     };
     $container = new Container();
     $container->instance(TranslationLoaderInterface::class, $loader);
-    $container->instance(TranslationConfig::class, new TranslationConfig(new FakeConfigRepository([
-        'translation.locale' => 'fr',
-        'translation.fallback_locale' => 'en',
-    ])));
+    $container->instance(TranslationConfig::class, new TranslationConfig(locale: 'fr', fallbackLocale: 'en'));
     new BindingRegistry($container)->registerModule(new ManifestParser()->parse(dirname(__DIR__)));
 
     $translator = $container->get(TranslatorInterface::class);

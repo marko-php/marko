@@ -14,7 +14,6 @@ use Marko\Search\Exceptions\SearchException;
 use Marko\Search\Value\FilterOperator;
 use Marko\Search\Value\SearchCriteria;
 use Marko\Search\Value\SearchFilter;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 // Test searchable entity declaring its filterable, sortable and selectable columns
 readonly class PostSearchable implements SearchableInterface, FilterableInterface, SortableInterface, SelectableInterface
@@ -53,10 +52,10 @@ function databaseSearchConfig(
     int $maxPerPage = 100,
     int $maxOffset = 10000,
 ): SearchConfig {
-    return new SearchConfig(new FakeConfigRepository([
-        'search.max_per_page' => $maxPerPage,
-        'search.max_offset' => $maxOffset,
-    ]));
+    return new SearchConfig(
+        maxPerPage: $maxPerPage,
+        maxOffset: $maxOffset,
+    );
 }
 
 // Fake connection that captures executed SQL

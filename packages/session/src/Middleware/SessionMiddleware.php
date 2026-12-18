@@ -110,7 +110,7 @@ readonly class SessionMiddleware implements MiddlewareInterface
     ): bool {
         if (
             !$this->session->started
-            || $this->sessionConfig->expireOnClose()
+            || $this->sessionConfig->expireOnClose
             || (
                 !$resumed
                 && !$this->session->isModified()
@@ -142,7 +142,7 @@ readonly class SessionMiddleware implements MiddlewareInterface
         $sentAt = $this->session->get(self::COOKIE_SENT_AT_KEY);
 
         return !is_int($sentAt)
-            || ($now - $sentAt) * 2 > Durations::toSeconds($this->sessionConfig->lifetime());
+            || ($now - $sentAt) * 2 > Durations::toSeconds($this->sessionConfig->lifetime);
     }
 
     /**
@@ -168,7 +168,7 @@ readonly class SessionMiddleware implements MiddlewareInterface
     private function inboundSessionId(
         Request $request,
     ): ?string {
-        $value = $request->cookie($this->sessionConfig->cookieName());
+        $value = $request->cookie($this->sessionConfig->cookieName);
 
         return (is_string($value) && $value !== '')
             ? $value
@@ -245,16 +245,16 @@ readonly class SessionMiddleware implements MiddlewareInterface
         string $id,
     ): Cookie {
         return new Cookie(
-            name: $this->sessionConfig->cookieName(),
+            name: $this->sessionConfig->cookieName,
             value: $id,
-            expires: $this->sessionConfig->expireOnClose()
+            expires: $this->sessionConfig->expireOnClose
                 ? null
-                : $this->clock->now()->getTimestamp() + Durations::toSeconds($this->sessionConfig->lifetime()),
-            path: $this->sessionConfig->cookiePath(),
-            domain: $this->sessionConfig->cookieDomain(),
-            secure: $this->sessionConfig->cookieSecure(),
-            httpOnly: $this->sessionConfig->cookieHttpOnly(),
-            sameSite: ucfirst($this->sessionConfig->cookieSameSite()),
+                : $this->clock->now()->getTimestamp() + Durations::toSeconds($this->sessionConfig->lifetime),
+            path: $this->sessionConfig->cookiePath,
+            domain: $this->sessionConfig->cookieDomain,
+            secure: $this->sessionConfig->cookieSecure,
+            httpOnly: $this->sessionConfig->cookieHttpOnly,
+            sameSite: ucfirst($this->sessionConfig->cookieSameSite),
         );
     }
 
@@ -264,13 +264,13 @@ readonly class SessionMiddleware implements MiddlewareInterface
     private function expiredCookie(): Cookie
     {
         return new Cookie(
-            name: $this->sessionConfig->cookieName(),
+            name: $this->sessionConfig->cookieName,
             value: '',
             expires: $this->clock->now()->getTimestamp() - self::EXPIRED_COOKIE_OFFSET_SECONDS,
-            path: $this->sessionConfig->cookiePath(),
-            domain: $this->sessionConfig->cookieDomain(),
-            secure: $this->sessionConfig->cookieSecure(),
-            httpOnly: $this->sessionConfig->cookieHttpOnly(),
+            path: $this->sessionConfig->cookiePath,
+            domain: $this->sessionConfig->cookieDomain,
+            secure: $this->sessionConfig->cookieSecure,
+            httpOnly: $this->sessionConfig->cookieHttpOnly,
         );
     }
 }

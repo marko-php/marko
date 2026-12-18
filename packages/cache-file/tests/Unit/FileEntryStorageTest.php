@@ -6,9 +6,9 @@ use Composer\Autoload\ClassLoader;
 use Marko\Cache\Config\CacheConfig;
 use Marko\Cache\File\Exceptions\FileCacheException;
 use Marko\Cache\File\Storage\FileEntryStorage;
+use Marko\Cache\File\Tests\Fixtures\EncryptionConfigs;
 use Marko\Cache\Signer\CacheValueSigner;
 use Marko\Core\Path\ProjectPaths;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 
@@ -21,15 +21,13 @@ function fileEntryStorageTestConfig(
         'cache.path' => $path,
         'cache.default_ttl' => 3600,
         'cache.driver' => 'file',
-        'encryption.key' => FILE_ENTRY_STORAGE_TEST_SIGNING_KEY,
-        'encryption.previous_keys' => [],
     ]);
 }
 
 function fileEntryStorageTestSigner(
     string $path,
 ): CacheValueSigner {
-    return new CacheValueSigner(new EncryptionConfig(fileEntryStorageTestConfig($path)));
+    return new CacheValueSigner(EncryptionConfigs::create(key: FILE_ENTRY_STORAGE_TEST_SIGNING_KEY));
 }
 
 function fileEntryStorageTestStorage(

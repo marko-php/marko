@@ -57,7 +57,7 @@ readonly class LatteEngineFactory
         $engine = new Engine();
         $engine->setTempDirectory($this->cacheDirectoryGuard->prepare($this->viewConfig->cacheDirectory()));
         $engine->setAutoRefresh($autoRefresh);
-        $engine->setStrictTypes($this->latteViewConfig->strictTypes());
+        $engine->setStrictTypes($this->latteViewConfig->strictTypes);
         $engine->setLoader(new ModuleLoader($this->resolver));
         $engine->addExtension(new SlotExtension());
         $engine->addExtension($this->templateFunctionExtension);

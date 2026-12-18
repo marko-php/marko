@@ -106,7 +106,7 @@ public function list(
 }
 ```
 
-`PaginationConfig` reads from the [config](/docs/packages/config/) repository using `pagination.per_page` and `pagination.max_per_page` keys. `pagination.max_per_page` must be 1 or more. If it is lower, `maxPerPage()` and `clampPerPage()` throw `PaginationException`.
+`PaginationConfig` reads from the [config](/docs/packages/config/) repository using `pagination.per_page` and `pagination.max_per_page` keys. `pagination.max_per_page` must be 1 or more. If it is lower, the application throws `PaginationException` at boot.
 
 ## Customization
 
@@ -166,11 +166,15 @@ public static function decode(string $encoded): static;
 
 ### PaginationConfig
 
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `pagination.*` keys, marked `#[ConfigSection('pagination')]`. It is a `readonly` class with public properties and one method:
+
 ```php
-public function perPage(): int;
-public function maxPerPage(): int; // throws PaginationException if pagination.max_per_page is below 1
-public function clampPerPage(int $requested): int; // throws PaginationException if pagination.max_per_page is below 1
+public int $perPage;    // from pagination.per_page
+public int $maxPerPage; // from pagination.max_per_page
+public function clampPerPage(int $requested): int; // between 1 and $maxPerPage
 ```
+
+A missing key, a value of the wrong type, and a `max_per_page` below 1 (`PaginationException`) stop the boot.
 
 ### PaginationException
 

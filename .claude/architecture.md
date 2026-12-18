@@ -1211,8 +1211,9 @@ readonly class CorsConfig
 ```
 
 - Every named section class in a module's `src/` is built and dropped at boot (`CheckConfigSectionsOnBoot`), so a missing key or wrong type stops the boot naming the key. A cached boot skips the check.
+- A config class that only holds the settings of its own section is a section class with public properties. A class that has to work something out when asked keeps methods: a lookup by name (`MailConfig::driverConfig()`), another service (`CacheConfig::path()`), another package's section (`PageCacheConfig::bypassCookies()`), or a check that can only run on use (`TwoFactorConfig::issuer()`). A check for a value that is wrong on any machine sits in the constructor (`PaginationConfig`). An empty secret or a setting of an unused feature never stops a boot: the check stays where the value is used.
 - The object is one value per key for the whole application: no scopes, no services as parameters.
-- PHP does not inherit class attributes: a Preference for a section class repeats `#[ConfigSection]`, or gives the replacement a constructor of its own.
+- PHP does not inherit class attributes: a Preference for a section class repeats `#[ConfigSection]`, or gives the replacement a constructor of its own. Code reads the properties, so a getter the replacement overrides is not called.
 - `arguments` and `make()` values for a class built by its attribute throw an `ArgumentException`.
 
 ### Scoped Configuration (Multi-tenant)

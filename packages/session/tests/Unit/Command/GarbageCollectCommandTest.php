@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-use Marko\Config\ConfigRepository;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Session\Command\GarbageCollectCommand;
-use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\SessionIdGenerator;
+use Marko\Session\Tests\SessionConfigFactory;
 
 it('collects sessions older than the lifetime in whole seconds when session:gc runs', function (): void {
     $stream = fopen('php://memory', 'w+');
@@ -85,7 +84,10 @@ it('collects sessions older than the lifetime in whole seconds when session:gc r
         }
     };
     $shipped = require dirname(__DIR__, 3) . '/config/session.php';
-    $command = new GarbageCollectCommand($handler, new SessionConfig(new ConfigRepository(['session' => $shipped])));
+    $command = new GarbageCollectCommand(
+        $handler,
+        SessionConfigFactory::create(lifetimeMinutes: $shipped['lifetime']),
+    );
 
     $exitCode = $command->execute(new Input([]), new Output($stream));
 

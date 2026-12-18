@@ -7,26 +7,28 @@ use Marko\Encryption\Contracts\EncryptionKeyGeneratorInterface;
 use Marko\Encryption\Exceptions\EncryptionException;
 use Marko\Encryption\OpenSsl\OpenSslEncryptor;
 use Marko\Encryption\OpenSsl\OpenSslKeyGenerator;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 function createKeylessEncryptionConfig(
     string $cipher = 'aes-256-gcm',
 ): EncryptionConfig {
-    return new EncryptionConfig(new FakeConfigRepository([
-        'encryption.cipher' => $cipher,
-    ]));
+    return new EncryptionConfig(
+        key: '',
+        cipher: $cipher,
+        previousKeys: [],
+        aadFallback: true,
+    );
 }
 
 describe('OpenSslKeyGenerator', function (): void {
     it('generates a key the encryptor accepts', function (): void {
         $key = new OpenSslKeyGenerator(createKeylessEncryptionConfig())->generate();
 
-        $encryptor = new OpenSslEncryptor(new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => $key,
-            'encryption.cipher' => 'aes-256-gcm',
-            'encryption.previous_keys' => [],
-            'encryption.aad_fallback' => true,
-        ])));
+        $encryptor = new OpenSslEncryptor(new EncryptionConfig(
+            key: $key,
+            cipher: 'aes-256-gcm',
+            previousKeys: [],
+            aadFallback: true,
+        ));
 
         expect($encryptor->decrypt($encryptor->encrypt('secret')))->toBe('secret');
     });

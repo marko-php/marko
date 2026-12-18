@@ -18,7 +18,6 @@ use Marko\Notification\Database\Claim\DatabaseNotificationClaimStore;
 use Marko\Notification\Database\Config\NotificationDatabaseConfig;
 use Marko\Notification\Database\Entity\NotificationClaim;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use ReflectionException;
 
 /**
@@ -68,9 +67,7 @@ class ClaimsTable
             $connection,
             $clock,
             DatabaseTimezoneConfig::fromName($timezone),
-            new NotificationDatabaseConfig(new FakeConfigRepository([
-                'notification-database.claim_retention_days' => $retentionDays,
-            ])),
+            new NotificationDatabaseConfig(claimRetentionDays: $retentionDays),
         );
     }
 

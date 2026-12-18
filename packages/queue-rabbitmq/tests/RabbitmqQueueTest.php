@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Marko\Core\Exceptions\InvalidDurationException;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\JobEnvelope;
 use Marko\Queue\JobIdGenerator;
@@ -13,10 +12,10 @@ use Marko\Queue\Rabbitmq\Exchange\ExchangeConfig;
 use Marko\Queue\Rabbitmq\Exchange\ExchangeType;
 use Marko\Queue\Rabbitmq\RabbitmqConnection;
 use Marko\Queue\Rabbitmq\RabbitmqQueue;
+use Marko\Queue\Rabbitmq\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Rabbitmq\Tests\Fixtures\TestJob;
 use Marko\Queue\Rabbitmq\Tests\Fixtures\UniqueJobStack;
 use Marko\Queue\Rabbitmq\Tests\Fixtures\UniqueTestJob;
-use Marko\Testing\Fake\FakeConfigRepository;
 use PhpAmqpLib\Channel\AMQPChannel;
 use PhpAmqpLib\Connection\AbstractConnection;
 use PhpAmqpLib\Exception\AMQPConnectionClosedException;
@@ -254,7 +253,7 @@ function createRabbitmqTestEnvelope(
     string $key = 'test-hmac-key-for-queue-rabbitmq',
 ): JobEnvelope {
     return new JobEnvelope(
-        new EncryptionConfig(new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => []])),
+        EncryptionConfigs::create(key: $key),
     );
 }
 
@@ -1368,10 +1367,9 @@ describe('poison messages', function (): void {
     it('keeps a waiting job when a previous key is malformed', function (): void {
         $channel = createMockChannel();
         $channel->basicGetMessages = [validRabbitmqMessage('kept', 2)];
-        $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => base64_encode(str_repeat('n', 32)),
-            'encryption.previous_keys' => ['not*base64'],
-        ])));
+        $envelope = new JobEnvelope(
+            EncryptionConfigs::create(key: base64_encode(str_repeat('n', 32)), previousKeys: ['not*base64']),
+        );
         $queue = createPoisonTestQueue($channel, $envelope);
 
         expect(fn () => $queue->pop())->toThrow(SerializationException::class, 'Malformed previous encryption key')

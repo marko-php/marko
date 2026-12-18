@@ -13,29 +13,16 @@ use Marko\Routing\Http\Response;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Database\Handler\DatabaseSessionHandler;
 use Marko\Session\Database\Tests\Fixtures\SessionTable;
+use Marko\Session\Database\Tests\SessionConfigFactory;
 use Marko\Session\Flash\SessionFlashData;
 use Marko\Session\Middleware\SessionMiddleware;
 use Marko\Session\Session;
 use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 function destroyedDatabaseSessionConfig(): SessionConfig
 {
-    return new SessionConfig(new FakeConfigRepository([
-        'session.driver' => 'database',
-        'session.lifetime' => SessionTable::LIFETIME_MINUTES,
-        'session.expire_on_close' => false,
-        'session.path' => '',
-        'session.cookie.name' => 'marko_session',
-        'session.cookie.path' => '/',
-        'session.cookie.domain' => '',
-        'session.cookie.secure' => true,
-        'session.cookie.httponly' => true,
-        'session.cookie.samesite' => 'lax',
-        'session.gc_probability' => 0,
-        'session.gc_divisor' => 100,
-    ]));
+    return SessionConfigFactory::create(lifetimeMinutes: SessionTable::LIFETIME_MINUTES);
 }
 
 function destroyedDatabaseSessionHandler(

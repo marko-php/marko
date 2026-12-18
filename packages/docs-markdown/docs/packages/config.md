@@ -258,6 +258,50 @@ public function __construct(
 }
 ```
 
+#### Properties or methods?
+
+A class that only holds the settings of its own section is a `#[ConfigSection]` class with public properties. A class that has to work something out when asked keeps methods. Ask: "Can I fill in every property from this one config file, without asking anything else?" If so, it's a section class. Otherwise it has methods.
+
+| The class needs | Use | Marko example |
+|---|---|---|
+| Only values from its own section | Properties | `CorsConfig`, `SessionConfig` |
+| A check for a value that is wrong on any machine | Properties, with the check in the constructor | `PaginationConfig` refuses a `max_per_page` below 1 |
+| A calculation on its own settings and an argument | Properties, plus a method | `PaginationConfig::clampPerPage()` |
+| A lookup by name | Methods | `MailConfig::driverConfig($driver)` |
+| Another service | Methods | `CacheConfig::path()` needs the `ProjectPaths` service |
+| Another package's section | Methods | `PageCacheConfig::bypassCookies()` reads the session package's section |
+| A check that can only run on use | Methods | `TwoFactorConfig::issuer()` is checked only when two-factor authentication is used |
+
+Code reads a section class through its properties:
+
+```php
+$cookieName = $this->sessionConfig->cookieName;
+```
+
+A class that looks up a value by name can't list its values as parameters, so it injects the repository and keeps a method:
+
+```php
+use Marko\Config\ConfigRepositoryInterface;
+
+readonly class MailConfig
+{
+    public function __construct(
+        private ConfigRepositoryInterface $config,
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function driverConfig(
+        string $driver,
+    ): array {
+        return $this->config->getArray("mail.$driver");
+    }
+}
+```
+
+An empty secret or a setting of an unused feature never stops a boot. Leave that check where the value is used, as for the optional secrets under [Checked at boot](#checked-at-boot).
+
 #### Nested sections
 
 Group keys in a class with `#[ConfigSection]` and no name. It only exists inside another section object:
@@ -368,7 +412,7 @@ readonly class PartnerCorsConfig extends CorsConfig
 What doesn't work on a section class:
 
 - **Plugins.** They intercept methods, and a section object is made of properties. A plugin for a method the class doesn't have stops boot with a `PluginException` that says the class has no such method, and that a property of that name can't be hooked.
-- **A getter in a subclass.** Code reads the property, so a method you add isn't called.
+- **A getter in a replacement.** Code reads the property, so a getter you override or add isn't called. The `ConfigSectionException` for a replacement that inherits the constructor says so: compute the value in a constructor of its own, as above.
 - **`arguments` in `module.php`.** They throw an `ArgumentException`, because the values come from config. So do values passed to `make()`.
 - **A Preference on a nested class.** Its section builds it, not the container.
 

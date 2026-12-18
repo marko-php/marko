@@ -21,7 +21,7 @@ readonly class OpenSslKeyGenerator implements EncryptionKeyGeneratorInterface
      */
     public function generate(): string
     {
-        return base64_encode(random_bytes(new OpenSslCipher($this->config->cipher())->keyLength));
+        return base64_encode(random_bytes(new OpenSslCipher($this->config->cipher)->keyLength));
     }
 
     /**
@@ -30,6 +30,6 @@ readonly class OpenSslKeyGenerator implements EncryptionKeyGeneratorInterface
     public function accepts(
         #[SensitiveParameter] string $key,
     ): bool {
-        return new OpenSslCipher($this->config->cipher())->decodeKey($key) !== null;
+        return new OpenSslCipher($this->config->cipher)->decodeKey($key) !== null;
     }
 }

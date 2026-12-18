@@ -2,12 +2,10 @@
 
 declare(strict_types=1);
 
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Media\Exceptions\ImageFormatException;
 use Marko\MediaImagick\Config\ImagickConfig;
 use Marko\MediaImagick\Driver\ImagickImageProcessor;
 use Marko\MediaImagick\Exceptions\ImagickProcessingException;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 function makeImagickConfig(
     array $allowedRasterFormats = ['JPEG', 'PNG', 'GIF', 'WEBP'],
@@ -18,19 +16,17 @@ function makeImagickConfig(
     int $diskBytes = 1_073_741_824,
     int $mapBytes = 536_870_912,
 ): ImagickConfig {
-    $configRepo = new FakeConfigRepository([
-        'media-imagick.allowed_raster_formats' => $allowedRasterFormats,
-        'media-imagick.limits.max_width' => $maxWidth,
-        'media-imagick.limits.max_height' => $maxHeight,
-        'media-imagick.limits.max_pixels' => $maxPixels,
-        'media-imagick.limits.memory_bytes' => 268_435_456,
-        'media-imagick.limits.time_seconds' => 60,
-        'media-imagick.limits.max_frames' => $maxFrames,
-        'media-imagick.limits.disk_bytes' => $diskBytes,
-        'media-imagick.limits.map_bytes' => $mapBytes,
-    ]);
-
-    return new ImagickConfig($configRepo);
+    return new ImagickConfig(
+        allowedRasterFormats: $allowedRasterFormats,
+        maxWidth: $maxWidth,
+        maxHeight: $maxHeight,
+        maxPixels: $maxPixels,
+        maxFrames: $maxFrames,
+        memoryBytes: 268_435_456,
+        mapBytes: $mapBytes,
+        diskBytes: $diskBytes,
+        timeSeconds: 60,
+    );
 }
 
 function makeImagickFixture(
@@ -455,37 +451,6 @@ describe('ImagickImageProcessor', function (): void {
 });
 
 describe('ImagickConfig', function (): void {
-    it(
-        'reads the Imagick raster allowlist from configuration and throws ConfigNotFoundException when the key is missing',
-        function (): void {
-            $config = new ImagickConfig(new FakeConfigRepository([]));
-
-            expect(fn () => $config->allowedRasterFormats())
-                ->toThrow(ConfigNotFoundException::class);
-        },
-    );
-
-    it('upper-cases configured raster formats', function (): void {
-        $config = new ImagickConfig(new FakeConfigRepository([
-            'media-imagick.allowed_raster_formats' => ['jpeg', 'Png'],
-        ]));
-
-        expect($config->allowedRasterFormats())->toBe(['JPEG', 'PNG']);
-    });
-
-    it('reads resource limits from configuration', function (): void {
-        $config = makeImagickConfig(maxWidth: 1000, maxHeight: 2000, maxPixels: 3000);
-
-        expect($config->maxWidth())->toBe(1000)
-            ->and($config->maxHeight())->toBe(2000)
-            ->and($config->maxPixels())->toBe(3000)
-            ->and($config->memoryBytes())->toBe(268_435_456)
-            ->and($config->timeSeconds())->toBe(60)
-            ->and($config->maxFrames())->toBe(100)
-            ->and($config->diskBytes())->toBe(1_073_741_824)
-            ->and($config->mapBytes())->toBe(536_870_912);
-    });
-
     it('ships safe default limits including a 50 megapixel area cap', function (): void {
         $defaults = require dirname(__DIR__, 2) . '/config/media-imagick.php';
 

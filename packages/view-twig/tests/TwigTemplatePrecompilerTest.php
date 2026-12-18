@@ -6,7 +6,6 @@ use Marko\Config\ConfigRepository;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModuleRepository;
 use Marko\Core\Path\ProjectPaths;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\View\CacheDirectoryGuard;
 use Marko\View\Exceptions\TemplatePrecompileException;
 use Marko\View\ModuleTemplateResolver;
@@ -66,14 +65,15 @@ function twigPrecompileProject(
         'root' => $root,
         'resolver' => $resolver,
         'factory' => fn (bool $autoRefresh): TwigEngineFactory => new TwigEngineFactory(
-            new TwigViewConfig(new FakeConfigRepository([
-                'view.cache_directory' => "$root/cache",
-                'view.auto_refresh' => $autoRefresh,
-                'view.strict_variables' => true,
-                'view.autoescape' => 'html',
-                'view.debug' => false,
-                'view.charset' => 'UTF-8',
-            ])),
+            new TwigViewConfig(
+                cacheDirectory: "$root/cache",
+                extension: '.twig',
+                autoRefresh: $autoRefresh,
+                strictVariables: true,
+                autoescape: 'html',
+                debug: false,
+                charset: 'UTF-8',
+            ),
             ViewProviders::extension(),
             new CacheDirectoryGuard(new ProjectPaths(sys_get_temp_dir())),
             $resolver,

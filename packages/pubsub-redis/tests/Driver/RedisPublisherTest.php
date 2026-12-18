@@ -10,7 +10,6 @@ use Marko\PubSub\PublisherInterface;
 use Marko\PubSub\PubSubConfig;
 use Marko\PubSub\Redis\Driver\RedisPublisher;
 use Marko\PubSub\Redis\RedisPubSubConnection;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 readonly class PublisherTestStubRedisResponse implements RedisResponse
 {
@@ -42,10 +41,7 @@ class PublisherTestStubRedisLink implements RedisLink
 function createPubSubConfig(
     string $prefix = 'marko:',
 ): PubSubConfig {
-    return new PubSubConfig(new FakeConfigRepository([
-        'pubsub.driver' => 'redis',
-        'pubsub.prefix' => $prefix,
-    ]));
+    return new PubSubConfig(driver: 'redis', prefix: $prefix);
 }
 
 function createPublisher(

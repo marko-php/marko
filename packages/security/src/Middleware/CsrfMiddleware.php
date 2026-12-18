@@ -127,9 +127,9 @@ class CsrfMiddleware implements MiddlewareInterface
         return $response->withCookie(new Cookie(
             name: self::COOKIE_NAME,
             value: $token,
-            path: $this->sessionConfig->cookiePath(),
-            domain: $this->sessionConfig->cookieDomain(),
-            secure: $this->sessionConfig->cookieSecure(),
+            path: $this->sessionConfig->cookiePath,
+            domain: $this->sessionConfig->cookieDomain,
+            secure: $this->sessionConfig->cookieSecure,
             httpOnly: false,
             sameSite: 'Lax',
         ));
@@ -147,6 +147,6 @@ class CsrfMiddleware implements MiddlewareInterface
         }
 
         return $this->session->isModified()
-            || $request->cookie($this->sessionConfig->cookieName()) === $this->session->getId();
+            || $request->cookie($this->sessionConfig->cookieName) === $this->session->getId();
     }
 }

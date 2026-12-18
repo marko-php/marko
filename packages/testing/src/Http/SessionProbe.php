@@ -120,7 +120,7 @@ class SessionProbe
 
         $this->client->resetRequestState();
         $session = $container->get(SessionInterface::class);
-        $this->resume($session, $container->get(SessionConfig::class)->cookieName());
+        $this->resume($session, $container->get(SessionConfig::class)->cookieName);
 
         try {
             return $read($session);

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Marko\PubSub\PgSql\Driver;
 
 use Amp\Sql\SqlException;
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\PubSub\Exceptions\PubSubException;
 use Marko\PubSub\PgSql\PgSqlPubSubConnection;
 use Marko\PubSub\PubSubConfig;
@@ -20,7 +19,7 @@ readonly class PgSqlSubscriber implements SubscriberInterface
     ) {}
 
     /**
-     * @throws ConfigNotFoundException|PubSubException|SqlException
+     * @throws PubSubException|SqlException
      */
     public function subscribe(
         string ...$channels,
@@ -29,11 +28,11 @@ readonly class PgSqlSubscriber implements SubscriberInterface
         $conn = $this->connection->connection();
 
         foreach ($channels as $channel) {
-            $prefixed = $this->config->prefix() . $channel;
+            $prefixed = $this->config->prefix . $channel;
             $listeners[] = $conn->listen($prefixed);
         }
 
-        return new PgSqlSubscription($listeners, $this->config->prefix());
+        return new PgSqlSubscription($listeners, $this->config->prefix);
     }
 
     /**

@@ -12,9 +12,9 @@ declare(strict_types=1);
 use Marko\Cache\CacheOperations;
 use Marko\Cache\Config\CacheConfig;
 use Marko\Cache\File\Driver\FileCacheDriver;
+use Marko\Cache\File\Tests\Fixtures\EncryptionConfigs;
 use Marko\Cache\Signer\CacheValueSigner;
 use Marko\Core\Path\ProjectPaths;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
@@ -33,10 +33,7 @@ $driver = new FileCacheDriver(
         new ProjectPaths(),
     ),
     new FakeClock(),
-    new CacheValueSigner(new EncryptionConfig(new FakeConfigRepository([
-        'encryption.key' => $signingKey,
-        'encryption.previous_keys' => [],
-    ]))),
+    new CacheValueSigner(EncryptionConfigs::create(key: $signingKey)),
     new CacheOperations(),
 );
 

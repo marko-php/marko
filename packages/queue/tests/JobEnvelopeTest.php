@@ -2,12 +2,11 @@
 
 declare(strict_types=1);
 
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Encryption\Exceptions\EncryptionException;
 use Marko\Queue\Exceptions\SerializationException;
 use Marko\Queue\JobEnvelope;
+use Marko\Queue\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Tests\Fixtures\PrivatePropertyJob;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 function jobEnvelopeSubkey(
     string $key = 'test-key-for-hmac-verification',
@@ -22,9 +21,7 @@ function createJobEnvelope(
     string $key = 'test-key-for-hmac-verification',
     array $previousKeys = [],
 ): JobEnvelope {
-    $config = new EncryptionConfig(
-        new FakeConfigRepository(['encryption.key' => $key, 'encryption.previous_keys' => $previousKeys]),
-    );
+    $config = EncryptionConfigs::create(key: $key, previousKeys: $previousKeys);
 
     return new JobEnvelope($config);
 }

@@ -112,13 +112,15 @@ describe('TemplateFunctionExtension', function (): void {
 
     it('is registered on the environment by TwigEngineFactory', function (): void {
         $cacheDir = sys_get_temp_dir() . '/twig-functions-' . bin2hex(random_bytes(4));
-        $config = $this->createStub(TwigViewConfig::class);
-        $config->method('cacheDirectory')->willReturn($cacheDir);
-        $config->method('autoRefresh')->willReturn(true);
-        $config->method('strictVariables')->willReturn(true);
-        $config->method('autoescape')->willReturn('html');
-        $config->method('debug')->willReturn(false);
-        $config->method('charset')->willReturn('UTF-8');
+        $config = new TwigViewConfig(
+            cacheDirectory: $cacheDir,
+            extension: '.twig',
+            autoRefresh: true,
+            strictVariables: true,
+            autoescape: 'html',
+            debug: false,
+            charset: 'UTF-8',
+        );
 
         $environment = new TwigEngineFactory(
             $config,

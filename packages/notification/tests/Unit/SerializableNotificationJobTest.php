@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Marko\Core\Container\Container;
 use Marko\Core\RequestStateResetter;
 use Marko\Core\Support\ErrorCapture;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Mail\Message;
 use Marko\Notification\Contracts\ChannelInterface;
 use Marko\Notification\Contracts\NotifiableInterface;
@@ -13,6 +12,7 @@ use Marko\Notification\Contracts\NotificationInterface;
 use Marko\Notification\Job\SendNotificationJob;
 use Marko\Notification\NotificationManager;
 use Marko\Notification\NotificationSender;
+use Marko\Notification\Tests\Fixtures\EncryptionConfigs;
 use Marko\Notification\Tests\Fixtures\StoredNotificationJobPayloads;
 use Marko\Queue\FailedJob;
 use Marko\Queue\FailedJobHandler;
@@ -77,9 +77,7 @@ class TestNotification implements NotificationInterface
 function createNotificationTestEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        new EncryptionConfig(
-            new FakeConfigRepository(['encryption.key' => 'notification-test-key', 'encryption.previous_keys' => []]),
-        ),
+        EncryptionConfigs::create(key: 'notification-test-key'),
     );
 }
 
@@ -486,10 +484,7 @@ describe('SendNotificationJob final failure', function (): void {
 
 describe('SendNotificationJob stored by 0.16', function (): void {
     it('loads and runs a notification job stored by 0.16 without a notice', function (): void {
-        $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => StoredNotificationJobPayloads::ENCRYPTION_KEY,
-            'encryption.previous_keys' => [],
-        ])));
+        $envelope = new JobEnvelope(EncryptionConfigs::create(key: StoredNotificationJobPayloads::ENCRYPTION_KEY));
 
         $reason = null;
         /** @var SendNotificationJob $job */
@@ -532,10 +527,7 @@ describe('SendNotificationJob stored by 0.16', function (): void {
 
 describe('SendNotificationJob stored before jobs had a channel', function (): void {
     it('loads, runs and retries a notification job stored before jobs had a channel', function (): void {
-        $envelope = new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => StoredNotificationJobPayloads::ENCRYPTION_KEY,
-            'encryption.previous_keys' => [],
-        ])));
+        $envelope = new JobEnvelope(EncryptionConfigs::create(key: StoredNotificationJobPayloads::ENCRYPTION_KEY));
 
         $reason = null;
         /** @var SendNotificationJob $job */

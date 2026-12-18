@@ -47,7 +47,7 @@ return new PackageCase(
                     Request $request,
                 ): Response {
                     $perPage = $this->paginationConfig->clampPerPage(
-                        (int) $request->query('per_page', $this->paginationConfig->perPage()),
+                        (int) $request->query('per_page', $this->paginationConfig->perPage),
                     );
                     $page = (int) $request->query('page', 1);
                     $items = array_slice(range(1, self::TOTAL), ($page - 1) * $perPage, $perPage);

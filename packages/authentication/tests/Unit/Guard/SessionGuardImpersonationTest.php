@@ -17,11 +17,10 @@ use Marko\Authentication\Tests\Fixtures\ImpersonationWorld;
 use Marko\Authentication\Tests\Fixtures\RecordingPrimaryReadScope;
 use Marko\Authentication\Tests\Fixtures\ScopeObservingUserProvider;
 use Marko\Authentication\Tests\Fixtures\VersionedUser;
-use Marko\Session\Config\SessionConfig;
+use Marko\Authentication\Tests\SessionConfigFactory;
 use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\Session;
 use Marko\Testing\Fake\FakeAuthenticatable;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeSession;
 use Marko\Testing\Fake\FakeUserProvider;
 
@@ -49,7 +48,7 @@ it('is not impersonating without an impersonation', function (): void {
     $outsideRequest = new SessionGuard(
         session: new Session(
             $this->createStub(SessionHandlerInterface::class),
-            new SessionConfig(new FakeConfigRepository()),
+            SessionConfigFactory::create(),
         ),
         provider: $world->provider,
         name: 'web',
@@ -589,7 +588,7 @@ it(
         $outsideRequest = new SessionGuard(
             session: new Session(
                 $this->createStub(SessionHandlerInterface::class),
-                new SessionConfig(new FakeConfigRepository()),
+                SessionConfigFactory::create(),
             ),
             provider: $world->provider,
             name: 'web',

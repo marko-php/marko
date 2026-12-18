@@ -20,6 +20,7 @@ use Marko\Webhook\Sending\WebhookUrlPolicy;
 use Marko\Webhook\Tests\Fixtures\FakeHostResolver;
 use Marko\Webhook\Tests\Fixtures\RebindingHostResolver;
 use Marko\Webhook\Tests\Fixtures\ResolvingHttpClient;
+use Marko\Webhook\Tests\Fixtures\WebhookConfigs;
 use Marko\Webhook\Value\WebhookPayload;
 use Marko\Webhook\Value\WebhookResponse;
 
@@ -337,13 +338,5 @@ function webhookDispatcherConfig(
     int $timeout = 30,
     int $maxResponseBytes = 65536,
 ): WebhookConfig {
-    return new WebhookConfig(new FakeConfigRepository([
-        'webhook.timeout' => $timeout,
-        'webhook.max_retries' => 3,
-        'webhook.retry_delay' => 60,
-        'webhook.timestamp_tolerance' => 300,
-        'webhook.max_body_bytes' => 1048576,
-        'webhook.max_response_bytes' => $maxResponseBytes,
-        'webhook.replay_protection' => false,
-    ]));
+    return WebhookConfigs::create(timeout: $timeout, maxResponseBytes: $maxResponseBytes);
 }

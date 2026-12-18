@@ -6,7 +6,6 @@ use Marko\Cache\Redis\Config\RedisCacheConfig;
 use Marko\Cache\Redis\Lock\RedisLockStore;
 use Marko\Redis\RedisConnectionFactoryInterface;
 use Marko\Redis\RedisConnectionInterface;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Predis\Client;
 use Predis\ClientInterface;
 use Time\Duration;
@@ -67,10 +66,10 @@ function createRecordingLockStore(
 
     return new RedisLockStore(
         $factory,
-        new RedisCacheConfig(new FakeConfigRepository([
-            'cache-redis.connection' => 'default',
-            'cache-redis.prefix' => 'marko:cache:',
-        ])),
+        new RedisCacheConfig(
+            connection: 'default',
+            prefix: 'marko:cache:',
+        ),
     );
 }
 

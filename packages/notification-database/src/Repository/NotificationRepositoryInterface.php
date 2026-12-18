@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Marko\Notification\Database\Repository;
 
-use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Database\Entity\DatabaseNotification;
 use Marko\Notification\Database\Exceptions\InvalidLimitException;
@@ -20,7 +19,7 @@ interface NotificationRepositoryInterface
      * has no items. $perPage defaults to pagination.per_page and is clamped to pagination.max_per_page. $type is
      * a notification class name, compared exactly with the stored type; null matches every type.
      *
-     * @throws PaginationException|ConfigNotFoundException
+     * @throws PaginationException
      */
     public function paginate(
         NotifiableInterface $notifiable,

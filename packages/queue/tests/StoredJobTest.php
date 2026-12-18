@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\JobEnvelope;
+use Marko\Queue\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Tests\Fixtures\StoredJob;
 use Marko\Queue\Tests\Fixtures\StoredJobPayloads;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 /*
  * The payloads are the literal strings StoredJobPayloads captured from the release before job delays became
@@ -19,10 +18,7 @@ beforeEach(function (): void {
 
 function storedQueueJobEnvelope(): JobEnvelope
 {
-    return new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-        'encryption.key' => StoredJobPayloads::ENCRYPTION_KEY,
-        'encryption.previous_keys' => [],
-    ])));
+    return new JobEnvelope(EncryptionConfigs::create(key: StoredJobPayloads::ENCRYPTION_KEY));
 }
 
 test('it loads a job stored before the upgrade and serializes it back to the same payload', function (

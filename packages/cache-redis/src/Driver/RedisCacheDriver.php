@@ -63,8 +63,8 @@ readonly class RedisCacheDriver implements CacheInterface
         private ClockInterface $clock,
         private CacheOperations $operations,
     ) {
-        $this->connection = $redisConnectionFactory->connection($redisCacheConfig->connection());
-        $this->prefix = $redisCacheConfig->prefix();
+        $this->connection = $redisConnectionFactory->connection($redisCacheConfig->connection);
+        $this->prefix = $redisCacheConfig->prefix;
     }
 
     /**

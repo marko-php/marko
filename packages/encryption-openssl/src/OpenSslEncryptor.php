@@ -41,9 +41,9 @@ class OpenSslEncryptor implements EncryptorInterface
     public function __construct(
         private readonly EncryptionConfig $config,
     ) {
-        $cipher = new OpenSslCipher($this->config->cipher());
+        $cipher = new OpenSslCipher($this->config->cipher);
 
-        $key = $cipher->decodeKey($this->config->key());
+        $key = $cipher->decodeKey($this->config->key);
 
         if ($key === null) {
             throw EncryptionException::invalidKeyLength($cipher->name, $cipher->keyLength);
@@ -51,7 +51,7 @@ class OpenSslEncryptor implements EncryptorInterface
 
         $previousKeys = [];
 
-        foreach ($this->config->previousKeys() as $index => $previousKey) {
+        foreach ($this->config->previousKeys as $index => $previousKey) {
             $decoded = $cipher->decodeKey($previousKey);
 
             if ($decoded === null) {
@@ -63,7 +63,7 @@ class OpenSslEncryptor implements EncryptorInterface
 
         $this->key = $key;
         $this->previousKeys = $previousKeys;
-        $this->aadFallback = $this->config->aadFallback();
+        $this->aadFallback = $this->config->aadFallback;
         $this->cipher = $cipher->name;
         $this->ivLength = $cipher->ivLength;
     }

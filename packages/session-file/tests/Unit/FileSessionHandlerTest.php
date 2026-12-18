@@ -8,9 +8,9 @@ use Marko\Session\Contracts\SessionHandlerInterface;
 use Marko\Session\File\Exceptions\InsecureSessionPathException;
 use Marko\Session\File\Exceptions\SessionWriteException;
 use Marko\Session\File\Handler\FileSessionHandler;
+use Marko\Session\File\Tests\SessionConfigFactory;
 use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 /**
  * Stream wrapper that simulates a partial write (writes fewer bytes than requested).
@@ -354,12 +354,7 @@ function cleanupSessionTestPath(
 function createSessionConfig(
     string $path,
 ): SessionConfig {
-    $configRepo = new FakeConfigRepository([
-        'session.path' => $path,
-        'session.lifetime' => 60,
-    ]);
-
-    return new SessionConfig($configRepo);
+    return SessionConfigFactory::create(path: $path, lifetimeMinutes: 60);
 }
 
 beforeEach(function (): void {
@@ -684,10 +679,7 @@ describe('strict session ids', function (): void {
     it('treats a file session as expired once the lifetime Duration has passed', function (): void {
         $shipped = require dirname(__DIR__, 3) . '/session/config/session.php';
         $handler = new FileSessionHandler(
-            new SessionConfig(new FakeConfigRepository([
-                'session.path' => $this->sessionPath,
-                'session.lifetime' => $shipped['lifetime'],
-            ])),
+            SessionConfigFactory::create(path: $this->sessionPath, lifetimeMinutes: $shipped['lifetime']),
             $this->clock,
             new ProjectPaths(sys_get_temp_dir()),
             new SessionIdGenerator(),

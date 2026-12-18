@@ -5,9 +5,9 @@ declare(strict_types=1);
 use Marko\Core\Container\Container;
 use Marko\Database\Config\DatabaseTimezoneConfig;
 use Marko\Database\PgSql\Query\PgSqlQueryBuilderFactory;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Database\DatabaseFailedJobRepository;
 use Marko\Queue\Database\DatabaseQueue;
+use Marko\Queue\Database\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Database\Tests\Fixtures\InMemoryFailedJobRepository;
 use Marko\Queue\Database\Tests\Fixtures\SqliteConnection;
 use Marko\Queue\Database\Tests\Fixtures\TestFailedJobHandler;
@@ -16,7 +16,6 @@ use Marko\Queue\Database\Tests\Fixtures\TestRetryPolicy;
 use Marko\Queue\FailedJob;
 use Marko\Queue\JobEnvelope;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Time\Duration;
 
 /*
@@ -32,16 +31,10 @@ function backtickQuotedQueue(
     $connection->identifierDelimiter = '`';
     $queue = new DatabaseQueue(
         connection: $connection,
-        jobEnvelope: new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-            'encryption.key' => 'test-hmac-key-for-queue-database',
-            'encryption.previous_keys' => [],
-        ]))),
+        jobEnvelope: new JobEnvelope(EncryptionConfigs::create(key: 'test-hmac-key-for-queue-database')),
         failedJobHandler: TestFailedJobHandler::create(
             new InMemoryFailedJobRepository(),
-            new JobEnvelope(new EncryptionConfig(new FakeConfigRepository([
-                'encryption.key' => 'test-hmac-key-for-queue-database',
-                'encryption.previous_keys' => [],
-            ]))),
+            new JobEnvelope(EncryptionConfigs::create(key: 'test-hmac-key-for-queue-database')),
             new FakeClock('2026-10-05 12:00:00'),
         ),
         queryBuilderFactory: new PgSqlQueryBuilderFactory($connection, new Container()),

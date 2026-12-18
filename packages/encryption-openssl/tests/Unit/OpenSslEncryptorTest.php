@@ -7,7 +7,6 @@ use Marko\Encryption\Contracts\EncryptorInterface;
 use Marko\Encryption\Exceptions\DecryptionException;
 use Marko\Encryption\Exceptions\EncryptionException;
 use Marko\Encryption\OpenSsl\OpenSslEncryptor;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 /**
  * @param list<string> $previousKeys
@@ -22,14 +21,12 @@ function createTestEncryptionConfig(
         $key = base64_encode(random_bytes(32));
     }
 
-    $repository = new FakeConfigRepository([
-        'encryption.key' => $key,
-        'encryption.cipher' => $cipher,
-        'encryption.previous_keys' => $previousKeys,
-        'encryption.aad_fallback' => $aadFallback,
-    ]);
-
-    return new EncryptionConfig($repository);
+    return new EncryptionConfig(
+        key: $key,
+        cipher: $cipher,
+        previousKeys: $previousKeys,
+        aadFallback: $aadFallback,
+    );
 }
 
 describe('OpenSslEncryptor', function (): void {

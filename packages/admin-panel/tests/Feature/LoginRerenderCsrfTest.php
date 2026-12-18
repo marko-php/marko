@@ -8,12 +8,11 @@ use Marko\Admin\Config\AdminConfigInterface;
 use Marko\AdminAuth\Http\AdminIntendedUrl;
 use Marko\AdminPanel\Controller\LoginController;
 use Marko\AdminPanel\Tests\Fixtures\FixedAdminGuardResolver;
+use Marko\AdminPanel\Tests\SessionConfigFactory;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Security\CsrfTokenManager;
 use Marko\Security\Middleware\CsrfMiddleware;
-use Marko\Session\Config\SessionConfig;
-use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeGuard;
 use Marko\Testing\Fake\FakeSession;
 use Marko\View\ViewInterface;
@@ -87,12 +86,7 @@ it(
         $csrf = new CsrfMiddleware(
             tokenManager: $tokenManager,
             session: $session,
-            sessionConfig: new SessionConfig(new FakeConfigRepository([
-                'session.cookie.name' => 'marko_session',
-                'session.cookie.path' => '/',
-                'session.cookie.domain' => '',
-                'session.cookie.secure' => true,
-            ])),
+            sessionConfig: SessionConfigFactory::create(),
         );
         $controller = new LoginController(
             view: new TokenFieldView(),

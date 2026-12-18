@@ -21,7 +21,10 @@ function keyGeneratorContainer(
 ): Container {
     $container = new Container();
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
+        'encryption.key' => '',
         'encryption.cipher' => 'aes-256-gcm',
+        'encryption.previous_keys' => [],
+        'encryption.aad_fallback' => true,
     ]));
 
     $registry = new BindingRegistry($container);

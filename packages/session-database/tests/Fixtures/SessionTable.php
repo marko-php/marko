@@ -17,9 +17,9 @@ use Marko\Database\Schema\Table;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Database\Entity\DatabaseSession;
 use Marko\Session\Database\Handler\DatabaseSessionHandler;
+use Marko\Session\Database\Tests\SessionConfigFactory;
 use Marko\Session\SessionIdGenerator;
 use Marko\Testing\Fake\FakeClock;
-use Marko\Testing\Fake\FakeConfigRepository;
 
 /**
  * Builds the sessions table on a real server the way db:migrate does (from the DatabaseSession entity, through
@@ -86,12 +86,7 @@ class SessionTable
 
     public static function sessionConfig(): SessionConfig
     {
-        return new SessionConfig(new FakeConfigRepository([
-            'session.lifetime' => self::LIFETIME_MINUTES,
-            'session.cookie.name' => 'marko_session',
-            'session.gc_probability' => 0,
-            'session.gc_divisor' => 100,
-        ]));
+        return SessionConfigFactory::create(lifetimeMinutes: self::LIFETIME_MINUTES);
     }
 
     public static function clock(): FakeClock

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Marko\Core\Container\Container;
 use Marko\Core\RequestStateResetter;
-use Marko\Encryption\Config\EncryptionConfig;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Exceptions\JobAttemptsExhaustedException;
 use Marko\Queue\Exceptions\JobRetryDeadlinePassedException;
@@ -20,6 +19,7 @@ use Marko\Queue\QueueInterface;
 use Marko\Queue\RetryPolicy;
 use Marko\Queue\Tests\Command\Helpers;
 use Marko\Queue\Tests\Command\StubFailedJobRepository;
+use Marko\Queue\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Worker;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeConfigRepository;
@@ -171,9 +171,7 @@ function createWorkerRetryWorker(
     $failed = Helpers::createStubFailedJobRepository();
     $events = new FakeEventDispatcher();
     $envelope = new JobEnvelope(
-        new EncryptionConfig(
-            new FakeConfigRepository(['encryption.key' => 'retry-key', 'encryption.previous_keys' => []]),
-        ),
+        EncryptionConfigs::create(key: 'retry-key'),
     );
     $config = new QueueConfig(new FakeConfigRepository(['queue.queue' => 'default', 'queue.max_attempts' => 3]));
     $runner = new JobRunner(new Container(), new FakeEventDispatcher());

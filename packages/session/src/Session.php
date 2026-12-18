@@ -350,9 +350,9 @@ class Session implements SessionInterface, ResettableInterface
     private function configure(): void
     {
         // Note: session.save_handler is automatically set to 'user' by session_set_save_handler()
-        ini_set('session.gc_maxlifetime', (string) Durations::toSeconds($this->config->lifetime()));
-        ini_set('session.gc_probability', (string) $this->config->gcProbability());
-        ini_set('session.gc_divisor', (string) $this->config->gcDivisor());
+        ini_set('session.gc_maxlifetime', (string) Durations::toSeconds($this->config->lifetime));
+        ini_set('session.gc_probability', (string) $this->config->gcProbability);
+        ini_set('session.gc_divisor', (string) $this->config->gcDivisor);
         // Strict mode makes PHP ask the handler's validateId() before resuming
         // an inbound id, so an unknown or expired id gets a fresh one instead
         // of being adopted. Lazy writes make PHP call updateTimestamp()
@@ -365,7 +365,7 @@ class Session implements SessionInterface, ResettableInterface
         ini_set('session.serialize_handler', self::SERIALIZE_HANDLER);
         $this->assertSerializerPinned();
 
-        session_name($this->config->cookieName());
+        session_name($this->config->cookieName);
 
         // session_set_save_handler()'s $register_shutdown argument registers a
         // register_shutdown_function() callback as a side effect. Registering

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Config\ConfigHydrator;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\View\CacheDirectoryGuard;
@@ -20,6 +21,7 @@ function makeTwigViewConfig(
 ): TwigViewConfig {
     $defaults = [
         'view.cache_directory' => '/tmp/twig-cache',
+        'view.extension' => '.twig',
         'view.auto_refresh' => true,
         'view.strict_variables' => false,
         'view.autoescape' => 'html',
@@ -27,7 +29,8 @@ function makeTwigViewConfig(
         'view.charset' => 'UTF-8',
     ];
 
-    return new TwigViewConfig(new FakeConfigRepository(array_merge($defaults, $overrides)));
+    return new ConfigHydrator(new FakeConfigRepository(array_merge($defaults, $overrides)))
+        ->hydrate(TwigViewConfig::class);
 }
 
 describe('TwigEngineFactory', function (): void {

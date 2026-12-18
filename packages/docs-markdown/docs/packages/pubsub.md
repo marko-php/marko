@@ -173,14 +173,14 @@ public function __construct(
 
 ### PubSubConfig
 
-Typed access to pub/sub configuration values:
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `pubsub.*` keys, marked `#[ConfigSection('pubsub')]`. It is a `readonly` class with public properties:
 
-```php
-use Marko\PubSub\PubSubConfig;
+| Property | Description |
+|---|---|
+| `string $driver` | `pubsub.driver` |
+| `string $prefix` | `pubsub.prefix` |
 
-public function driver(): string;
-public function prefix(): string;
-```
+A missing key or a value of the wrong type stops the boot.
 
 ### Exceptions
 
