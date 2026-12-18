@@ -8,7 +8,7 @@ Local filesystem driver--reads and writes files on disk with path traversal prot
 composer require marko/filesystem-local
 ```
 
-This automatically installs `marko/filesystem`. Requires the `ext-fileinfo` PHP extension.
+This automatically installs `marko/filesystem`, `marko/routing` and `marko/config`. Requires the `ext-fileinfo` PHP extension.
 
 ## Quick Example
 

@@ -6,6 +6,7 @@ namespace Marko\Layout;
 
 use Marko\Layout\Exceptions\AmbiguousSortOrderException;
 use Marko\Layout\Exceptions\CircularSlotException;
+use Marko\Layout\Exceptions\LayoutException;
 use Marko\Layout\Exceptions\LayoutNotFoundException;
 use Marko\Layout\Exceptions\SlotNotFoundException;
 use Marko\Routing\Http\Request;
@@ -18,7 +19,7 @@ interface LayoutProcessorInterface
      *
      * @param class-string $controllerClass
      * @param array<string, mixed> $routeParameters
-     * @throws SlotNotFoundException|CircularSlotException|LayoutNotFoundException|AmbiguousSortOrderException
+     * @throws SlotNotFoundException|CircularSlotException|LayoutNotFoundException|AmbiguousSortOrderException|LayoutException
      */
     public function process(
         string $controllerClass,

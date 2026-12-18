@@ -80,3 +80,14 @@ it('has LocalFilesystemFactory implementing FilesystemDriverFactoryInterface', f
 
     expect($reflection->implementsInterface(FilesystemDriverFactoryInterface::class))->toBeTrue();
 });
+
+it('requires marko/routing, which its controllers need', function () {
+    $composerPath = dirname(__DIR__) . '/composer.json';
+    $composer = json_decode(file_get_contents($composerPath), true);
+
+    expect($composer['require'])->toHaveKey('marko/routing')
+        ->and($composer['require'])->toHaveKey('marko/config')
+        ->and($composer['suggest'] ?? [])->not->toHaveKey('marko/routing')
+        ->and($composer['suggest'] ?? [])->not->toHaveKey('marko/config')
+        ->and($composer['require-dev'])->not->toHaveKey('marko/routing');
+});

@@ -10,6 +10,7 @@ use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\Layout\Attributes\Component;
 use Marko\Layout\Exceptions\DuplicateComponentException;
+use Marko\Layout\Exceptions\LayoutException;
 use ReflectionClass;
 use ReflectionException;
 
@@ -26,7 +27,7 @@ readonly class DiscoveringComponentCollector implements ComponentCollectorInterf
      * merging with any explicitly passed $classNames, then delegating to inner collector.
      *
      * @param array<int, class-string> $classNames
-     * @throws DuplicateComponentException|Error|ReflectionException|ModuleException
+     * @throws DuplicateComponentException|Error|LayoutException|ReflectionException|ModuleException
      */
     public function collect(
         array $classNames,
@@ -42,7 +43,7 @@ readonly class DiscoveringComponentCollector implements ComponentCollectorInterf
      * Discover a ComponentDefinition from a single class.
      *
      * @param class-string|string $className
-     * @throws Error|ReflectionException
+     * @throws Error|LayoutException
      */
     public function discoverFromClass(
         string $className,

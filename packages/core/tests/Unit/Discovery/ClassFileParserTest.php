@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Marko\Core\Discovery\ClassFileParser;
 use Marko\Core\Discovery\DiscoverySkips;
-use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Exceptions\ModuleException;
 
 it('extracts class name from file with namespace', function (): void {
@@ -607,193 +606,62 @@ PHP;
     expect($className)->toBe('App\\Services\\First');
 });
 
-/**
- * Write a class referencing a class from the nonexistent Marko\Nope package and load it.
- *
- * @return array{loaded: bool, path: string, className: string, log: string}
- */
-function loadClassReferencingMissingMarkoPackage(
-    ClassFileParser $parser,
-    string $declaration = 'extends \\Marko\\Nope\\Foo',
-    ?string $composerJson = null,
-): array {
-    $shortName = 'Skipped' . bin2hex(random_bytes(6));
-    $className = 'App\\Skips\\' . $shortName;
-    $code = <<<PHP
-<?php
-
-declare(strict_types=1);
-
-namespace App\\Skips;
-
-class $shortName $declaration {}
-PHP;
-
-    $logFile = (string) tempnam(sys_get_temp_dir(), 'marko_skip_log_');
-    $originalLog = ini_set('error_log', $logFile);
-
-    try {
-        [$loaded, $path] = withClassFileParserSource(
-            $code,
-            fn (string $path): array => [$parser->loadClass($path, $className), $path],
-            $composerJson,
-        );
-    } finally {
-        ini_set('error_log', $originalLog === false ? '' : $originalLog);
-    }
-
-    $log = (string) file_get_contents($logFile);
-    unlink($logFile);
-
-    return ['loaded' => $loaded, 'path' => $path, 'className' => $className, 'log' => $log];
-}
-
-describe('loadClass skip visibility', function (): void {
-    beforeEach(function (): void {
-        DiscoverySkips::clear();
-    });
-
-    afterEach(function (): void {
-        DiscoverySkips::clear();
-    });
-
-    it('skips a file that references a missing Marko class without throwing', function (): void {
-        $result = loadClassReferencingMissingMarkoPackage(new ClassFileParser(new AppEnvironment([])));
-
-        expect($result['loaded'])->toBeFalse();
-    });
-
-    it('records the skipped file and the missing class on the parser', function (): void {
-        $parser = new ClassFileParser(new AppEnvironment([]));
-        $result = loadClassReferencingMissingMarkoPackage($parser);
-
-        $skips = $parser->skippedFiles();
-
-        expect($skips)->toHaveCount(1)
-            ->and($skips[0]->filePath)->toBe($result['path'])
-            ->and($skips[0]->className)->toBe($result['className'])
-            ->and($skips[0]->missingClass)->toBe('Marko\\Nope\\Foo')
-            ->and($skips[0]->missingPackage)->toBe('marko/nope');
-    });
-
-    it('records the skip process-wide so parsers built inside discovery classes are visible', function (): void {
-        $result = loadClassReferencingMissingMarkoPackage(new ClassFileParser(new AppEnvironment([])));
-
-        $skips = DiscoverySkips::all();
-
-        expect($skips)->toHaveCount(1)
-            ->and($skips[0]->filePath)->toBe($result['path'])
-            ->and($skips[0]->missingClass)->toBe('Marko\\Nope\\Foo');
-    });
-
-    it('logs a warning naming the skipped class and the missing class outside production', function (): void {
-        $parser = new ClassFileParser(new AppEnvironment(['APP_ENV' => 'development']));
-        $result = loadClassReferencingMissingMarkoPackage($parser);
-
-        expect($result['log'])->toContain($result['className'])
-            ->and($result['log'])->toContain($result['path'])
-            ->and($result['log'])->toContain('Marko\\Nope\\Foo')
-            ->and($result['log'])->toContain('marko/nope');
-    });
-
-    it('names the package that owns a missing class in a nested namespace', function (): void {
-        $parser = new ClassFileParser(new AppEnvironment(['APP_ENV' => 'development']));
-        $result = loadClassReferencingMissingMarkoPackage(
-            $parser,
-            'implements \\Marko\\Nope\\Middleware\\FooInterface',
-        );
-
-        $skips = $parser->skippedFiles();
-
-        expect($skips)->toHaveCount(1)
-            ->and($skips[0]->missingPackage)->toBe('marko/nope')
-            ->and($result['log'])->toContain('marko/nope')
-            ->and($result['log'])->not->toContain('marko/nope-middleware');
-    });
-
-    it('does not log a skip when the module suggests the missing package', function (): void {
-        $parser = new ClassFileParser(new AppEnvironment(['APP_ENV' => 'development']));
-        $result = loadClassReferencingMissingMarkoPackage(
-            $parser,
-            composerJson: '{"name": "acme/module", "suggest": {"marko/nope": "Adds the nope feature"}}',
-        );
-
-        expect($result['loaded'])->toBeFalse()
-            ->and($result['log'])->toBe('');
-    });
-
-    it('still records a skip it does not log', function (): void {
-        $parser = new ClassFileParser(new AppEnvironment(['APP_ENV' => 'development']));
-        $result = loadClassReferencingMissingMarkoPackage(
-            $parser,
-            composerJson: '{"name": "acme/module", "suggest": {"marko/nope": "Adds the nope feature"}}',
-        );
-
-        expect($result['log'])->toBe('')
-            ->and($parser->skippedFiles())->toHaveCount(1)
-            ->and($parser->skippedFiles()[0]->missingPackage)->toBe('marko/nope')
-            ->and(DiscoverySkips::all())->toHaveCount(1);
-    });
-
-    it('ignores the suggest list of a composer.json above the module', function (): void {
-        $rootDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
-        $moduleDir = $rootDir . '/module';
-        mkdir($moduleDir, 0755, true);
-        file_put_contents($rootDir . '/composer.json', '{"name": "acme/app", "suggest": {"marko/nope": "Adds nope"}}');
-        file_put_contents($moduleDir . '/composer.json', '{"name": "acme/module"}');
-        $shortName = 'Skipped' . bin2hex(random_bytes(6));
+describe('loadClass for a missing Marko class', function (): void {
+    it('throws when a file needs a Marko class that does not exist', function (
+        string $declaration,
+        string $missingClass,
+        string $environment,
+    ): void {
+        $previousEnvironment = getenv('APP_ENV');
+        putenv('APP_ENV=' . $environment);
+        $shortName = 'Broken' . bin2hex(random_bytes(6));
+        $className = 'App\\Reports\\' . $shortName;
         $code = <<<PHP
 <?php
 
 declare(strict_types=1);
 
-namespace App\\Skips;
+namespace App\\Reports;
 
-class $shortName extends \\Marko\\Nope\\Foo {}
+$declaration
 PHP;
-        file_put_contents($moduleDir . '/Source.php', $code);
-        $logFile = (string) tempnam(sys_get_temp_dir(), 'marko_skip_log_');
-        $originalLog = ini_set('error_log', $logFile);
+        $code = str_replace('NAME', $shortName, $code);
+        $parser = new ClassFileParser();
+        $caught = null;
+        $path = '';
 
         try {
-            new ClassFileParser(new AppEnvironment(['APP_ENV' => 'development']))
-                ->loadClass($moduleDir . '/Source.php', 'App\\Skips\\' . $shortName);
+            withClassFileParserSource(
+                $code,
+                function (string $file) use ($parser, $className, &$path): void {
+                    $path = $file;
+                    $parser->loadClass($file, $className);
+                },
+            );
+        } catch (ModuleException $e) {
+            $caught = $e;
         } finally {
-            ini_set('error_log', $originalLog === false ? '' : $originalLog);
-            unlink($moduleDir . '/Source.php');
-            unlink($moduleDir . '/composer.json');
-            unlink($rootDir . '/composer.json');
-            rmdir($moduleDir);
-            rmdir($rootDir);
+            putenv($previousEnvironment === false ? 'APP_ENV' : 'APP_ENV=' . $previousEnvironment);
         }
 
-        $log = (string) file_get_contents($logFile);
-        unlink($logFile);
-
-        expect($log)->toContain('Marko\\Nope\\Foo');
-    });
-
-    it('logs a skip when the suggested package is installed, so the class name is a typo', function (): void {
-        $parser = new ClassFileParser(new AppEnvironment(['APP_ENV' => 'development']));
-        $result = loadClassReferencingMissingMarkoPackage(
-            $parser,
-            'extends \\Marko\\View\\Nope',
-            '{"name": "acme/module", "suggest": {"marko/view": "Renders templates"}}',
-        );
-
-        expect($result['loaded'])->toBeFalse()
-            ->and($result['log'])->toContain('Marko\\View\\Nope')
-            ->and($result['log'])->toContain('marko/view');
-    });
-
-    it('does not log a warning in production', function (): void {
-        $parser = new ClassFileParser(new AppEnvironment(['APP_ENV' => 'production']));
-        $result = loadClassReferencingMissingMarkoPackage($parser);
-
-        expect($result['loaded'])->toBeFalse()
-            ->and($result['log'])->toBe('')
-            ->and($parser->skippedFiles())->toHaveCount(1);
-    });
+        expect($caught)->toBeInstanceOf(ModuleException::class)
+            ->and($caught->getMessage())->toContain($className)
+            ->and($caught->getMessage())->toContain($missingClass)
+            ->and($caught->getContext())->toContain($path)
+            ->and($caught->getSuggestion())->toBe(
+                'Install the package with: composer require marko/nope '
+                . '(a package in require-dev is not there after composer install --no-dev). '
+                . 'If the class name is wrong, fix it. '
+                . 'If the integration is optional, list the package under "suggest" in the module\'s composer.json.',
+            )
+            ->and($caught->getPrevious())->toBeInstanceOf(Error::class);
+    })->with([
+        'parent class' => ['class NAME extends \\Marko\\Nope\\Foo {}', 'Marko\\Nope\\Foo', 'development'],
+        'interface' => ['class NAME implements \\Marko\\Nope\\FooInterface {}', 'Marko\\Nope\\FooInterface', 'development'],
+        'trait' => ['class NAME { use \\Marko\\Nope\\FooTrait; }', 'Marko\\Nope\\FooTrait', 'development'],
+        'nested namespace' => ['class NAME extends \\Marko\\Nope\\Middleware\\Foo {}', 'Marko\\Nope\\Middleware\\Foo', 'development'],
+        'production environment' => ['class NAME extends \\Marko\\Nope\\Foo {}', 'Marko\\Nope\\Foo', 'production'],
+    ]);
 
     it('still throws when the missing class is not a Marko class', function (): void {
         $shortName = 'Broken' . bin2hex(random_bytes(6));
@@ -806,13 +674,451 @@ namespace App\\Skips;
 
 class $shortName extends \\Vendor\\Missing\\Base {}
 PHP;
-        $parser = new ClassFileParser(new AppEnvironment([]));
+        $parser = new ClassFileParser();
 
         expect(fn (): mixed => withClassFileParserSource(
             $code,
             fn (string $path): bool => $parser->loadClass($path, 'App\\Skips\\' . $shortName),
         ))->toThrow(Error::class, 'Vendor\\Missing\\Base')
-            ->and($parser->skippedFiles())->toBe([]);
+            ->and($parser->skippedFiles())->toBeEmpty();
+    });
+});
+
+/**
+ * Load a class that extends a missing Marko class, inside a module whose composer.json is given.
+ *
+ * @return array{loaded: bool, path: string}
+ */
+function loadClassFromModuleSuggesting(
+    ClassFileParser $parser,
+    string $missingClass,
+    string $composerJson,
+): array {
+    $shortName = 'Optional' . bin2hex(random_bytes(6));
+    $className = 'App\\Reports\\' . $shortName;
+    $code = <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace App\\Reports;
+
+class $shortName extends \\$missingClass {}
+PHP;
+
+    return withClassFileParserSource(
+        $code,
+        fn (string $path): array => [
+            'loaded' => $parser->loadClass($path, $className),
+            'path' => $path,
+        ],
+        $composerJson,
+    );
+}
+
+describe('loadClass for a suggested package', function (): void {
+    beforeEach(function (): void {
+        DiscoverySkips::clear();
+    });
+
+    afterEach(function (): void {
+        DiscoverySkips::clear();
+    });
+
+    it('skips a file when its module suggests the missing package and it is not installed', function (): void {
+        $parser = new ClassFileParser();
+        $result = loadClassFromModuleSuggesting(
+            $parser,
+            'Marko\\Nope\\Foo',
+            '{"name": "acme/module", "suggest": {"marko/nope": "Adds the nope feature"}}',
+        );
+
+        expect($result['loaded'])->toBeFalse()
+            ->and($parser->skippedFiles())->toHaveCount(1)
+            ->and($parser->skippedFiles()[0]->filePath)->toBe($result['path'])
+            ->and($parser->skippedFiles()[0]->missingClass)->toBe('Marko\\Nope\\Foo')
+            ->and($parser->skippedFiles()[0]->missingPackage)->toBe('marko/nope')
+            ->and(DiscoverySkips::all())->toHaveCount(1);
+    });
+
+    it('throws when the suggested package is installed and the class name is wrong', function (): void {
+        $parser = new ClassFileParser();
+        $caught = null;
+
+        try {
+            loadClassFromModuleSuggesting(
+                $parser,
+                'Marko\\View\\Nope',
+                '{"name": "acme/module", "suggest": {"marko/view": "Renders templates"}}',
+            );
+        } catch (ModuleException $e) {
+            $caught = $e;
+        }
+
+        expect($caught)->toBeInstanceOf(ModuleException::class)
+            ->and($caught->getMessage())->toContain('Marko\\View\\Nope')
+            ->and($caught->getSuggestion())->toBe(
+                'The package marko/view is installed, so the class name is probably wrong: fix it. '
+                . 'If the class belongs to a driver package, install that package instead.',
+            )
+            ->and($parser->skippedFiles())->toBeEmpty();
+    });
+
+    it(
+        'skips a file that needs a suggested driver package while its base package is installed',
+        function (): void {
+            $parser = new ClassFileParser();
+            $result = loadClassFromModuleSuggesting(
+                $parser,
+                'Marko\\Cache\\NopeStore\\X',
+                '{"name": "acme/module", "suggest": {"marko/cache-nopestore": "Stores reports"}}',
+            );
+
+            expect($result['loaded'])->toBeFalse()
+                ->and($parser->skippedFiles())->toHaveCount(1)
+                ->and($parser->skippedFiles()[0]->missingPackage)->toBe('marko/cache-nopestore');
+        },
+    );
+
+    it('ignores the suggest list of a composer.json above the module', function (): void {
+        $rootDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
+        $moduleDir = $rootDir . '/module';
+        mkdir($moduleDir, 0755, true);
+        file_put_contents($rootDir . '/composer.json', '{"name": "acme/app", "suggest": {"marko/nope": "Adds nope"}}');
+        file_put_contents($moduleDir . '/composer.json', '{"name": "acme/module"}');
+        $shortName = 'Optional' . bin2hex(random_bytes(6));
+        file_put_contents($moduleDir . '/Source.php', <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace App\\Reports;
+
+class $shortName extends \\Marko\\Nope\\Foo {}
+PHP);
+
+        try {
+            expect(fn (): bool => new ClassFileParser()
+                ->loadClass($moduleDir . '/Source.php', 'App\\Reports\\' . $shortName))
+                ->toThrow(ModuleException::class, 'Marko\\Nope\\Foo');
+        } finally {
+            unlink($moduleDir . '/Source.php');
+            unlink($moduleDir . '/composer.json');
+            unlink($rootDir . '/composer.json');
+            rmdir($moduleDir);
+            rmdir($rootDir);
+        }
+    });
+});
+
+/**
+ * Load a class that is written in the given namespace with the given body, and return what loadClass() throws.
+ *
+ * @return array{caught: ?ModuleException, path: string, className: string}
+ */
+function loadClassWithBody(
+    string $body,
+    string $namespace = 'App\\Reports',
+): array {
+    $shortName = 'Checked' . bin2hex(random_bytes(6));
+    $className = ($namespace === '' ? '' : $namespace . '\\') . $shortName;
+    $namespaceLine = $namespace === '' ? '' : "namespace $namespace;";
+    $code = "<?php\n\ndeclare(strict_types=1);\n\n$namespaceLine\n\n" . str_replace('NAME', $shortName, $body);
+    $parser = new ClassFileParser();
+    $result = ['caught' => null, 'path' => '', 'className' => $className];
+
+    try {
+        withClassFileParserSource(
+            $code,
+            function (string $path) use ($parser, $className, &$result): void {
+                $result['path'] = (string) realpath($path);
+                $parser->loadClass($path, $className);
+            },
+        );
+    } catch (ModuleException $e) {
+        $result['caught'] = $e;
+    }
+
+    return $result;
+}
+
+/**
+ * Run the callback while an autoloader serves the given class from the given source.
+ */
+function withAutoloadedClass(
+    string $className,
+    string $code,
+    callable $callback,
+): mixed {
+    return withClassFileParserSource($code, function (string $path) use ($className, $callback): mixed {
+        $autoloader = function (string $name) use ($className, $path): void {
+            if ($name === $className) {
+                require_once $path;
+            }
+        };
+        spl_autoload_register($autoloader);
+
+        try {
+            return $callback();
+        } finally {
+            spl_autoload_unregister($autoloader);
+        }
+    });
+}
+
+describe('loadClass for the attributes of a class', function (): void {
+    it('throws when a Marko attribute of a discovered class does not exist', function (
+        string $body,
+        string $subject,
+    ): void {
+        $result = loadClassWithBody($body);
+        $caught = $result['caught'];
+
+        expect($caught)->toBeInstanceOf(ModuleException::class)
+            ->and($caught->getMessage())->toBe(
+                "Attribute class 'Marko\\Nope\\Attributes\\Missing' on "
+                . str_replace('NAME', $result['className'], $subject) . ' does not exist',
+            )
+            ->and($caught->getContext())->toBe('While loading ' . $result['path'])
+            ->and($caught->getSuggestion())->toBe(
+                'Install the package with: composer require marko/nope '
+                . '(a package in require-dev is not there after composer install --no-dev). '
+                . 'If the class name is wrong, fix it. Remove the attribute if it is not wanted.',
+            );
+    })->with([
+        'on the class' => [
+            "#[\\Marko\\Nope\\Attributes\\Missing]\nclass NAME {}",
+            'class NAME',
+        ],
+        'on a method' => [
+            "class NAME {\n    #[\\Marko\\Nope\\Attributes\\Missing]\n    public function run(): void {}\n}",
+            'method NAME::run()',
+        ],
+        'on a parameter' => [
+            "class NAME {\n    public function run(#[\\Marko\\Nope\\Attributes\\Missing] int \$id): void {}\n}",
+            'parameter $id of NAME::run()',
+        ],
+        'on a property' => [
+            "class NAME {\n    #[\\Marko\\Nope\\Attributes\\Missing]\n    public int \$count = 0;\n}",
+            'property NAME::$count',
+        ],
+    ]);
+
+    it('throws when a Marko attribute is misspelled and its package is installed', function (): void {
+        $result = loadClassWithBody("#[\\Marko\\Core\\Attributes\\Obsever]\nclass NAME {}");
+        $caught = $result['caught'];
+
+        expect($caught)->toBeInstanceOf(ModuleException::class)
+            ->and($caught->getMessage())->toBe(
+                "Attribute class 'Marko\\Core\\Attributes\\Obsever' on class " . $result['className'] . ' does not exist',
+            )
+            ->and($caught->getSuggestion())->toBe(
+                'The package marko/core is installed, so the class name is probably wrong: fix it. '
+                . 'If the class belongs to a driver package, install that package instead.',
+            );
+    });
+
+    it('throws when the use line of a Marko attribute is missing', function (
+        string $namespace,
+        string $attribute,
+        string $useLine,
+    ): void {
+        $result = loadClassWithBody("#[$attribute]\nclass NAME {}", $namespace);
+        $caught = $result['caught'];
+        $resolved = ($namespace === '' ? '' : $namespace . '\\') . $attribute;
+
+        expect($caught)->toBeInstanceOf(ModuleException::class)
+            ->and($caught->getMessage())->toBe(
+                "Attribute class '$resolved' on class " . $result['className'] . ' does not exist',
+            )
+            ->and($caught->getContext())->toBe('While loading ' . $result['path'])
+            ->and($caught->getSuggestion())->toBe(
+                "The use line is missing: a short name is looked up in the namespace of the class. Add: $useLine",
+            );
+    })->with([
+        'the observer attribute' => ['App\\Reports', 'Observer', 'use Marko\\Core\\Attributes\\Observer;'],
+        'an attribute of another package' => ['App\\Reports', 'Get', 'use Marko\\Routing\\Attributes\\Get;'],
+        'the seeder attribute' => ['App\\Reports', 'Seeder', 'use Marko\\Database\\Seed\\Seeder;'],
+        'a class without a namespace' => ['', 'Observer', 'use Marko\\Core\\Attributes\\Observer;'],
+        'a class in a Marko namespace' => ['Marko\\Reports', 'Observer', 'use Marko\\Core\\Attributes\\Observer;'],
+    ]);
+
+    it('throws when a trait of a discovered class has a Marko attribute without its use line', function (
+        string $attribute,
+        string $attributeClass,
+    ): void {
+        $suffix = bin2hex(random_bytes(6));
+        $attributeClass = str_replace('SUFFIX', $suffix, $attributeClass);
+        $traitName = "App\\Shared$suffix\\Timed";
+        $traitCode = "<?php\n\ndeclare(strict_types=1);\n\nnamespace App\\Shared$suffix;\n\ntrait Timed\n{\n"
+            . "    #[$attribute]\n    public function run(): void {}\n}\n";
+        $parser = new ClassFileParser();
+        $caught = null;
+        $traitPath = '';
+
+        withClassFileParserSource($traitCode, function (string $path) use (&$traitPath): void {
+            $traitPath = (string) realpath($path);
+            require_once $path;
+        });
+
+        $classCode = "<?php\n\ndeclare(strict_types=1);\n\nnamespace App\\Reports$suffix;\n\n"
+            . "class Report\n{\n    use \\$traitName;\n}\n";
+
+        try {
+            withClassFileParserSource(
+                $classCode,
+                fn (string $path): bool => $parser->loadClass($path, "App\\Reports$suffix\\Report"),
+            );
+        } catch (ModuleException $e) {
+            $caught = $e;
+        }
+
+        expect($caught)->toBeInstanceOf(ModuleException::class)
+            ->and($caught->getMessage())->toBe(
+                "Attribute class '$attributeClass' on method $traitName::run() does not exist",
+            )
+            ->and($caught->getContext())->toBe('While loading ' . $traitPath);
+    })->with([
+        'a short name without its use line' => ['Observer', 'App\\Shared' . 'SUFFIX\\Observer'],
+        'a Marko name that does not exist' => ['\\Marko\\Nope\\Attributes\\Missing', 'Marko\\Nope\\Attributes\\Missing'],
+    ]);
+
+    it('ignores missing attributes that are not from Marko', function (
+        string $attribute,
+        string $template,
+    ): void {
+        $suffix = bin2hex(random_bytes(6));
+        $attribute = str_replace('SUFFIX', $suffix, $attribute);
+        $vendorAttribute = "Vendor\\Fixture$suffix\\Needy";
+        $vendorCode = "<?php\n\ndeclare(strict_types=1);\n\nnamespace Vendor\\Fixture$suffix;\n\n"
+            . "#[\\Attribute]\nclass Needy extends \\Vendor\\Nope\\Base {}\n";
+
+        $result = withAutoloadedClass(
+            $vendorAttribute,
+            $vendorCode,
+            fn (): array => loadClassWithBody(str_replace('ATTR', $attribute, $template)),
+        );
+
+        expect($result['caught'])->toBeNull();
+    })->with([
+        'a JetBrains attribute' => ['\\JetBrains\\PhpStorm\\Pure'],
+        'a PHPStan name' => ['\\PHPStan\\Nope\\Marker'],
+        'Override in the namespace of the class' => ['Override'],
+        'an app attribute' => ['Missing'],
+        'an attribute of another vendor whose parent class is missing' => ['\\Vendor\\Fixture' . 'SUFFIX\\Needy'],
+    ])->with([
+        'on the class' => ["#[ATTR]\nclass NAME {}"],
+        'on a method' => ["class NAME {\n    #[ATTR]\n    public function run(): void {}\n}"],
+        'on a parameter' => ["class NAME {\n    public function run(#[ATTR] int \$id): void {}\n}"],
+        'on a property' => ["class NAME {\n    #[ATTR]\n    public int \$count = 0;\n}"],
+    ]);
+
+    it('checks a class that was already loaded', function (): void {
+        $shortName = 'Loaded' . bin2hex(random_bytes(6));
+        $className = 'App\\Reports\\' . $shortName;
+        $code = "<?php\n\ndeclare(strict_types=1);\n\nnamespace App\\Reports;\n\n"
+            . "#[\\Marko\\Nope\\Attributes\\Missing]\nclass $shortName {}\n";
+        $parser = new ClassFileParser();
+
+        expect(fn (): mixed => withClassFileParserSource(
+            $code,
+            function (string $path) use ($parser, $className): bool {
+                require_once $path;
+
+                return $parser->loadClass($path, $className);
+            },
+        ))->toThrow(ModuleException::class, "Attribute class 'Marko\\Nope\\Attributes\\Missing' on class ");
+    });
+
+    it('does not throw for a class that passed before', function (): void {
+        $suffix = bin2hex(random_bytes(6));
+        $className = "App\\Reports\\Passed$suffix";
+        $attributeName = "App\\Reports\\Gone$suffix";
+        $code = "<?php\n\ndeclare(strict_types=1);\n\nnamespace App\\Reports;\n\n"
+            . "#[Gone$suffix]\nclass Passed$suffix {}\n";
+        $parser = new ClassFileParser();
+        $lookups = 0;
+        $counter = function (string $name) use ($attributeName, &$lookups): void {
+            if ($name === $attributeName) {
+                $lookups++;
+            }
+        };
+        spl_autoload_register($counter);
+
+        try {
+            $loaded = withClassFileParserSource(
+                $code,
+                fn (string $path): array => [
+                    $parser->loadClass($path, $className),
+                    $parser->loadClass($path, $className),
+                ],
+            );
+        } finally {
+            spl_autoload_unregister($counter);
+        }
+
+        expect($loaded)->toBe([true, true])
+            ->and($lookups)->toBe(1);
+    });
+
+    it('rethrows an error of a Marko attribute that is not a missing class', function (): void {
+        $suffix = bin2hex(random_bytes(6));
+        $attributeName = "Marko\\Fixture$suffix\\Attributes\\Broken";
+        $attributeCode = "<?php\n\ndeclare(strict_types=1);\n\nthrow new \\Error('broken attribute file');\n";
+
+        expect(fn (): mixed => withAutoloadedClass(
+            $attributeName,
+            $attributeCode,
+            fn (): array => loadClassWithBody("#[\\$attributeName]\nclass NAME {}"),
+        ))->toThrow(Error::class, 'broken attribute file');
+    });
+
+    it('finds no missing attribute in the packages of this repository', function (): void {
+        $parser = new ClassFileParser();
+        $problems = [];
+        $checked = 0;
+
+        foreach (glob(dirname(__DIR__, 4) . '/*/src') ?: [] as $sourceDirectory) {
+            foreach ($parser->findPhpFiles($sourceDirectory) as $file) {
+                foreach ($parser->extractClassNames($file->getPathname()) as $className) {
+                    try {
+                        $parser->loadClass($file->getPathname(), $className);
+                        $checked++;
+                    } catch (ModuleException $e) {
+                        $problems[] = $e->getMessage();
+                    }
+                }
+            }
+        }
+
+        expect($problems)->toBeEmpty(implode("\n", $problems))
+            ->and($checked)->toBeGreaterThan(500);
+    });
+
+    it('throws when the parent class of a Marko attribute does not exist', function (): void {
+        $suffix = bin2hex(random_bytes(6));
+        $attributeName = "Marko\\Fixture$suffix\\Attributes\\Needy";
+        $attributeCode = "<?php\n\ndeclare(strict_types=1);\n\nnamespace Marko\\Fixture$suffix\\Attributes;\n\n"
+            . "#[\\Attribute]\nclass Needy extends \\Marko\\Nope\\Base {}\n";
+        $result = withAutoloadedClass(
+            $attributeName,
+            $attributeCode,
+            fn (): array => loadClassWithBody("#[\\$attributeName]\nclass NAME {}"),
+        );
+        $caught = $result['caught'];
+
+        expect($caught)->toBeInstanceOf(ModuleException::class)
+            ->and($caught->getMessage())->toBe(
+                "Attribute class '$attributeName' on class " . $result['className']
+                . " cannot be loaded: it needs 'Marko\\Nope\\Base', which does not exist",
+            )
+            ->and($caught->getContext())->toBe('While loading ' . $result['path'])
+            ->and($caught->getSuggestion())->toBe(
+                'Install the package with: composer require marko/nope '
+                . '(a package in require-dev is not there after composer install --no-dev). '
+                . 'If the class name is wrong, fix it. Remove the attribute if it is not wanted.',
+            )
+            ->and($caught->getPrevious())->toBeInstanceOf(Error::class);
     });
 });
 

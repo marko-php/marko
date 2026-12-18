@@ -13,7 +13,7 @@ Implements `FilesystemInterface` and `RangedReadInterface` from [`marko/filesyst
 composer require marko/filesystem-local
 ```
 
-This automatically installs `marko/filesystem`. Requires the `ext-fileinfo` PHP extension.
+This automatically installs `marko/filesystem`, `marko/routing` and `marko/config`. Requires the `ext-fileinfo` PHP extension.
 
 ## Configuration
 
@@ -112,12 +112,12 @@ A local disk can hand out signed download URLs and let a browser upload a large 
 | `signed_urls` | `true` to give the disk `TemporaryUrlInterface` and `DirectUploadInterface`. Default: off |
 | `uploads_path` | Directory for the parts of unfinished uploads. Resolved like `path`. Needed for direct uploads only |
 
-Signed URLs are signed and served by [`marko/routing`](/docs/packages/routing/#signed-urls), so install it. `marko/filesystem-local` only suggests it. The app also needs:
+Signed URLs are signed and served by [`marko/routing`](/docs/packages/routing/#signed-urls), which is installed with this package. The app also needs:
 
 - `routing.url` (`APP_URL`), the base URL signed URLs are built on, and
 - `routing.signing.key` (`URL_SIGNING_KEY`), at least 32 bytes.
 
-Without `signed_urls`, or without marko/routing, `capability()` throws a `FilesystemException` that names the missing setting or package. Without `uploads_path`, temporary URLs work, and asking for `DirectUploadInterface` throws a `FilesystemException` that names the `uploads_path` setting.
+Without `signed_urls`, `capability()` throws a `FilesystemException` that names the setting. Without `uploads_path`, temporary URLs work, and asking for `DirectUploadInterface` throws a `FilesystemException` that names the `uploads_path` setting.
 
 ```php
 use Marko\Filesystem\Contracts\FilesystemManagerInterface;
@@ -138,7 +138,7 @@ The expiration is 1 second to 7 days. The flow of a direct upload is on the [`ma
 | `GET /_storage/file` | `filesystem.local.file` | Download a file |
 | `PUT /_storage/part` | `filesystem.local.part` | Receive one part of an upload |
 
-Both routes are registered in every app that has `marko/filesystem-local` and `marko/routing`, and answer `404` for every disk without `signed_urls`.
+Both routes are registered in every app that has `marko/filesystem-local`, and answer `404` for every disk without `signed_urls`.
 
 The part route needs no CSRF token, so it works with `marko/security` installed. The signature in the URL is its credential. The route's own middleware checks it and answers the request before the CSRF check runs.
 

@@ -9,6 +9,7 @@ use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Routing\Attributes\FromQuery;
 use Marko\Routing\Attributes\ResolvesParameterInterface;
@@ -474,15 +475,19 @@ describe('parameter attributes', function (): void {
             'Test\ParameterAttributes\UnknownApp\UnknownAppController',
             'Test\ParameterAttributes\UnknownApp\MissingAttribute',
         ],
-        'a class of a Marko package that is not installed' => [
-            'UnknownMarko',
-            'Test\ParameterAttributes\UnknownMarko\UnknownMarkoController',
-            'Marko\NotInstalled\Attributes\MissingAttribute',
-        ],
         'a param of a method without a route' => [
             'UnroutedMethod',
             'Test\ParameterAttributes\UnroutedMethod\UnroutedMethodController',
             null,
         ],
     ]);
+
+    it('throws for a missing Marko attribute on a parameter of a routed action', function (): void {
+        $exception = thrownBy(fn () => collectParameterAttributeRoutes('UnknownMarko'));
+
+        expect($exception)->toBeInstanceOf(ModuleException::class)
+            ->and($exception->getMessage())->toContain(
+                "Attribute class 'Marko\\NotInstalled\\Attributes\\MissingAttribute' on ",
+            );
+    });
 });

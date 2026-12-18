@@ -11,15 +11,8 @@ use Marko\Filesystem\Contracts\TemporaryUrlInterface;
 use Marko\Filesystem\Exceptions\FilesystemException;
 use Marko\Filesystem\Local\Factory\LocalFilesystemFactory;
 
-it('names the setting and the package a disk needs for temporary URLs', function (): void {
+it('names the setting a disk needs for temporary URLs', function (): void {
     $factory = new LocalFilesystemFactory(new ProjectPaths('/project'), new Container());
-    $withoutRouting = new class (new ProjectPaths('/project'), new Container()) extends LocalFilesystemFactory
-    {
-        protected function signerInstalled(): bool
-        {
-            return false;
-        }
-    };
     $disk = $this->createStub(FilesystemInterface::class);
     $thrown = static function (LocalFilesystemFactory $factory, array $config) use ($disk): string {
         try {
@@ -37,9 +30,6 @@ it('names the setting and the package a disk needs for temporary URLs', function
         ->and($thrown($factory, ['driver' => 'local', 'path' => 'storage', 'signed_urls' => false]))
         ->toContain('docs')
         ->toContain('signed_urls')
-        ->and($thrown($withoutRouting, ['driver' => 'local', 'path' => 'storage', 'signed_urls' => true]))
-        ->toContain('docs')
-        ->toContain('composer require marko/routing')
         ->and($factory->createCapability(RangedReadInterface::class, 'docs', $disk, ['signed_urls' => true]))
         ->toBeNull();
 });
@@ -47,13 +37,6 @@ it('names the setting and the package a disk needs for temporary URLs', function
 it(
     'names the capability that was asked for when signed URLs are not available',
     function (string $capability, string $asked, string $other): void {
-        $withoutRouting = new class (new ProjectPaths('/project'), new Container()) extends LocalFilesystemFactory
-        {
-            protected function signerInstalled(): bool
-            {
-                return false;
-            }
-        };
         $factory = new LocalFilesystemFactory(new ProjectPaths('/project'), new Container());
         $disk = $this->createStub(FilesystemInterface::class);
         $thrown = static function (LocalFilesystemFactory $factory, bool $signedUrls) use ($capability, $disk): string {
@@ -72,8 +55,6 @@ it(
         };
 
         expect($thrown($factory, false))->toContain($asked)
-            ->not->toContain($other)
-            ->and($thrown($withoutRouting, true))->toContain($asked)
             ->not->toContain($other);
     },
 )->with([

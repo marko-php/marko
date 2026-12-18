@@ -7,6 +7,8 @@ namespace Marko\Layout;
 use Error;
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Layout\Attributes\Component;
+use Marko\Layout\Exceptions\DuplicateComponentException;
+use Marko\Layout\Exceptions\LayoutException;
 use Marko\Routing\RouteCollection;
 use ReflectionClass;
 use ReflectionException;
@@ -22,7 +24,7 @@ readonly class ComponentCollector
      * Collect all components from the given class names that match the given handle.
      *
      * @param array<int, class-string> $classNames
-     * @throws Error|ReflectionException|Exceptions\DuplicateComponentException
+     * @throws Error|LayoutException|DuplicateComponentException
      */
     public function collect(
         array $classNames,
@@ -54,7 +56,7 @@ readonly class ComponentCollector
      * Discover a ComponentDefinition from a single class.
      *
      * @param class-string|string $className
-     * @throws Error|ReflectionException
+     * @throws Error|LayoutException
      */
     public function discoverFromClass(
         string $className,
@@ -62,20 +64,11 @@ readonly class ComponentCollector
         try {
             $reflection = new ReflectionClass($className);
         } catch (Error $e) {
-            $missingClass = MarkoException::extractMissingClass($e);
-            if (
-                $missingClass !== null
-                && MarkoException::inferPackageName($missingClass) !== null
-            ) {
-                return null;
-            }
-            throw $e;
+            $missingClass = MarkoException::extractMissingClass($e) ?? throw $e;
+
+            throw LayoutException::componentClassNotFound($className, $missingClass, $e);
         } catch (ReflectionException $e) {
-            // Class doesn't exist — infer package from the class name itself
-            if (MarkoException::inferPackageName($className) !== null) {
-                return null;
-            }
-            throw $e;
+            throw LayoutException::componentClassNotFound($className, $className, $e);
         }
 
         $attributes = $reflection->getAttributes(Component::class);
@@ -87,17 +80,12 @@ readonly class ComponentCollector
         try {
             $attribute = $attributes[0]->newInstance();
         } catch (Error $e) {
-            $missingClass = MarkoException::extractMissingClass($e);
-            if (
-                $missingClass !== null
-                && MarkoException::inferPackageName($missingClass) !== null
-            ) {
-                return null;
-            }
-            throw $e;
+            $missingClass = MarkoException::extractMissingClass($e) ?? throw $e;
+
+            throw LayoutException::componentArgumentClassNotFound($className, $missingClass, $e);
         }
 
-        $handles = $this->resolveHandles($attribute->handle);
+        $handles = $this->resolveHandles($attribute->handle, $className);
 
         return new ComponentDefinition(
             className: $className,
@@ -116,9 +104,11 @@ readonly class ComponentCollector
      *
      * @param string|array<mixed> $handle
      * @return array<int, string>
+     * @throws LayoutException
      */
     private function resolveHandles(
         string|array $handle,
+        string $component,
     ): array {
         if (is_string($handle)) {
             return [$handle];
@@ -129,11 +119,14 @@ readonly class ComponentCollector
             count($handle) === 2
             && is_string($handle[0])
             && is_string($handle[1])
-            && class_exists($handle[0])
         ) {
-            $resolved = $this->resolveClassReferenceHandle($handle[0], $handle[1]);
-            if ($resolved !== null) {
-                return [$resolved];
+            if (class_exists($handle[0])) {
+                $resolved = $this->resolveClassReferenceHandle($handle[0], $handle[1]);
+                if ($resolved !== null) {
+                    return [$resolved];
+                }
+            } elseif (str_contains($handle[0], '\\')) {
+                throw LayoutException::componentArgumentClassNotFound($component, $handle[0]);
             }
         }
 

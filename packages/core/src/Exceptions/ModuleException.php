@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Core\Exceptions;
 
+use Composer\InstalledVersions;
+use Error;
 use Marko\Routing\Middleware\MiddlewareInterface;
 use Throwable;
 
@@ -132,6 +134,88 @@ class ModuleException extends MarkoException
             context: "While resolving dependencies for '$moduleName'",
             suggestion: "Install the missing package with: composer require $dependencyName",
         );
+    }
+
+    public static function missingClassInFile(
+        string $filePath,
+        string $className,
+        string $missingClass,
+        Throwable $previous,
+    ): self {
+        return new self(
+            message: "Class '$className' cannot be loaded: it needs '$missingClass', which does not exist",
+            context: "While loading $filePath",
+            suggestion: self::missingClassSuggestion(
+                $missingClass,
+                "If the integration is optional, list the package under \"suggest\" in the module's composer.json.",
+            ),
+            previous: $previous,
+        );
+    }
+
+    public static function missingAttributeClass(
+        string $attributeClass,
+        string $subject,
+        string $filePath,
+    ): self {
+        return new self(
+            message: "Attribute class '$attributeClass' on $subject does not exist",
+            context: "While loading $filePath",
+            suggestion: self::missingClassSuggestion($attributeClass, 'Remove the attribute if it is not wanted.'),
+        );
+    }
+
+    public static function missingAttributeParent(
+        string $attributeClass,
+        string $subject,
+        string $filePath,
+        Error $previous,
+    ): self {
+        $missingClass = (string) self::extractMissingClass($previous);
+
+        return new self(
+            message: "Attribute class '$attributeClass' on $subject cannot be loaded: it needs '$missingClass', which does not exist",
+            context: "While loading $filePath",
+            suggestion: self::missingClassSuggestion($missingClass, 'Remove the attribute if it is not wanted.'),
+            previous: $previous,
+        );
+    }
+
+    public static function missingAttributeUseLine(
+        string $attributeClass,
+        string $subject,
+        string $filePath,
+        string $markoAttributeClass,
+    ): self {
+        return new self(
+            message: "Attribute class '$attributeClass' on $subject does not exist",
+            context: "While loading $filePath",
+            suggestion: 'The use line is missing: a short name is looked up in the namespace of the class. '
+                . "Add: use $markoAttributeClass;",
+        );
+    }
+
+    /**
+     * What to do about a missing Marko class: fix the name when its base package is installed,
+     * otherwise install the package. $alternative is the last resort for the not-installed case.
+     */
+    private static function missingClassSuggestion(
+        string $missingClass,
+        string $alternative,
+    ): string {
+        $package = self::inferBasePackageName($missingClass);
+
+        if (
+            $package !== null
+            && InstalledVersions::isInstalled($package)
+        ) {
+            return "The package $package is installed, so the class name is probably wrong: fix it. "
+                . 'If the class belongs to a driver package, install that package instead.';
+        }
+
+        return 'Install the package with: composer require ' . ($package ?? 'the package that provides it')
+            . ' (a package in require-dev is not there after composer install --no-dev). '
+            . "If the class name is wrong, fix it. $alternative";
     }
 
     public static function invalidMiddlewareClass(

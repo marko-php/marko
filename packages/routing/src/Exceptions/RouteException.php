@@ -38,7 +38,7 @@ class RouteException extends MarkoException
         return new self(
             message: "Attribute class '$missingClass' not found on controller '$controller'",
             context: 'While reading route attributes. This usually means a missing use statement, a misspelled class name or a missing package.',
-            suggestion: "Add the missing use statement for the short name of '$missingClass', check its spelling, or install the package that provides it (the missing class can also be the parent of the attribute)",
+            suggestion: "Add the missing use statement for the short name of '$missingClass', check its spelling, or install the package that provides it (the missing class can also be the parent of the attribute), or remove the attribute if it is not wanted",
             previous: $previous,
         );
     }
