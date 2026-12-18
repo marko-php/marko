@@ -17,10 +17,9 @@ composer require marko/sse marko/pubsub-redis
 composer require marko/sse marko/pubsub-pgsql
 ```
 
-Configure your PubSub driver with environment variables. For Redis:
+The driver package you install is the one that runs; there is no setting to choose it. Configure its connection with environment variables. For Redis:
 
 ```bash
-PUBSUB_DRIVER=redis
 PUBSUB_PREFIX=marko:
 PUBSUB_REDIS_HOST=127.0.0.1
 PUBSUB_REDIS_PORT=6379
@@ -29,7 +28,6 @@ PUBSUB_REDIS_PORT=6379
 For PostgreSQL:
 
 ```bash
-PUBSUB_DRIVER=pgsql
 PUBSUB_PREFIX=marko_
 PUBSUB_PGSQL_HOST=127.0.0.1
 PUBSUB_PGSQL_PORT=5432

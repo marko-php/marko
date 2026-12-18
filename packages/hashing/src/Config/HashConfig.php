@@ -23,6 +23,9 @@ readonly class HashConfig
         return $this->config->has("hashing.hashers.$name");
     }
 
+    /**
+     * @return array<mixed>
+     */
     public function getHasherConfig(
         string $name,
     ): array {

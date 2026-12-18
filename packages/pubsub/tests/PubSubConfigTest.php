@@ -16,6 +16,17 @@ it('hydrates PubSubConfig from the shipped config file', function (): void {
 
     $config = new ConfigHydrator(new FakeConfigRepository($values))->hydrate(PubSubConfig::class);
 
-    expect($config->driver)->toBe($configFile['driver'])
-        ->and($config->prefix)->toBe($configFile['prefix']);
+    expect($config->prefix)->toBe($configFile['prefix']);
+});
+
+it('ships a pubsub config file whose only key is prefix', function (): void {
+    $configFile = require dirname(__DIR__) . '/config/pubsub.php';
+
+    expect(array_keys($configFile))->toBe(['prefix']);
+});
+
+it('hydrates PubSubConfig from a section that has only a prefix', function (): void {
+    $config = new ConfigHydrator(new FakeConfigRepository(['pubsub.prefix' => 'app:']))->hydrate(PubSubConfig::class);
+
+    expect($config->prefix)->toBe('app:');
 });

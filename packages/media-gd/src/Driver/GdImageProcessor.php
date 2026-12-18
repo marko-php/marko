@@ -143,6 +143,7 @@ class GdImageProcessor implements ImageProcessorInterface
     }
 
     /**
+     * @return 'jpeg'|'png'|'gif'|'webp'
      * @throws GdProcessingException
      */
     private function detectFormat(
@@ -178,6 +179,7 @@ class GdImageProcessor implements ImageProcessorInterface
     }
 
     /**
+     * @param 'jpeg'|'png'|'gif'|'webp' $extension
      * @throws GdProcessingException
      */
     protected function encode(
@@ -240,6 +242,7 @@ class GdImageProcessor implements ImageProcessorInterface
     }
 
     /**
+     * @return 'jpeg'|'png'|'gif'|'webp'
      * @throws GdProcessingException
      */
     private function normalizeFormat(

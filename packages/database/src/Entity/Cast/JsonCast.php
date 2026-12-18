@@ -14,6 +14,7 @@ use Marko\Database\Exceptions\EntityException;
 class JsonCast implements CastInterface
 {
     /**
+     * @return array<mixed>
      * @throws EntityException
      */
     public function toPhp(

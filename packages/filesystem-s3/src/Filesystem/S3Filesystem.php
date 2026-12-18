@@ -364,6 +364,7 @@ readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterfac
      * A service that ignores the Range answers with the whole file or another part,
      * which would be handed out as the wrong bytes.
      *
+     * @param Result<string, mixed> $result
      * @throws FilesystemException
      */
     private function honouredRangeLength(
@@ -398,6 +399,7 @@ readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterfac
     }
 
     /**
+     * @param array{visibility?: string, content_type?: string} $options
      * @throws FilesystemException
      */
     public function write(
@@ -431,6 +433,7 @@ readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterfac
     }
 
     /**
+     * @param array{visibility?: string, content_type?: string} $options
      * @throws FilesystemException
      */
     public function writeStream(

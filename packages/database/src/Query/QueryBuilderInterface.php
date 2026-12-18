@@ -68,7 +68,7 @@ interface QueryBuilderInterface
      * SELECT list and ignore selectRaw additions.
      *
      * @param string $expression Raw SQL select expression (e.g. "COALESCE(a, b) AS resolved")
-     * @param array  $bindings   Positional bindings for ? placeholders in the expression
+     * @param array<mixed>  $bindings   Positional bindings for ? placeholders in the expression
      * @return static For fluent chaining
      * @throws InvalidBindingException|InvalidColumnException When the expression contains dangerous patterns
      */
@@ -109,7 +109,7 @@ interface QueryBuilderInterface
      * Add a WHERE IN condition.
      *
      * @param string $column The column name
-     * @param array $values The values to match against
+     * @param array<mixed> $values The values to match against
      * @return static For fluent chaining
      * @throws InvalidBindingException|InvalidColumnException
      */
@@ -124,7 +124,7 @@ interface QueryBuilderInterface
      * An empty $values list matches every row (nothing is excluded).
      *
      * @param string $column The column name
-     * @param array $values The values to exclude
+     * @param array<mixed> $values The values to exclude
      * @return static For fluent chaining
      * @throws InvalidBindingException|InvalidColumnException When the column name is invalid
      */
@@ -272,7 +272,7 @@ interface QueryBuilderInterface
      * whereExists() subquery bindings), in the order whereRaw() calls were made.
      *
      * @param string $expression Raw SQL WHERE expression (e.g. "COALESCE(price, base) > ?")
-     * @param array  $bindings   Positional bindings for ? placeholders
+     * @param array<mixed>  $bindings   Positional bindings for ? placeholders
      * @return static For fluent chaining
      * @throws InvalidBindingException|InvalidColumnException When the expression contains dangerous patterns
      */
@@ -354,7 +354,7 @@ interface QueryBuilderInterface
      * with the bindings in call order.
      *
      * @param string $expression The raw HAVING expression (e.g. "COUNT(*) > ?")
-     * @param array $bindings Positional bindings for ? placeholders
+     * @param array<mixed> $bindings Positional bindings for ? placeholders
      * @return static For fluent chaining
      * @throws InvalidBindingException|InvalidColumnException When the expression contains dangerous patterns
      */
@@ -453,7 +453,7 @@ interface QueryBuilderInterface
     /**
      * Compile this query to SQL and populate bindings (used when building UNION subqueries).
      *
-     * @param array &$bindings Bindings array to append into
+     * @param array<mixed> &$bindings Bindings array to append into
      * @return string The compiled SQL for this side of the union
      * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
@@ -623,7 +623,7 @@ interface QueryBuilderInterface
      * Execute a raw SQL query with optional bindings.
      *
      * @param string $sql The raw SQL query
-     * @param array $bindings Parameter bindings
+     * @param array<mixed> $bindings Parameter bindings
      * @return array<array<string, mixed>> The result rows
      * @throws InvalidBindingException
      */

@@ -24,6 +24,20 @@ composer require marko/pubsub-redis
 composer require marko/pubsub-pgsql
 ```
 
+The driver package you install is the one that runs. There is no setting to choose it, and installing both fails at boot with a `BindingConflictException`.
+
+## Configuration
+
+```php title="config/pubsub.php"
+use Marko\Config\Env;
+
+return [
+    'prefix' => Env::string('PUBSUB_PREFIX', 'marko:'),
+];
+```
+
+`prefix` goes in front of every channel name, whichever driver is installed. Connection settings belong to the driver: see [`marko/pubsub-redis`](/docs/packages/pubsub-redis/) and [`marko/pubsub-pgsql`](/docs/packages/pubsub-pgsql/).
+
 ## Usage
 
 ### Publishing Messages
@@ -173,11 +187,10 @@ public function __construct(
 
 ### PubSubConfig
 
-A [typed config object](/docs/packages/config/#typed-config-objects) for the `pubsub.*` keys, marked `#[ConfigSection('pubsub')]`. It is a `readonly` class with public properties:
+A [typed config object](/docs/packages/config/#typed-config-objects) for the `pubsub.*` keys, marked `#[ConfigSection('pubsub')]`. It is a `readonly` class with one public property:
 
 | Property | Description |
 |---|---|
-| `string $driver` | `pubsub.driver` |
 | `string $prefix` | `pubsub.prefix` |
 
 A missing key or a value of the wrong type stops the boot.

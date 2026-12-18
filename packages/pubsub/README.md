@@ -44,13 +44,12 @@ $subscription->cancel();
 $subscription = $subscriber->psubscribe('orders.*');
 ```
 
-Configuration keys used by driver packages:
+The driver package you install is the one that runs; there is no setting to choose it. Every driver applies the channel prefix:
 
 ```php
 // config/pubsub.php
 return [
-    'driver' => 'redis',   // driver name (PUBSUB_DRIVER); the installed driver package is what runs
-    'prefix' => 'marko:',  // channel prefix applied by all drivers (PUBSUB_PREFIX)
+    'prefix' => 'marko:',  // channel prefix (PUBSUB_PREFIX)
 ];
 ```
 

@@ -9,6 +9,9 @@ use Marko\Pagination\Contracts\CursorInterface;
 use Marko\Pagination\Exceptions\InvalidCursorException;
 use Marko\Pagination\Exceptions\PaginationException;
 
+/**
+ * @phpstan-consistent-constructor
+ */
 readonly class Cursor implements CursorInterface
 {
     /**

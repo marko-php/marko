@@ -11,6 +11,7 @@ use ParseError;
 readonly class ConfigLoader
 {
     /**
+     * @return array<mixed>
      * @throws ConfigLoadException
      */
     public function load(
@@ -47,6 +48,7 @@ readonly class ConfigLoader
     }
 
     /**
+     * @return array<mixed>
      * @throws ConfigLoadException
      */
     public function loadIfExists(

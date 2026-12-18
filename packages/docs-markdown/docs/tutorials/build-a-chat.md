@@ -84,7 +84,6 @@ marko encryption:key --write
 declare(strict_types=1);
 
 return [
-    'driver' => 'redis',
     'prefix' => 'chat:',
 ];
 ```

@@ -10,6 +10,9 @@ use Throwable;
 
 readonly class ErrorReport
 {
+    /**
+     * @param list<array<string, mixed>> $trace
+     */
     private function __construct(
         public string $id,
         public string $message,

@@ -174,7 +174,7 @@ readonly class DatabaseSearchDriver implements SearchInterface
     /**
      * Build a SQL clause and bindings for a search filter.
      *
-     * @return array{string, array}
+     * @return array{string, array<mixed>}
      *
      * @throws SearchException
      */
@@ -197,7 +197,7 @@ readonly class DatabaseSearchDriver implements SearchInterface
      * Build an IN clause; an empty list matches nothing (`1 = 0`), since `IN ()` is a syntax error.
      *
      * @param array<mixed> $values
-     * @return array{string, array}
+     * @return array{string, array<mixed>}
      */
     private function buildInClause(
         string $field,
