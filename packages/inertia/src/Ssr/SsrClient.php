@@ -9,6 +9,7 @@ use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Environment\AppEnvironment;
+use Marko\Core\Support\JsonEncoder;
 use Marko\Inertia\Exceptions\InertiaConfigurationException;
 use Marko\Inertia\Exceptions\SsrException;
 use Marko\Log\Contracts\LoggerInterface;
@@ -35,7 +36,7 @@ readonly class SsrClient
         array $page,
     ): ?array {
         try {
-            $json = json_encode($page, JSON_THROW_ON_ERROR);
+            $json = JsonEncoder::encode($page);
         } catch (JsonException) {
             return null;
         }

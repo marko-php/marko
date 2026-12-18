@@ -34,6 +34,8 @@ class PostResource extends JsonResource
 }
 ```
 
+A date can go into the array as it is. `'published_at' => $this->resource->publishedAt` becomes `"2026-12-18T09:30:00-05:00"` in the response. For another format, call `format()` in `toArray()`. See [Dates in JSON](/docs/packages/routing/#dates-in-json).
+
 ### Using a Resource in a Controller
 
 Call `toResponse()` to get a `Response` with the data wrapped in `{"data": {...}}`:
@@ -213,7 +215,7 @@ new UserResource($user)->toResponse();
 new ResourceCollection($users, UserResource::class)->toResponse();
 ```
 
-`toArray()` returns the raw mapping with the `ConditionalValue` and `MissingValue` wrappers still in it. Call `resolve()` when you need the filtered array yourself. `ConditionalValue` and `MissingValue` implement `JsonSerializable` and throw an `ApiResourceException` if they reach `json_encode()` unresolved, so a hidden field fails loudly instead of leaking.
+`toArray()` returns the raw mapping with the `ConditionalValue` and `MissingValue` wrappers still in it. Call `resolve()` when you need the filtered array yourself. `ConditionalValue` and `MissingValue` implement `JsonSerializable` and throw an `ApiResourceException` if they reach JSON encoding unresolved, so a hidden field fails loudly instead of leaking.
 
 ## Customization
 

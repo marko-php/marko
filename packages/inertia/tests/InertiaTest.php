@@ -222,6 +222,32 @@ test('inertia resolves lazy props on full load', function () {
     expect($data['props']['expensive']['data'])->toBe('loaded');
 });
 
+it('writes dates in props as RFC 3339 strings in an Inertia response', function (): void {
+    $inertia = createInertia();
+    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
+
+    $response = $inertia->render($request, 'Posts', [
+        'publishedAt' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('-05:00')),
+        'lazy' => fn (): array => ['at' => new DateTimeImmutable('2026-12-19 10:00:00', new DateTimeZone('+01:00'))],
+    ]);
+
+    $data = json_decode($response->body(), true);
+
+    expect($data['props']['publishedAt'])->toBe('2026-12-18T09:30:00-05:00')
+        ->and($data['props']['lazy']['at'])->toBe('2026-12-19T10:00:00+01:00');
+});
+
+it('writes dates in props as RFC 3339 strings in the root view', function (): void {
+    $inertia = createInertia();
+
+    $response = $inertia->render(new Request(), 'Posts', [
+        'publishedAt' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('-05:00')),
+    ]);
+
+    expect($response->body())->toContain('"publishedAt":"2026-12-18T09:30:00-05:00"')
+        ->not->toContain('timezone_type');
+});
+
 test('inertia skips lazy props on partial reload when not requested', function () {
     $inertia = createInertia();
     $called = false;

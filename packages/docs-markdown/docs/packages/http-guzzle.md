@@ -104,7 +104,7 @@ Portable options map to Guzzle as follows:
 
 | Option | Sent to Guzzle as |
 |---|---|
-| `headers`, `body`, `json`, `form_params`, `multipart`, `query`, `timeout`, `connect_timeout`, `verify`, `proxy` | The Guzzle option of the same name |
+| `headers`, `body`, `json`, `form_params`, `multipart`, `query`, `timeout`, `connect_timeout`, `verify`, `proxy` | The Guzzle option of the same name. Dates in `json` become [RFC 3339 strings](/docs/packages/routing/#dates-in-json) first |
 | `auth` `['user', 'pass']` | Guzzle `auth` (HTTP basic) |
 | `auth` `['bearer' => $token]` | An `Authorization: Bearer $token` header |
 | `allow_redirects` `true`/`false` | Guzzle `allow_redirects` |

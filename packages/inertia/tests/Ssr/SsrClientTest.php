@@ -61,6 +61,28 @@ test('ssr client posts page json and returns head and body', function () {
     ]);
 });
 
+it('sends dates in props to the SSR server as RFC 3339 strings', function (): void {
+    $transport = new FakeSsrTransport('{"head":[],"body":"<div>Rendered</div>"}');
+
+    createSsrClient($transport)->render([
+        'component' => 'Posts',
+        'props' => ['publishedAt' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('-05:00'))],
+    ]);
+
+    expect(json_decode($transport->body, true)['props']['publishedAt'])->toBe('2026-12-18T09:30:00-05:00');
+});
+
+it('returns null without calling the SSR server when the page contains itself', function (): void {
+    $transport = new FakeSsrTransport('{"head":[],"body":"<div>Rendered</div>"}');
+    $node = new stdClass();
+    $node->self = $node;
+
+    $result = createSsrClient($transport)->render(['component' => 'Posts', 'props' => ['node' => $node]]);
+
+    expect($result)->toBeNull()
+        ->and($transport->url)->toBeNull();
+});
+
 it('posts to /render on the configured base URL', function () {
     $transport = new FakeSsrTransport('{"head":[],"body":"<div>Rendered</div>"}');
 

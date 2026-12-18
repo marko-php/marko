@@ -653,6 +653,8 @@ curl -X DELETE http://localhost:8000/api/articles/1 \
     -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
+The date properties of an article arrive as RFC 3339 strings, in UTC, such as `"createdAt": "2026-12-18T14:30:00+00:00"`. See [Dates in JSON](/docs/packages/routing/#dates-in-json).
+
 Now try some errors. Ask for an article that doesn't exist:
 
 ```bash

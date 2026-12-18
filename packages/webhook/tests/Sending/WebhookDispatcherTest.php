@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Webhook\Tests\Sending;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use Marko\Http\Contracts\HttpClientInterface;
 use Marko\Http\Exceptions\ConnectionException;
 use Marko\Http\HttpResponse;
@@ -23,6 +25,7 @@ use Marko\Webhook\Tests\Fixtures\ResolvingHttpClient;
 use Marko\Webhook\Tests\Fixtures\WebhookConfigs;
 use Marko\Webhook\Value\WebhookPayload;
 use Marko\Webhook\Value\WebhookResponse;
+use stdClass;
 
 describe('WebhookDispatcher', function (): void {
     it('signs the payload with the clock timestamp', function (): void {
@@ -320,6 +323,58 @@ describe('WebhookDispatcher', function (): void {
                 'Webhook payload for event "order.created" cannot be encoded as JSON',
             )
             ->and($httpClient->requests)->toBe([]);
+    });
+
+    it('refuses to send webhook data that contains itself', function (): void {
+        $httpClient = new FakeHttpClient()->preventStrayRequests(false);
+        $dispatcher = new WebhookDispatcher(
+            $httpClient,
+            new FakeClock(),
+            webhookDispatcherConfig(),
+            FakeHostResolver::policy(),
+        );
+        $data = new stdClass();
+        $data->self = $data;
+        $payload = new WebhookPayload(
+            url: 'https://example.com/webhook',
+            event: 'order.created',
+            data: ['order' => $data],
+            secret: 'my-signing-secret',
+        );
+
+        expect(fn () => $dispatcher->dispatch($payload))
+            ->toThrow(InvalidWebhookPayloadException::class)
+            ->and($httpClient->requests)->toBeEmpty();
+    });
+
+    it('sends and signs dates in webhook data as RFC 3339 strings', function (): void {
+        $httpClient = new FakeHttpClient()->stub('https://example.com/webhook', new HttpResponse(200, 'OK'));
+        $dispatcher = new WebhookDispatcher(
+            $httpClient,
+            new FakeClock(),
+            webhookDispatcherConfig(),
+            FakeHostResolver::policy(),
+        );
+        $payload = new WebhookPayload(
+            url: 'https://example.com/webhook',
+            event: 'order.created',
+            data: ['placed_at' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York'))],
+            secret: 'my-signing-secret',
+        );
+
+        $dispatcher->dispatch($payload);
+
+        $options = $httpClient->requests[0]->options;
+        $headers = $options[RequestOptions::HEADERS];
+
+        expect($options[RequestOptions::BODY])
+            ->toBe('{"event":"order.created","data":{"placed_at":"2026-12-18T09:30:00-05:00"}}')
+            ->and($headers['X-Webhook-Signature'])->toBe(WebhookSignature::sign(
+                $options[RequestOptions::BODY],
+                $payload->secret,
+                (int) $headers['X-Webhook-Timestamp'],
+                $payload->id,
+            ));
     });
 });
 

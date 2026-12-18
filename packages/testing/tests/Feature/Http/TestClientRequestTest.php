@@ -340,6 +340,13 @@ describe('TestClient JSON helpers', function (): void {
             ->assertJsonPath('server.HTTP_ACCEPT', 'application/json');
     });
 
+    it('sends dates in a JSON test request as RFC 3339 strings', function (): void {
+        TestClient::boot(httpAppPath())
+            ->postJson('/echo', ['at' => new DateTimeImmutable('2026-12-18T09:30:00-05:00')])
+            ->assertJsonPath('body', '{"at":"2026-12-18T09:30:00-05:00"}')
+            ->assertJsonPath('json', ['at' => '2026-12-18T09:30:00-05:00']);
+    });
+
     it('lets a controller read the JSON payload like in production', function (): void {
         TestClient::boot(httpAppPath())
             ->postJson('/api/shows/42/events', ['type' => 'view'])

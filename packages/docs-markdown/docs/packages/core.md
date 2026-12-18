@@ -877,6 +877,23 @@ echo Durations::describe(Duration::fromMilliseconds(1500));  // "1.5 seconds"
 
 A `Duration` cannot be a constant expression, so it cannot be an attribute argument, a parameter default or a property default. Take it as a constructor argument or build it in a method body.
 
+### Encoding JSON for Clients
+
+`JsonEncoder::encode()` is `json_encode()` with two differences: it writes every `DateTimeInterface` as an RFC 3339 string instead of PHP's `{"date", "timezone_type", "timezone"}`, and it always throws a `JsonException` on failure. Marko uses it wherever it turns your values into JSON for a client or another system, so you only need it when you encode such JSON yourself, for example for a pub/sub message that a browser reads:
+
+```php
+use Marko\Core\Support\JsonEncoder;
+
+JsonEncoder::encode(['id' => 7, 'at' => new DateTimeImmutable('2026-12-18 09:30:00 America/New_York')]);
+// {"id":7,"at":"2026-12-18T09:30:00-05:00"}
+
+JsonEncoder::encode($data, JSON_UNESCAPED_SLASHES); // the json_encode() flags
+```
+
+`JsonEncoder::normalize()` returns the value with its dates replaced, for code that passes it to another JSON encoder. Neither method changes the arrays and objects you pass in. An object that implements `JsonSerializable` keeps the form it chose.
+
+Use plain `json_encode()` for JSON that your app stores and reads back itself, such as a JSON column or a cache entry, so that its format does not change. See [Dates in JSON](/docs/packages/routing/#dates-in-json).
+
 ### Reading a URL
 
 `UriReader::read()` reads a URL into a `Uri\Rfc3986\Uri`. The host is read strictly by RFC 3986. The path and query are read loosely, so a space or a non-ASCII byte there is accepted. It returns `null` for a control character, a host part that is not valid, or a port above 65535 or longer than five digits. Use it to read a URL, never to decide whether a URL is safe to fetch.

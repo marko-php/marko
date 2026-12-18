@@ -35,6 +35,32 @@ it('creates JSON response with correct content-type', function (): void {
         ->and($response->statusCode())->toBe(200);
 });
 
+it('writes dates in a JSON response as RFC 3339 strings', function (): void {
+    $post = new class ()
+    {
+        public DateTimeImmutable $createdAt;
+
+        /** @var array<string, DateTimeImmutable> */
+        public array $history = [];
+
+        public function __construct()
+        {
+            $this->createdAt = new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York'));
+            $this->history = ['edited' => new DateTimeImmutable('2026-12-19 10:00:00', new DateTimeZone('UTC'))];
+        }
+    };
+
+    expect(Response::json($post)->body())->toBe(
+        '{"createdAt":"2026-12-18T09:30:00-05:00","history":{"edited":"2026-12-19T10:00:00+00:00"}}',
+    );
+});
+
+it('leaves a date that the app formatted itself as it is', function (): void {
+    $date = new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York'));
+
+    expect(Response::json(['createdAt' => $date->format('d/m/Y')])->body())->toBe('{"createdAt":"18\/12\/2026"}');
+});
+
 it('creates JSON response with custom status code', function (): void {
     $data = ['error' => 'Not Found'];
     $response = Response::json($data, 404);

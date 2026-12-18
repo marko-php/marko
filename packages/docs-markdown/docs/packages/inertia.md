@@ -88,6 +88,8 @@ For an Inertia request (`X-Inertia: true`), `render()` returns JSON:
 
 For a normal browser visit, `render()` returns the initial HTML shell with the page JSON embedded and Vite head tags included.
 
+Dates in props reach the browser and the SSR server as RFC 3339 strings, see [Dates in JSON](/docs/packages/routing/#dates-in-json).
+
 ### Asset Entries
 
 The Vite entry resolves in this order:

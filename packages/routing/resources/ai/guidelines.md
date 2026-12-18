@@ -1,4 +1,5 @@
 - **Request input:** put `#[FromBody]`, `#[FromQuery]` or `#[FromInput]` on typed action parameters, not `$request->post()` with a cast. A backed enum works as the type. [Binding Request Input](https://marko.build/docs/packages/routing/#binding-request-input)
 - **URLs:** give routes a `name` and build URLs with `UrlGeneratorInterface::route()`, not literal paths. [Named Routes](https://marko.build/docs/packages/routing/#named-routes-and-url-generation)
 - **Redirects:** use `RedirectorInterface::toRoute()`, not `Response::redirect()` with a literal path. [Named Routes](https://marko.build/docs/packages/routing/#named-routes-and-url-generation)
+- **Dates in JSON:** pass a `DateTimeInterface` to `Response::json()` as it is; it becomes an RFC 3339 string. Call `format()` only for another format. [Dates in JSON](https://marko.build/docs/packages/routing/#dates-in-json)
 - **Middleware:** put `#[Middleware]` on the controller class or on a base controller, not on every method. [Adding Middleware](https://marko.build/docs/packages/routing/#adding-middleware)
