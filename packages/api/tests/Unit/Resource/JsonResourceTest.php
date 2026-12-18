@@ -5,6 +5,9 @@ declare(strict_types=1);
 use Marko\Api\Exceptions\ApiResourceException;
 use Marko\Api\Resource\JsonResource;
 use Marko\Api\Value\ConditionalValue;
+use Marko\Core\Support\JsonEncoder;
+use Marko\Pagination\CursorPaginator;
+use Marko\Pagination\OffsetPaginator;
 use Marko\Routing\Http\Response;
 
 readonly class TestEntity
@@ -47,6 +50,64 @@ class TestDatedJsonResource extends JsonResource
             'id' => $this->resource->id,
             'createdAt' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York')),
         ];
+    }
+}
+
+readonly class ArticleJsonFormSubject
+{
+    public function __construct(
+        public string $title,
+        public string $slug,
+    ) {}
+}
+
+class ArticleJsonFormResource extends JsonResource
+{
+    public function toArray(): array
+    {
+        return [
+            'title' => $this->resource->title,
+            'slug' => $this->resource->slug,
+            'draft' => $this->when(false, true),
+            'internal' => $this->missing(),
+        ];
+    }
+}
+
+class ArticleListJsonFormResource extends JsonResource
+{
+    public function toArray(): array
+    {
+        return [
+            'heading' => 'Latest',
+            'articles' => $this->resource,
+        ];
+    }
+}
+
+class ArticleTitleJsonFormResource extends JsonResource
+{
+    public function toArray(): array
+    {
+        return [
+            'title' => $this->resource?->title,
+        ];
+    }
+}
+
+class ArticleTypedJsonFormResource extends ArticleJsonFormResource implements JsonSerializable
+{
+    public function jsonSerialize(): mixed
+    {
+        return ['type' => 'article', ...parent::jsonSerialize()];
+    }
+}
+
+class ArticleLinkedJsonFormResource extends ArticleJsonFormResource
+{
+    public function resolve(): array
+    {
+        return [...parent::resolve(), 'url' => '/articles/' . $this->resource->slug];
     }
 }
 
@@ -253,6 +314,82 @@ it('writes the dates of a resource as RFC 3339 strings, also in nested resources
     expect($resource->toResponse()->body())->toBe(
         '{"data":{"publishedAt":"2026-12-18T14:30:00+00:00","owner":{"id":1,"createdAt":"2026-12-18T09:30:00-05:00"}}}',
     );
+});
+
+it('encodes a resource as its resolved form', function (): void {
+    $resource = new ArticleJsonFormResource(new ArticleJsonFormSubject(title: 'Hello', slug: 'hello'));
+    $expected = '{"title":"Hello","slug":"hello"}';
+
+    expect(json_encode($resource))->toBe($expected)
+        ->and(JsonEncoder::encode($resource))->toBe($expected)
+        ->and(json_encode(JsonEncoder::normalize($resource)))->toBe($expected)
+        ->and($resource->toResponse()->body())->toBe('{"data":' . $expected . '}');
+});
+
+it('writes resources inside response data in their own form', function (): void {
+    $first = new ArticleJsonFormResource(new ArticleJsonFormSubject(title: 'Hello', slug: 'hello'));
+    $second = new ArticleJsonFormResource(new ArticleJsonFormSubject(title: 'World', slug: 'world'));
+
+    $body = Response::json([
+        'article' => $first,
+        'articles' => [$first, $second],
+        'page' => ['featured' => ['article' => $second]],
+    ])->body();
+
+    expect($body)->toBe(
+        '{"article":{"title":"Hello","slug":"hello"},'
+        . '"articles":[{"title":"Hello","slug":"hello"},{"title":"World","slug":"world"}],'
+        . '"page":{"featured":{"article":{"title":"World","slug":"world"}}}}',
+    );
+});
+
+it('writes the resources of a paginator in their own form', function (): void {
+    $items = [
+        new ArticleJsonFormResource(new ArticleJsonFormSubject(title: 'Hello', slug: 'hello')),
+        new ArticleJsonFormResource(new ArticleJsonFormSubject(title: 'World', slug: 'world')),
+    ];
+    $listed = '[{"title":"Hello","slug":"hello"},{"title":"World","slug":"world"}]';
+    $offset = new OffsetPaginator($items, total: 2, perPage: 10, currentPage: 1);
+    $cursor = new CursorPaginator($items, perPage: 10);
+
+    expect(Response::json($offset)->body())->toContain('"items":' . $listed)
+        ->and(Response::json($offset->toArray())->body())->toContain('"items":' . $listed)
+        ->and(Response::json($cursor)->body())->toContain('"items":' . $listed)
+        ->and(Response::json($cursor->toArray())->body())->toContain('"items":' . $listed);
+});
+
+it('writes a paginator of resources inside another resource in their own form', function (): void {
+    $items = [
+        new ArticleJsonFormResource(new ArticleJsonFormSubject(title: 'Hello', slug: 'hello')),
+    ];
+    $listed = '"articles":{"items":[{"title":"Hello","slug":"hello"}],';
+    $offset = new ArticleListJsonFormResource(new OffsetPaginator($items, total: 1, perPage: 10, currentPage: 1));
+    $cursor = new ArticleListJsonFormResource(new CursorPaginator($items, perPage: 10));
+
+    expect(json_encode($offset))->toContain($listed)
+        ->and($offset->toResponse()->body())->toContain($listed)
+        ->and(json_encode($cursor))->toContain($listed)
+        ->and($cursor->toResponse()->body())->toContain($listed);
+});
+
+it('encodes a resource that wraps null like its response', function (): void {
+    $resource = new ArticleTitleJsonFormResource(null);
+
+    expect(json_encode($resource))->toBe('{"title":null}')
+        ->and($resource->toResponse()->body())->toBe('{"data":{"title":null}}');
+});
+
+it('lets a resource with its own jsonSerialize build on the resolved form', function (): void {
+    $resource = new ArticleTypedJsonFormResource(new ArticleJsonFormSubject(title: 'Hello', slug: 'hello'));
+
+    expect(Response::json(['article' => $resource])->body())
+        ->toBe('{"article":{"type":"article","title":"Hello","slug":"hello"}}');
+});
+
+it('encodes a resource with its own resolve form', function (): void {
+    $resource = new ArticleLinkedJsonFormResource(new ArticleJsonFormSubject(title: 'Hello', slug: 'hello'));
+
+    expect(json_encode($resource))->toBe('{"title":"Hello","slug":"hello","url":"\/articles\/hello"}');
 });
 
 it('still throws ApiResourceException when a ConditionalValue reaches the encoder', function (): void {
