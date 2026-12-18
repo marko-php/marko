@@ -27,7 +27,8 @@ class RouteAttributeReader
      * checks cover the other two.
      *
      * @param class-string $type
-     * @return list<ReflectionAttribute>
+     * @param ReflectionClass<object>|ReflectionMethod|ReflectionParameter $element
+     * @return list<ReflectionAttribute<object>>
      */
     public function matching(
         ReflectionClass|ReflectionMethod|ReflectionParameter $element,
@@ -77,6 +78,7 @@ class RouteAttributeReader
      * which is skipped. Any other attribute whose class cannot be loaded, or whose argument names a
      * class that cannot be loaded, is an error.
      *
+     * @param ReflectionAttribute<object> $attribute
      * @throws RouteException
      */
     public function isReadable(
@@ -108,6 +110,7 @@ class RouteAttributeReader
     }
 
     /**
+     * @param ReflectionClass<object> $class
      * @throws RouteException
      */
     public function assertClassAttributesExist(
@@ -143,6 +146,7 @@ class RouteAttributeReader
     /**
      * Evaluates the arguments of an attribute whose class loads, without running its constructor.
      *
+     * @param ReflectionAttribute<object> $attribute
      * @throws RouteException When an argument names a class that cannot be loaded
      */
     private function assertArgumentsLoad(
@@ -168,7 +172,7 @@ class RouteAttributeReader
     }
 
     /**
-     * @param array<ReflectionAttribute> $attributes
+     * @param array<ReflectionAttribute<object>> $attributes
      * @param ?string $declaringController The class that declares the attributes' target, when it is not $controller
      * @throws RouteException
      */
@@ -231,6 +235,9 @@ class RouteAttributeReader
         );
     }
 
+    /**
+     * @param ReflectionAttribute<object> $attribute
+     */
     private function isOfType(
         ReflectionAttribute $attribute,
         string $type,

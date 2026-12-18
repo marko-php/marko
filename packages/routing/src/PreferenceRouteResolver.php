@@ -110,6 +110,8 @@ class PreferenceRouteResolver
 
     /**
      * Check if a method has the DisableRoute attribute.
+     *
+     * @param ReflectionClass<object> $reflection
      */
     private function isMethodDisabled(
         ReflectionClass $reflection,
@@ -131,6 +133,8 @@ class PreferenceRouteResolver
 
     /**
      * Check if a method has the InheritRoute attribute.
+     *
+     * @param ReflectionClass<object> $reflection
      */
     private function hasInheritRoute(
         ReflectionClass $reflection,
@@ -152,6 +156,8 @@ class PreferenceRouteResolver
 
     /**
      * Check if a method is overridden in child class without any route attribute.
+     *
+     * @param ReflectionClass<object> $reflection
      */
     private function isMethodOverriddenWithoutRouteAttribute(
         ReflectionClass $reflection,
