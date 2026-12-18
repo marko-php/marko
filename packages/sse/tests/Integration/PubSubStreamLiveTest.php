@@ -113,7 +113,7 @@ function pubSubStreamLiveFixture(
             'publisher' => new RedisPublisher($connection, $config),
             // The SUBSCRIBE is sent when the event loop first runs, so an idle tick does not prove it
             'subscribed' => static function (array $channels, bool $present = true) use ($connection, $config): void {
-                $prefixed = array_map(static fn (string $channel): string => $config->prefix() . $channel, $channels);
+                $prefixed = array_map(static fn (string $channel): string => $config->prefix . $channel, $channels);
 
                 pubSubStreamLiveWaitUntil(
                     static function () use ($connection, $prefixed, $present): bool {
