@@ -19,6 +19,7 @@ parameters:
         - packages/cache-redis/src
         - packages/cli/src
         - packages/clock/src
+        - packages/codeindexer/src
         - packages/config/src
         - packages/core/src
         - packages/cors/src
@@ -28,6 +29,7 @@ parameters:
         - packages/database-readwrite/src
         - packages/database-sqlite/src
         - packages/debugbar/src
+        - packages/devai/src
         - packages/docs/src
         - packages/docs-fts/src
         - packages/docs-markdown/src
@@ -46,12 +48,15 @@ parameters:
         - packages/inertia-react/src
         - packages/inertia-svelte/src
         - packages/inertia-vue/src
+        - packages/layout/src
         - packages/log/src
         - packages/log-file/src
         - packages/log-stream/src
+        - packages/lsp/src
         - packages/mail/src
         - packages/mail-log/src
         - packages/mail-smtp/src
+        - packages/mcp/src
         - packages/media/src
         - packages/media-gd/src
         - packages/media-imagick/src
@@ -84,6 +89,7 @@ parameters:
         - packages/validation/src
         - packages/validation-database/src
         - packages/view/src
+        - packages/view-latte/src
         - packages/view-twig/src
         - packages/vite/src
     excludePaths:
@@ -166,4 +172,31 @@ parameters:
         -
             identifier: offsetAccess.nonArray
             path: packages/pubsub-redis/src/Driver/RedisSubscription.php
+        # php-parser types the items of an array node only in PHPDoc, so the guard stays.
+        -
+            identifier: instanceof.alwaysTrue
+            paths:
+                - packages/codeindexer/src/Config/ConfigScanner.php
+                - packages/codeindexer/src/Translations/TranslationScanner.php
+        # PHP does not check that $args is a list, and a string key would end up in the command array.
+        -
+            identifier: arrayValues.list
+            path: packages/devai/src/Process/CommandRunner.php
+        # Creating the ReflectionClass autoloads the class, which throws an Error when a parent or
+        # interface is missing. PHPStan only knows the ReflectionException.
+        -
+            identifier: catch.neverThrown
+            path: packages/layout/src/ComponentCollector.php
+        # Latte throws it from warmupCache() without declaring it.
+        -
+            identifier: catch.neverThrown
+            path: packages/view-latte/src/LatteTemplatePrecompiler.php
+        # `false && yield` is how Latte itself writes a node without children: the method must be a
+        # generator that yields nothing.
+        -
+            identifier: booleanAnd.leftAlwaysFalse
+            path: packages/view-latte/src/Extensions/SlotExtension.php
+        -
+            identifier: generator.valueType
+            path: packages/view-latte/src/Extensions/SlotExtension.php
     tmpDir: .phpstan-cache
