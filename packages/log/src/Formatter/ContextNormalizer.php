@@ -7,7 +7,10 @@ namespace Marko\Log\Formatter;
 use BackedEnum;
 use DateTimeInterface;
 use JsonSerializable;
+use Marko\Core\Exceptions\HiddenPropertyException;
+use Marko\Core\Support\HiddenProperties;
 use Marko\Log\LogRecord;
+use stdClass;
 use Stringable;
 use Throwable;
 use UnitEnum;
@@ -122,6 +125,19 @@ readonly class ContextNormalizer
             return $object::class;
         }
 
+        if ($serialized === $object) {
+            return $object instanceof Stringable
+                ? (string) $object
+                : $this->normalizeObject($object, $depth, $ancestors);
+        }
+
+        if (
+            $serialized instanceof stdClass
+            && get_object_vars($serialized) === []
+        ) {
+            return $object::class;
+        }
+
         return $this->normalize($serialized, $depth, $ancestors + [$id => true]);
     }
 
@@ -143,7 +159,12 @@ readonly class ContextNormalizer
             return self::CIRCULAR_REFERENCE;
         }
 
-        $properties = get_object_vars($object);
+        try {
+            $properties = get_object_vars(HiddenProperties::omit($object));
+        } catch (HiddenPropertyException) {
+            // A log entry must never be lost to a misplaced #[Hidden].
+            return $object::class;
+        }
 
         if ($properties === []) {
             return $object::class;

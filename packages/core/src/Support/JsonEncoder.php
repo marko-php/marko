@@ -11,6 +11,7 @@ use Closure;
 use DateTimeInterface;
 use JsonException;
 use JsonSerializable;
+use Marko\Core\Exceptions\HiddenPropertyException;
 use Marko\Core\Exceptions\UnencodableValueException;
 use ReflectionClass;
 use SimpleXMLElement;
@@ -57,7 +58,7 @@ class JsonEncoder
     private function __construct() {}
 
     /**
-     * @throws JsonException
+     * @throws JsonException|HiddenPropertyException
      */
     public static function encode(
         mixed $value,
@@ -69,9 +70,11 @@ class JsonEncoder
     /**
      * The value with every date and URI replaced by its string, for code that hands it to another
      * JSON encoder. An object whose data JSON would lose throws an UnencodableValueException with
-     * its class and path.
+     * its class and path. It throws a JsonException when the value contains itself or is nested
+     * deeper than 512 levels, as json_encode() would, and a HiddenPropertyException for a #[Hidden]
+     * attribute on a property that JSON never contains.
      *
-     * @throws JsonException when it contains itself or is nested deeper than 512 levels, as json_encode() would
+     * @throws JsonException|HiddenPropertyException
      */
     public static function normalize(
         mixed $value,
@@ -84,7 +87,7 @@ class JsonEncoder
     /**
      * Returns the value itself unless something in it was replaced, and then sets $changed.
      *
-     * @throws JsonException
+     * @throws JsonException|HiddenPropertyException
      */
     private function walk(
         mixed $value,
@@ -116,7 +119,7 @@ class JsonEncoder
     /**
      * @param array<array-key, mixed> $items
      * @return array<array-key, mixed>
-     * @throws JsonException
+     * @throws JsonException|HiddenPropertyException
      */
     private function walkArray(
         array $items,
@@ -155,7 +158,7 @@ class JsonEncoder
     }
 
     /**
-     * @throws JsonException
+     * @throws JsonException|HiddenPropertyException
      */
     private function walkSerializable(
         JsonSerializable $object,
@@ -175,7 +178,7 @@ class JsonEncoder
 
     /**
      * @param bool $replace always return a new object, as when jsonSerialize() returned the object itself
-     * @throws JsonException
+     * @throws JsonException|HiddenPropertyException
      */
     private function walkObject(
         object $object,
@@ -204,18 +207,24 @@ class JsonEncoder
             return $object;
         }
 
-        $items = ($object instanceof ArrayObject || $object instanceof ArrayIterator)
+        $readsItems = $object instanceof ArrayObject
+            || $object instanceof ArrayIterator;
+        $items = $readsItems
             ? $object->getArrayCopy()
             : get_object_vars($object);
 
-        if (
-            $items === []
-            && !$replace
-        ) {
+        if ($items === []) {
             $this->assertWritable($object);
         }
 
         $itemsChanged = $replace;
+        $hidden = $readsItems ? [] : HiddenProperties::of($object::class);
+
+        if ($hidden !== []) {
+            $items = array_diff_key($items, $hidden);
+            $itemsChanged = true;
+        }
+
         $walked = $this->walkArray($items, $itemsChanged);
 
         if (!$itemsChanged) {

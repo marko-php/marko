@@ -2,11 +2,26 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Attributes\Hidden;
+use Marko\Core\Support\HiddenProperties;
 use Marko\Core\Support\JsonEncoder;
 use Marko\Pagination\Contracts\CursorPaginatorInterface;
 use Marko\Pagination\Cursor;
 use Marko\Pagination\CursorPaginator;
 use Marko\Pagination\Exceptions\PaginationException;
+
+readonly class HiddenCursorItem implements JsonSerializable
+{
+    public function __construct(
+        public string $name,
+        #[Hidden] public string $password,
+    ) {}
+
+    public function jsonSerialize(): object
+    {
+        return HiddenProperties::omit($this);
+    }
+}
 
 it('implements CursorPaginatorInterface', function () {
     $paginator = new CursorPaginator(
@@ -123,6 +138,18 @@ it('works correctly with empty items array', function () {
 
     expect($paginator->items())->toBe([])
         ->and($paginator->hasMorePages())->toBeFalse();
+});
+
+it('leaves a hidden property out of the items of a paginator', function () {
+    $paginator = new CursorPaginator(
+        items: [new HiddenCursorItem(name: 'Alice', password: 'secret')],
+        perPage: 1,
+    );
+    $expected = '{"items":[{"name":"Alice"}],"meta":{"per_page":1,"has_more":false},'
+        . '"links":{"previous":null,"next":null}}';
+
+    expect(json_encode($paginator, JSON_THROW_ON_ERROR))->toBe($expected)
+        ->and(JsonEncoder::encode($paginator))->toBe($expected);
 });
 
 it('encodes a cursor paginator as its toArray form', function () {

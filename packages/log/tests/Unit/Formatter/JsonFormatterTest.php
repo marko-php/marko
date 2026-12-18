@@ -8,9 +8,20 @@ use Marko\Log\Formatter\JsonFormatter;
 use Marko\Log\LogLevel;
 use Marko\Log\LogRecord;
 use Marko\Log\Tests\Fixtures\BrokenSerializable;
+use Marko\Log\Tests\Fixtures\EmptySelfSerializable;
+use Marko\Log\Tests\Fixtures\HiddenPlain;
+use Marko\Log\Tests\Fixtures\HiddenSerializable;
+use Marko\Log\Tests\Fixtures\LinkedHidden;
+use Marko\Log\Tests\Fixtures\LinkedHiddenSerializable;
 use Marko\Log\Tests\Fixtures\LinkedNode;
+use Marko\Log\Tests\Fixtures\MisplacedHidden;
+use Marko\Log\Tests\Fixtures\OnlyHiddenPlain;
+use Marko\Log\Tests\Fixtures\OnlyHiddenSerializable;
 use Marko\Log\Tests\Fixtures\OrderStatus;
+use Marko\Log\Tests\Fixtures\SelfSerializable;
 use Marko\Log\Tests\Fixtures\SerializableAccount;
+use Marko\Log\Tests\Fixtures\StringableHiddenSerializable;
+use Marko\Log\Tests\Fixtures\StringableSelfSerializable;
 use Marko\Log\Tests\Fixtures\UserWithCredentials;
 use Marko\Log\Tests\Fixtures\Visibility;
 
@@ -314,4 +325,79 @@ it('keeps line terminators and controls escaped so a record cannot forge another
         ->and($line)->not->toContain("\u{2029}")
         ->and($line)->not->toContain("\x1b")
         ->and(decodeJsonLine($line)['context']['v'])->toBe("a\u{2028}b\x1b[31m");
+});
+
+it('logs an object whose jsonSerialize returns the object itself by its public properties', function (): void {
+    $line = (new JsonFormatter())->format(jsonRecord([
+        'draft' => new SelfSerializable(),
+        'empty' => new EmptySelfSerializable(),
+    ]));
+
+    expect(decodeJsonLine($line)['context'])->toBe([
+        'draft' => ['title' => 'Draft'],
+        'empty' => EmptySelfSerializable::class,
+    ]);
+});
+
+it('logs a Stringable object whose jsonSerialize returns the object itself as its string', function (): void {
+    $line = (new JsonFormatter())->format(jsonRecord(['order' => new StringableSelfSerializable()]));
+
+    expect(decodeJsonLine($line)['context'])->toBe(['order' => 'Order #5']);
+});
+
+it('leaves a hidden property out of the log context', function (): void {
+    $line = (new JsonFormatter())->format(jsonRecord([
+        'plain' => new HiddenPlain(),
+        'serializable' => new HiddenSerializable(),
+        'nested' => ['rows' => [new HiddenPlain(), new HiddenSerializable()]],
+    ]));
+
+    expect($line)->not->toContain('hidden-value-123')
+        ->and(decodeJsonLine($line)['context'])->toBe([
+            'plain' => ['name' => 'ada'],
+            'serializable' => ['name' => 'ada'],
+            'nested' => ['rows' => [['name' => 'ada'], ['name' => 'ada']]],
+        ]);
+});
+
+it('writes the class name of an object with only hidden values', function (): void {
+    $line = (new JsonFormatter())->format(jsonRecord([
+        'plain' => new OnlyHiddenPlain(),
+        'serializable' => new OnlyHiddenSerializable(),
+    ]));
+
+    expect(decodeJsonLine($line)['context'])->toBe([
+        'plain' => OnlyHiddenPlain::class,
+        'serializable' => OnlyHiddenSerializable::class,
+    ]);
+});
+
+it(
+    'writes the class name of an object with a misplaced hidden attribute and keeps the rest of the context',
+    function (): void {
+        $line = (new JsonFormatter())->format(jsonRecord(['misplaced' => new MisplacedHidden(), 'user_id' => 7]));
+
+        expect(decodeJsonLine($line)['context'])->toBe(['misplaced' => MisplacedHidden::class, 'user_id' => 7]);
+    },
+);
+
+it('still marks a real circular reference', function (): void {
+    $plainA = new LinkedHidden('a');
+    $plainA->next = new LinkedHidden('b', $plainA);
+    $serializableA = new LinkedHiddenSerializable('a');
+    $serializableA->next = new LinkedHiddenSerializable('b', $serializableA);
+    $line = (new JsonFormatter())->format(jsonRecord(['plain' => $plainA, 'serializable' => $serializableA]));
+    $circular = ContextNormalizer::CIRCULAR_REFERENCE;
+
+    expect($line)->not->toContain('hidden-value-123')
+        ->and(decodeJsonLine($line)['context'])->toBe([
+            'plain' => ['name' => 'a', 'next' => ['name' => 'b', 'next' => $circular]],
+            'serializable' => ['name' => 'a', 'next' => ['name' => 'b', 'next' => $circular]],
+        ]);
+});
+
+it('logs the result of jsonSerialize for a Stringable object that returns something else', function (): void {
+    $line = (new JsonFormatter())->format(jsonRecord(['order' => new StringableHiddenSerializable()]));
+
+    expect(decodeJsonLine($line)['context'])->toBe(['order' => ['name' => 'ada']]);
 });

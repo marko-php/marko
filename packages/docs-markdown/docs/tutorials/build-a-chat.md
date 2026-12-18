@@ -576,6 +576,7 @@ namespace App\Chat\Entity;
 
 use DateTimeImmutable;
 use Marko\Authentication\AuthenticatableInterface;
+use Marko\Core\Attributes\Hidden;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
@@ -587,6 +588,7 @@ class User extends Entity implements AuthenticatableInterface
     public string $username;
 
     #[Column]
+    #[Hidden]
     public string $password;
 
     public function getAuthIdentifier(): int|string

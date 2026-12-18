@@ -36,6 +36,8 @@ class PostResource extends JsonResource
 
 A date can go into the array as it is. `'published_at' => $this->resource->publishedAt` becomes `"2026-12-18T09:30:00-05:00"` in the response. For another format, call `format()` in `toArray()`. See [Dates in JSON](/docs/packages/routing/#dates-in-json). A value that cannot be written as JSON, such as a closure, throws; see [Values That Cannot Be Written as JSON](/docs/packages/routing/#values-that-cannot-be-written-as-json).
 
+A resource reads the properties itself, so it can include a property marked [`#[Hidden]`](/docs/packages/database/#hidden-properties) on purpose: `'email' => $this->resource->email`. An entity that you put into a resource as it is, such as `author` above, is written without its hidden properties.
+
 ### Using a Resource in a Controller
 
 Call `toResponse()` to get a `Response` with the data wrapped in `{"data": {...}}`:

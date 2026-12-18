@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Marko\Api\Exceptions\ApiResourceException;
 use Marko\Api\Resource\JsonResource;
 use Marko\Api\Value\ConditionalValue;
+use Marko\Core\Attributes\Hidden;
+use Marko\Core\Support\HiddenProperties;
 use Marko\Core\Support\JsonEncoder;
 use Marko\Pagination\CursorPaginator;
 use Marko\Pagination\OffsetPaginator;
@@ -108,6 +110,30 @@ class ArticleLinkedJsonFormResource extends ArticleJsonFormResource
     public function resolve(): array
     {
         return [...parent::resolve(), 'url' => '/articles/' . $this->resource->slug];
+    }
+}
+
+readonly class HiddenResourceAccount implements JsonSerializable
+{
+    public function __construct(
+        public string $name,
+        #[Hidden] public string $password,
+    ) {}
+
+    public function jsonSerialize(): object
+    {
+        return HiddenProperties::omit($this);
+    }
+}
+
+class HiddenResourceAccountResource extends JsonResource
+{
+    public function toArray(): array
+    {
+        return [
+            'name' => $this->resource->name,
+            'password' => $this->resource->password,
+        ];
     }
 }
 
@@ -395,4 +421,15 @@ it('encodes a resource with its own resolve form', function (): void {
 it('still throws ApiResourceException when a ConditionalValue reaches the encoder', function (): void {
     expect(fn () => Response::json(['email' => new ConditionalValue(false, 'alice@example.com')]))
         ->toThrow(ApiResourceException::class);
+});
+
+it('includes a hidden property that a resource reads itself', function (): void {
+    $account = new HiddenResourceAccount(name: 'Alice', password: 'secret');
+    $resource = new HiddenResourceAccountResource($account);
+    $expected = '{"name":"Alice","password":"secret"}';
+
+    expect(json_encode($account, JSON_THROW_ON_ERROR))->toBe('{"name":"Alice"}')
+        ->and(json_encode($resource, JSON_THROW_ON_ERROR))->toBe($expected)
+        ->and(JsonEncoder::encode($resource))->toBe($expected)
+        ->and($resource->toResponse()->body())->toBe('{"data":{"name":"Alice","password":"secret"}}');
 });

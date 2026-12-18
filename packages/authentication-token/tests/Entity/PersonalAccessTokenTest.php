@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\AuthenticationToken\Tests\Entity;
 
+use Marko\AuthenticationToken\Contracts\NewAccessToken;
 use Marko\AuthenticationToken\Entity\PersonalAccessToken;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
@@ -84,4 +85,19 @@ it('defines PersonalAccessToken entity with table and column attributes', functi
     $createdAtColumn = $createdAtColumns[0]->newInstance();
     expect($createdAtColumns)->toHaveCount(1)
         ->and($createdAtColumn->name)->toBeNull();
+});
+
+it('leaves the hash of a personal access token out of json', function (): void {
+    $token = new PersonalAccessToken();
+    $token->id = 1;
+    $token->tokenHash = str_repeat('a', 64);
+
+    $newToken = new NewAccessToken($token, '1|plain-text-token');
+
+    expect(array_keys(json_decode(json_encode($token), true)))
+        ->toBe(['id', 'tokenableType', 'tokenableId', 'name', 'abilities', 'lastUsedAt', 'expiresAt', 'createdAt'])
+        ->and(json_decode(json_encode($newToken), true))
+        ->toHaveKeys(['accessToken', 'plainTextToken'])
+        ->and(json_decode(json_encode($newToken), true)['plainTextToken'])->toBe('1|plain-text-token')
+        ->and(json_decode(json_encode($newToken), true)['accessToken'])->not->toHaveKey('tokenHash');
 });

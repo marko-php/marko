@@ -4,8 +4,22 @@ declare(strict_types=1);
 
 namespace Marko\Database\Entity;
 
-abstract class Entity
+use JsonSerializable;
+use Marko\Core\Exceptions\HiddenPropertyException;
+use Marko\Core\Support\HiddenProperties;
+
+abstract class Entity implements JsonSerializable
 {
+    /**
+     * The public properties of the entity without the ones marked #[Hidden].
+     *
+     * @throws HiddenPropertyException
+     */
+    public function jsonSerialize(): mixed
+    {
+        return HiddenProperties::omit($this);
+    }
+
     /**
      * Return all companions attached to this entity, keyed by class name.
      *

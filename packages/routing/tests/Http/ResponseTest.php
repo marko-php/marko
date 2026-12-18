@@ -2,9 +2,32 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Attributes\Hidden;
+use Marko\Core\Support\HiddenProperties;
 use Marko\Routing\Http\Cookie;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Tests\Http\Support\HeaderRecordingResponse;
+
+readonly class HiddenResponseAccount implements JsonSerializable
+{
+    public function __construct(
+        public string $name,
+        #[Hidden] public string $password,
+    ) {}
+
+    public function jsonSerialize(): object
+    {
+        return HiddenProperties::omit($this);
+    }
+}
+
+readonly class HiddenResponsePlainAccount
+{
+    public function __construct(
+        public string $name,
+        #[Hidden] public string $password,
+    ) {}
+}
 
 it('accepts status code, headers, and body', function (): void {
     $response = new Response(
@@ -59,6 +82,16 @@ it('leaves a date that the app formatted itself as it is', function (): void {
     $date = new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York'));
 
     expect(Response::json(['createdAt' => $date->format('d/m/Y')])->body())->toBe('{"createdAt":"18\/12\/2026"}');
+});
+
+it('leaves a hidden property out of a json response', function (): void {
+    $account = new HiddenResponseAccount(name: 'Alice', password: 'secret');
+    $plain = new HiddenResponsePlainAccount(name: 'Bob', password: 'secret');
+
+    expect(Response::json($account)->body())->toBe('{"name":"Alice"}')
+        ->and(Response::json($plain)->body())->toBe('{"name":"Bob"}')
+        ->and(Response::json(['user' => $account, 'others' => [$plain]])->body())
+        ->toBe('{"user":{"name":"Alice"},"others":[{"name":"Bob"}]}');
 });
 
 it('creates JSON response with custom status code', function (): void {

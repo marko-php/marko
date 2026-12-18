@@ -906,7 +906,7 @@ JsonEncoder::encode(['id' => 7, 'at' => new DateTimeImmutable('2026-12-18 09:30:
 JsonEncoder::encode($data, JSON_UNESCAPED_SLASHES); // the json_encode() flags
 ```
 
-`JsonEncoder::normalize()` returns the value with its dates and URIs replaced, for code that passes it to another JSON encoder. It throws the same exceptions as `encode()`. Neither method changes the arrays and objects you pass in. An object that implements `JsonSerializable` keeps the form it chose.
+`JsonEncoder::normalize()` returns the value with its dates and URIs replaced, for code that passes it to another JSON encoder. It throws the same exceptions as `encode()`. Neither method changes the arrays and objects you pass in. An object that implements `JsonSerializable` keeps the form it chose. A property marked [`#[Hidden]`](#hidden-properties) is left out.
 
 #### Objects That Cannot Be Written
 
@@ -926,7 +926,7 @@ The exception extends `JsonException`, so `catch (JsonException)` still works. I
 | A class whose properties are all private or protected, even when they are empty | An object whose public properties are not set yet, such as an entity with nothing loaded |
 | | A class with `#[AllowDynamicProperties]` |
 
-A class whose properties are all private or protected fails because of its class, not its data, so it fails in development too. A class with both public and private properties writes only the public ones. A class that implements `JsonSerializable` decides for itself.
+A class whose properties are all private or protected fails because of its class, not its data, so it fails in development too. A class with both public and private properties writes only the public ones. A class that implements `JsonSerializable` writes what its `jsonSerialize()` returns. An object whose `jsonSerialize()` returns the object itself is checked like any other object, so one with only private state throws. An object whose only public properties are [hidden](#hidden-properties) stays `{}`.
 
 To fix it:
 
@@ -959,9 +959,58 @@ readonly class Money implements JsonSerializable
 
 A `Uri\Rfc3986\Uri` is written with `toRawString()`, so its case and percent-encoding stay as they are; an IPv6 host is written in its long form. A `Uri\WhatWg\Url` is written with `toAsciiString()`. A user name and password in the URI are part of that string. `Time\Duration`, `BcMath\Number`, `DateInterval` and `DateTimeZone` are written as their fields, as `json_encode()` does. Convert them yourself, for example `(string) $number`.
 
-Plain `json_encode()` is unchanged and has none of these checks.
+Plain `json_encode()` has none of these checks. It leaves out a hidden property only for a class that implements `JsonSerializable` as shown below, and for every entity.
 
 Use plain `json_encode()` for JSON that your app stores and reads back itself, such as a JSON column or a cache entry, so that its format does not change. See [Dates in JSON](/docs/packages/routing/#dates-in-json).
+
+#### Hidden Properties
+
+`#[Hidden]` on a public property leaves it out wherever its object is written as JSON:
+
+```php
+use Marko\Core\Attributes\Hidden;
+
+class Invitation
+{
+    public function __construct(
+        public string $email,
+        #[Hidden] public string $token,
+    ) {}
+}
+```
+
+`JsonEncoder`, and so `Response::json()`, Inertia props, server-sent events, broadcasts and webhooks, writes an `Invitation` as `{"email":"ada@example.com"}`. Plain `json_encode()` honours the attribute only when the class implements `JsonSerializable`:
+
+```php
+use JsonSerializable;
+use Marko\Core\Attributes\Hidden;
+use Marko\Core\Support\HiddenProperties;
+
+class Invitation implements JsonSerializable
+{
+    public function __construct(
+        public string $email,
+        #[Hidden] public string $token,
+    ) {}
+
+    public function jsonSerialize(): mixed
+    {
+        return HiddenProperties::omit($this);
+    }
+}
+```
+
+Every `Entity` already does this. `HiddenProperties::of($class)` returns the names of the hidden properties.
+
+- **Nothing else changes.** The property is read, saved and compared as before. `serialize()` keeps it, so queue payloads, cache entries and sessions still hold the value.
+- **Your own `jsonSerialize()` is not filtered.** It can return the value on purpose. So can an [API resource](/docs/packages/api/), which reads the property itself.
+- **A subclass keeps it hidden**, also when it redeclares the property without the attribute, and for a Preference.
+- **Only public properties.** `#[Hidden]` on a private, protected or static property throws `HiddenPropertyException`, because JSON never holds those. So does `#[Hidden]` without `use Marko\Core\Attributes\Hidden;`. For an entity it is thrown when its metadata is parsed, for other objects on the first encoding.
+- **Logs.** A hidden property is left out of the log context too. See [Context Normalization](/docs/packages/log/#context-normalization).
+- **`#[Encrypted]`** says how a value is stored, not who may see it. Add `#[Hidden]` as well to keep the decrypted value out of JSON.
+- **Not covered:** `print_r()` and `var_dump()`.
+
+See [Hidden Properties](/docs/packages/database/#hidden-properties) for entities.
 
 ### Reading a URL
 
@@ -997,6 +1046,7 @@ UriReader::origin('cdn.example.com');                        // null: no scheme
 #[Plugin(target: ClassName::class)]            // Mark class as plugin
 #[Before]                                       // Run before target method
 #[After]                                        // Run after target method
+#[Hidden]                                       // On a public property: leave it out of JSON
 #[Subject]                                      // On the first parameter of a #[Before]/#[After] method: receive the intercepted instance
 #[Observer(event: EventClass::class)]           // React to events (synchronous)
 #[Observer(event: EventClass::class, async: true)] // Queue it (needs marko/queue; throws EventException without it)
@@ -1315,6 +1365,14 @@ use Marko\Core\Exceptions\UnencodableValueException;
 ```
 
 Thrown by `JsonEncoder` for an object that JSON would write as `{}` although it can hold data. It extends `JsonException` and implements `DetailedExceptionInterface`. The message names the class and the path in the value. See [Objects That Cannot Be Written](#objects-that-cannot-be-written).
+
+### HiddenPropertyException
+
+```php
+use Marko\Core\Exceptions\HiddenPropertyException;
+```
+
+A `MarkoException` thrown for `#[Hidden]` on a private, protected or static property, and for `#[Hidden]` without its import. It is not a `JsonException`, so `catch (JsonException)` lets it through. See [Hidden Properties](#hidden-properties).
 
 ### ArgumentException
 
