@@ -26,6 +26,7 @@ readonly class MySqlStatement implements StatementInterface
     ) {}
 
     /**
+     * @param array<mixed> $bindings
      * @throws ConnectionException|QueryException|TransactionException
      */
     public function execute(

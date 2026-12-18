@@ -133,6 +133,8 @@ abstract class DataMigration extends Migration
 
     /**
      * Check if the data represents multiple rows.
+     *
+     * @param array<mixed> $data
      */
     private function isMultipleRows(
         array $data,

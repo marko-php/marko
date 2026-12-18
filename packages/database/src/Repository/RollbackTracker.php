@@ -81,6 +81,9 @@ readonly class RollbackTracker
         $this->connection->afterRollback($log->restore(...));
     }
 
+    /**
+     * @phpstan-assert-if-true TransactionInterface $this->connection
+     */
     private function inTransaction(): bool
     {
         return $this->connection instanceof TransactionInterface

@@ -6,6 +6,9 @@ namespace Marko\Search\Value;
 
 readonly class SearchResult
 {
+    /**
+     * @param array<mixed> $items
+     */
     public function __construct(
         public array $items,
         public int $total,

@@ -15,6 +15,9 @@ class NullFailedJobRepository implements FailedJobRepositoryInterface
 {
     public function store(FailedJob $failedJob): void {}
 
+    /**
+     * @return array<FailedJob>
+     */
     public function all(): array
     {
         return [];

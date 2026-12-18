@@ -2,6 +2,7 @@ parameters:
     level: 6
     paths:
         - packages/admin/src
+        - packages/admin-auth/src
         - packages/admin-panel/src
         - packages/amphp/src
         - packages/authentication-database/src
@@ -15,6 +16,9 @@ parameters:
         - packages/clock/src
         - packages/core/src
         - packages/cors/src
+        - packages/database-mysql/src
+        - packages/database-pgsql/src
+        - packages/database-readwrite/src
         - packages/database-sqlite/src
         - packages/docs/src
         - packages/docs-fts/src
@@ -28,17 +32,24 @@ parameters:
         - packages/mail/src
         - packages/mail-log/src
         - packages/mail-smtp/src
+        - packages/media/src
+        - packages/media-gd/src
         - packages/media-imagick/src
         - packages/page-cache-entity/src
         - packages/page-cache-file/src
+        - packages/queue-database/src
         - packages/queue-rabbitmq/src
+        - packages/queue-sync/src
         - packages/redis/src
         - packages/roadrunner/src
         - packages/scheduler/src
+        - packages/search/src
         - packages/security/src
+        - packages/session-database/src
         - packages/session-file/src
         - packages/translation/src
         - packages/translation-file/src
+        - packages/validation-database/src
         - packages/view/src
         - packages/view-twig/src
     excludePaths:
@@ -58,4 +69,13 @@ parameters:
         -
             identifier: property.uninitializedReadonly
             path: packages/core/src/Plugin/AbstractInterfaceInterceptor.php
+        # PHPStan remembers the first PDO::inTransaction() result, but DO 0 makes the server report a
+        # transaction that ended in the meantime.
+        -
+            identifier: booleanNot.alwaysFalse
+            path: packages/database-mysql/src/Connection/MySqlConnection.php
+        # PHPStan does not see that the callback runs queries on this connection, which set $wrote.
+        -
+            identifier: booleanOr.rightAlwaysFalse
+            path: packages/database-readwrite/src/Connection/ReadWriteConnection.php
     tmpDir: .phpstan-cache

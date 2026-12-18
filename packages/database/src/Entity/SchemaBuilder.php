@@ -32,6 +32,7 @@ class SchemaBuilder
     /**
      * Build a Table schema from EntityMetadata.
      *
+     * @param EntityMetadata<Entity> $metadata
      * @throws EntityException When a declared index or foreign key name is longer than 63 bytes, two of them resolve
      *                         to one name, a column has a foreign key both ways, or a references value is malformed
      */
