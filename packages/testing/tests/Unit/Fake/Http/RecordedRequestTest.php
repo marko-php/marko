@@ -34,6 +34,14 @@ describe('RecordedRequest', function (): void {
             ->and(new RecordedRequest('GET', 'https://api.example.com')->json())->toBeNull();
     });
 
+    it('records dates in the json option as the client sends them', function (): void {
+        $request = new RecordedRequest('POST', 'https://a.test', [
+            'json' => ['at' => new DateTimeImmutable('2026-12-18T09:30:00-05:00')],
+        ]);
+
+        expect($request->body())->toBe('{"at":"2026-12-18T09:30:00-05:00"}');
+    });
+
     it('returns the raw body, encoded json, or encoded form params from body()', function (): void {
         expect(new RecordedRequest('POST', 'https://a.test', ['body' => 'raw'])->body())->toBe('raw')
             ->and(new RecordedRequest('POST', 'https://a.test', ['json' => ['id' => 1]])->body())->toBe('{"id":1}')

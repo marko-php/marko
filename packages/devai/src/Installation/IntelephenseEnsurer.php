@@ -46,8 +46,8 @@ class IntelephenseEnsurer implements IntelephenseEnsurerInterface
 
         $result = $this->runner->run('npm', ['install', '-g', self::PACKAGE]);
 
-        if (($result['exitCode'] ?? 1) !== 0) {
-            throw DevAiInstallException::intelephenseInstallFailed($result['stderr'] ?? '');
+        if ($result['exitCode'] !== 0) {
+            throw DevAiInstallException::intelephenseInstallFailed($result['stderr']);
         }
 
         return EnsureResult::installed();

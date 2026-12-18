@@ -23,6 +23,7 @@
         "marko/routing": "self.version",
         "marko/validation": "self.version",
         "psr/clock": "^1.0",
+        "psr/container": "^2.0",
         "ext-fileinfo": "*"
     },
     "require-dev": {
@@ -39,7 +40,8 @@
         "marko/database": "Required for TestDatabase, RefreshDatabase and TruncateDatabase (install a driver such as marko/database-pgsql)",
         "marko/forms": "Required for the flashed form state assertions (assertSessionHasErrors, assertSessionHasInput, ...)",
         "marko/ratelimiter": "Required for FakeRateLimiter",
-        "pestphp/pest": "Required for the Pest expectations (toHavePushed, toHaveSent, ...); the fakes and their assert*() methods work without it"
+        "pestphp/pest": "Required for the Pest expectations (toHavePushed, toHaveSent, ...); the fakes and their assert*() methods work without it",
+        "phpunit/phpunit": "Needed by TestCase and the assertions (Pest installs it)"
     },
     "conflict": {
         "pestphp/pest": "<5.0"

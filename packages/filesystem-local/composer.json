@@ -8,6 +8,7 @@
         "marko/core": "self.version",
         "marko/filesystem": "self.version",
         "marko/clock": "self.version",
+        "psr/clock": "^1.0",
         "ext-fileinfo": "*"
     },
     "require-dev": {
@@ -17,7 +18,8 @@
         "marko/testing": "self.version"
     },
     "suggest": {
-        "marko/routing": "Temporary URLs and direct uploads over signed URLs"
+        "marko/routing": "Temporary URLs and direct uploads over signed URLs",
+        "marko/config": "Needed by the signed URL code (comes with marko/routing)"
     },
     "autoload": {
         "psr-4": {

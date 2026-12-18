@@ -1,0 +1,11 @@
+{
+    "name": "marko/alpha",
+    "require": {
+        "php": "^8.6.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Marko\\Alpha\\": "src/"
+        }
+    }
+}

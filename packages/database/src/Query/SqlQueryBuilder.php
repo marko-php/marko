@@ -1615,7 +1615,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     private function compileOrderColumn(
         array $order,
     ): string {
-        if ($order['raw'] ?? false) {
+        if ($order['raw']) {
             return $order['column'];
         }
 

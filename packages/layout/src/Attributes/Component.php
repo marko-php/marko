@@ -9,6 +9,10 @@ use Attribute;
 #[Attribute(Attribute::TARGET_CLASS)]
 readonly class Component
 {
+    /**
+     * @param string|array<int, string> $handle
+     * @param array<int, string> $slots
+     */
     public function __construct(
         public string $template,
         public string|null $slot = null,

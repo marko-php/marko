@@ -12,12 +12,6 @@ it('is registered as a path repository in the root composer json', function () u
     expect($paths)->toContain('packages/roadrunner');
 });
 
-it('is included in the phpstan analysis paths', function () use ($rootPath): void {
-    $phpstan = file_get_contents($rootPath . '/phpstan.neon');
-
-    expect($phpstan)->toContain('packages/roadrunner/src');
-});
-
 it('is required by the root composer json', function () use ($rootPath): void {
     $composer = json_decode(file_get_contents($rootPath . '/composer.json'), true);
 

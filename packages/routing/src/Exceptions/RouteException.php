@@ -43,6 +43,31 @@ class RouteException extends MarkoException
         );
     }
 
+    /**
+     * Without $action the attribute is on the controller class. With $parameter it is on that parameter of $action.
+     */
+    public static function attributeArgumentClassNotFound(
+        string $controller,
+        ?string $action,
+        string $attribute,
+        string $missingClass,
+        Error $previous,
+        ?string $parameter = null,
+    ): self {
+        $location = match (true) {
+            $action === null => "controller '$controller'",
+            $parameter === null => "'$controller::$action()'",
+            default => "parameter '\$$parameter' of '$controller::$action()'",
+        };
+
+        return new self(
+            message: "Class '$missingClass' not found while reading attribute '#[$attribute]' on $location",
+            context: 'While reading route attributes. The missing class can also be the parent of the class the argument names.',
+            suggestion: "Install the package that provides '$missingClass', or fix its name in the attribute argument",
+            previous: $previous,
+        );
+    }
+
     public static function ambiguousOverride(
         string $parentClass,
         string $childClass,

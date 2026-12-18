@@ -271,6 +271,8 @@ $posts = $postRepository->with('comments', 'tags')->findAll();
 $posts = $postRepository->with('comments.author')->findAll();
 ```
 
+A collection can go into `Response::json()` as it is, with the relations you loaded. See [Collections in JSON](/docs/packages/database/#collections-in-json).
+
 Use `matching()` with `QuerySpecification` objects to compose reusable query logic:
 
 ```php

@@ -18,6 +18,7 @@ use Marko\Database\Entity\PropertyMetadata;
 use Marko\Database\Exceptions\ConfigurationException;
 use Marko\Database\Repository\Repository;
 use Marko\Database\Tests\Entity\Cast\Fixtures\RecordingSqliteConnection;
+use Marko\Routing\Http\Response;
 
 #[Table('appointments')]
 class Appointment extends Entity
@@ -101,4 +102,22 @@ it('defaults the database timezone to UTC when the config key is absent', functi
 it('throws a configuration exception for an invalid timezone', function (): void {
     expect(fn () => new DatabaseTimezoneConfig(new ProjectPaths(timezoneConfigDir('Mars/Olympus'))))
         ->toThrow(ConfigurationException::class, 'Invalid database timezone: Mars/Olympus');
+});
+
+it('reads a date from a JSON response back as the same instant', function (): void {
+    $connection = new RecordingSqliteConnection();
+    $connection->createTable('CREATE TABLE appointments (id INTEGER PRIMARY KEY AUTOINCREMENT, starts_at TEXT)');
+    $repository = new AppointmentRepository($connection, new EntityMetadataFactory(), new EntityHydrator());
+
+    $appointment = new Appointment();
+    $appointment->startsAt = new DateTimeImmutable('2026-07-04 09:30:00', new DateTimeZone('America/New_York'));
+    $repository->save($appointment);
+    $loaded = $repository->find($appointment->id);
+
+    $body = json_decode(Response::json(['startsAt' => $loaded->startsAt])->body(), true);
+    $cast = new DateTimeCast();
+    $meta = new PropertyMetadata('startsAt', 'starts_at', DateTimeImmutable::class);
+
+    expect($body['startsAt'])->toBe('2026-07-04T13:30:00+00:00')
+        ->and($cast->toPhp($body['startsAt'], $meta)->getTimestamp())->toBe($appointment->startsAt->getTimestamp());
 });

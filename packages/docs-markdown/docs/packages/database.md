@@ -293,7 +293,7 @@ class Post extends Entity
 }
 ```
 
-JSON columns serialize on write and deserialize on read automatically using `JSON_THROW_ON_ERROR`. The value must be an array or null --- top-level JSON scalars are out of scope.
+JSON columns serialize on write and deserialize on read automatically using `JSON_THROW_ON_ERROR`. The value must be an array or null --- top-level JSON scalars are out of scope. Only arrays and scalar values come back as you stored them. An object, a date included, is read back as an array, so store a date as a string (`$date->format(DATE_ATOM)`).
 
 JSON is the pragmatic alternative to EAV tables and to running a separate document store. For structured-but-variable attributes (e.g., product options, user preferences, webhook payloads), a JSON column keeps everything in one place without the overhead of a second data layer.
 
@@ -1487,6 +1487,24 @@ $posts->toArray();               // list<Post>
 ```
 
 `sortBy()` orders a backed enum property by its backing value. `groupBy()` keys each group by the property's string value: a backed enum groups by its backing value, a date groups by its `Y-m-d H:i:s` string, and an object with `__toString()` groups by that string. Any other object throws an `EntityException`. PHP turns a numeric string key into an integer, so grouping by an integer property gives integer keys.
+
+### Collections in JSON
+
+A collection goes into a JSON response as it is, and becomes a list of its entities:
+
+```php
+return Response::json(['posts' => $postRepository->with('comments')->findAll()]);
+```
+
+```json
+{"posts": [{"id": 1, "title": "Hello World", "comments": [{"id": 7, "postId": 1, "body": "Nice", "post": null}]}]}
+```
+
+- **An entity shows all its public properties**, on its own and in a collection alike. That includes the decrypted value of an [`#[Encrypted]`](#encrypted-columns) property and a column such as a password hash. To choose the fields, use an [API resource](/docs/packages/api/).
+- **Only loaded relations are written.** Encoding never runs a query. A relation without a default value that was not loaded is left out, and one declared `= null` is written as `null`.
+- **Entities that refer to each other** cannot be written, for example a post whose comments hold that same post. `Response::json()` and `JsonEncoder` throw a `JsonException` with the message `Recursion detected`. Plain `json_encode()` returns `false` unless you pass `JSON_THROW_ON_ERROR`. Leave one direction unset, or use an API resource.
+
+A subclass can implement `jsonSerialize()` to choose another form.
 
 ## Query Specifications
 

@@ -7,12 +7,13 @@ namespace Marko\Validation\Validation;
 use ArrayIterator;
 use Countable;
 use IteratorAggregate;
+use JsonSerializable;
 use Traversable;
 
 /**
  * @implements IteratorAggregate<string, array<string>>
  */
-class ValidationErrors implements Countable, IteratorAggregate
+class ValidationErrors implements Countable, IteratorAggregate, JsonSerializable
 {
     /**
      * @var array<string, list<string>>
@@ -119,6 +120,16 @@ class ValidationErrors implements Countable, IteratorAggregate
     public function getIterator(): Traversable
     {
         return new ArrayIterator($this->errors);
+    }
+
+    /**
+     * An object, so that no errors encode as `{}` and never as `[]`.
+     *
+     * @return object{}
+     */
+    public function jsonSerialize(): mixed
+    {
+        return (object) $this->errors;
     }
 
     /**

@@ -1,0 +1,14 @@
+{
+    "name": "marko/mu",
+    "require": {
+        "marko/nu": "self.version"
+    },
+    "suggest": {
+        "marko/nu": "Nu"
+    },
+    "autoload": {
+        "psr-4": {
+            "Marko\\Mu\\": "src/"
+        }
+    }
+}

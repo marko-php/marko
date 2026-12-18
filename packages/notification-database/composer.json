@@ -10,7 +10,8 @@
         "marko/core": "self.version",
         "marko/notification": "self.version",
         "marko/database": "self.version",
-        "marko/pagination": "self.version"
+        "marko/pagination": "self.version",
+        "psr/clock": "^1.0"
     },
     "require-dev": {
         "marko/database-mysql": "self.version",

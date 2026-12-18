@@ -34,6 +34,8 @@ class PostResource extends JsonResource
 }
 ```
 
+A date can go into the array as it is. `'published_at' => $this->resource->publishedAt` becomes `"2026-12-18T09:30:00-05:00"` in the response. For another format, call `format()` in `toArray()`. See [Dates in JSON](/docs/packages/routing/#dates-in-json).
+
 ### Using a Resource in a Controller
 
 Call `toResponse()` to get a `Response` with the data wrapped in `{"data": {...}}`:
@@ -132,6 +134,27 @@ return new ResourceCollection($items, PostResource::class)
     ->toResponse();
 ```
 
+### Resources in Other Response Data
+
+A resource or a collection can go into `Response::json()` next to other data:
+
+```php
+use Marko\Api\Resource\ResourceCollection;
+use Marko\Routing\Http\Response;
+
+return Response::json([
+    'post' => new PostResource($post),
+    'related' => new ResourceCollection($related, RelatedPostResource::class),
+]);
+```
+
+```json
+{
+    "post": { "title": "Hello World", "slug": "hello-world", "body": "...", "author": "Jane" },
+    "related": [{ "title": "Second Post", "slug": "second-post" }]
+}
+```
+
 ### Conditional Fields
 
 Use `when()` to include a field only when a condition is true. When false, the field is omitted entirely from the response:
@@ -187,6 +210,7 @@ class PostResource extends JsonResource
 
 - Every item in a `ResourceCollection` is resolved through its resource's filtered output, so `ResourceCollection::toArray()` and `toResponse()` hide the same fields as `JsonResource::toResponse()`.
 - A resource or resource collection returned as a field value inside `toArray()` is filtered the same way.
+- A resource or a `ResourceCollection` nested in other response data, a list or a [paginator](/docs/packages/pagination/) is written in its own form, the same as `toResponse()` gives. The `data` key, and the `meta` from `withPagination()` and `additional()`, are only added by `toResponse()`. This also applies to Inertia props, broadcasts, webhooks and plain `json_encode()`.
 - Filtering recurses into nested plain arrays. Hidden entries removed from a list are re-indexed, so the list still encodes as a JSON array.
 
 ```php
@@ -213,7 +237,11 @@ new UserResource($user)->toResponse();
 new ResourceCollection($users, UserResource::class)->toResponse();
 ```
 
-`toArray()` returns the raw mapping with the `ConditionalValue` and `MissingValue` wrappers still in it. Call `resolve()` when you need the filtered array yourself. `ConditionalValue` and `MissingValue` implement `JsonSerializable` and throw an `ApiResourceException` if they reach `json_encode()` unresolved, so a hidden field fails loudly instead of leaking.
+`toArray()` returns the raw mapping with the `ConditionalValue` and `MissingValue` wrappers still in it. Call `resolve()` when you need the filtered array yourself. `ConditionalValue` and `MissingValue` implement `JsonSerializable` and throw an `ApiResourceException` if they reach JSON encoding unresolved, so a hidden field fails loudly instead of leaking.
+
+To change the form of a resource everywhere, override `resolve()`. A `jsonSerialize()` of your own is used where the resource itself is encoded, but not inside another resource, in a `ResourceCollection` or in `toResponse()`.
+
+Resources whose `toArray()` contain each other without end never finish. Leave one direction out.
 
 ## Customization
 
@@ -245,11 +273,12 @@ use Marko\Api\Value\ConditionalValue;
 use Marko\Api\Value\MissingValue;
 use Marko\Routing\Http\Response;
 
-abstract class JsonResource implements ResourceInterface
+abstract class JsonResource implements ResourceInterface, JsonSerializable
 {
     public function __construct(public readonly mixed $resource);
     abstract public function toArray(): array;
     public function resolve(): array;
+    public function jsonSerialize(): mixed; // the result of resolve()
     public function toResponse(): Response;
     protected function when(
         bool $condition,
@@ -267,13 +296,14 @@ use Marko\Api\Contracts\ResourceCollectionInterface;
 use Marko\Pagination\Contracts\PaginatorInterface;
 use Marko\Routing\Http\Response;
 
-class ResourceCollection implements ResourceCollectionInterface
+class ResourceCollection implements ResourceCollectionInterface, JsonSerializable
 {
     public function __construct(
         array $items,
         string $resourceClass,
     );
     public function toArray(): array;
+    public function jsonSerialize(): mixed;
     public function toResponse(): Response;
     public function withPagination(PaginatorInterface $paginator): static;
     public function additional(array $meta): static;
@@ -303,6 +333,15 @@ interface ResourceCollectionInterface
     public function toArray(): array;
     public function toResponse(): Response;
     public function withPagination(PaginatorInterface $paginator): static;
+}
+```
+
+A class of your own that implements `ResourceInterface` or `ResourceCollectionInterface` without extending Marko's classes should implement `JsonSerializable` too, so that it has its own form in other response data:
+
+```php
+public function jsonSerialize(): mixed
+{
+    return $this->toArray();
 }
 ```
 

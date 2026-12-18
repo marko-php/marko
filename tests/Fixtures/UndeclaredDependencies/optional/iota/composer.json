@@ -1,0 +1,14 @@
+{
+    "name": "marko/iota",
+    "require": {
+        "php": "^8.6.0"
+    },
+    "suggest": {
+        "marko/kappa": "Kappa for extras"
+    },
+    "autoload": {
+        "psr-4": {
+            "Marko\\Iota\\": "src/"
+        }
+    }
+}

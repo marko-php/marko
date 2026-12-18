@@ -66,7 +66,10 @@ class McpServer
         $this->protocol->registerMethod('tools/call', $this->toolsCall(?));
     }
 
-    /** @param array<string, mixed> $params */
+    /**
+     * @param array<string, mixed> $params
+     * @return array<string, mixed>
+     */
     private function initialize(
         array $params,
     ): array {
@@ -82,7 +85,7 @@ class McpServer
         ];
     }
 
-    /** @return array{tools: list<array{name: string, description: string, inputSchema: array}>} */
+    /** @return array{tools: list<array{name: string, description: string, inputSchema: array<string, mixed>}>} */
     private function toolsList(): array
     {
         return [
@@ -127,6 +130,7 @@ class McpServer
 
     /**
      * @param array<string, mixed> $params
+     * @return array<string, mixed>
      * @throws McpException
      */
     private function toolsCall(

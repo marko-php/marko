@@ -11,6 +11,10 @@
         "marko/testing": "self.version",
         "pestphp/pest": "^5.3"
     },
+    "suggest": {
+        "marko/env": "Loads the .env file at boot",
+        "marko/routing": "Handles HTTP requests (the router and route attributes)"
+    },
     "autoload": {
         "psr-4": {
             "Marko\\Core\\": "src/"

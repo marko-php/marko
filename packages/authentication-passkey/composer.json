@@ -14,7 +14,8 @@
         "marko/database": "self.version",
         "marko/ratelimiter": "self.version",
         "marko/routing": "self.version",
-        "marko/session": "self.version"
+        "marko/session": "self.version",
+        "psr/clock": "^1.0"
     },
     "require-dev": {
         "marko/testing": "self.version"

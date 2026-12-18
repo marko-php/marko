@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Support\JsonEncoder;
 use Marko\Validation\Validation\ValidationErrors;
 
 it('adds error message for a field', function () {
@@ -140,4 +141,22 @@ it('supports fluent interface', function () {
 
     expect($result)->toBe($errors)
         ->and($errors->count())->toBe(2);
+});
+
+it('encodes validation errors as a json object of messages by field', function () {
+    $errors = new ValidationErrors();
+    $errors->add('email', 'Invalid email');
+    $errors->add('name', 'Required');
+    $errors->add('name', 'Too short');
+    $expected = '{"email":["Invalid email"],"name":["Required","Too short"]}';
+
+    expect(json_encode($errors, JSON_THROW_ON_ERROR))->toBe($expected)
+        ->and(JsonEncoder::encode($errors))->toBe($expected);
+});
+
+it('encodes empty validation errors as an empty json object', function () {
+    $errors = new ValidationErrors();
+
+    expect(json_encode($errors, JSON_THROW_ON_ERROR))->toBe('{}')
+        ->and(JsonEncoder::encode($errors))->toBe('{}');
 });

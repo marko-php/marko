@@ -81,7 +81,7 @@ All methods accept an `$options` array. The keys are a portable set defined as c
 |---|---|---|
 | `headers` | `RequestOptions::HEADERS` | `array<string, string\|string[]>` of request headers |
 | `body` | `RequestOptions::BODY` | Raw request body (string) |
-| `json` | `RequestOptions::JSON` | Data sent as a JSON body |
+| `json` | `RequestOptions::JSON` | Data sent as a JSON body. Dates are sent as RFC 3339 strings, see [Dates in JSON](/docs/packages/routing/#dates-in-json) |
 | `form_params` | `RequestOptions::FORM_PARAMS` | `array` sent as an `application/x-www-form-urlencoded` body |
 | `multipart` | `RequestOptions::MULTIPART` | List of `['name' => ..., 'contents' => ..., 'filename' => ...]` parts sent as `multipart/form-data` |
 | `query` | `RequestOptions::QUERY` | Query string parameters |

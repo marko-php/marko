@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace Marko\Api\Resource;
 
 use JsonException;
+use JsonSerializable;
 use Marko\Api\Contracts\ResourceCollectionInterface;
 use Marko\Api\Contracts\ResourceInterface;
 use Marko\Api\Value\ConditionalValue;
 use Marko\Api\Value\MissingValue;
 use Marko\Routing\Http\Response;
 
-abstract class JsonResource implements ResourceInterface
+abstract class JsonResource implements ResourceInterface, JsonSerializable
 {
     public function __construct(
         public readonly mixed $resource,
@@ -33,6 +34,14 @@ abstract class JsonResource implements ResourceInterface
     public function resolve(): array
     {
         return $this->filterArray($this->toArray());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function jsonSerialize(): mixed
+    {
+        return $this->resolve();
     }
 
     /**

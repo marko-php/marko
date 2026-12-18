@@ -7,6 +7,9 @@ namespace Marko\DevAi\Exceptions;
 use Marko\Core\Exceptions\MarkoException;
 use Marko\DevAi\Installation\IntelephenseEnsurer;
 
+/**
+ * @phpstan-consistent-constructor
+ */
 class DevAiInstallException extends MarkoException
 {
     /**

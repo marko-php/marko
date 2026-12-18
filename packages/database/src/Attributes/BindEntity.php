@@ -383,7 +383,7 @@ readonly class BindEntity implements ResolvesParameterInterface
 
         return array_find(
             $entity->getProperties(ReflectionProperty::IS_PUBLIC),
-            fn (ReflectionProperty $property): bool => $this->column($property)?->primaryKey ?? false,
+            fn (ReflectionProperty $property): bool => $this->column($property)->primaryKey ?? false,
         );
     }
 

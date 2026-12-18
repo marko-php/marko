@@ -219,10 +219,10 @@ class InstallationOrchestrator
             $progress('Running marko ' . $command . '…');
             $result = $this->runner->run($markoBin, [$command]);
 
-            if (($result['exitCode'] ?? 1) === 0) {
+            if ($result['exitCode'] === 0) {
                 $this->log[] = $successMessage;
             } else {
-                $stderr = trim((string) ($result['stderr'] ?? ''));
+                $stderr = trim($result['stderr']);
                 $hint = $stderr === '' ? '' : " ($stderr)";
                 $this->log[] = "[cache] $command failed$hint — re-run `marko $command` manually";
             }
@@ -259,13 +259,13 @@ class InstallationOrchestrator
         $progress("Building docs search index ($driver)…");
         $result = $this->runner->run($markoBin, [$command]);
 
-        if (($result['exitCode'] ?? 1) === 0) {
+        if ($result['exitCode'] === 0) {
             $this->log[] = "[$driver] built docs search index";
 
             return;
         }
 
-        $stderr = trim((string) ($result['stderr'] ?? ''));
+        $stderr = trim($result['stderr']);
         $hint = $stderr === '' ? '' : " ($stderr)";
         $this->log[] = "[$driver] index build failed$hint — re-run `marko $command` manually";
     }

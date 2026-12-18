@@ -9,6 +9,7 @@ use JsonException;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Core\Contracts\ResettableInterface;
+use Marko\Core\Support\JsonEncoder;
 use Marko\Inertia\Exceptions\InertiaConfigurationException;
 use Marko\Inertia\Exceptions\SsrException;
 use Marko\Inertia\Ssr\SsrClient;
@@ -111,7 +112,7 @@ class Inertia implements ResettableInterface
 
         if ($this->isInertiaRequest($request)) {
             return new Response(
-                body: json_encode($page, JSON_THROW_ON_ERROR),
+                body: JsonEncoder::encode($page),
                 headers: [
                     'Content-Type' => 'application/json',
                     'Vary' => 'X-Inertia',
@@ -259,9 +260,9 @@ class Inertia implements ResettableInterface
         array $page,
         ?string $assetEntry,
     ): Response {
-        $pageJson = json_encode(
+        $pageJson = JsonEncoder::encode(
             $page,
-            JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT,
+            JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT,
         );
         $pageJsonAttribute = htmlspecialchars($pageJson, ENT_QUOTES, 'UTF-8');
 

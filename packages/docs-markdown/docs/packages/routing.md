@@ -193,7 +193,7 @@ public function dashboard(#[Tenant] TenantContext $tenant): Response
 
 `validate()` runs for every route, with the final controller and action, when routes are discovered: on a live boot and when `discovery:cache` compiles the cache. A boot from the cache does not run it again, and a route you add by hand never runs it, so `resolve()` must not rely on it. Report a misuse with `RouteException::invalidParameterAttribute()`.
 
-Two more checks run at the same time. A parameter that has more than one attribute supplying its value (two parameter attributes, or one with `#[FromQuery]`, `#[FromBody]` or `#[FromInput]`) throws `RouteException`. A parameter of a routed action whose attribute class does not exist throws `RouteException` as well, even for a class of a Marko package that is not installed: PHP would otherwise ignore the attribute and bind the parameter without it.
+Two more checks run at the same time. A parameter that has more than one attribute supplying its value (two parameter attributes, or one with `#[FromQuery]`, `#[FromBody]` or `#[FromInput]`) throws `RouteException`. A parameter of a routed action whose attribute class does not exist throws `RouteException` as well, even for a class of a Marko package that is not installed: PHP would otherwise ignore the attribute and bind the parameter without it. The same goes for a class that an argument of the attribute needs, such as `RouteNames::REPORTS`.
 
 PHP does not inherit parameter attributes. An action overridden in a `#[Preference]` class must repeat the attribute on its own parameter, also with `#[InheritRoute]`, and `validate()` runs against the overriding action.
 
@@ -727,6 +727,8 @@ A subclass and a plain `#[Middleware]`, or several subclasses, on one class or m
 
 The router checks the attributes on a controller and its parent classes. If the class of one cannot be found, usually a missing `use` line, boot fails with a `RouteException`. An attribute from a Marko package that is not installed is skipped.
 
+The same goes for a class that an attribute argument needs: a constant, an enum case or `new`. If `#[Get('/reports', name: RouteNames::REPORTS)]` names a `RouteNames` that does not exist, boot and `discovery:cache` fail with a `RouteException` that names the controller, the action, the attribute and the missing class. Install the package that provides the class, or fix its name. This covers attributes on controllers and their parent classes, on methods and on the parameters of routed actions. `RouteNames::class` is only a string, so it is not checked here.
+
 ### Skipping Middleware
 
 Modules register **global** middleware that runs on every route. `marko/session-file` and `marko/session-database` register the session middleware, for example. `#[WithoutMiddleware]` removes middleware from one route, or from every route in a class. It accepts a class name or an array, and it works on global and route middleware alike:
@@ -849,6 +851,40 @@ Read cookies sent by the client with `Request::cookie()`, which mirrors `query()
 ```php
 $sessionId = $request->cookie('session');
 ```
+
+### Dates in JSON
+
+`Response::json()` writes every `DateTimeInterface` as an RFC 3339 string with its offset, at any depth. This includes the date properties of an entity:
+
+```php
+return Response::json([
+    'title' => $post->title,
+    'published_at' => $post->publishedAt, // DateTimeImmutable, or null
+]);
+```
+
+```json
+{"title": "Hello World", "published_at": "2026-12-18T09:30:00-05:00"}
+```
+
+The date keeps its own timezone. Dates read from the database are in [`database.timezone`](/docs/packages/database/#datetimes-and-timezones), UTC by default, so they end in `+00:00`. Fractions of a second are left out.
+
+A client can send the string back as it is. The [`date`](/docs/packages/validation/) rule accepts it, and `new DateTimeImmutable($value)` gives the same instant, to the second. In a query string the client must encode it (`encodeURIComponent()` in JavaScript), because a plain `+` there means a space.
+
+For another format, format the date yourself. A string is never changed:
+
+```php
+return Response::json([
+    'published_on' => $post->publishedAt?->format('Y-m-d'),
+    'synced_at' => $syncedAt->format(DateTimeInterface::RFC3339_EXTENDED), // with milliseconds
+]);
+```
+
+An object that implements `JsonSerializable` chooses its own form. That includes date classes that do, such as Carbon. A plain date inside the array that `jsonSerialize()` returns is written like any other date.
+
+An [`EntityCollection`](/docs/packages/database/#collections-in-json) becomes a list of its entities, and a [paginator](/docs/packages/pagination/#api-response-serialization) its `items`, `meta` and `links`, so both can go into `Response::json()` as they are. Any other object becomes its public properties. An object without any, such as a closure, a generator or a `Uri`, becomes `{}` without an error: pass its value instead, for example `$uri->toString()`.
+
+Inertia props, server-sent events, broadcasts, webhook deliveries and the HTTP client's `json` option write dates the same way. To get the same JSON in your own code, use [`JsonEncoder`](/docs/packages/core/#encoding-json-for-clients).
 
 ### Reading JSON Bodies
 
