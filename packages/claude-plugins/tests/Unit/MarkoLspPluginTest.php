@@ -17,7 +17,9 @@ describe('marko-lsp plugin', function (): void {
 
             expect(file_exists($this->pluginJsonPath))->toBeTrue()
                 ->and($manifest['name'])->toBe('marko-lsp')
-                ->and($manifest['description'])->toBe('Marko LSP bundle (PHP intelephense) for Claude Code.');
+                ->and($manifest['description'])->toBe(
+                    'Marko language server for Claude Code: config keys, templates, translations and attributes.',
+                );
         },
     );
 

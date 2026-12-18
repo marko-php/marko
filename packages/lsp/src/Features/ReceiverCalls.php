@@ -6,7 +6,7 @@ namespace Marko\Lsp\Features;
 
 use PhpToken;
 
-readonly class ReceiverCalls
+class ReceiverCalls
 {
     private const array MEMBER_ACCESS = [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR];
 
@@ -21,7 +21,7 @@ readonly class ReceiverCalls
     ];
 
     public function __construct(
-        private PhpImports $phpImports = new PhpImports(),
+        private readonly PhpImports $phpImports = new PhpImports(),
     ) {}
 
     /**
