@@ -36,3 +36,30 @@ it('reports about the size factor for work that grows quadratically', function (
     expect($ratio)->toBeGreaterThan(4.0, "quadratic work reported a ratio of $ratio")
         ->toBeLessThan(16.0, "quadratic work reported a ratio of $ratio");
 });
+
+it('ignores an attempt in which the small runs were slowed down', function (): void {
+    $factor = 8;
+    $calls = 0;
+
+    $ratio = Growth::ratio(
+        static function (int $size) use (&$calls, $factor): void {
+            $calls++;
+            $repeats = $calls <= $factor ? 4 : 1;
+
+            for ($repeat = 0; $repeat < $repeats; $repeat++) {
+                $sum = 0;
+
+                for ($i = 0; $i < $size; $i++) {
+                    for ($j = 0; $j < $size; $j++) {
+                        $sum += $j % 7;
+                    }
+                }
+            }
+        },
+        400,
+        $factor,
+    );
+
+    expect($ratio)->toBeGreaterThan(4.0, "quadratic work with one slowed attempt reported a ratio of $ratio")
+        ->toBeLessThan(16.0, "quadratic work with one slowed attempt reported a ratio of $ratio");
+});
