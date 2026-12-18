@@ -9,7 +9,7 @@ To skip a release, update straight to the newest one, but work through every sec
 
 ## From 0.17 to 0.18
 
-0.18 adds features that apps had to write themselves, and most apps need only small changes for it. It needs no database migration. Some of the changes give no error, so start with [Changes That Give No Error](#changes-that-give-no-error).
+0.18 adds features that apps had to write themselves. It also finds more mistakes at boot: wrong config values, plugin hooks that can never run, and Preferences on interfaces. Many config classes now have properties instead of getters. There is no database migration. Some of the changes give no error, so start with [Changes That Give No Error](#changes-that-give-no-error).
 
 What is new:
 
@@ -32,11 +32,14 @@ What is new:
 | [Unexpected exceptions are logged](#unexpected-exceptions-are-logged) | Your app already logs them, or you read the worker output of RoadRunner |
 | [`.env` values end at a comment](#env-values-end-at-a-comment) | An unquoted value contains a space followed by `#` |
 | [Old Vite and Inertia keys are ignored](#old-vite-and-inertia-keys-are-ignored) | You skip 0.17 |
-| [Two config classes have properties](#config-classes-have-properties) | You use `CorsConfig` or `RedisQueueConfig` in code, or have a plugin or Preference on one |
+| [Preferences on config getters have no effect](#preferences-that-override-a-config-getter) | A Preference extends a Marko config class, such as `EncryptionConfig` or `SessionConfig` |
 | [Date objects in queries are converted](#date-objects-in-queries-are-converted) | You pass Carbon objects to the query builder |
 | [The flash template gets lists](#the-flash-template-of-the-admin-panel) | You override the flash template of the admin panel |
 | [A Preference on an interface throws](#a-preference-on-an-interface-throws) | A `#[Preference]` names an interface |
-| [Wrong config stops the boot](#wrong-config-stops-the-boot) | You use `marko/cors` or `marko/queue-redis` |
+| [Config classes have properties](#config-classes-have-properties) | Your code or tests use a Marko config class |
+| [Wrong config stops the boot](#wrong-config-stops-the-boot) | Nearly always: the check covers sessions, encryption, security and more |
+| [Plugin hooks that cannot run stop the boot](#plugin-hooks-that-cannot-run-stop-the-boot) | You have plugins |
+| [`notification.channels` is removed](#the-notification-channels-setting-is-removed) | You use `marko/notification` |
 | [`APP_URL` must be a full URL](#app_url-must-be-a-full-url) | `APP_URL` has no `http://` or `https://` |
 | [Missing attribute classes on parameters throw](#missing-attribute-classes-on-parameters) | A controller parameter has an attribute without its `use` line |
 | [Duplicate table names throw](#duplicate-table-names-throw) | Two entities declare the same table |
@@ -66,12 +69,12 @@ Composer also installs `marko/errors` with `marko/log`, and `marko/process` with
 ### Before You Deploy 0.18
 
 - **Migrations.** None of Marko's tables change. Still run `marko db:diff` once in development, because it now refuses [duplicate table names](#duplicate-table-names-throw).
-- **Discovery cache.** If you use it, run `marko discovery:cache` as part of the deploy. A cache built by 0.17 stops the boot.
+- **Discovery cache.** If you use it, run `marko discovery:cache` as part of the deploy. A cache built by 0.17 stops the boot. The command checks config and plugins like a boot does, so run it with the production environment before you switch to the new code.
 - **Log files.** Set `LOG_MAX_FILES` before the first request if you want to keep files [older than 30 days](#old-log-files-are-deleted).
 - **`.env` files.** Check the files on your servers too, for [values that contain a comment sign](#env-values-end-at-a-comment) and for [`APP_URL`](#app_url-must-be-a-full-url).
 - **Running processes.** Restart queue workers, `schedule:work` and every other long-running process. Jobs, sessions and cached values of 0.17 stay valid.
 
-Then boot the app once in development. It stops on a Preference on an interface, on wrong CORS or Redis queue config and on a missing attribute class. The other errors on this page come later, when the code in question runs.
+Then boot the app once in development. It stops on a Preference on an interface, a plugin hook that cannot run, wrong config and a missing attribute class. The other errors on this page come later, when the code in question runs. Run your static analysis too, if you have it: it finds the removed getters.
 
 ### Changes That Give No Error
 
@@ -208,23 +211,61 @@ A value in double quotes that contains a double quote followed by a space and `#
 
 0.17 renamed keys such as `useDevServer` and `assetEntry` to snake_case, and threw an error for the old names. 0.18 ignores an old key, and the default of the new key applies. If you come from 0.16 or earlier, rename them as listed in [Config Keys Are Renamed or Removed](#config-keys-are-renamed-or-removed).
 
-#### Config classes have properties
+#### Preferences that override a config getter
 
-These classes are now [typed config objects](/docs/packages/config/#typed-config-objects), with public properties instead of getters:
+Many of Marko's config classes now have public properties instead of getters. [Config Classes Have Properties](#config-classes-have-properties) lists them. Marko reads the property, so it no longer calls a getter that your Preference overrides. The value from the config file is used instead. Look for a Preference that takes a secret or a header from another place, such as:
 
-| Class | Before | After |
-|---|---|---|
-| `Marko\Cors\Config\CorsConfig` | `paths()`, `allowedOrigins()`, `allowedMethods()`, `allowedHeaders()`, `exposeHeaders()`, `supportsCredentials()`, `maxAge()` | `$paths`, `$allowedOrigins`, `$allowedMethods`, `$allowedHeaders`, `$exposeHeaders`, `$supportsCredentials`, `$maxAge` |
-| `Marko\Queue\Redis\RedisQueueConfig` | `connection()`, `prefix()`, `blockFor()` | `$connection`, `$prefix`, `$blockFor` |
+- `EncryptionConfig::key()` from a secret store
+- `SecurityConfig::headerContentSecurityPolicy()` built in code
+- `SessionConfig::cookieDomain()` chosen per tenant
 
-A call to a removed getter throws an `Error` when the line runs, so drop the parentheses: `$corsConfig->maxAge`. Two cases are silent:
+Without a constructor of its own, such a Preference first stops the boot, because it must repeat the `#[ConfigSection]` attribute. **Adding the attribute makes the app boot, but your getter still has no effect.**
 
-- **A plugin on one of these getters never runs again.** Use a Preference that computes the value in its constructor.
-- **A Preference that overrides a getter** has no effect through that method, because Marko reads the property. Compute the value in the constructor instead.
+**What to do:** search your modules for classes that extend one of the listed classes. Work out the value in the constructor instead, and leave the attribute out:
 
-A Preference that keeps the inherited constructor must repeat the attribute, `#[ConfigSection('cors')]` or `#[ConfigSection('queue-redis')]`. Without it the boot stops. See [Replacing a Section Class](/docs/packages/config/#replacing-a-section-class) for both forms.
+```php
+// Before
+#[Preference(replaces: EncryptionConfig::class)]
+readonly class VaultEncryptionConfig extends EncryptionConfig
+{
+    public function __construct(
+        ConfigRepositoryInterface $config,
+        private Vault $vault,
+    ) {
+        parent::__construct($config);
+    }
 
-In tests, pass the values to the constructor instead of a config repository.
+    public function key(): string
+    {
+        return $this->vault->get('encryption-key');
+    }
+}
+
+// After
+#[Preference(replaces: EncryptionConfig::class)]
+readonly class VaultEncryptionConfig extends EncryptionConfig
+{
+    public function __construct(
+        ConfigHydrator $configHydrator,
+        Vault $vault,
+    ) {
+        $config = $configHydrator->hydrate(EncryptionConfig::class);
+
+        parent::__construct(
+            key: $vault->get('encryption-key'),
+            cipher: $config->cipher,
+            previousKeys: $config->previousKeys,
+            aadFallback: $config->aadFallback,
+        );
+    }
+}
+```
+
+- **The "before" class above still boots.** It throws a `TypeError` only when the object is first built, because the parent constructor takes the values now.
+- **A Preference that overrides no getter** only needs the attribute, for example `#[ConfigSection('session')]`.
+- **The object is built once and shared.** If your app changes or swaps the config repository while it runs, for example per tenant, these classes keep the first values. Decide such a value in the class that uses it.
+
+See [Replacing a Section Class](/docs/packages/config/#replacing-a-section-class).
 
 #### Date objects in queries are converted
 
@@ -269,13 +310,110 @@ return [
 
 See [Overriding Another Module's Bindings](/docs/concepts/dependency-injection/#overriding-another-modules-bindings).
 
+### Config Classes Have Properties
+
+One rule decides which config classes changed. A class that only holds the settings of its own section has public properties now. A class that has to work something out, such as a lookup by name, keeps its methods. So `MailConfig`, `CacheConfig`, `LogConfig`, `QueueConfig` and others stay as they are.
+
+| Package | Class | Getters that are properties now |
+|---|---|---|
+| `amphp` | `AmphpConfig` | `shutdownTimeout`, `channels` |
+| `authentication-token` | `TokenConfig` | `expirationDays` |
+| `cache-redis` | `RedisCacheConfig` | `connection`, `prefix` |
+| `cors` | `CorsConfig` | `paths`, `allowedOrigins`, `allowedMethods`, `allowedHeaders`, `exposeHeaders`, `supportsCredentials`, `maxAge` |
+| `encryption` | `EncryptionConfig` | `key`, `cipher`, `previousKeys`, `aadFallback` |
+| `forms` | `FormsConfig` | `neverFlash`, `fallbackRedirect` |
+| `media` | `MediaConfig` | `disk`, `maxFileSize`, `allowedMimeTypes`, `allowedExtensions`, `mimeExtensionMap` |
+| `media-imagick` | `ImagickConfig` | `allowedRasterFormats`, `maxWidth`, `maxHeight`, `maxPixels`, `maxFrames`, `memoryBytes`, `mapBytes`, `diskBytes`, `timeSeconds` |
+| `notification-database` | `NotificationDatabaseConfig` | `claimRetentionDays` |
+| `pagination` | `PaginationConfig` | `perPage`, `maxPerPage`. `clampPerPage()` stays a method |
+| `pubsub` | `PubSubConfig` | `driver`, `prefix` |
+| `queue-redis` | `RedisQueueConfig` | `connection`, `prefix`, `blockFor` |
+| `ratelimiter` | `RateLimiterConfig` | `defaultMaxAttempts`, `defaultDecay`, `ipv6Prefix` |
+| `search` | `SearchConfig` | `maxPerPage`, `maxOffset`. `clampPerPage()` stays a method |
+| `security` | `SecurityConfig` | `csrfSessionKey`, `headerXContentTypeOptions`, `headerXFrameOptions`, `headerXXssProtection`, `headerStrictTransportSecurity`, `headerReferrerPolicy`, `headerContentSecurityPolicy` |
+| `session` | `SessionConfig` | `driver`, `lifetime`, `expireOnClose`, `path`, `cookieName`, `cookiePath`, `cookieDomain`, `cookieSecure`, `cookieHttpOnly`, `cookieSameSite`, `gcProbability`, `gcDivisor` |
+| `translation` | `TranslationConfig` | None. It had properties already, and only its constructor changes |
+| `view-latte` | `LatteViewConfig` | `strictTypes` |
+| `view-twig` | `TwigViewConfig` | `cacheDirectory`, `extension`, `autoRefresh`, `strictVariables`, `autoescape`, `debug`, `charset` |
+| `webhook` | `WebhookConfig` | None. It had properties already, and only its constructor changes |
+
+**What to do:** drop the parentheses. The names and types are the same:
+
+```php
+// Before
+$seconds = Durations::toSeconds($sessionConfig->lifetime());
+
+// After
+$seconds = Durations::toSeconds($sessionConfig->lifetime);
+```
+
+A call to a removed getter throws an `Error` only when the line runs. To find the files to check:
+
+```bash
+grep -rlE "\b(Amphp|Token|RedisCache|Cors|Encryption|Forms|Media|Imagick|NotificationDatabase|Pagination|PubSub|RedisQueue|RateLimiter|Search|Security|Session|Translation|LatteView|TwigView|Webhook)Config\b" app modules tests
+```
+
+**The constructors take the values** instead of the config repository. Code that injects one of these classes needs no change. Where you build one with `new`, pass the values:
+
+```php
+// Before
+new PaginationConfig($configRepository);
+
+// After
+new PaginationConfig(perPage: 15, maxPerPage: 100);
+```
+
+A [Preference on one of these classes](#preferences-that-override-a-config-getter) needs a check by hand. A plugin on a removed getter [stops the boot](#plugin-hooks-that-cannot-run-stop-the-boot).
+
 ### Wrong Config Stops the Boot
 
-With `marko/cors` or `marko/queue-redis` installed, the keys of the two [typed config objects](#config-classes-have-properties) are checked at every boot that does not use the discovery cache. A missing key or a wrong type stops the app and names the key.
+**Before:** a wrong value threw when something first read it. A setting that your app never used could hold anything.
 
-- **An environment variable that cannot be read**, such as `CACHE_TTL=abc`, now stops every request and command, also when it belongs to another config file. Before, it failed when something first read config. Fix or remove the variable that the message names.
-- **The lists in `config/cors.php` must have keys without gaps.** Wrap `array_filter()` in `array_values()`.
-- **A negative `queue-redis.block_for`** throws `Marko\Core\Exceptions\InvalidDurationException`. `RedisQueueException` is removed.
+**After:** every setting of the classes in the [table above](#config-classes-have-properties) is checked at each boot that does not use the discovery cache, when its package is installed. `marko discovery:cache` checks them too. This affects nearly every app, because `marko/session`, `marko/security` and `marko/encryption` are on the list, and the cache and queue packages need `marko/encryption`.
+
+These can stop an app that ran on 0.17:
+
+| Setting | Value that stops the boot | What to do |
+|---|---|---|
+| Any variable that a config file reads with `Env`, also in other sections | One that cannot be read, such as `CACHE_TTL=abc` | Fix or remove the variable |
+| The lists in `cors`, `amphp.channels`, `encryption.previous_keys`, `forms.never_flash`, `media.allowed_mime_types`, `media.allowed_extensions`, `media-imagick.allowed_raster_formats` | A list with keys or gaps, such as the result of `array_filter()` | Wrap it in `array_values()` |
+| Every other setting in the checked sections, also one you do not use | `null` or a wrong type | Use the type of the shipped config file |
+| `session.lifetime`, `ratelimiter.default_decay_seconds`, `queue-redis.block_for` | A negative number | Use 0 or more |
+| `pagination.max_per_page`, `search.max_per_page` | Below 1 | Use 1 or more |
+| `authentication-token.token_expiration_days`, `notification-database.claim_retention_days` | Below 1 | Use 1 or more, or `null` |
+| `ratelimiter.ipv6_prefix` | Outside 1 to 128 | Use a number in that range |
+| `forms.fallback_redirect` | Not a path on your site | Start it with one `/` |
+| `forms.never_flash` | A blank entry | Remove it |
+| `webhook.timeout`, `webhook.timestamp_tolerance`, `webhook.max_body_bytes`, `webhook.max_response_bytes` | 0 or less | Use 1 or more |
+| `webhook.max_retries`, `webhook.retry_delay` | A negative number | Use 0 or more |
+
+The message names the key. An empty `ENCRYPTION_KEY` does not stop the boot. It throws where the key is used, as before.
+
+Some values now throw another exception. A negative webhook time or `queue-redis.block_for` throws `Marko\Core\Exceptions\InvalidDurationException`. An entry of `encryption.previous_keys` or `forms.never_flash` that cannot be a string, such as an array, throws a `ConfigException`.
+
+### Plugin Hooks That Cannot Run Stop the Boot
+
+**Before:** a `#[Before]` or `#[After]` hook on a method that the target does not have was skipped without an error.
+
+**After:** the boot and `marko discovery:cache` stop with a `PluginException`. It names the plugin, the hook and the closest method.
+
+**What to do:** the hook did nothing in most cases, so decide what it was meant to do:
+
+| Cause | Fix |
+|---|---|
+| The plugin method is called `beforeSave()`, and the attribute names no method | Write `#[Before(method: 'save')]`, or rename the method to `save()` |
+| The name differs only in upper and lower case | Write it exactly as the target does |
+| The method is gone or is a property now, like the [config getters](#config-classes-have-properties) | Delete the hook, and use a Preference to change the value |
+| Only a subclass, an implementation or a Preference has the method | Make that class the target. Such a hook did run in some cases |
+| The method is protected, private, static or the constructor | Hook a public method, or use a Preference |
+
+### The Notification Channels Setting Is Removed
+
+Nothing read `notification.channels`. Each notification names its channels in its own `channels()` method, and sending does not change.
+
+- Delete `config/notification.php` from your app. A leftover file has no effect.
+- If you inject `NotificationConfig` or read `notification.channels` yourself, move the list to your own config.
+- `marko/notification` no longer installs `marko/config`. If your app uses it, require it directly.
 
 ### APP_URL Must Be a Full URL
 
@@ -380,8 +518,8 @@ See [Parallel Runs](/docs/packages/testing/#parallel-runs).
 
 **Values that tests must provide:**
 
-- A fake config for a whole application needs every `cors` and `queue-redis` key when these packages are installed. Or put your own `CorsConfig` in the container.
-- A `CacheValueSigner` or `JobEnvelope` that you build by hand needs `'encryption.previous_keys' => []` in its `FakeConfigRepository`.
+- A [config class with properties](#config-classes-have-properties) takes its values in the constructor, not a `FakeConfigRepository`. This includes the `EncryptionConfig` of a `CacheValueSigner` or `JobEnvelope` that you build by hand.
+- A fake config for a whole application needs every key of these classes for the installed packages. Set it before a class is first used, because the object does not change afterwards.
 - A container that you build without `Application` needs a binding for `UuidGeneratorInterface` to resolve a database, Redis or RabbitMQ queue.
 
 ### Custom Implementations in 0.18
@@ -411,9 +549,9 @@ If you implement one of these interfaces, add the method. PHP stops with a fatal
 | `MySqlQueryBuilder`, `PgSqlQueryBuilder`, `SqliteQueryBuilder` | An optional `?DatabaseTimezoneConfig $databaseTimezoneConfig` is last. A Preference with its own constructor must accept it and pass it to the parent, or the container throws |
 | `DashboardController` (`admin-panel`) | A `SessionInterface $session` is last |
 | `ErrorReport` (`errors`) | A required `?RequestContext $request` is last. `ErrorReport::fromThrowable()` needs no change |
-| `CorsConfig`, `RedisQueueConfig` | One parameter for each [property](#config-classes-have-properties), instead of the config repository |
+| The 20 [config classes](#config-classes-have-properties) | One parameter for each setting, instead of the config repository |
 
-**Removed:** `RedisQueueException`, `ViteConfigurationException::renamedKeys()` and `InertiaConfigurationException::renamedKey()`.
+**Removed:** `NotificationConfig`, `RedisQueueException`, `EncryptionException::invalidPreviousKeys()`, `ViteConfigurationException::renamedKeys()` and `InertiaConfigurationException::renamedKey()`.
 
 ## From 0.16 to 0.17
 
@@ -1322,7 +1460,7 @@ If you implement or extend one of these, change its signature to match. PHP stop
 | | `orderByRaw(string $expression, SortDirection $direction = SortDirection::Ascending): static` |
 
 - **Plugins** on these methods need the same parameter types. A `#[Before]` plugin on `later()` takes `Duration $delay`.
-- **Session handlers** read `SessionConfig::lifetime()` as a `Duration`. Replace `$sessionConfig->lifetime() * 60` with `Durations::toSeconds($sessionConfig->lifetime())`.
+- **Session handlers** read `SessionConfig::lifetime()` as a `Duration`. Replace `$sessionConfig->lifetime() * 60` with `Durations::toSeconds($sessionConfig->lifetime())`. In 0.18, `lifetime` is a [property](#config-classes-have-properties).
 - **Page cache drivers** read `CachePolicy::$ttl` as a `Duration`. Zero still means the default ttl.
 - **HTTP client drivers** (`HttpClientInterface`) receive a float such as `30.0` as the `timeout` option from the webhook, Mercure and Pusher packages. It was an integer.
 - **Query builders and search drivers** can turn the enum into `ASC` or `DESC` with `SortDirectionConverter::toSql()` from `marko/database`.
