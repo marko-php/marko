@@ -9,7 +9,8 @@
         "marko/cache": "self.version",
         "marko/config": "self.version",
         "marko/core": "self.version",
-        "marko/routing": "self.version"
+        "marko/routing": "self.version",
+        "psr/clock": "^1.0"
     },
     "suggest": {
         "marko/broadcasting": "For large audiences: push events through a Mercure or Pusher-protocol hub instead of holding PHP workers",

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\Repository;
 
+use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityMetadata;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Database\Entity\RelationshipMetadata;
@@ -40,6 +41,7 @@ class RelationshipExistsCompiler
      * Assert that every segment of a dotted relationship path (e.g. "card.iteration") is declared.
      *
      * @param string $call The call being validated, for the error context
+     * @param EntityMetadata<Entity> $metadata
      * @throws RepositoryException When a segment does not name a relationship of its entity
      */
     public function assertRelationshipPath(
@@ -59,11 +61,11 @@ class RelationshipExistsCompiler
      * $constrain receives the subquery (its table aliased), the related entity's metadata and that
      * alias, so the caller can add conditions on the related rows before the subquery is used.
      *
-     * @param EntityMetadata $parentMetadata The outer query's entity
+     * @param EntityMetadata<Entity> $parentMetadata The outer query's entity
      * @param string $parentReference The outer query's table name or alias, used to qualify its columns
      * @param string $relationshipName A single relationship name declared on the outer entity
      * @param string $call The call being compiled, for the error context
-     * @param callable(QueryBuilderInterface, EntityMetadata, string): void $constrain
+     * @param callable(QueryBuilderInterface, EntityMetadata<Entity>, string): void $constrain
      * @throws RepositoryException|EntityException
      */
     public function compile(
@@ -131,6 +133,8 @@ class RelationshipExistsCompiler
      * The pivot rows linking the outer row to the related row:
      * pivot.foreignKey = outer.pk AND pivot.relatedKey = related.pk.
      *
+     * @param EntityMetadata<Entity> $parentMetadata
+     * @param EntityMetadata<Entity> $relatedMetadata
      * @throws RepositoryException|EntityException
      */
     private function pivotSubquery(
@@ -182,6 +186,7 @@ class RelationshipExistsCompiler
     }
 
     /**
+     * @param EntityMetadata<Entity> $metadata
      * @throws RepositoryException When the entity does not declare the relationship
      */
     private function relationship(
@@ -200,6 +205,8 @@ class RelationshipExistsCompiler
     /**
      * The column a property maps to.
      *
+     * @param EntityMetadata<Entity> $declaringMetadata
+     * @param EntityMetadata<Entity> $metadata
      * @throws RepositoryException When the entity does not map the property
      */
     private function column(

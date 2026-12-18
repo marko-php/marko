@@ -200,7 +200,7 @@ class Migrator
         // Sort to ensure order
         sort($pending);
 
-        return array_values($pending);
+        return $pending;
     }
 
     /**

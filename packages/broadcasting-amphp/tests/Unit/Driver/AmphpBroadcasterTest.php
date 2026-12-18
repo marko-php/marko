@@ -140,7 +140,7 @@ describe('AmphpBroadcaster', function (): void {
     it('throws when the payload exceeds the PostgreSQL NOTIFY limit', function (): void {
         $publisher = new PgSqlPublisher(
             connection: new PgSqlPubSubConnection(),
-            config: new PubSubConfig(driver: 'pgsql', prefix: 'marko:'),
+            config: new PubSubConfig(prefix: 'marko:'),
         );
 
         amphpBroadcaster($publisher)->broadcast('shows.42', 'seat.sold', ['blob' => str_repeat('x', 8000)]);
@@ -185,5 +185,25 @@ describe('AmphpBroadcaster', function (): void {
         expect(fn () => amphpBroadcaster($pubSub)->broadcast(new PresenceChannel('room.1'), 'user.joined', []))
             ->toThrow(BroadcastException::class, "Presence channel 'room.1' is not supported by Amphp.")
             ->and($pubSub->published)->toBeEmpty();
+    });
+
+    it('throws BroadcastException for a payload that contains itself', function (): void {
+        $pubSub = new InMemoryPubSub();
+        $payload = new stdClass();
+        $payload->self = $payload;
+
+        expect(fn () => amphpBroadcaster($pubSub)->broadcast('shows.42', 'seat.sold', ['seat' => $payload]))
+            ->toThrow(fn (BroadcastException $e) => expect($e->getPrevious())->toBeInstanceOf(JsonException::class))
+            ->and($pubSub->published)->toBeEmpty();
+    });
+
+    it('publishes dates as RFC 3339 strings', function (): void {
+        $pubSub = new InMemoryPubSub();
+
+        amphpBroadcaster($pubSub)->broadcast('shows.42', 'seat.sold', [
+            'at' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York')),
+        ]);
+
+        expect(publishedPayload($pubSub)['data'])->toBe(['at' => '2026-12-18T09:30:00-05:00']);
     });
 });

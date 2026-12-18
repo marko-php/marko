@@ -9,7 +9,8 @@
         "marko/config": "self.version",
         "marko/cache": "self.version",
         "marko/clock": "self.version",
-        "marko/routing": "self.version"
+        "marko/routing": "self.version",
+        "psr/clock": "^1.0"
     },
     "require-dev": {
         "marko/cache-array": "self.version",

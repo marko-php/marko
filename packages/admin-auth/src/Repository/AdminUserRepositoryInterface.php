@@ -11,6 +11,8 @@ use Throwable;
 
 /**
  * Interface for AdminUser entity repository.
+ *
+ * @extends RepositoryInterface<AdminUser>
  */
 interface AdminUserRepositoryInterface extends RepositoryInterface
 {

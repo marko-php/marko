@@ -73,6 +73,9 @@ readonly class LayoutResolver
         return $attributes[0]->newInstance();
     }
 
+    /**
+     * @param ReflectionClass<object> $class
+     */
     private function getClassLayout(
         ReflectionClass $class,
     ): ?Layout {

@@ -13,6 +13,7 @@ readonly class HealthResult
      *     serves it, so it must never contain exception details.
      * @param Throwable|null $exception The failure behind an unhealthy result,
      *     kept for logging and debugging. It is never serialized into the response.
+     * @param array<string, mixed> $metadata
      */
     public function __construct(
         public string $name,

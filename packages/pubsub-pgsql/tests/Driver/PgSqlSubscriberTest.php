@@ -152,7 +152,7 @@ class SubscriberStubPostgresConnection implements PostgresConnection
 function createPgSqlSubscriberConfig(
     string $prefix = 'marko_',
 ): PubSubConfig {
-    return new PubSubConfig(driver: 'pgsql', prefix: $prefix);
+    return new PubSubConfig(prefix: $prefix);
 }
 
 function createPgSqlSubscriberWithStub(

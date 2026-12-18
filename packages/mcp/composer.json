@@ -19,6 +19,9 @@
         "marko/database-pgsql": "self.version",
         "marko/database-sqlite": "self.version"
     },
+    "suggest": {
+        "marko/database": "Needed by the query_database tool to run read-only queries against your database"
+    },
     "autoload": {
         "psr-4": {
             "Marko\\Mcp\\": "src/"

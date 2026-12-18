@@ -39,6 +39,9 @@ Inject all dependencies via constructor; never call `Container::get()` in app co
 ## Config Is the Source of Truth
 Defaults live in `config/*.php`; config getters throw `ConfigNotFoundException` — no fallback parameter. Reference `$_ENV` only inside config files. For plain reads of one section, prefer a `#[ConfigSection('name')]` class with typed constructor parameters over key-by-key reads, with public properties and no getters; a class that looks up by name (`MailConfig::driverConfig()`) or needs a service or another section keeps methods.
 
+## JSON for Clients
+Marko writes dates in JSON responses, Inertia props, events, broadcasts, webhooks and HTTP client bodies as RFC 3339 strings. Encode JSON for a client yourself with `JsonEncoder::encode()` (`Marko\Core\Support`); use `json_encode()` only for JSON the app reads back itself.
+
 ## Formatting and Linting
 The LSP and formatter enforce import ordering, PSR-12, multiline signatures, and similar rules automatically — you need not police them.
 

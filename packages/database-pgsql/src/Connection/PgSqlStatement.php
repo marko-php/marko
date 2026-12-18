@@ -23,6 +23,7 @@ readonly class PgSqlStatement implements StatementInterface
     ) {}
 
     /**
+     * @param array<mixed> $bindings
      * @throws ConnectionException|QueryException
      */
     public function execute(

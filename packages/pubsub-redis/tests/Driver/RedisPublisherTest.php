@@ -41,7 +41,7 @@ class PublisherTestStubRedisLink implements RedisLink
 function createPubSubConfig(
     string $prefix = 'marko:',
 ): PubSubConfig {
-    return new PubSubConfig(driver: 'redis', prefix: $prefix);
+    return new PubSubConfig(prefix: $prefix);
 }
 
 function createPublisher(

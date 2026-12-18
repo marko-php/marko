@@ -362,6 +362,16 @@ it('reads a negative sort order of a plugin', function (): void {
         ->and($plugins[1]->sortOrderKnown)->toBeTrue();
 });
 
+it('reads the method of a plugin attribute given as its second positional argument', function (): void {
+    $plugins = attributeParserTestPlugins("#[Before(10, 'save')]\n    #[After(20, 'load')]");
+
+    expect($plugins)->toHaveCount(2)
+        ->and($plugins[0]->sortOrder)->toBe(10)
+        ->and($plugins[0]->method)->toBe('save')
+        ->and($plugins[1]->sortOrder)->toBe(20)
+        ->and($plugins[1]->method)->toBe('load');
+});
+
 it('marks a plugin sort order it cannot read as unknown', function (): void {
     $plugins = attributeParserTestPlugins("#[Before(sortOrder: self::SORT_ORDER)]\n    #[After(sortOrder: 50 + 50)]");
 

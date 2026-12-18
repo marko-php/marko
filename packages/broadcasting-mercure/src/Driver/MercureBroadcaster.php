@@ -13,6 +13,7 @@ use Marko\Broadcasting\Mercure\Exceptions\MercureException;
 use Marko\Broadcasting\Mercure\Jwt\MercureJwt;
 use Marko\Broadcasting\Mercure\MercureConfig;
 use Marko\Core\Exceptions\InvalidDurationException;
+use Marko\Core\Support\JsonEncoder;
 use Marko\Core\Time\Durations;
 use Marko\Http\Contracts\HttpClientInterface;
 use Marko\Http\Exceptions\HttpException;
@@ -148,7 +149,7 @@ readonly class MercureBroadcaster implements BroadcasterInterface
         string $event,
     ): string {
         try {
-            return json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            return JsonEncoder::encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         } catch (JsonException $e) {
             throw BroadcastException::unencodablePayload($event, $e->getMessage(), $e);
         }

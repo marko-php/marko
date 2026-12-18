@@ -12,8 +12,10 @@ use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
 use GuzzleHttp\Exception\ResponseException as GuzzleResponseException;
 use GuzzleHttp\Exception\ResponseTimeoutException as GuzzleResponseTimeoutException;
 use GuzzleHttp\Exception\TransferException as GuzzleTransferException;
+use JsonException;
 use Marko\Config\ConfigRepositoryInterface;
 use Marko\Config\Exceptions\ConfigException;
+use Marko\Core\Support\JsonEncoder;
 use Marko\Core\Support\UriReader;
 use Marko\Http\Contracts\HttpClientInterface;
 use Marko\Http\Exceptions\ConnectionException;
@@ -23,6 +25,7 @@ use Marko\Http\Exceptions\ResponseTooLargeException;
 use Marko\Http\HttpResponse;
 use Marko\Http\RequestOptions;
 use RuntimeException;
+use Throwable;
 use Uri\Rfc3986\UriHostType;
 use Uri\WhatWg\Url as WhatWgUrl;
 use Uri\WhatWg\UrlHostType;
@@ -102,12 +105,7 @@ class GuzzleHttpClient implements HttpClientInterface
         } catch (GuzzleTransferException $e) {
             throw new HttpException($this->redactUrls($e->getMessage()), previous: $e);
         } catch (GuzzleInvalidArgumentException $e) {
-            throw new InvalidRequestOptionException(
-                message: $this->redactUrls($e->getMessage()),
-                context: 'Guzzle rejected a request option value before sending the request',
-                suggestion: 'Check the option types documented on RequestOptions',
-                previous: $e,
-            );
+            throw $this->rejectedOption($e->getMessage(), $e);
         } finally {
             $sink?->close();
         }
@@ -173,6 +171,18 @@ class GuzzleHttpClient implements HttpClientInterface
         return $this->request('DELETE', $url, $options);
     }
 
+    private function rejectedOption(
+        string $message,
+        Throwable $previous,
+    ): InvalidRequestOptionException {
+        return new InvalidRequestOptionException(
+            message: $this->redactUrls($message),
+            context: 'Guzzle rejected a request option value before sending the request',
+            suggestion: 'Check the option types documented on RequestOptions',
+            previous: $previous,
+        );
+    }
+
     protected function createClient(): GuzzleClientInterface
     {
         return new Client();
@@ -234,6 +244,14 @@ class GuzzleHttpClient implements HttpClientInterface
                     throw ResponseTooLargeException::exceeded($sink->maxBytes, $response->getStatusCode(), $declared);
                 }
             };
+        }
+
+        if (array_key_exists(RequestOptions::JSON, $options)) {
+            try {
+                $guzzleOptions[RequestOptions::JSON] = JsonEncoder::normalize($options[RequestOptions::JSON]);
+            } catch (JsonException $e) {
+                throw $this->rejectedOption('json_encode error: ' . $e->getMessage(), $e);
+            }
         }
 
         $guzzleOptions[RequestOptions::HTTP_ERRORS] = RequestOptions::throwsOnHttpError($options);

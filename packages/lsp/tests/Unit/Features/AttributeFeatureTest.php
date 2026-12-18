@@ -118,6 +118,30 @@ it('offers middleware class names in Route middleware array completion', functio
     expect($items)->toBeArray();
 });
 
+it('offers each middleware of a route once, filtered by the typed name', function (): void {
+    $routeWith = fn (array $middleware): object => new readonly class ($middleware)
+    {
+        public function __construct(
+            public array $middleware,
+        ) {}
+    };
+    $index = makeAttributeIndex(
+        routes: [
+            $routeWith(['App\Http\Logger', 'App\Http\AuthMiddleware']),
+            $routeWith(['App\Http\AuthMiddleware', 'App\Http\ThrottleMiddleware']),
+        ],
+    );
+    $feature = new AttributeFeature($index);
+
+    $line = '#[Middleware';
+    $items = $feature->complete($line, strlen($line));
+
+    expect($items)->toBe([
+        ['label' => 'App\Http\AuthMiddleware', 'kind' => 7],
+        ['label' => 'App\Http\ThrottleMiddleware', 'kind' => 7],
+    ]);
+});
+
 it('offers DisableRoute with zero parameters', function () {
     $index = makeAttributeIndex();
     $feature = new AttributeFeature($index);

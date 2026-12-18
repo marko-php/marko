@@ -10,7 +10,6 @@ use Marko\Config\Attributes\ConfigSection;
 readonly class PubSubConfig
 {
     public function __construct(
-        public string $driver,
         public string $prefix,
     ) {}
 }

@@ -10,7 +10,8 @@
         "marko/core": "self.version",
         "marko/queue": "self.version",
         "marko/redis": "self.version",
-        "predis/predis": "^3.8.1"
+        "predis/predis": "^3.8.1",
+        "psr/clock": "^1.0"
     },
     "require-dev": {
         "marko/testing": "self.version",

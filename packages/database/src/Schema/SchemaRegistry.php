@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\Schema;
 
+use Marko\Database\Entity\Entity;
 use Marko\Database\Entity\EntityMetadata;
 use Marko\Database\Entity\EntityMetadataFactory;
 use Marko\Database\Entity\SchemaBuilder;
@@ -25,7 +26,7 @@ class SchemaRegistry
     private array $entityClasses = [];
 
     /**
-     * @var array<string, EntityMetadata> Table name => EntityMetadata
+     * @var array<string, EntityMetadata<Entity>> Table name => EntityMetadata
      */
     private array $metadata = [];
 
@@ -91,7 +92,7 @@ class SchemaRegistry
         array $entityClasses,
     ): void {
         // Pass 1: parse all metadata, separate parents from extenders
-        /** @var array<class-string, EntityMetadata> $allMetadata */
+        /** @var array<class-string, EntityMetadata<Entity>> $allMetadata */
         $allMetadata = [];
 
         /** @var array<class-string> $parentClasses */
@@ -405,7 +406,7 @@ class SchemaRegistry
      * @param array<string> $attributeColumns
      * @param class-string $extenderClass
      * @param array<string, class-string> $columnSources Merged column name => owning class
-     * @param array<EntityMetadata> $mergedMetadata The parent and all its extenders, searched for a property name to suggest
+     * @param array<EntityMetadata<Entity>> $mergedMetadata The parent and all its extenders, searched for a property name to suggest
      *
      * @throws EntityException
      */
@@ -488,6 +489,8 @@ class SchemaRegistry
 
     /**
      * Get the entity metadata for a table.
+     *
+     * @return EntityMetadata<Entity>
      */
     public function getMetadata(
         string $tableName,

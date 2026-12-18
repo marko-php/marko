@@ -1,0 +1,11 @@
+{
+    "name": "marko/xi",
+    "suggest": {
+        "marko/nu": "Nu"
+    },
+    "autoload": {
+        "psr-4": {
+            "Marko\\Xi\\": "src/"
+        }
+    }
+}

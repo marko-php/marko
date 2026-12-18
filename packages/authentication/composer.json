@@ -12,7 +12,8 @@
         "marko/ratelimiter": "self.version",
         "marko/routing": "self.version",
         "marko/session": "self.version",
-        "marko/validation": "self.version"
+        "marko/validation": "self.version",
+        "psr/clock": "^1.0"
     },
     "require-dev": {
         "marko/cache-array": "self.version",
@@ -20,7 +21,8 @@
         "marko/testing": "self.version"
     },
     "suggest": {
-        "marko/hashing": "Hash login passwords with its configured driver (HASH_DRIVER, e.g. argon2id) instead of the built-in bcrypt hasher"
+        "marko/hashing": "Hash login passwords with its configured driver (HASH_DRIVER, e.g. argon2id) instead of the built-in bcrypt hasher",
+        "marko/authentication-database": "Database-backed primary read scope, so reads right after a login or logout see the change"
     },
     "autoload": {
         "psr-4": {

@@ -63,7 +63,7 @@ readonly class CliKernel
     /**
      * @param array<int, string> $argv
      *
-     * @throws ProjectNotFoundException
+     * @throws MarkoException|ProjectNotFoundException
      */
     private function doRun(
         array $argv,

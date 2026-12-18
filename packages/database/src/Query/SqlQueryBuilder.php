@@ -38,7 +38,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     private array $wheres = [];
 
     /**
-     * @var array<array{column: string, values: array, not: bool}>
+     * @var array<array{column: string, values: array<mixed>, not: bool}>
      */
     private array $whereIns = [];
 
@@ -170,6 +170,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
+     * @param array<mixed> $bindings
      * @throws InvalidBindingException|InvalidColumnException
      */
     public function selectRaw(
@@ -232,6 +233,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
+     * @param array<mixed> $bindings
      * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     public function compileSubquery(
@@ -272,6 +274,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
+     * @param array<mixed> $values
      * @throws InvalidBindingException|InvalidColumnException
      */
     public function whereIn(
@@ -290,6 +293,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
+     * @param array<mixed> $values
      * @throws InvalidBindingException|InvalidColumnException
      */
     public function whereNotIn(
@@ -433,6 +437,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
+     * @param array<mixed> $bindings
      * @throws InvalidBindingException|InvalidColumnException
      */
     public function whereRaw(
@@ -469,6 +474,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
+     * @param array<mixed> $bindings
      * @throws InvalidBindingException|InvalidColumnException
      */
     public function having(
@@ -903,6 +909,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
+     * @param array<mixed> $bindings
      * @throws InvalidBindingException
      */
     public function raw(
@@ -1194,6 +1201,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     }
 
     /**
+     * @return array<array<string, mixed>>
      * @throws InvalidColumnException|InvalidJsonPathException|LockException
      */
     private function executeUnion(): array
@@ -1607,7 +1615,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
     private function compileOrderColumn(
         array $order,
     ): string {
-        if ($order['raw'] ?? false) {
+        if ($order['raw']) {
             return $order['column'];
         }
 

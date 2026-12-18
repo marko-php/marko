@@ -57,7 +57,10 @@ class LspServer
         );
     }
 
-    /** @param array<string, mixed> $params */
+    /**
+     * @param array<string, mixed> $params
+     * @return array<string, mixed>
+     */
     public function initialize(
         array $params,
     ): array {

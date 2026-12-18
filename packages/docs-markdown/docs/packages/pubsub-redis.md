@@ -44,7 +44,6 @@ Use `tls` for any Redis reached over a network you do not control (managed Redis
 The channel prefix is not a Redis setting. It comes from `pubsub.prefix` in [`marko/pubsub`](/docs/packages/pubsub/) (`PUBSUB_PREFIX`, default `marko:`), which is the single source of truth: the publisher, the subscriber and `RedisPubSubConnection::$prefix` all use it.
 
 ```bash
-PUBSUB_DRIVER=redis
 PUBSUB_PREFIX=marko:
 ```
 

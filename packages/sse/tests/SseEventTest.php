@@ -133,3 +133,11 @@ it('throws SseException when event contains a NUL character', function (): void 
     expect(fn () => new SseEvent(data: 'hello', event: "bad\0event"))
         ->toThrow(SseException::class, "SSE field 'event' must not contain CR, LF or NUL characters.");
 });
+
+it('writes dates in array data as RFC 3339 strings', function (): void {
+    $event = new SseEvent(
+        data: ['at' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York'))],
+    );
+
+    expect($event->format())->toBe("data: {\"at\":\"2026-12-18T09:30:00-05:00\"}\n\n");
+});

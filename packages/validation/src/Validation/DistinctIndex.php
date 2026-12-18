@@ -17,6 +17,7 @@ class DistinctIndex
 {
     private ?string $key = null;
 
+    /** @var array<array-key, mixed>|null */
     private ?array $data = null;
 
     /** @var array<string, mixed> Every non-null value the key reaches, by concrete path */

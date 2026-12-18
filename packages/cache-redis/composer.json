@@ -10,7 +10,8 @@
         "marko/cache": "self.version",
         "marko/clock": "self.version",
         "marko/encryption": "self.version",
-        "marko/redis": "self.version"
+        "marko/redis": "self.version",
+        "psr/clock": "^1.0"
     },
     "require-dev": {
         "pestphp/pest": "^5.3",

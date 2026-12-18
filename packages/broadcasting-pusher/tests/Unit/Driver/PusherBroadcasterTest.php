@@ -322,4 +322,24 @@ describe('PusherBroadcaster', function (): void {
             ->and(pusherRequestBody($httpClient)['channels'])->toBe(['orders'])
             ->and(pusherRequestBody($httpClient, 1)['channels'])->toBe(['private-orders.7']);
     });
+
+    it('throws BroadcastException for a payload that contains itself', function (): void {
+        $httpClient = pusherApi();
+        $payload = new stdClass();
+        $payload->self = $payload;
+
+        expect(fn () => pusherBroadcaster($httpClient)->broadcast('orders', 'order.shipped', ['order' => $payload]))
+            ->toThrow(fn (BroadcastException $e) => expect($e->getPrevious())->toBeInstanceOf(JsonException::class))
+            ->and($httpClient->requests)->toBeEmpty();
+    });
+
+    it('publishes dates as RFC 3339 strings', function (): void {
+        $httpClient = pusherApi();
+
+        pusherBroadcaster($httpClient)->broadcast('orders', 'order.shipped', [
+            'at' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York')),
+        ]);
+
+        expect(pusherRequestBody($httpClient)['data'])->toBe('{"at":"2026-12-18T09:30:00-05:00"}');
+    });
 });

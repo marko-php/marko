@@ -14,7 +14,7 @@ readonly class CodeLensFeature
      * Scan the document for `class ClassName` declarations.
      * For each class, emit lenses for observer count (if event class) and plugin count (if target class).
      *
-     * @return list<array{range: array, command: array}>
+     * @return list<array{range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, command: array{title: string, command: string, arguments: list<string>}}>
      */
     public function lenses(
         string $documentText,
@@ -69,7 +69,7 @@ readonly class CodeLensFeature
     /**
      * Return locations for a class's observers (called when lens is clicked / executed).
      *
-     * @return list<array{uri: string, range: array, label: string}>
+     * @return list<array{uri: string, range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, label: string}>
      */
     public function resolveObservers(
         string $eventClass,
@@ -88,7 +88,7 @@ readonly class CodeLensFeature
     }
 
     /**
-     * @return list<array{uri: string, range: array, label: string}>
+     * @return list<array{uri: string, range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, label: string}>
      */
     public function resolvePlugins(
         string $targetClass,

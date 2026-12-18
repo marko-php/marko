@@ -117,7 +117,7 @@ function connectLiveProject(
     file_put_contents("$base/config/pubsub-pgsql.php", "<?php\n\nreturn $settings;\n");
     file_put_contents(
         "$base/config/pubsub.php",
-        "<?php\n\nreturn " . var_export(['driver' => 'pgsql', 'prefix' => $prefix], true) . ";\n",
+        "<?php\n\nreturn " . var_export(['prefix' => $prefix], true) . ";\n",
     );
 
     return $base;

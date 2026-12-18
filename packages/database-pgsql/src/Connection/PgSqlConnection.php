@@ -224,6 +224,7 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
     }
 
     /**
+     * @param array<mixed> $bindings
      * @throws ConnectionException|QueryException
      */
     public function query(
@@ -250,6 +251,7 @@ class PgSqlConnection implements ConnectionInterface, TransactionInterface, Pend
     }
 
     /**
+     * @param array<mixed> $bindings
      * @throws ConnectionException|QueryException
      */
     public function execute(

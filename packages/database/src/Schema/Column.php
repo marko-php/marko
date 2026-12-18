@@ -207,14 +207,7 @@ readonly class Column
 
         // If entity doesn't specify length (null), accept database's default
         // This handles VARCHAR defaulting to 255, etc.
-        if (
-            $this->length === null
-            && $other->length !== null
-        ) {
-            return true;
-        }
-
-        return false;
+        return $this->length === null;
     }
 
     /**

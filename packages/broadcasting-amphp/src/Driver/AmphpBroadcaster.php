@@ -11,6 +11,7 @@ use Marko\Broadcasting\BroadcastableInterface;
 use Marko\Broadcasting\BroadcasterInterface;
 use Marko\Broadcasting\Channel;
 use Marko\Broadcasting\Exceptions\BroadcastException;
+use Marko\Core\Support\JsonEncoder;
 use Marko\PubSub\Exceptions\PubSubException;
 use Marko\PubSub\Message;
 use Marko\PubSub\PgSql\Driver\PgSqlPublisher;
@@ -155,7 +156,7 @@ readonly class AmphpBroadcaster implements BroadcasterInterface
         string $event,
     ): string {
         try {
-            return json_encode($message, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            return JsonEncoder::encode($message, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         } catch (JsonException $e) {
             throw BroadcastException::unencodablePayload($event, $e->getMessage(), $e);
         }

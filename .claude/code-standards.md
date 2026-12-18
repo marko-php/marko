@@ -22,6 +22,14 @@ The following are handled automatically by the pre-commit toolchain (Rector, php
 ./vendor/bin/phpcs && ./vendor/bin/php-cs-fixer fix  # Combined
 ```
 
+## Static Analysis
+
+`composer phpstan` runs PHPStan at level 6 over the `src` directory of the packages listed in `phpstan.neon`, with zero errors allowed. #1193 adds the remaining packages. A new package goes on the list in the pull request that creates it.
+
+- Fix the type, not the message. When PHPStan calls a check redundant, first ask whether the PHPDoc promises more than the code can know, such as the shape of a config value.
+- Do not remove a runtime check to satisfy PHPStan when it protects against a value PHP itself does not check.
+- Use `ignoreErrors` only for something PHPStan cannot understand: one identifier and one path per entry, with the reason in a comment. Never generate a baseline.
+
 ## PHP Version Requirements
 
 - Minimum: PHP 8.6.0

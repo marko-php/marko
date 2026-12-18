@@ -378,7 +378,7 @@ When your code depends on `marko/log` (interface) instead of `marko/log-file` (d
 
 | Package | Type | Description |
 |---------|------|-------------|
-| `marko/roadrunner` | Driver | RoadRunner application server driver — serves the application from one long-running worker process instead of a new process per request; the only non-core package analysed by PHPStan (level 6) |
+| `marko/roadrunner` | Driver | RoadRunner application server driver — serves the application from one long-running worker process instead of a new process per request |
 
 ---
 

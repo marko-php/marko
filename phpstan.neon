@@ -1,8 +1,97 @@
 parameters:
     level: 6
     paths:
+        - packages/admin/src
+        - packages/admin-api/src
+        - packages/admin-auth/src
+        - packages/admin-panel/src
+        - packages/amphp/src
+        - packages/authentication/src
+        - packages/authentication-database/src
+        - packages/authentication-passkey/src
+        - packages/authentication-token/src
+        - packages/authentication-two-factor/src
+        - packages/authorization/src
+        - packages/broadcasting/src
+        - packages/cache/src
+        - packages/cache-array/src
+        - packages/cache-file/src
+        - packages/cache-redis/src
+        - packages/cli/src
+        - packages/clock/src
+        - packages/codeindexer/src
+        - packages/config/src
         - packages/core/src
+        - packages/cors/src
+        - packages/database/src
+        - packages/database-mysql/src
+        - packages/database-pgsql/src
+        - packages/database-readwrite/src
+        - packages/database-sqlite/src
+        - packages/debugbar/src
+        - packages/devai/src
+        - packages/docs/src
+        - packages/docs-fts/src
+        - packages/docs-markdown/src
+        - packages/encryption/src
+        - packages/encryption-openssl/src
+        - packages/env/src
+        - packages/errors/src
+        - packages/errors-advanced/src
+        - packages/filesystem/src
+        - packages/filesystem-local/src
+        - packages/filesystem-s3/src
+        - packages/forms/src
+        - packages/hashing/src
+        - packages/health/src
+        - packages/http/src
+        - packages/inertia-react/src
+        - packages/inertia-svelte/src
+        - packages/inertia-vue/src
+        - packages/layout/src
+        - packages/log/src
+        - packages/log-file/src
+        - packages/log-stream/src
+        - packages/lsp/src
+        - packages/mail/src
+        - packages/mail-log/src
+        - packages/mail-smtp/src
+        - packages/mcp/src
+        - packages/media/src
+        - packages/media-gd/src
+        - packages/media-imagick/src
+        - packages/notification/src
+        - packages/notification-database/src
+        - packages/page-cache/src
+        - packages/page-cache-entity/src
+        - packages/page-cache-file/src
+        - packages/pagination/src
+        - packages/process/src
+        - packages/pubsub/src
+        - packages/pubsub-pgsql/src
+        - packages/pubsub-redis/src
+        - packages/queue/src
+        - packages/queue-database/src
+        - packages/queue-rabbitmq/src
+        - packages/queue-redis/src
+        - packages/queue-sync/src
+        - packages/ratelimiter/src
+        - packages/redis/src
         - packages/roadrunner/src
+        - packages/scheduler/src
+        - packages/search/src
+        - packages/security/src
+        - packages/session/src
+        - packages/session-database/src
+        - packages/session-file/src
+        - packages/translation/src
+        - packages/translation-file/src
+        - packages/validation/src
+        - packages/validation-database/src
+        - packages/view/src
+        - packages/view-latte/src
+        - packages/view-twig/src
+        - packages/vite/src
     excludePaths:
         analyse:
             - packages/core/tests
@@ -20,4 +109,94 @@ parameters:
         -
             identifier: property.uninitializedReadonly
             path: packages/core/src/Plugin/AbstractInterfaceInterceptor.php
+        # The column type was checked when the attribute was validated. A type that is not in the list
+        # still fails loudly, with the UnhandledMatchError the docblock names.
+        -
+            identifier: match.unhandled
+            path: packages/database/src/Attributes/BindEntity.php
+        # PHPStan remembers the first PDO::inTransaction() result, but DO 0 makes the server report a
+        # transaction that ended in the meantime.
+        -
+            identifier: booleanNot.alwaysFalse
+            path: packages/database-mysql/src/Connection/MySqlConnection.php
+        # PHPStan does not see that the callback runs queries on this connection, which set $wrote.
+        -
+            identifier: booleanOr.rightAlwaysFalse
+            path: packages/database-readwrite/src/Connection/ReadWriteConnection.php
+        # ConfigSectionDefinition::checkType() refuses every parameter whose type is not a
+        # ReflectionNamedType before anything else reads it. PHPStan cannot follow that across methods.
+        -
+            message: '#^Call to an undefined method ReflectionType\:\:getName\(\)\.$#'
+            identifier: method.notFound
+            paths:
+                - packages/config/src/ConfigHydrator.php
+                - packages/config/src/ConfigSectionDefinition.php
+        # The result is not needed: the call is made for the time it takes, so a rejected login is not
+        # faster than a checked one.
+        -
+            identifier: function.resultUnused
+            paths:
+                - packages/authentication/src/Hashing/HashManagerPasswordHasher.php
+                - packages/hashing/src/Hash/BcryptHasher.php
+        # These checks refuse a wrong value from the app at run time. PHP only checks that it is an
+        # array, and the PHPDoc type of the entries is a promise nobody enforces.
+        -
+            identifier: function.alreadyNarrowedType
+            paths:
+                - packages/page-cache/src/Attributes/Cacheable.php
+                - packages/validation/src/Validation/CustomMessages.php
+        -
+            identifier: instanceof.alwaysTrue
+            path: packages/queue/src/WorkerOptions.php
+        # Predis declares only strings for the EVAL arguments, but writes an int as its string form.
+        -
+            message: '#of method Predis\\ClientInterface\:\:eval\(\) expects string\|null, int given\.$#'
+            identifier: argument.type
+            paths:
+                - packages/cache-redis/src/Driver/RedisCacheDriver.php
+                - packages/queue-redis/src/RedisQueue.php
+        # transaction() is a method of Predis\Client, which marko/redis creates. Predis does not declare
+        # it on the interface.
+        -
+            message: '#^Call to an undefined method Predis\\ClientInterface\:\:transaction\(\)\.$#'
+            identifier: method.notFound
+            path: packages/queue-redis/src/RedisFailedJobRepository.php
+        # proc_open() also takes a list of NAME=value strings, the only form that keeps a variable with
+        # an empty value. PHPStan knows only the array keyed by name.
+        -
+            message: '#^Parameter \#5 \$env_vars of function proc_open expects array<string, mixed>\|null, list<string>\|null given\.$#'
+            identifier: argument.type
+            path: packages/process/src/ProcOpenProcessRunner.php
+        # amphp declares that a subscription yields strings. One made with a pattern yields pairs of the
+        # payload and the channel.
+        -
+            identifier: offsetAccess.nonArray
+            path: packages/pubsub-redis/src/Driver/RedisSubscription.php
+        # php-parser types the items of an array node only in PHPDoc, so the guard stays.
+        -
+            identifier: instanceof.alwaysTrue
+            paths:
+                - packages/codeindexer/src/Config/ConfigScanner.php
+                - packages/codeindexer/src/Translations/TranslationScanner.php
+        # PHP does not check that $args is a list, and a string key would end up in the command array.
+        -
+            identifier: arrayValues.list
+            path: packages/devai/src/Process/CommandRunner.php
+        # Creating the ReflectionClass autoloads the class, which throws an Error when a parent or
+        # interface is missing. PHPStan only knows the ReflectionException.
+        -
+            identifier: catch.neverThrown
+            path: packages/layout/src/ComponentCollector.php
+        # Latte throws it from warmupCache() without declaring it.
+        -
+            identifier: catch.neverThrown
+            path: packages/view-latte/src/LatteTemplatePrecompiler.php
+        # `false && yield` is how Latte itself writes a node without children: the method must be a
+        # generator that yields nothing.
+        -
+            identifier: booleanAnd.leftAlwaysFalse
+            path: packages/view-latte/src/Extensions/SlotExtension.php
+        -
+            identifier: generator.valueType
+            path: packages/view-latte/src/Extensions/SlotExtension.php
     tmpDir: .phpstan-cache

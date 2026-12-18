@@ -112,8 +112,6 @@ The reset runs **before** each request, not after: a request that throws, or a w
 
 The same reset runs outside HTTP: `queue:work` resets before each job ([State Reset Between Jobs](/docs/packages/queue/#state-reset-between-jobs)) and `schedule:work` before each scheduler run, so these singletons need no extra handling for long-running queue and scheduler processes.
 
-This driver is the only place in the monorepo that runs `packages/*/src` code under PHPStan level 6 outside `marko/core` — deliberately, since a type error here is a plausible path to a cross-user security bug rather than an ordinary bug.
-
 Some state lives for the whole worker on purpose. Keep these in mind when extending the framework:
 
 - **Admin sections** (`marko/admin`) are built once and live as long as the worker. A section must not keep request or user data in its properties.

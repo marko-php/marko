@@ -96,6 +96,7 @@ readonly class SeederDiscovery implements SeederDiscoveryInterface
     private function findSeedDirectories(
         string $modulePattern,
     ): array {
+        /** @var list<string> $seedDirs */
         $seedDirs = array_merge(
             glob($modulePattern . '/Seed', GLOB_ONLYDIR),
             glob($modulePattern . '/src/Seed', GLOB_ONLYDIR),
