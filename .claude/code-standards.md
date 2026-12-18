@@ -28,7 +28,7 @@ The following are handled automatically by the pre-commit toolchain (Rector, php
 
 - Fix the type, not the message. When PHPStan calls a check redundant, first ask whether the PHPDoc promises more than the code can know, such as the shape of a config value.
 - Do not remove a runtime check to satisfy PHPStan when it protects against a value PHP itself does not check.
-- Use `ignoreErrors` only for something PHPStan cannot understand: one identifier and one path per entry, with the reason in a comment. Never generate a baseline.
+- Use `ignoreErrors` only for something PHPStan cannot understand: one identifier per entry, limited to the files it concerns, with the reason in a comment. Never generate a baseline.
 
 ## PHP Version Requirements
 
