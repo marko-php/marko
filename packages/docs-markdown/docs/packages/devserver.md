@@ -62,7 +62,7 @@ Detached mode needs the `posix` and `pcntl` PHP extensions. Without them, `marko
 - **Port in use**: before starting any service, `marko up` checks whether the PHP server's port is free. If another process is listening on it, it throws `Port 8000 is already in use` and starts nothing.
 - **Missing command**: before spawning each service, the first word of its command is looked up (`command -v` for a bare name, or a file check for a path such as `./tailwindcss`). A command that does not exist or is not executable fails right away with a message such as `Failed to start process 'tailwind' with command: ./tailwindcss --watch ('./tailwindcss' does not exist)`. Leading `VAR=value` assignments, `env` and `exec` are skipped. Commands the shell has to interpret first, such as quoted words, `$(...)` or `if ...; fi`, are not looked up. They are caught by the startup probe below.
 - **Early exit**: each service is watched for a short probe window (0.5 seconds by default) after it starts:
-  - **Foreground mode**: the service fails if it exits with code 126 (not executable) or 127 (command not found) during the window. `start()` returns as soon as a service exits, so the window only delays services that keep running. A service that exits with any other code is reported as `[name] exited with code N` while the environment runs.
+  - **Foreground mode**: the service fails if it exits with code 126 (not executable) or 127 (command not found) during the window. `start()` returns as soon as a service exits, so the window only delays services that keep running. A service that exits with any other code is reported as `[name] exited with code N` while the environment runs. A service that a signal ended reports 128 plus the signal number, for example 137 for a killed service.
   - **Detached mode**: the service fails if it exits during the window for any reason, and the error includes its exit code, for example `(exited with code 127)`, and the last lines it printed. Each detached service runs under a small PHP supervisor that leads the service's process group. The supervisor keeps the service's stdin open, waits for the service to exit, and records its exit code. On a busy machine the supervisor can take longer than the window to take over the process group, so the window ends only once it has. That way `marko status` and `marko down` find the group as soon as `marko up` returns. If the supervisor has not taken over the group 10 seconds after the window ends, the service fails with `(did not become a process group leader within 10 seconds)`.
 
 In foreground mode, `marko up` also waits until the PHP server accepts connections before it starts streaming output. It returns as soon as the first connection succeeds. If the server exits first, `marko up` checks the port again:
@@ -105,7 +105,7 @@ frontend: /srv/shop/.marko/logs/frontend.log (exited with code 1)
 php: /srv/shop/.marko/logs/php.log
 ```
 
-The exit code is unknown when the service was killed together with the process that watches it, for example by `kill -9` on the whole group or a reboot.
+The exit code is unknown when the service was killed together with the process that watches it, for example by `kill -9` on the whole group or a reboot. Then `marko status` shows `exit code unknown`, and no code is recorded. If a service ends at once and its code cannot be known, `startDetached()` reports `exited during startup`. An unknown exit code is never shown as 0.
 
 ### Opening in Browser
 
@@ -372,7 +372,7 @@ $processManager = new ProcessManager(
 - `start()` throws if the process exits with code 126 or 127 in that window, and returns as soon as the process exits.
 - `startDetached()` throws if the process exits for any reason in that window, and includes the exit code and the last output in the message. Before it throws, it stops anything the command left running in its process group. A process that keeps running is only reported once the full window has passed.
 
-`getExitCode()` returns the exit code of a process started with `start()`, or `null` while it is still running or when the name is unknown. `collectOutput()` returns the stdout and stderr the process has written that `runForeground()` has not streamed yet. Call it before `stop()`, which closes the pipes.
+`getExitCode()` returns the exit code of a process started with `start()`, or `null` while it is still running or when the name is unknown. For a process that a signal ended, it returns 128 plus the signal number, for example 137 for a killed process. `collectOutput()` returns the stdout and stderr the process has written that `runForeground()` has not streamed yet. Call it before `stop()`, which closes the pipes.
 
 The container sets `logDirectory` to `.marko/logs` in the project. `getLogPath()` returns the log file of a process that was started with `startDetached()`. A `ProcessManager` you build yourself without `logDirectory` discards the output of detached processes. Only then does it use `statusDirectory` (default: the system temp directory), and it removes its status files there when the probe window ends.
 

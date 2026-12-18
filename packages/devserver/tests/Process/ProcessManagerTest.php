@@ -966,3 +966,41 @@ it('returns the log path of a process started detached with a log directory', fu
         devserverRemoveLogDirectory($logDirectory);
     }
 });
+
+it('reports 128 plus the signal for an attached process that a signal ended', function (): void {
+    $manager = new ProcessManager(new Output(fopen('php://memory', 'r+')), startProbeSeconds: 0.0);
+    $manager->start('killed', 'kill -9 $$');
+
+    try {
+        expect(devserverWaitUntil(fn (): bool => !$manager->isRunning('killed')))->toBeTrue()
+            ->and($manager->getExitCode('killed'))->toBe(137);
+    } finally {
+        $manager->stopAll();
+    }
+
+    $stream = fopen('php://memory', 'r+');
+    $foreground = new ProcessManager(new Output($stream), startProbeSeconds: 0.0);
+    $foreground->start('killed', 'kill -9 $$');
+    $foreground->runForeground();
+
+    rewind($stream);
+
+    expect(stream_get_contents($stream))->toContain('[killed] exited with code 137');
+});
+
+it('reports the exit code of the latest process when a name is started again', function (): void {
+    $manager = new ProcessManager(new Output(fopen('php://memory', 'r+')), startProbeSeconds: 0.0);
+    $manager->start('again', 'exit 3');
+
+    try {
+        expect(devserverWaitUntil(fn (): bool => !$manager->isRunning('again')))->toBeTrue()
+            ->and($manager->getExitCode('again'))->toBe(3);
+
+        $manager->start('again', 'exit 4');
+
+        expect(devserverWaitUntil(fn (): bool => !$manager->isRunning('again')))->toBeTrue()
+            ->and($manager->getExitCode('again'))->toBe(4);
+    } finally {
+        $manager->stopAll();
+    }
+});
