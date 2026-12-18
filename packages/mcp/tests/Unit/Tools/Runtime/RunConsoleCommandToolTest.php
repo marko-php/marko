@@ -111,6 +111,16 @@ it('runs an alias of an allowlisted command', function (): void {
         ->and($dispatcher->dispatched->getArrayCopy())->toBe(['status']);
 });
 
+it('dispatches an allowlisted command that the dispatcher has no definition for', function (): void {
+    $dispatcher = makeDispatcher(okResult());
+
+    $result = RunConsoleCommandTool::definition($dispatcher, allowedCommands: ['ghost:run'])
+        ->handler->handle(['command' => 'ghost:run']);
+
+    expect($result['isError'] ?? false)->toBeFalse()
+        ->and($dispatcher->dispatched->getArrayCopy())->toBe(['ghost:run']);
+});
+
 it('refuses an allowlisted destructive command even when the agent passes --force', function (): void {
     $dispatcher = makeDispatcher(okResult(), [
         new CommandDefinition('ResetCommand', 'db:reset', flags: ['force'], destructive: true),

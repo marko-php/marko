@@ -306,7 +306,7 @@ class Session implements SessionInterface, ResettableInterface
             $this->abortNativeSession();
         }
 
-        return !($this->resumedHandler?->lost ?? false);
+        return !($this->resumedHandler->lost ?? false);
     }
 
     private function abortNativeSession(): void

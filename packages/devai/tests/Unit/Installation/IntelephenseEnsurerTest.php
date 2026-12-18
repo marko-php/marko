@@ -116,6 +116,24 @@ it('throws DevAiInstallException when npm install exits non-zero', function (): 
         ->toThrow(DevAiInstallException::class);
 });
 
+it('puts the npm stderr into the context of the install exception', function (): void {
+    $runner = makeIntelephenseRunner(
+        npmInstallExitCode: 1,
+        npmInstallStderr: 'npm ERR! permission denied',
+    );
+    $ensurer = new IntelephenseEnsurer($runner);
+
+    $exception = null;
+
+    try {
+        $ensurer->ensure();
+    } catch (DevAiInstallException $e) {
+        $exception = $e;
+    }
+
+    expect($exception?->getContext())->toBe('npm ERR! permission denied');
+});
+
 it('returns skipped without checking PATH when skip flag is true', function (): void {
     // Pass impossible values to confirm PATH is never checked
     $runner = makeIntelephenseRunner(intelephenseOnPath: false, npmOnPath: false);

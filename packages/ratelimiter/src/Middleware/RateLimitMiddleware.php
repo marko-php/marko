@@ -62,12 +62,12 @@ class RateLimitMiddleware implements MiddlewareInterface
             : null;
         $rateLimit = $route !== null ? $this->rateLimitFor($route, $controller, $action) : null;
 
-        $maxAttempts = $rateLimit?->maxAttempts ?? $this->rateLimiterConfig->defaultMaxAttempts;
+        $maxAttempts = $rateLimit->maxAttempts ?? $this->rateLimiterConfig->defaultMaxAttempts;
         $decaySeconds = $rateLimit?->decaySeconds;
         $decay = $decaySeconds !== null
             ? Durations::ofSeconds($decaySeconds, '#[RateLimit] decaySeconds')
             : $this->rateLimiterConfig->defaultDecay;
-        $bucket = $rateLimit?->name ?? $route ?? self::UNROUTED_BUCKET;
+        $bucket = $rateLimit->name ?? $route ?? self::UNROUTED_BUCKET;
 
         $key = $bucket . '|' . $this->rateLimitKeyResolver->resolve($request);
         $result = $this->rateLimiter->attempt($key, $maxAttempts, $decay);

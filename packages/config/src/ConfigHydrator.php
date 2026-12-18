@@ -282,7 +282,7 @@ readonly class ConfigHydrator
     private function keyFor(
         ReflectionParameter $parameter,
     ): string {
-        return $this->configKey($parameter)?->key
+        return $this->configKey($parameter)->key
             ?? strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $parameter->getName()));
     }
 

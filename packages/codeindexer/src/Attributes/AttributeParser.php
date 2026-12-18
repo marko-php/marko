@@ -439,15 +439,7 @@ class AttributeParser
         Attribute $attr,
         string $fqn,
     ): bool {
-        $name = $attr->name;
-        if (
-            $name instanceof Node\Name\FullyQualified
-            || $name instanceof Node\Name
-        ) {
-            return ltrim($name->toString(), '\\') === ltrim($fqn, '\\');
-        }
-
-        return false;
+        return ltrim($attr->name->toString(), '\\') === ltrim($fqn, '\\');
     }
 
     /**
@@ -563,6 +555,6 @@ class AttributeParser
         // Fall back to positional
         $positional = array_values(array_filter($args, static fn ($a) => $a->name === null));
 
-        return $positional[$positionalIndex]?->value ?? null;
+        return ($positional[$positionalIndex] ?? null)?->value;
     }
 }

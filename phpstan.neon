@@ -19,8 +19,10 @@ parameters:
         - packages/cache-redis/src
         - packages/cli/src
         - packages/clock/src
+        - packages/config/src
         - packages/core/src
         - packages/cors/src
+        - packages/database/src
         - packages/database-mysql/src
         - packages/database-pgsql/src
         - packages/database-readwrite/src
@@ -28,6 +30,7 @@ parameters:
         - packages/debugbar/src
         - packages/docs/src
         - packages/docs-fts/src
+        - packages/docs-markdown/src
         - packages/encryption/src
         - packages/encryption-openssl/src
         - packages/env/src
@@ -67,11 +70,13 @@ parameters:
         - packages/queue-rabbitmq/src
         - packages/queue-redis/src
         - packages/queue-sync/src
+        - packages/ratelimiter/src
         - packages/redis/src
         - packages/roadrunner/src
         - packages/scheduler/src
         - packages/search/src
         - packages/security/src
+        - packages/session/src
         - packages/session-database/src
         - packages/session-file/src
         - packages/translation/src
@@ -98,6 +103,11 @@ parameters:
         -
             identifier: property.uninitializedReadonly
             path: packages/core/src/Plugin/AbstractInterfaceInterceptor.php
+        # The column type was checked when the attribute was validated. A type that is not in the list
+        # still fails loudly, with the UnhandledMatchError the docblock names.
+        -
+            identifier: match.unhandled
+            path: packages/database/src/Attributes/BindEntity.php
         # PHPStan remembers the first PDO::inTransaction() result, but DO 0 makes the server report a
         # transaction that ended in the meantime.
         -
@@ -107,6 +117,14 @@ parameters:
         -
             identifier: booleanOr.rightAlwaysFalse
             path: packages/database-readwrite/src/Connection/ReadWriteConnection.php
+        # ConfigSectionDefinition::checkType() refuses every parameter whose type is not a
+        # ReflectionNamedType before anything else reads it. PHPStan cannot follow that across methods.
+        -
+            message: '#^Call to an undefined method ReflectionType\:\:getName\(\)\.$#'
+            identifier: method.notFound
+            paths:
+                - packages/config/src/ConfigHydrator.php
+                - packages/config/src/ConfigSectionDefinition.php
         # The result is not needed: the call is made for the time it takes, so a rejected login is not
         # faster than a checked one.
         -
