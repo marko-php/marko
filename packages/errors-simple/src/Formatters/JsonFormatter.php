@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\ErrorsSimple\Formatters;
 
 use JsonException;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Core\Support\JsonEncoder;
 use Marko\Errors\Contracts\FormatterInterface;
@@ -38,6 +39,38 @@ class JsonFormatter implements FormatterInterface
             ? $this->productionData($report)
             : $this->developmentData($report);
 
+        try {
+            return $this->encode($data);
+        } catch (JsonException $exception) {
+            $this->logUnencodable($report, $exception);
+
+            $message = $data['message'] ?? null;
+
+            return $this->encode(['message' => is_string($message) ? $message : 'Error']);
+        }
+    }
+
+    private function logUnencodable(
+        ErrorReport $report,
+        JsonException $failure,
+    ): void {
+        $line = 'The response data of ' . $report->throwable::class . ' could not be written as JSON: ' . $failure->getMessage();
+
+        if ($failure instanceof DetailedExceptionInterface) {
+            $line .= '. Context: ' . $failure->getContext() . '. Suggestion: ' . $failure->getSuggestion();
+        }
+
+        error_log($line);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @throws JsonException
+     */
+    private function encode(
+        array $data,
+    ): string {
         return JsonEncoder::encode(
             $data,
             JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE,

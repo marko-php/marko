@@ -34,7 +34,7 @@ class PostResource extends JsonResource
 }
 ```
 
-A date can go into the array as it is. `'published_at' => $this->resource->publishedAt` becomes `"2026-12-18T09:30:00-05:00"` in the response. For another format, call `format()` in `toArray()`. See [Dates in JSON](/docs/packages/routing/#dates-in-json).
+A date can go into the array as it is. `'published_at' => $this->resource->publishedAt` becomes `"2026-12-18T09:30:00-05:00"` in the response. For another format, call `format()` in `toArray()`. See [Dates in JSON](/docs/packages/routing/#dates-in-json). A value that cannot be written as JSON, such as a closure, throws; see [Values That Cannot Be Written as JSON](/docs/packages/routing/#values-that-cannot-be-written-as-json).
 
 ### Using a Resource in a Controller
 
