@@ -108,7 +108,7 @@ Templates are rendered on mailers the container builds. A mailer made with `new`
 
 ### Configuration
 
-The driver package you install is the one that sends. There is no setting to choose it, and installing two fails at boot with a `BindingConflictException`.
+The driver package you install is the one that sends. There is no setting to choose it, and installing two fails at boot with a `BindingConflictException` unless your app binds the interface itself.
 
 The `MailConfig` class provides typed access to mail configuration values:
 

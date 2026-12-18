@@ -19,7 +19,7 @@ composer require marko/cache
 
 Note: You typically install a driver package (like `marko/cache-file`) which requires this automatically.
 
-The driver package you install is the one that runs. There is no setting to choose it, and installing two fails at boot with a `BindingConflictException`.
+The driver package you install is the one that runs. There is no setting to choose it, and installing two fails at boot with a `BindingConflictException` unless your app binds the interface itself.
 
 ## Usage
 

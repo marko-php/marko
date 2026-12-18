@@ -20,7 +20,7 @@ composer require marko/queue
 
 Note: You typically install a driver package (like `marko/queue-database`) which requires this automatically.
 
-The driver package you install is the one that runs. There is no setting to choose it, and installing two fails at boot with a `BindingConflictException`.
+The driver package you install is the one that runs. There is no setting to choose it, and installing two fails at boot with a `BindingConflictException` unless your app binds the interface itself.
 
 [Unique jobs](#unique-jobs) need [`marko/cache`](/docs/packages/cache/) (for `LockFactoryInterface`) plus a cache driver that provides the lock store. These are jobs you opt into with `UniqueJobInterface` so that a duplicate push is skipped; ordinary jobs don't need it. `marko/queue` only suggests `marko/cache`, so install it yourself if you use unique jobs:
 

@@ -18,7 +18,7 @@ composer require marko/session
 
 This package is inert on its own --- it defines contracts only and does not register `SessionMiddleware` or bind `SessionInterface`. Session handling activates when you install a driver package, which requires this package automatically.
 
-The driver package you install decides where sessions are stored. There is no setting to choose it, and installing two fails at boot with a `BindingConflictException`.
+The driver package you install decides where sessions are stored. There is no setting to choose it, and installing two fails at boot with a `BindingConflictException` unless your app binds the interface itself.
 
 ## Configuration
 
