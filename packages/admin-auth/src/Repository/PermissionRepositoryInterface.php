@@ -11,6 +11,8 @@ use Throwable;
 
 /**
  * Interface for Permission entity repository.
+ *
+ * @extends RepositoryInterface<Permission>
  */
 interface PermissionRepositoryInterface extends RepositoryInterface
 {

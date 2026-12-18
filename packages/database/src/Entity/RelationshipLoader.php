@@ -70,6 +70,7 @@ readonly class RelationshipLoader
      *
      * @param Entity[] $entities
      * @param array<string, mixed> $relationshipTree
+     * @param EntityMetadata<Entity> $parentMetadata
      */
     public function loadNested(
         array $entities,
@@ -139,7 +140,7 @@ readonly class RelationshipLoader
      *
      * @param Entity[] $entities The parent entities to load the relationship for
      * @param RelationshipMetadata $relationship The relationship to load
-     * @param EntityMetadata $parentMetadata The metadata for the parent entity class
+     * @param EntityMetadata<Entity> $parentMetadata The metadata for the parent entity class
      * @throws EntityException
      */
     public function load(
@@ -167,6 +168,7 @@ readonly class RelationshipLoader
      * The FK property is on the PARENT entity; we query related table WHERE pk IN (fk_values).
      *
      * @param Entity[] $entities
+     * @param EntityMetadata<Entity> $parentMetadata
      */
     private function loadBelongsTo(
         array $entities,
@@ -220,6 +222,7 @@ readonly class RelationshipLoader
      * The FK property is on the RELATED entity; query related table WHERE fk IN (parent_pk_values).
      *
      * @param Entity[] $entities
+     * @param EntityMetadata<Entity> $parentMetadata
      */
     private function loadHasOne(
         array $entities,
@@ -273,6 +276,7 @@ readonly class RelationshipLoader
      * The FK property is on the RELATED entity; query related table WHERE fk IN (parent_pk_values).
      *
      * @param Entity[] $entities
+     * @param EntityMetadata<Entity> $parentMetadata
      */
     private function loadHasMany(
         array $entities,
@@ -326,6 +330,7 @@ readonly class RelationshipLoader
      * Uses exactly 2 queries: one for the pivot table, one for the related table.
      *
      * @param Entity[] $entities
+     * @param EntityMetadata<Entity> $parentMetadata
      */
     private function loadBelongsToMany(
         array $entities,

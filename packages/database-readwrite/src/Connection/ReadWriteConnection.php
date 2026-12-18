@@ -58,6 +58,7 @@ class ReadWriteConnection implements
     ) {}
 
     /**
+     * @param array<mixed> $bindings
      * @throws ReadException
      */
     public function query(
@@ -97,6 +98,9 @@ class ReadWriteConnection implements
         throw ReadException::allReplicasFailed($failures);
     }
 
+    /**
+     * @param array<mixed> $bindings
+     */
     public function execute(
         string $sql,
         array $bindings = [],

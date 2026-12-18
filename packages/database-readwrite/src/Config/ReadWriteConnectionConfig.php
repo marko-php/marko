@@ -11,6 +11,10 @@ readonly class ReadWriteConnectionConfig
     private const string STRATEGY_RANDOM = 'random';
     private const string STRATEGY_WEIGHTED = 'weighted';
 
+    /**
+     * @param array<string, mixed> $write
+     * @param array<array<string, mixed>> $reads
+     */
     public function __construct(
         public array $write,
         public array $reads,
@@ -18,6 +22,7 @@ readonly class ReadWriteConnectionConfig
     ) {}
 
     /**
+     * @param array<string, mixed> $config
      * @throws ReadWriteConfigException
      */
     public static function fromArray(

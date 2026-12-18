@@ -318,6 +318,7 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
     }
 
     /**
+     * @param array<mixed> $bindings
      * @throws ConnectionException|QueryException|TransactionException
      */
     public function query(
@@ -345,6 +346,7 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
     }
 
     /**
+     * @param array<mixed> $bindings
      * @throws ConnectionException|QueryException|TransactionException
      */
     public function execute(
