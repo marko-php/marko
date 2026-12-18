@@ -145,7 +145,7 @@ Output:
 [2025-01-15 10:30:00] app.ERROR: Import failed {"file":"products.csv","line":42,"reason":"Invalid SKU format"}
 ```
 
-Before redaction, both formatters normalize the context: an object becomes its public properties (redacted by key name), a `DateTimeInterface` an ISO-8601 string, a backed enum its value and a unit enum its case name, a `JsonSerializable` its `jsonSerialize()` result (the class name if it throws), and an exception structured data. Nesting deeper than 10 levels becomes `[max depth reached]` and a repeated object `[circular reference]`. Invalid UTF-8 in a value is substituted rather than turning the whole context into `{}`. See the [log package](/docs/packages/log/#context-normalization) for details.
+Before redaction, both formatters normalize the context: an object becomes its public properties without those marked `#[Hidden]` (redacted by key name), a `DateTimeInterface` an ISO-8601 string, a backed enum its value and a unit enum its case name, a `JsonSerializable` its `jsonSerialize()` result (the class name if it throws), and an exception structured data. Nesting deeper than 10 levels becomes `[max depth reached]` and a repeated object `[circular reference]`. Invalid UTF-8 in a value is substituted rather than turning the whole context into `{}`. See the [log package](/docs/packages/log/#context-normalization) for details.
 
 ### Message Placeholders
 

@@ -150,7 +150,7 @@ A previous key must be base64 of at least 16 bytes, also without an encryption d
 
 ### Encrypting Entity Columns
 
-To store an entity property encrypted, mark it `#[Encrypted]` instead of encrypting and decrypting by hand in a repository. `marko/database` encrypts on save and decrypts on hydration using the bound `EncryptorInterface`, binding each value to its `table.column` as associated data. See [Encrypted Columns](/docs/packages/database/#encrypted-columns).
+To store an entity property encrypted, mark it `#[Encrypted]` instead of encrypting and decrypting by hand in a repository. `marko/database` encrypts on save and decrypts on hydration using the bound `EncryptorInterface`, binding each value to its `table.column` as associated data. See [Encrypted Columns](/docs/packages/database/#encrypted-columns). JSON holds the decrypted value, so add [`#[Hidden]`](/docs/packages/database/#hidden-properties) as well to keep it out of JSON.
 
 ### Configuration
 

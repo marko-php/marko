@@ -6,6 +6,7 @@ namespace Marko\CodeIndexer\Attributes;
 
 use FilesystemIterator;
 use Marko\CodeIndexer\ValueObject\CommandEntry;
+use Marko\CodeIndexer\ValueObject\MiddlewareEntry;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
 use Marko\CodeIndexer\ValueObject\ObserverEntry;
 use Marko\CodeIndexer\ValueObject\PluginEntry;
@@ -17,6 +18,7 @@ use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Attribute;
 use PhpParser\Node\Stmt\Class_;
+use PhpParser\Node\Stmt\Interface_;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\Parser;
@@ -26,6 +28,8 @@ use RecursiveIteratorIterator;
 
 class AttributeParser
 {
+    private const string MIDDLEWARE_INTERFACE = 'marko\\routing\\middleware\\middlewareinterface';
+
     private Parser $parser;
 
     /** @var list<array{file: string, error: string}> */
@@ -278,6 +282,99 @@ class AttributeParser
         return $entries;
     }
 
+    /**
+     * Every class of the modules that implements the middleware interface, also
+     * through a class or an interface of another module.
+     *
+     * @param list<ModuleInfo> $modules
+     * @return list<MiddlewareEntry>
+     */
+    public function middleware(
+        array $modules,
+    ): array {
+        /** @var array<string, list<string>> $parents lowercase type name => lowercase parent names */
+        $parents = [];
+        /** @var list<MiddlewareEntry> $candidates */
+        $candidates = [];
+
+        foreach ($modules as $module) {
+            foreach ($this->phpFiles($module) as $file) {
+                $ast = $this->parse($file);
+                if ($ast === null) {
+                    continue;
+                }
+
+                foreach ($this->findNamedTypes($ast) as $type) {
+                    $name = $this->resolveClassName($type);
+                    $parents[strtolower($name)] = array_merge(
+                        $parents[strtolower($name)] ?? [],
+                        $this->parentNames($type),
+                    );
+
+                    if (
+                        $type instanceof Class_
+                        && !$type->isAbstract()
+                        && $this->classIsInNamespace($type, $module)
+                    ) {
+                        $candidates[] = new MiddlewareEntry(class: $name, module: $module->name);
+                    }
+                }
+            }
+        }
+
+        return array_values(array_filter(
+            $candidates,
+            fn (MiddlewareEntry $candidate): bool => $this->reaches(
+                strtolower($candidate->class),
+                self::MIDDLEWARE_INTERFACE,
+                $parents,
+            ),
+        ));
+    }
+
+    /**
+     * @param array<string, list<string>> $parents
+     */
+    private function reaches(
+        string $type,
+        string $target,
+        array $parents,
+    ): bool {
+        $pending = [$type];
+        $seen = [];
+
+        while ($pending !== []) {
+            $current = array_pop($pending);
+
+            if ($current === $target) {
+                return true;
+            }
+
+            if (isset($seen[$current])) {
+                continue;
+            }
+            $seen[$current] = true;
+
+            array_push($pending, ...($parents[$current] ?? []));
+        }
+
+        return false;
+    }
+
+    /** @return list<string> */
+    private function parentNames(
+        Class_|Interface_ $type,
+    ): array {
+        $names = $type instanceof Class_
+            ? array_merge($type->extends === null ? [] : [$type->extends], $type->implements)
+            : $type->extends;
+
+        return array_map(
+            static fn (Node\Name $name): string => strtolower($name->toString()),
+            $names,
+        );
+    }
+
     /** @return list<array{file: string, error: string}> */
     public function diagnostics(): array
     {
@@ -365,6 +462,29 @@ class AttributeParser
     }
 
     /**
+     * @param list<Node> $ast
+     * @return list<Class_|Interface_>
+     */
+    private function findNamedTypes(
+        array $ast,
+    ): array {
+        $types = [];
+        $this->walkNodes($ast, static function (Node $node) use (&$types): void {
+            if (
+                (
+                    $node instanceof Class_
+                    || $node instanceof Interface_
+                )
+                && $node->name !== null
+            ) {
+                $types[] = $node;
+            }
+        });
+
+        return $types;
+    }
+
+    /**
      * @param array<mixed> $nodes The nodes of a subtree; an array of a node can also hold other values, such as null
      */
     private function walkNodes(
@@ -388,7 +508,7 @@ class AttributeParser
     }
 
     private function resolveClassName(
-        Class_ $class,
+        Class_|Interface_ $class,
     ): string {
         if ($class->namespacedName !== null) {
             return $class->namespacedName->toString();

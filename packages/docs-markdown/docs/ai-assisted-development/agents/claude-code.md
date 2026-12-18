@@ -74,7 +74,7 @@ The three Claude Code plugins ship from `packages/claude-plugins/plugins/` in th
 | Plugin | What it provides |
 |---|---|
 | `marko-skills@marko` | Scaffolding skills invokable as `/marko-skills:create-module` and `/marko-skills:create-plugin` |
-| `marko-lsp@marko` | Marko-aware language server — real-time diagnostics, completions, and hover in PHP files |
+| `marko-lsp@marko` | Marko-aware language server — diagnostics, go-to-definition, and hover for config keys, templates, and translations in PHP files. Claude Code does not request completions, so these are for editors |
 | `marko-mcp@marko` | MCP server exposing codebase introspection tools (`search_docs`, `find_event_observers`, `validate_module`, etc.) |
 
 ### Skills

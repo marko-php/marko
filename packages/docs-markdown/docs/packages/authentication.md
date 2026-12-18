@@ -591,6 +591,8 @@ class User implements AuthenticatableInterface
 }
 ```
 
+A user that is a database entity with public properties marks the password and the remember token with [`#[Hidden]`](/docs/packages/database/#hidden-properties), so that they stay out of JSON when the user is written as a response.
+
 ## Guards
 
 Guards define how users are authenticated. `AuthManager::guard($name)` builds the guard configured under `authentication.guards.{name}` with its `driver`, and caches it for the rest of the request. Called without a name, it builds `authentication.default.guard`. `forgetGuard($name)` drops the cached guard, or one put in place with `useGuard()`, so the next `guard($name)` builds it from the configuration again. A name with no guard is ignored.

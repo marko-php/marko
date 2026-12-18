@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Authentication\Database\Entity;
 
 use DateTimeImmutable;
+use Marko\Core\Attributes\Hidden;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Index;
 use Marko\Database\Attributes\Table;
@@ -33,6 +34,7 @@ class PasswordResetToken extends Entity
     public string $userId;
 
     #[Column(length: 64)]
+    #[Hidden]
     public string $tokenHash;
 
     #[Column(type: 'datetime')]

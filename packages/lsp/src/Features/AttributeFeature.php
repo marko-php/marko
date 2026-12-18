@@ -6,64 +6,264 @@ namespace Marko\Lsp\Features;
 
 use Marko\CodeIndexer\Cache\IndexCache;
 use Marko\CodeIndexer\Exceptions\IndexCacheException;
+use Marko\CodeIndexer\ValueObject\MiddlewareEntry;
+use Marko\CodeIndexer\ValueObject\ObserverEntry;
+use Marko\CodeIndexer\ValueObject\PluginEntry;
 
 readonly class AttributeFeature
 {
     private const string COMMAND_NAME_PATTERN = '/^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)*$/';
 
-    public function __construct(private IndexCache $index) {}
+    private const string CLASS_NAME_PATTERN = '/^[A-Za-z_\x80-\xff][\w\x80-\xff]*(?:\\\\[A-Za-z_\x80-\xff][\w\x80-\xff]*)*$/';
 
-    /**
-     * Returns context info or null if not in any attribute parameter.
-     *
-     * @return ?array{attribute: string, parameter: string, partial: string}
-     */
-    public function detectContext(
-        string $lineText,
-        int $col,
-    ): ?array {
-        $prefix = substr($lineText, 0, $col);
+    private const array ROUTE_ATTRIBUTES = [
+        AttributeArgumentReader::ATTRIBUTES['Get'],
+        AttributeArgumentReader::ATTRIBUTES['Post'],
+        AttributeArgumentReader::ATTRIBUTES['Put'],
+        AttributeArgumentReader::ATTRIBUTES['Patch'],
+        AttributeArgumentReader::ATTRIBUTES['Delete'],
+        AttributeArgumentReader::ATTRIBUTES['Head'],
+        AttributeArgumentReader::ATTRIBUTES['Options'],
+    ];
 
-        // Match: #[AttributeName(paramName: 'partial' or paramName: ClassName
-        $pattern = '/#\[\s*(\w+)\s*\(\s*(\w+)\s*:\s*[\'"]?([^\'")\s]*)$/';
-
-        if (preg_match($pattern, $prefix, $m)) {
-            return ['attribute' => $m[1], 'parameter' => $m[2], 'partial' => $m[3]];
-        }
-
-        // Also match "#[DisableRoute" or "#[Disable" with no parens
-        if (preg_match('/#\[\s*(\w*)$/', $prefix, $m)) {
-            return ['attribute' => $m[1], 'parameter' => '', 'partial' => $m[1]];
-        }
-
-        return null;
-    }
+    public function __construct(
+        private IndexCache $index,
+        private AttributeArgumentReader $argumentReader = new AttributeArgumentReader(),
+        private ClassReference $classReference = new ClassReference(),
+    ) {}
 
     /**
      * Returns LSP completion items.
      *
-     * @return list<array{label: string, kind: int}>
+     * @return list<array<string, mixed>>
      * @throws IndexCacheException
      */
     public function complete(
-        string $lineText,
-        int $col,
+        string $text,
+        int $line,
+        int $character,
     ): array {
-        $ctx = $this->detectContext($lineText, $col);
+        $positions = new DocumentPositions($text);
+        $argument = $this->argumentReader->read($text, $positions->offsetAt($line, $character));
 
-        if ($ctx === null) {
+        if ($argument === null) {
             return [];
         }
 
-        return match ([$ctx['attribute'], $ctx['parameter']]) {
-            ['Observer', 'event'] => $this->completeEventClasses($ctx['partial']),
-            ['Plugin', 'target'] => $this->completeAllClasses($ctx['partial']),
-            ['Get', ''], ['Post', ''], ['Put', ''], ['Patch', ''], ['Delete', ''] => $this->completeRoutePaths(
-                $ctx['partial'],
+        if (
+            $argument->attribute === AttributeArgumentReader::ATTRIBUTES['Middleware']
+            && $this->isArgument($argument, 'middleware')
+        ) {
+            return $this->classItems(
+                array_map(fn (MiddlewareEntry $entry): string => $entry->class, $this->index->getMiddleware()),
+                $argument,
+                $text,
+                $positions,
+            );
+        }
+
+        if (
+            $argument->attribute === AttributeArgumentReader::ATTRIBUTES['Observer']
+            && $this->isArgument($argument, 'event')
+            && !$argument->inArray
+        ) {
+            return $this->classItems(
+                $this->classNames(array_map(
+                    fn (ObserverEntry $entry): string => $entry->event,
+                    $this->index->getObservers(),
+                )),
+                $argument,
+                $text,
+                $positions,
+            );
+        }
+
+        if (
+            $argument->attribute === AttributeArgumentReader::ATTRIBUTES['Plugin']
+            && $this->isArgument($argument, 'target')
+            && !$argument->inArray
+        ) {
+            return $this->classItems(
+                $this->classNames(array_map(
+                    fn (PluginEntry $entry): string => $entry->target,
+                    $this->index->getPlugins(),
+                )),
+                $argument,
+                $text,
+                $positions,
+            );
+        }
+
+        if (
+            in_array($argument->attribute, self::ROUTE_ATTRIBUTES, true)
+            && $this->isArgument($argument, 'path')
+            && !$argument->inArray
+            && $argument->quote !== null
+        ) {
+            return $this->pathItems($argument, $positions);
+        }
+
+        return [];
+    }
+
+    /**
+     * The next segment of the known paths, like a directory listing.
+     *
+     * @return list<array<string, mixed>>
+     * @throws IndexCacheException
+     */
+    private function pathItems(
+        AttributeArgument $argument,
+        DocumentPositions $positions,
+    ): array {
+        $partial = $argument->partial;
+        $paths = [];
+
+        foreach ($this->index->getRoutes() as $route) {
+            if (
+                $route->path === ''
+                || !str_starts_with($route->path, $partial)
+                || strlen($route->path) <= strlen($partial)
+            ) {
+                continue;
+            }
+
+            $slash = strpos($route->path, '/', strlen($partial) + 1);
+            $paths[] = $slash === false ? $route->path : substr($route->path, 0, $slash);
+        }
+
+        $paths = array_unique($paths);
+        sort($paths, SORT_STRING);
+        $range = [
+            'start' => $positions->positionAt($argument->start),
+            'end' => $positions->positionAt($argument->end),
+        ];
+
+        return array_map(
+            fn (string $path): array => [
+                'label' => $path,
+                'kind' => 14,
+                'filterText' => $path,
+                'textEdit' => ['range' => $range, 'newText' => $path],
+            ],
+            $paths,
+        );
+    }
+
+    /**
+     * Names as written in the source of the attributes: drop a leading backslash, keep only valid class names.
+     *
+     * @param list<string> $names
+     * @return list<string>
+     */
+    private function classNames(
+        array $names,
+    ): array {
+        return array_values(array_unique(array_filter(
+            array_map(fn (string $name): string => ltrim($name, '\\'), $names),
+            fn (string $name): bool => preg_match(self::CLASS_NAME_PATTERN, $name) === 1,
+        )));
+    }
+
+    /**
+     * @param list<string> $classes
+     * @return list<array<string, mixed>>
+     */
+    private function classItems(
+        array $classes,
+        AttributeArgument $argument,
+        string $text,
+        DocumentPositions $positions,
+    ): array {
+        $range = [
+            'start' => $positions->positionAt($argument->start),
+            'end' => $positions->positionAt($argument->end),
+        ];
+
+        if ($argument->quote !== null) {
+            return $this->quotedClassItems(array_unique($classes), $argument, $range);
+        }
+
+        $partial = strtolower(ltrim($argument->partial, '\\'));
+        $qualified = str_contains($argument->partial, '\\');
+        $matching = array_values(array_filter(
+            array_unique($classes),
+            fn (string $class): bool => str_contains(
+                strtolower($qualified ? $class : $this->shortName($class)),
+                $partial,
             ),
-            ['Middleware', ''] => $this->completeMiddlewareClasses($ctx['partial']),
-            default => [],
-        };
+        ));
+        $decisions = $this->classReference->forClasses($matching, $text, $argument->start, $argument->end);
+
+        return array_map(
+            fn (string $class): array => [
+                'label' => $this->shortName($class),
+                'kind' => 7,
+                'detail' => $class,
+                'filterText' => $qualified
+                    ? (str_starts_with($argument->partial, '\\') ? '\\' : '') . $class
+                    : $this->shortName($class),
+                'textEdit' => ['range' => $range, 'newText' => $decisions[$class]['newText']],
+                ...($decisions[$class]['additionalTextEdits'] === []
+                    ? []
+                    : ['additionalTextEdits' => $decisions[$class]['additionalTextEdits']]),
+            ],
+            $matching,
+        );
+    }
+
+    /**
+     * A class name written inside a string: the full name, with the backslashes the string needs.
+     *
+     * @param array<int, string> $classes
+     * @param array{start: array{line: int, character: int}, end: array{line: int, character: int}} $range
+     * @return list<array<string, mixed>>
+     */
+    private function quotedClassItems(
+        array $classes,
+        AttributeArgument $argument,
+        array $range,
+    ): array {
+        $partial = strtolower(str_replace('\\\\', '\\', ltrim($argument->partial, '\\')));
+        $doubled = $argument->quote === '"'
+            || str_contains($argument->partial, '\\\\');
+        $leading = str_repeat('\\', strlen($argument->partial) - strlen(ltrim($argument->partial, '\\')));
+
+        return array_values(array_map(
+            function (string $class) use ($doubled, $leading, $range): array {
+                $written = $doubled
+                    ? str_replace('\\', '\\\\', $class)
+                    : $class;
+
+                return [
+                    'label' => $class,
+                    'kind' => 7,
+                    'filterText' => $leading . $written,
+                    'textEdit' => ['range' => $range, 'newText' => $written],
+                ];
+            },
+            array_filter(
+                $classes,
+                fn (string $class): bool => str_contains(strtolower($class), $partial),
+            ),
+        ));
+    }
+
+    private function isArgument(
+        AttributeArgument $argument,
+        string $name,
+    ): bool {
+        return $argument->name === $name
+            || (
+                $argument->name === null
+                && $argument->position === 0
+            );
+    }
+
+    private function shortName(
+        string $class,
+    ): string {
+        return array_last(explode('\\', $class));
     }
 
     /**
@@ -96,84 +296,5 @@ readonly class AttributeFeature
         }
 
         return $diagnostics;
-    }
-
-    /**
-     * @return list<array{label: string, kind: int}>
-     * @throws IndexCacheException
-     */
-    private function completeEventClasses(
-        string $partial,
-    ): array {
-        $events = array_unique(array_map(fn ($o) => $o->event, $this->index->getObservers()));
-
-        return array_values(array_map(
-            fn ($e) => ['label' => $e, 'kind' => 7],
-            array_filter($events, fn ($e) => $partial === ''
-                || str_contains(strtolower($e), strtolower($partial))),
-        ));
-    }
-
-    /**
-     * @return list<array{label: string, kind: int}>
-     * @throws IndexCacheException
-     */
-    private function completeAllClasses(
-        string $partial,
-    ): array {
-        $classes = array_unique(array_map(fn ($p) => $p->target, $this->index->getPlugins()));
-
-        return array_values(array_map(
-            fn ($c) => ['label' => $c, 'kind' => 7],
-            array_filter($classes, fn ($c) => $partial === ''
-                || str_contains(strtolower($c), strtolower($partial))),
-        ));
-    }
-
-    /**
-     * @return list<array{label: string, kind: int}>
-     * @throws IndexCacheException
-     */
-    private function completeRoutePaths(
-        string $partial,
-    ): array {
-        $paths = array_unique(array_map(fn ($r) => $r->path, $this->index->getRoutes()));
-
-        return array_values(array_map(
-            fn ($p) => ['label' => $p, 'kind' => 14],
-            array_filter($paths, fn ($p) => $partial === ''
-                || str_starts_with($p, $partial)),
-        ));
-    }
-
-    /**
-     * @return list<array{label: string, kind: int}>
-     * @throws IndexCacheException
-     */
-    private function completeMiddlewareClasses(
-        string $partial,
-    ): array {
-        $middleware = [];
-
-        foreach ($this->index->getRoutes() as $r) {
-            if (
-                property_exists($r, 'middleware')
-                && is_array($r->middleware ?? null)
-            ) {
-                foreach ($r->middleware as $mw) {
-                    $middleware[$mw] = true;
-                }
-            }
-        }
-
-        return array_map(
-            fn ($mw) => ['label' => $mw, 'kind' => 7],
-            array_keys(array_filter(
-                $middleware,
-                fn ($mw) => $partial === ''
-                    || str_contains(strtolower($mw), strtolower($partial)),
-                ARRAY_FILTER_USE_KEY,
-            )),
-        );
     }
 }

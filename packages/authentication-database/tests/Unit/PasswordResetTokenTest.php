@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Authentication\Database\Entity\PasswordResetToken;
 use Marko\Authentication\Database\Tests\Fixtures\PasswordResetTokenTable;
 use Marko\Database\Schema\Column;
 use Marko\Database\Schema\Index;
@@ -33,4 +34,16 @@ it('derives the password reset token index names', function (): void {
     expect($indexes)
         ->toContain(['password_reset_tokens_provider_user_id_unique', ['provider', 'user_id'], 'Unique'])
         ->toContain(['password_reset_tokens_created_at_index', ['created_at'], 'Btree']);
+});
+
+it('leaves the hash of a password reset token out of json', function (): void {
+    $token = new PasswordResetToken();
+    $token->id = 1;
+    $token->provider = 'users';
+    $token->userId = '7';
+    $token->tokenHash = str_repeat('a', 64);
+    $token->createdAt = new DateTimeImmutable('2030-01-01 00:00:00');
+
+    expect(array_keys(json_decode(json_encode($token), true)))
+        ->toBe(['id', 'provider', 'userId', 'createdAt']);
 });

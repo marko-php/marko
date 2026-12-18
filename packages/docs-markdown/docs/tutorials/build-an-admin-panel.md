@@ -137,6 +137,8 @@ declare(strict_types=1);
 namespace Marko\AdminAuth\Entity;
 
 use DateTimeImmutable;
+use Marko\AdminAuth\PermissionPattern;
+use Marko\Core\Attributes\Hidden;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
@@ -151,12 +153,14 @@ class AdminUser extends Entity implements AdminUserInterface
     public string $email;
 
     #[Column]
+    #[Hidden]
     public string $password;
 
     #[Column]
     public string $name;
 
     #[Column]
+    #[Hidden]
     public ?string $rememberToken = null;
 
     #[Column(type: 'datetime')]
@@ -174,6 +178,8 @@ class AdminUser extends Entity implements AdminUserInterface
     // ... authentication and role/permission methods
 }
 ```
+
+`#[Hidden]` keeps the password and the remember token out of JSON.
 
 The `Role`, `Permission`, and `RolePermission` entities follow the same pattern:
 

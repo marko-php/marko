@@ -15,6 +15,7 @@ use Marko\CodeIndexer\Translations\TranslationScanner;
 use Marko\CodeIndexer\ValueObject\CommandEntry;
 use Marko\CodeIndexer\ValueObject\ConfigFileEntry;
 use Marko\CodeIndexer\ValueObject\ConfigKeyEntry;
+use Marko\CodeIndexer\ValueObject\MiddlewareEntry;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
 use Marko\CodeIndexer\ValueObject\ObserverEntry;
 use Marko\CodeIndexer\ValueObject\PluginEntry;
@@ -52,7 +53,7 @@ class IndexCache implements IndexCacheInterface
      * or loses data, or when a scanner records more or less than before, so an
      * index written by older code is rebuilt, not read.
      */
-    private const int FORMAT = 5;
+    private const int FORMAT = 6;
 
     /** @var array<string, mixed>|null */
     private ?array $data = null;
@@ -96,6 +97,12 @@ class IndexCache implements IndexCacheInterface
             array_push($configKeys, ...$this->configScanner->scan($module));
             array_push($configFiles, ...$this->configScanner->scanFiles($module));
         }
+
+        $middleware = $this->attributeParser->middleware($modules);
+        usort(
+            $middleware,
+            static fn (MiddlewareEntry $a, MiddlewareEntry $b): int => $a->class <=> $b->class,
+        );
 
         $strongestFirst = $this->moduleOrder->strongestFirst($modules);
 
@@ -146,6 +153,7 @@ class IndexCache implements IndexCacheInterface
             'preferences',
             'commands',
             'routes',
+            'middleware',
             'configKeys',
             'configFiles',
             'templates',
@@ -490,6 +498,17 @@ class IndexCache implements IndexCacheInterface
     }
 
     /**
+     * @return list<MiddlewareEntry>
+     * @throws IndexCacheException
+     */
+    public function getMiddleware(): array
+    {
+        $this->ensureLoaded();
+
+        return $this->data['middleware'] ?? [];
+    }
+
+    /**
      * @return list<ConfigKeyEntry>
      * @throws IndexCacheException
      */
@@ -596,6 +615,7 @@ class IndexCache implements IndexCacheInterface
                 CommandEntry::class,
                 ConfigFileEntry::class,
                 ConfigKeyEntry::class,
+                MiddlewareEntry::class,
                 ModuleInfo::class,
                 ObserverEntry::class,
                 PluginEntry::class,

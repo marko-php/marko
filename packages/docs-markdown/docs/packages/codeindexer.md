@@ -52,6 +52,7 @@ class MyTool
         $modules      = $this->cache->getModules();
         $commands     = $this->cache->getCommands();
         $routes       = $this->cache->getRoutes();
+        $middleware   = $this->cache->getMiddleware();
         $configKeys   = $this->cache->getConfigKeys();
         $templates    = $this->cache->getTemplates();
         $translations = $this->cache->getTranslationKeys();
@@ -94,7 +95,7 @@ The running MCP/LSP server re-checks staleness on **every read** — there is no
 marko indexer:rebuild
 ```
 
-This writes the cache to `.marko/index.cache` and reports the number of modules, observers, plugins, preferences, commands, routes, config keys, templates, and translations indexed.
+This writes the cache to `.marko/index.cache` and reports the number of modules, observers, plugins, preferences, commands, routes, middleware, config keys, templates, and translations indexed. An index written by an older version is rebuilt on the next read.
 
 :::note[What the on-read staleness check covers]
 - **`app/`, `modules/`, and the project-root `config/` and `lang/`**: every file is tracked. A file newer than the cache, or a file added or deleted since the last build, marks the index stale.
@@ -124,6 +125,7 @@ The concrete indexer. Holds both the raw key/value cache and the high-level symb
 | `getPreferences()` | `list<PreferenceEntry>` | All `#[Preference]` registrations |
 | `getCommands()` | `list<CommandEntry>` | All `#[Command]` registrations |
 | `getRoutes()` | `list<RouteEntry>` | All route attributes |
+| `getMiddleware()` | `list<MiddlewareEntry>` | Every non-abstract class of the indexed modules that implements `MiddlewareInterface`, directly or through a parent. Each entry has `class` and `module` |
 | `getConfigKeys()` | `list<ConfigKeyEntry>` | All config keys |
 | `getConfigFiles()` | `list<ConfigFileEntry>` | Every config file, with the prefixes below which not every key can be listed |
 | `getTemplates()` | `list<TemplateEntry>` | Latte and Twig templates of enabled modules, strongest module first |

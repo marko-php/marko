@@ -39,7 +39,7 @@ The server's `initialize` response declares:
 {
   "textDocumentSync": 1,
   "completionProvider": {
-    "triggerCharacters": ["\"", "'", ":", "."],
+    "triggerCharacters": ["\"", "'", ":", ".", "(", "[", "/", "\\"],
     "resolveProvider": false
   },
   "definitionProvider": true,
@@ -109,8 +109,16 @@ Targets a few of Marko's PHP attributes.
 
 | LSP feature | Behavior |
 |---|---|
-| Completion | Suggest already observed event classes inside `#[Observer(event: ...)]` and already targeted classes inside `#[Plugin(target: ...)]` |
+| Completion | Suggest middleware classes inside `#[Middleware(...)]`, already observed event classes inside `#[Observer(event: ...)]`, already targeted classes inside `#[Plugin(target: ...)]`, and route paths inside the quotes of the route attributes |
 | Diagnostic | Flag a `#[Command(name: ...)]` whose name is not lowercase `name` or `group:command` |
+
+`#[Middleware(...)]` offers every class of the indexed modules that implements `MiddlewareInterface`, directly or through a parent class. Abstract classes are left out. A class is offered even when no route uses it yet. It works for a positional argument, a named one, inside an array, over several lines, and in a group. `#[Observer]` and `#[Plugin]` also complete a positional argument.
+
+A class is inserted as `AuthMiddleware::class`, and the `use` line is added when the file needs it. If the short name already means something else in the file, the full name is inserted, such as `\App\Http\AuthMiddleware::class`. Inside quotes the full class name is inserted as a string.
+
+The route attributes `Get`, `Post`, `Put`, `Patch`, `Delete`, `Head` and `Options` complete the path inside the quotes, one segment at a time, from the paths of the route attributes that exist. A `#[RoutePrefix]` is not part of those paths.
+
+Nothing is offered in comments, in other strings or in other attributes. `#[WithoutMiddleware]` and the `middleware:` argument of the route attributes have no completion.
 
 ### CodeLensFeature
 

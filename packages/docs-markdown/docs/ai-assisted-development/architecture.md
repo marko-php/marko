@@ -97,7 +97,7 @@ The LSP server exposes codeindex data to editors through the [Language Server Pr
 
 **Advertised capabilities:**
 
-- `completionProvider` — trigger characters `"`, `'`, `:`, `.`
+- `completionProvider` — trigger characters `"`, `'`, `:`, `.`, `(`, `[`, `/`, `\`
 - `definitionProvider: true`
 - `hoverProvider: true`
 - `codeLensProvider`

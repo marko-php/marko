@@ -142,6 +142,14 @@ it('declares completionProvider with trigger characters', function () {
         ->toContain('.');
 });
 
+it('advertises the characters that start an attribute completion', function (): void {
+    $this->protocol->handleMessage(json_encode(['jsonrpc' => '2.0', 'method' => 'initialize', 'id' => 2]));
+    $response = readResponse($this->out);
+
+    expect($response['result']['capabilities']['completionProvider']['triggerCharacters'])
+        ->toBe(['"', "'", ':', '.', '(', '[', '/', '\\']);
+});
+
 it('declares definitionProvider — handler routes via quotedStringAt to feature gotoDefinition()', function () {
     $this->protocol->handleMessage(json_encode(['jsonrpc' => '2.0', 'method' => 'initialize', 'id' => 3]));
     $response = readResponse($this->out);

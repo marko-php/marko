@@ -84,6 +84,8 @@ public function notifySubscriber(): void
 
 `dispatch()` returns a `WebhookResponse` for every HTTP response, 4xx and 5xx included, so check `$response->successful` (true only for 2xx). It throws when the receiver cannot be reached at all (`ConnectionException`/`HttpException` from [`marko/http`](/docs/packages/http/)), and before sending anything when the URL is [rejected](#outgoing-url-policy) or `data` cannot be encoded as JSON (for example, a string that is not valid UTF-8 throws `InvalidWebhookPayloadException`). `$response->isRetryable()` tells you whether sending again could help: true for `408`, `429` and any `5xx`.
 
+The `secret` of a `WebhookPayload` is marked [`#[Hidden]`](/docs/packages/core/#hidden-properties), so it stays out of JSON. A property marked `#[Hidden]` of an object in `data` is left out of the body as well.
+
 Dates in `data` are sent as RFC 3339 strings, see [Dates in JSON](/docs/packages/routing/#dates-in-json). A closure or another [value that cannot be written as JSON](/docs/packages/core/#objects-that-cannot-be-written) in `data` makes sending throw `InvalidWebhookPayloadException::unencodable()`, with the `UnencodableValueException` as `previous`.
 
 Every request carries three headers:

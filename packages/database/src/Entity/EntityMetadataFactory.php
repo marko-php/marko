@@ -7,6 +7,8 @@ namespace Marko\Database\Entity;
 use BackedEnum;
 use DateTimeImmutable;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Exceptions\HiddenPropertyException;
+use Marko\Core\Support\HiddenProperties;
 use Marko\Database\Attributes\BelongsTo;
 use Marko\Database\Attributes\BelongsToMany;
 use Marko\Database\Attributes\Cast;
@@ -60,7 +62,7 @@ class EntityMetadataFactory
      * @template T of Entity = Entity
      * @param class-string<T> $entityClass
      * @return EntityMetadata<T>
-     * @throws EntityException|MissingPrimaryKeyException
+     * @throws EntityException|HiddenPropertyException|MissingPrimaryKeyException
      */
     public function parse(
         string $entityClass,
@@ -72,6 +74,7 @@ class EntityMetadataFactory
         $reflection = new ReflectionClass($entityClass);
 
         $this->validateEntity($reflection, $entityClass);
+        HiddenProperties::of($entityClass);
 
         $tableAttr = $reflection->getAttributes(Table::class)[0]->newInstance();
         $isExtender = $tableAttr->extends !== null;
@@ -542,7 +545,7 @@ class EntityMetadataFactory
      * @param array<class-string> $extenders
      *
      * @return EntityMetadata<Entity>
-     * @throws EntityException|MissingPrimaryKeyException
+     * @throws EntityException|HiddenPropertyException|MissingPrimaryKeyException
      */
     public function linkExtenders(
         string $parentClass,
@@ -560,7 +563,7 @@ class EntityMetadataFactory
      *
      * @param array<class-string> $entityClasses
      *
-     * @throws EntityException|MissingPrimaryKeyException|ReflectionException
+     * @throws EntityException|HiddenPropertyException|MissingPrimaryKeyException|ReflectionException
      */
     public function linkExtendersFrom(
         array $entityClasses,
@@ -660,7 +663,7 @@ class EntityMetadataFactory
      *
      * @param ReflectionClass<covariant object> $reflection
      *
-     * @throws EntityException|MissingPrimaryKeyException
+     * @throws EntityException|HiddenPropertyException|MissingPrimaryKeyException
      */
     private function extractTableName(
         ReflectionClass $reflection,

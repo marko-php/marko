@@ -880,9 +880,9 @@ return Response::json([
 ]);
 ```
 
-An object that implements `JsonSerializable` chooses its own form. That includes date classes that do, such as Carbon. A plain date inside the array that `jsonSerialize()` returns is written like any other date.
+An object that implements `JsonSerializable` is written as its `jsonSerialize()` result, which `#[Hidden]` does not filter. That includes date classes that do, such as Carbon. A plain date inside the array that `jsonSerialize()` returns is written like any other date.
 
-An [`EntityCollection`](/docs/packages/database/#collections-in-json) becomes a list of its entities, and a [paginator](/docs/packages/pagination/#api-response-serialization) its `items`, `meta` and `links`, so both can go into `Response::json()` as they are. A `Uri\Rfc3986\Uri` or `Uri\WhatWg\Url` becomes its string. Any other object becomes its public properties.
+An [`EntityCollection`](/docs/packages/database/#collections-in-json) becomes a list of its entities, and a [paginator](/docs/packages/pagination/#api-response-serialization) its `items`, `meta` and `links`, so both can go into `Response::json()` as they are. A `Uri\Rfc3986\Uri` or `Uri\WhatWg\Url` becomes its string. Any other object becomes its public properties, without those marked [`#[Hidden]`](/docs/packages/core/#hidden-properties).
 
 Inertia props, server-sent events, broadcasts, webhook deliveries and the HTTP client's `json` option write dates the same way. To get the same JSON in your own code, use [`JsonEncoder`](/docs/packages/core/#encoding-json-for-clients).
 

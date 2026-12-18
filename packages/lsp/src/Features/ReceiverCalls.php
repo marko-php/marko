@@ -20,6 +20,10 @@ class ReceiverCalls
         T_PRIVATE_SET,
     ];
 
+    public function __construct(
+        private readonly PhpImports $phpImports = new PhpImports(),
+    ) {}
+
     /**
      * @param list<string> $methods Methods matched by name, on any receiver
      * @param list<string> $types Full class names; a `get` call counts only on a receiver of one of these
@@ -184,7 +188,7 @@ class ReceiverCalls
                 && !in_array($tokens[$index + 1]->id ?? null, [T_FUNCTION, T_CONST], true)
                 && ($tokens[$index + 1]->text ?? null) !== '('
             ) {
-                $imports = [...$imports, ...$this->parseImports($tokens, $index + 1)];
+                $imports = [...$imports, ...array_change_key_case($this->phpImports->parse($tokens, $index + 1))];
             } elseif (
                 in_array($token->id, [T_CLASS, T_TRAIT, T_INTERFACE, T_ENUM], true)
                 && ($tokens[$index - 1]->id ?? null) !== T_DOUBLE_COLON
@@ -299,7 +303,7 @@ class ReceiverCalls
 
         return $before !== null
             && (
-                $this->isName($before)
+                $this->phpImports->isName($before)
                 || in_array($before->id, [T_VARIABLE, T_CONSTANT_ENCAPSED_STRING], true)
                 || in_array($before->text, [']', ')', '}'], true)
             );
@@ -412,7 +416,7 @@ class ReceiverCalls
             : null;
 
         return [
-            $name === null ? null : strtolower($this->resolve($name, $namespace, $imports)),
+            $name === null ? null : strtolower($this->phpImports->resolve($name, $namespace, $imports)),
             $promoted,
         ];
     }
@@ -429,7 +433,7 @@ class ReceiverCalls
         $shape = implode(' ', array_map(
             fn (PhpToken $token): string => match (true) {
                 $isNull($token) => 'null',
-                $this->isName($token) => 'name',
+                $this->phpImports->isName($token) => 'name',
                 default => $token->text,
             },
             $type,
@@ -439,77 +443,7 @@ class ReceiverCalls
             return null;
         }
 
-        return array_find($type, fn (PhpToken $token): bool => $this->isName($token)
+        return array_find($type, fn (PhpToken $token): bool => $this->phpImports->isName($token)
             && !$isNull($token));
-    }
-
-    /**
-     * Reads the items of one `use` statement, starting after the `use` keyword.
-     *
-     * @param list<PhpToken> $tokens
-     * @return array<string, string> lowercase alias => full class name
-     */
-    private function parseImports(
-        array $tokens,
-        int $start,
-    ): array {
-        $imports = [];
-        $prefix = '';
-
-        for ($index = $start; isset($tokens[$index])
-            && $tokens[$index]->text !== ';'; $index++) {
-            $token = $tokens[$index];
-
-            if ($token->id === T_NS_SEPARATOR) {
-                $prefix = ltrim($tokens[$index - 1]->text, '\\') . '\\';
-            } elseif ($token->text === '}') {
-                $prefix = '';
-            } elseif (
-                $this->isName($token)
-                && ($tokens[$index + 1]->id ?? null) !== T_NS_SEPARATOR
-            ) {
-                $name = $prefix . ltrim($token->text, '\\');
-                $hasAlias = ($tokens[$index + 1]->id ?? null) === T_AS;
-                $alias = $hasAlias
-                    ? $tokens[$index + 2]->text
-                    : array_last(explode('\\', $name));
-                $imports[strtolower($alias)] = $name;
-                $index += $hasAlias ? 2 : 0;
-            }
-        }
-
-        return $imports;
-    }
-
-    private function isName(
-        PhpToken $token,
-    ): bool {
-        return in_array(
-            $token->id,
-            [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE],
-            true,
-        );
-    }
-
-    /**
-     * @param array<string, string> $imports lowercase alias => full class name
-     */
-    private function resolve(
-        PhpToken $name,
-        string $namespace,
-        array $imports,
-    ): string {
-        if ($name->id === T_NAME_FULLY_QUALIFIED) {
-            return ltrim($name->text, '\\');
-        }
-
-        if ($name->id === T_NAME_RELATIVE) {
-            return $namespace . substr($name->text, strlen('namespace'));
-        }
-
-        $first = explode('\\', $name->text, 2);
-        $head = $imports[strtolower($first[0])] ?? ($namespace === '' ? $first[0] : $namespace . '\\' . $first[0]);
-
-        return isset($first[1]) ? $head . '\\' . $first[1] : $head;
     }
 }

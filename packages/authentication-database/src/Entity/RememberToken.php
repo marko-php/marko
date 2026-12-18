@@ -6,6 +6,7 @@ namespace Marko\Authentication\Database\Entity;
 
 use DateTimeImmutable;
 use Marko\Authentication\Token\RememberTokenRecord;
+use Marko\Core\Attributes\Hidden;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Index;
 use Marko\Database\Attributes\Table;
@@ -34,6 +35,7 @@ class RememberToken extends Entity
     public string $selector;
 
     #[Column(length: 64)]
+    #[Hidden]
     public string $validatorHash;
 
     #[Column(type: 'datetime')]

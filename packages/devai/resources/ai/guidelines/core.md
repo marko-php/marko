@@ -44,6 +44,8 @@ Marko writes dates in JSON responses, Inertia props, events, broadcasts, webhook
 
 `JsonEncoder` throws `UnencodableValueException` (a `JsonException`) for an object JSON would write as `{}` although it can hold data, such as a closure, a generator, an exception or a class whose properties are all private. Call the closure, use `iterator_to_array()`, or implement `JsonSerializable`.
 
+Mark a public property that must stay out of JSON with `#[Hidden]` (`Marko\Core\Attributes`). Entities honour it everywhere. For your own object, `JsonEncoder` honours it as it is; plain `json_encode()` needs `jsonSerialize()` to return `HiddenProperties::omit($this)`.
+
 ## Formatting and Linting
 The LSP and formatter enforce import ordering, PSR-12, multiline signatures, and similar rules automatically — you need not police them.
 

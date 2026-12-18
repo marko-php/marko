@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\AuthenticationToken\Entity;
 
+use Marko\Core\Attributes\Hidden;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
@@ -24,6 +25,7 @@ class PersonalAccessToken extends Entity
     public string $name = '';
 
     #[Column(length: 64)]
+    #[Hidden]
     public string $tokenHash = '';
 
     #[Column(type: 'text')]

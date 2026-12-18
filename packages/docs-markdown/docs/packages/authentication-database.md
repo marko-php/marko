@@ -129,7 +129,7 @@ Implements `PrimaryReadScopeInterface`. Takes the `ConnectionInterface`.
 
 ### PasswordResetToken
 
-The entity that owns the `password_reset_tokens` schema. It is not used to read or write rows.
+The entity that owns the `password_reset_tokens` schema. It is not used to read or write rows. Its `tokenHash` is marked `#[Hidden]`, so it stays out of JSON, as does the one in `PasswordResetTokenRecord`.
 
 ### RememberTokenRepository
 
@@ -147,7 +147,7 @@ The entity that owns the `password_reset_tokens` schema. It is not used to read 
 
 ### RememberToken
 
-The entity that owns the `remember_tokens` schema. `toRecord()` returns the row as a `RememberTokenRecord`.
+The entity that owns the `remember_tokens` schema. `toRecord()` returns the row as a `RememberTokenRecord`. The `validatorHash` of the entity and of the record is marked `#[Hidden]`, so it stays out of JSON.
 
 ## Related Packages
 
