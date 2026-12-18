@@ -957,7 +957,7 @@ readonly class Money implements JsonSerializable
 }
 ```
 
-A `Uri\Rfc3986\Uri` is written with `toRawString()`, so its case and percent-encoding stay as they are. A `Uri\WhatWg\Url` is written with `toAsciiString()`. A user name and password in the URI are part of that string. `Time\Duration`, `BcMath\Number`, `DateInterval` and `DateTimeZone` are written as their fields, as `json_encode()` does. Convert them yourself, for example `(string) $number`.
+A `Uri\Rfc3986\Uri` is written with `toRawString()`, so its case and percent-encoding stay as they are; an IPv6 host is written in its long form. A `Uri\WhatWg\Url` is written with `toAsciiString()`. A user name and password in the URI are part of that string. `Time\Duration`, `BcMath\Number`, `DateInterval` and `DateTimeZone` are written as their fields, as `json_encode()` does. Convert them yourself, for example `(string) $number`.
 
 Plain `json_encode()` is unchanged and has none of these checks.
 
