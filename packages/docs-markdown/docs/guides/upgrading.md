@@ -9,7 +9,7 @@ To skip a release, update straight to the newest one, but work through every sec
 
 ## From 0.17 to 0.18
 
-0.18 adds features that apps had to write themselves. JSON responses now hold the rows of collections and loaded relations, and dates as plain strings. The release also finds more mistakes at boot: wrong config values, plugin hooks that can never run, and Preferences on interfaces. Many config classes now have properties instead of getters. There is no database migration. Some of the changes give no error, so start with [Changes That Give No Error](#changes-that-give-no-error).
+0.18 adds features that apps had to write themselves. JSON now holds what you put in it: the rows of collections and loaded relations, and dates as plain strings. The new `#[Hidden]` attribute keeps a property out. The release also finds more mistakes at boot: wrong config values, plugin hooks that can never run, missing classes in controller attributes, and Preferences on interfaces. Many config classes now have properties instead of getters. There is no database migration. Some of the changes give no error, so start with [what your app sends as JSON](#what-your-app-sends-as-json) and the other [changes that give no error](#changes-that-give-no-error).
 
 What is new:
 
@@ -26,6 +26,7 @@ What is new:
 | Change | Affects you if |
 |---|---|
 | [Newer Guzzle, Predis and RoadRunner packages](#requirements-in-018) | You use `marko/http-guzzle`, `marko/redis`, `marko/queue-redis` or `marko/roadrunner` |
+| [JSON holds more, and dates are strings](#what-your-app-sends-as-json) | Your app sends entities, collections, API resources, dates or other objects as JSON |
 | [Session handlers need `update()`](#session-handlers-write-in-two-methods) | You extend a session handler, hook into its `write()`, or wrote your own |
 | [Range requests and streamed writes take another path](#disks-read-ranges-and-write-streams-directly) | A Preference or plugin on a disk changes or audits files |
 | [Old log files are deleted](#old-log-files-are-deleted) | You want to keep logs for more than 30 days |
@@ -33,17 +34,15 @@ What is new:
 | [`.env` values end at a comment](#env-values-end-at-a-comment) | An unquoted value contains a space followed by `#` |
 | [Old Vite and Inertia keys are ignored](#old-vite-and-inertia-keys-are-ignored) | You skip 0.17 |
 | [Preferences on config getters have no effect](#preferences-that-override-a-config-getter) | A Preference extends a Marko config class, such as `EncryptionConfig` or `SessionConfig` |
-| [Loaded relations appear in JSON](#loaded-relations-appear-in-json) | Your app sends entities, collections or paginators as JSON |
-| [Dates in JSON are strings](#dates-in-json-are-strings) | Your app sends date objects in JSON responses, Inertia props, events, broadcasts or webhooks |
 | [Date objects in queries are converted](#date-objects-in-queries-are-converted) | You pass Carbon objects to the query builder |
 | [The flash template gets lists](#the-flash-template-of-the-admin-panel) | You override the flash template of the admin panel |
 | [A Preference on an interface throws](#a-preference-on-an-interface-throws) | A `#[Preference]` names an interface |
 | [Config classes have properties](#config-classes-have-properties) | Your code or tests use a Marko config class |
 | [Wrong config stops the boot](#wrong-config-stops-the-boot) | Nearly always: the check covers sessions, encryption, security and more |
 | [Plugin hooks that cannot run stop the boot](#plugin-hooks-that-cannot-run-stop-the-boot) | You have plugins |
-| [Two unused settings are removed](#two-unused-settings-are-removed) | You read `notification.channels` or `pubsub.driver`, or build a `PubSubConfig` |
+| [Settings without an effect are removed](#settings-without-an-effect-are-removed) | You read a `driver` setting of the cache, queue, page cache, mail, session or pub/sub, or parse a status command |
 | [`APP_URL` must be a full URL](#app_url-must-be-a-full-url) | `APP_URL` has no `http://` or `https://` |
-| [Missing attribute classes on parameters throw](#missing-attribute-classes-on-parameters) | A controller parameter has an attribute without its `use` line |
+| [Missing classes in controller attributes throw](#missing-classes-in-controller-attributes) | An attribute on a controller, or its argument, names a class that does not exist |
 | [Duplicate table names throw](#duplicate-table-names-throw) | Two entities declare the same table |
 | [Ended transactions throw](#ended-and-aborted-transactions) | You catch database errors inside a transaction |
 | [`vite` is a template function](#template-functions-named-vite) | You registered your own template function with that name |
@@ -74,11 +73,157 @@ Composer also installs `marko/errors` with `marko/log`, and `marko/process` with
 - **Discovery cache.** If you use it, run `marko discovery:cache` as part of the deploy. A cache built by 0.17 stops the boot. The command checks config and plugins like a boot does, so run it with the production environment before you switch to the new code.
 - **Log files.** Set `LOG_MAX_FILES` before the first request if you want to keep files [older than 30 days](#old-log-files-are-deleted).
 - **`.env` files.** Check the files on your servers too, for [values that contain a comment sign](#env-values-end-at-a-comment) and for [`APP_URL`](#app_url-must-be-a-full-url).
-- **JSON responses.** Check what your entities [expose in JSON](#loaded-relations-appear-in-json) before you deploy.
-- **Page cache.** If you use it and cached JSON responses, run `marko page-cache:clear`. Stored pages keep the old form of [collections](#loaded-relations-appear-in-json) and [dates](#dates-in-json-are-strings) until they expire.
+- **JSON.** Check [what your app sends](#check-what-your-app-sends) before you deploy.
+- **Page cache.** If you use it and cached JSON responses, run `marko page-cache:clear`. Stored pages keep the [old form](#what-your-app-sends-as-json) until they expire.
 - **Running processes.** Restart queue workers, `schedule:work` and every other long-running process. Jobs, sessions and cached values of 0.17 stay valid.
 
-Then boot the app once in development. It stops on a Preference on an interface, a plugin hook that cannot run, wrong config and a missing attribute class. The other errors on this page come later, when the code in question runs. Run your static analysis too, if you have it: it finds the removed getters.
+Then boot the app once in development. It stops on a Preference on an interface, a plugin hook that cannot run, wrong config and a missing class in a controller attribute. The other errors on this page come later, when the code in question runs. Run your static analysis too, if you have it: it finds the removed getters.
+
+### What Your App Sends as JSON
+
+Several changes decide together what is in your JSON. They apply wherever Marko writes JSON for a client or another system: `Response::json()` and arrays returned from an action, Inertia props, server-sent events, broadcasts, webhooks and the `json` option of the HTTP client. Most of them give no error in your app, so check the result.
+
+| What you send | In 0.18 |
+|---|---|
+| An entity | Its public properties, without the ones marked `#[Hidden]` |
+| A loaded relation or a collection | Its rows. Before, `{}` |
+| A paginator | `items`, `meta` and `links`. Before, `{}` |
+| An API resource inside other data | The fields of its `toArray()` |
+| A date | A string such as `2026-12-18T09:30:00-05:00` |
+| An object whose data JSON cannot show, such as a closure | An exception |
+
+#### Check what your app sends
+
+Do this before you upgrade:
+
+1. **Look at every entity that your app can send**, also as a loaded relation of another one. All its public properties are in the JSON. That includes a password hash, an internal note and the decrypted value of an `#[Encrypted]` property.
+2. **Mark what a client must never see with `#[Hidden]`:**
+
+   ```php
+   use Marko\Core\Attributes\Hidden;
+   use Marko\Database\Attributes\Column;
+   use Marko\Database\Attributes\Table;
+   use Marko\Database\Entity\Entity;
+
+   #[Table('accounts')]
+   class Account extends Entity
+   {
+       #[Column]
+       public string $name;
+
+       #[Column]
+       #[Hidden]
+       public string $passwordHash;
+   }
+   ```
+
+   The property works as before in PHP and in the database. Only JSON leaves it out, also with plain `json_encode()`. The attribute is new in 0.18, so add it in the same change as the upgrade.
+3. **Use an [API resource](/docs/packages/api/)** where one client may see a field and another may not.
+4. **Compare the output.** Save the JSON of your main endpoints, Inertia pages and webhooks with 0.17, and compare it with 0.18.
+
+See [Hidden Properties](/docs/packages/database/#hidden-properties).
+
+#### Collections and relations have content
+
+**Before:** an `EntityCollection` was written as `{}`, and its rows were lost:
+
+```json
+{"id": 1, "title": "Hello World", "comments": {}}
+```
+
+**After:** it is a list of its entities:
+
+```json
+{"id": 1, "title": "Hello World", "comments": [{"id": 7, "body": "Nice", "authorEmail": "ann@example.com"}]}
+```
+
+A relation that is not loaded is still left out, and encoding never runs a query. This also applies to logs and to your own `json_encode()`.
+
+More classes have content in JSON now. Most of them were `{}` before:
+
+| Class | In JSON |
+|---|---|
+| `OffsetPaginator`, `CursorPaginator` | `items`, `meta` and `links`, as in `toArray()` |
+| `Cursor` | The cursor string |
+| `ResourceCollection` | A list of its items |
+| `ValidationErrors` | The messages by field |
+| `DirectoryListing` | A list of its entries |
+| `MenuItem` (`admin`) | `id`, `label`, `url`, `icon`, `sort_order` and `permission` |
+| `Uri\Rfc3986\Uri`, `Uri\WhatWg\Url` | The URL as a string, with a user name and password if it has them |
+
+**What to do:**
+
+- Remove a loaded relation that the client does not need, or choose the fields with an API resource.
+- **Entities that refer to each other now throw.** An example is a post whose loaded comments hold that same post. `Response::json()` throws a `JsonException` with the message `Recursion detected`, and plain `json_encode()` returns `false`. Leave one direction unset, or use an API resource.
+- If you extend one of Marko's classes above and added public properties, override `jsonSerialize()` to keep them. A paginator of your own that only implements the interface does not change.
+
+See [Collections in JSON](/docs/packages/database/#collections-in-json).
+
+#### API resources have one form everywhere
+
+A resource inside other response data is written with the fields of its `toArray()`, the same as `toResponse()` gives:
+
+```php
+return Response::json(['post' => new PostResource($post)]);
+// {"post":{"title":"Hello World","slug":"hello-world"}}
+```
+
+**What to do:** change clients, Inertia pages and webhook receivers that read the fields below a `resource` key, as in `post.resource.title`. They read `post.title` now. The output of `toResponse()` and of a resource nested in another resource does not change. See [Resources in Other Response Data](/docs/packages/api/#resources-in-other-response-data).
+
+#### Dates are strings
+
+**Before:** a date object was written in PHP's internal form.
+
+**After:** it is an RFC 3339 string with its offset, at any depth:
+
+```json
+// Before
+{"created_at": {"date": "2026-12-18 09:30:00.000000", "timezone_type": 3, "timezone": "America/New_York"}}
+
+// After
+{"created_at": "2026-12-18T09:30:00-05:00"}
+```
+
+**What to do:**
+
+- Change the clients that read `created_at.date` to read `created_at`. This includes JavaScript, mobile apps and the receivers of your webhooks. In JavaScript, `new Date(value)` reads the string.
+- Update tests that check the old form.
+- If a client needs the timezone name or fractions of a second, send them yourself, for example `$date->getTimezone()->getName()`.
+
+Nothing changes for dates that you format yourself, for date classes that implement `JsonSerializable`, such as Carbon, and for JSON that your app stores, such as JSON columns. See [Dates in JSON](/docs/packages/routing/#dates-in-json).
+
+#### Values that cannot be written throw
+
+**Before:** a closure, a generator, an exception or an object with only private properties was written as `{}`.
+
+**After:** Marko throws an `UnencodableValueException`, a `JsonException`, that names the class and the place: `Closure cannot be written as JSON, at posts`. Plain `json_encode()` does not change.
+
+| Value | What to do |
+|---|---|
+| A closure | Call it and pass the result |
+| A generator or iterator | Pass an array, for example with `iterator_to_array()` |
+| Your own class with only private or protected properties | Implement `JsonSerializable`, make the properties public, or pass an array |
+| A Marko object such as `UploadedFile`, `Cookie`, `RateLimitResult` or `HttpResponse` | Pass the values you need from its methods |
+| An Inertia prop with a closure inside an array | Make the whole prop the closure: `'user' => fn () => ['posts' => ...]` |
+| An object that is meant to be `{}` | Pass `new stdClass()` |
+
+See [Objects That Cannot Be Written](/docs/packages/core/#objects-that-cannot-be-written).
+
+#### Marko's own classes leave out their hashes
+
+Some of Marko's classes use `#[Hidden]` too. If your code reads one of these keys from JSON, read the property in PHP instead:
+
+| Class | Not in JSON |
+|---|---|
+| `AdminUser` | `password`, `rememberToken` |
+| `RememberToken`, `RememberTokenRecord` | `validatorHash` |
+| `PasswordResetToken`, `PasswordResetTokenRecord`, `PersonalAccessToken` | `tokenHash` |
+| `DatabaseSession` | `id`, `payload` |
+| `WebhookPayload` | `secret` |
+
+#### jsonSerialize() needs a return type
+
+`Entity`, `JsonResource`, `EntityCollection` and the other classes above implement `JsonSerializable` now. If a subclass of yours declares `jsonSerialize()` without a return type, PHP stops with a fatal error when it loads the class. Add one, such as `: mixed` or `: array`.
 
 ### Changes That Give No Error
 
@@ -271,65 +416,6 @@ readonly class VaultEncryptionConfig extends EncryptionConfig
 
 See [Replacing a Section Class](/docs/packages/config/#replacing-a-section-class).
 
-#### Loaded relations appear in JSON
-
-**Check what your entities expose before you upgrade.** A loaded relation inside an entity used to appear as `{}` in JSON. Now it sends its rows, with all their public properties. That includes a password hash, an internal note and the decrypted value of an `#[Encrypted]` property.
-
-**Before:** an `EntityCollection` was written as `{}`, and its rows were lost:
-
-```json
-{"id": 1, "title": "Hello World", "comments": {}}
-```
-
-**After:** it is a list of its entities:
-
-```json
-{"id": 1, "title": "Hello World", "comments": [{"id": 7, "body": "Nice", "authorEmail": "ann@example.com"}]}
-```
-
-This applies wherever an entity or a collection becomes JSON: `Response::json()`, Inertia props, events, broadcasts, webhooks, logs and your own `json_encode()`. A relation that is not loaded is still left out, and encoding never runs a query.
-
-**What to do:**
-
-- Find the places that send an entity with a loaded relation, for example after `with('comments')`. Where a client must not see every public property, use an [API resource](/docs/packages/api/) to choose the fields.
-- **Entities that refer to each other now throw.** An example is a post whose loaded comments hold that same post. `Response::json()` throws a `JsonException` with the message `Recursion detected`, and plain `json_encode()` returns `false`. Before, it worked because the collection was `{}`. Leave one direction unset, or use an API resource.
-
-Six more classes have content in JSON now. Most of them were `{}` before:
-
-| Class | In JSON |
-|---|---|
-| `OffsetPaginator`, `CursorPaginator` | `items`, `meta` and `links`, as in `toArray()` |
-| `Cursor` | The cursor string |
-| `ResourceCollection` | A list of its items |
-| `ValidationErrors` | The messages by field |
-| `DirectoryListing` | A list of its entries |
-
-If you extend one of these classes or `EntityCollection` and added public properties, those were written before. Override `jsonSerialize()` to keep that form. A paginator of your own that only implements the interface does not change. See [Collections in JSON](/docs/packages/database/#collections-in-json).
-
-#### Dates in JSON are strings
-
-**Before:** a date object in JSON was written in PHP's internal form.
-
-**After:** it is an RFC 3339 string with its offset, at any depth:
-
-```json
-// Before
-{"created_at": {"date": "2026-12-18 09:30:00.000000", "timezone_type": 3, "timezone": "America/New_York"}}
-
-// After
-{"created_at": "2026-12-18T09:30:00-05:00"}
-```
-
-This applies to `Response::json()` and arrays returned from an action, Inertia props, server-sent events with array data, broadcasts, webhook deliveries and the `json` option of the HTTP client. Your app gives no error, but a client that reads the old form breaks.
-
-**What to do:**
-
-- Change the clients that read `created_at.date` to read `created_at`. This includes JavaScript, mobile apps and the receivers of your webhooks. In JavaScript, `new Date(value)` reads the string.
-- Update tests that check the old form.
-- If a client needs the timezone name or fractions of a second, send them yourself, for example `$date->getTimezone()->getName()`.
-
-Nothing changes for dates that you format yourself, for date classes that implement `JsonSerializable`, such as Carbon, and for JSON that your app stores, such as JSON columns. See [Dates in JSON](/docs/packages/routing/#dates-in-json).
-
 #### Date objects in queries are converted
 
 The query builder now accepts any date object and converts it to `database.timezone`, as saving an entity does.
@@ -375,7 +461,7 @@ See [Overriding Another Module's Bindings](/docs/concepts/dependency-injection/#
 
 ### Config Classes Have Properties
 
-One rule decides which config classes changed. A class that only holds the settings of its own section has public properties now. A class that has to work something out, such as a lookup by name, keeps its methods. So `MailConfig`, `CacheConfig`, `LogConfig`, `QueueConfig` and others stay as they are.
+One rule decides which config classes changed. A class that only holds the settings of its own section has public properties now. A class that has to work something out, such as a lookup by name, keeps its methods. So `MailConfig`, `CacheConfig`, `LogConfig`, `QueueConfig` and others keep their methods, except for [`driver()`](#settings-without-an-effect-are-removed).
 
 | Package | Class | Getters that are properties now |
 |---|---|---|
@@ -389,12 +475,12 @@ One rule decides which config classes changed. A class that only holds the setti
 | `media-imagick` | `ImagickConfig` | `allowedRasterFormats`, `maxWidth`, `maxHeight`, `maxPixels`, `maxFrames`, `memoryBytes`, `mapBytes`, `diskBytes`, `timeSeconds` |
 | `notification-database` | `NotificationDatabaseConfig` | `claimRetentionDays` |
 | `pagination` | `PaginationConfig` | `perPage`, `maxPerPage`. `clampPerPage()` stays a method |
-| `pubsub` | `PubSubConfig` | `prefix`. `driver()` [is removed](#two-unused-settings-are-removed) |
+| `pubsub` | `PubSubConfig` | `prefix`. `driver()` [is removed](#settings-without-an-effect-are-removed) |
 | `queue-redis` | `RedisQueueConfig` | `connection`, `prefix`, `blockFor` |
 | `ratelimiter` | `RateLimiterConfig` | `defaultMaxAttempts`, `defaultDecay`, `ipv6Prefix` |
 | `search` | `SearchConfig` | `maxPerPage`, `maxOffset`. `clampPerPage()` stays a method |
 | `security` | `SecurityConfig` | `csrfSessionKey`, `headerXContentTypeOptions`, `headerXFrameOptions`, `headerXXssProtection`, `headerStrictTransportSecurity`, `headerReferrerPolicy`, `headerContentSecurityPolicy` |
-| `session` | `SessionConfig` | `driver`, `lifetime`, `expireOnClose`, `path`, `cookieName`, `cookiePath`, `cookieDomain`, `cookieSecure`, `cookieHttpOnly`, `cookieSameSite`, `gcProbability`, `gcDivisor` |
+| `session` | `SessionConfig` | `lifetime`, `expireOnClose`, `path`, `cookieName`, `cookiePath`, `cookieDomain`, `cookieSecure`, `cookieHttpOnly`, `cookieSameSite`, `gcProbability`, `gcDivisor`. `driver()` [is removed](#settings-without-an-effect-are-removed) |
 | `translation` | `TranslationConfig` | None. It had properties already, and only its constructor changes |
 | `view-latte` | `LatteViewConfig` | `strictTypes` |
 | `view-twig` | `TwigViewConfig` | `cacheDirectory`, `extension`, `autoRefresh`, `strictVariables`, `autoescape`, `debug`, `charset` |
@@ -470,20 +556,37 @@ Some values now throw another exception. A negative webhook time or `queue-redis
 | Only a subclass, an implementation or a Preference has the method | Make that class the target. Such a hook did run in some cases |
 | The method is protected, private, static or the constructor | Hook a public method, or use a Preference |
 
-### Two Unused Settings Are Removed
+### Settings Without an Effect Are Removed
 
-Nothing in Marko read these settings, so sending and publishing do not change. A leftover value has no effect.
+Nothing in Marko used these settings to decide anything, so your app works as before. A leftover value in your config or `.env` is ignored.
 
-**`notification.channels`.** Each notification names its channels in its own `channels()` method.
+| Setting | Environment variable | Removed getter |
+|---|---|---|
+| `cache.driver` | `CACHE_DRIVER` | `CacheConfig::driver()` |
+| `queue.driver` | None | `QueueConfig::driver()` |
+| `page-cache.driver` | `PAGE_CACHE_DRIVER` | `PageCacheConfig::driver()` |
+| `mail.driver` | None | `MailConfig::driver()` |
+| `session.driver` | None | `SessionConfig::driver()` |
+| `pubsub.driver` | `PUBSUB_DRIVER` | `PubSubConfig::driver()` |
+| `notification.channels` | None | The class `NotificationConfig` |
 
-- Delete `config/notification.php` from your app.
-- If you inject `NotificationConfig` or read the setting yourself, move the list to your own config.
+**Drivers.** The installed driver package is what runs, for example `marko/cache-redis`. To change a driver, install the other package and remove the current one. `database.driver`, `queue.restart_signal_driver` and the `driver` of a guard or a disk do choose something, and stay.
+
+**Notification channels.** Each notification names its channels in its own `channels()` method.
+
+**What to do:**
+
+- Delete the settings from your config files and `.env`, and the file `config/notification.php`.
+- If your code calls one of the getters, use `Marko\Core\Module\DriverInspector` to find the driver that runs, or move the value to your own config.
 - `marko/notification` no longer installs `marko/config`. If your app uses it, require it directly.
 
-**`pubsub.driver`.** The installed package, `marko/pubsub-redis` or `marko/pubsub-pgsql`, is what runs. To change the driver, install the other package and remove the current one.
+**The status commands show the real driver.** `cache:status`, `queue:status` and `page-cache:status` used to print the setting. They now print the package and class that run:
 
-- Delete `PUBSUB_DRIVER` from `.env` and `driver` from `config/pubsub.php`.
-- If you call `PubSubConfig::driver()` or read the setting yourself, move the value to your own config.
+```text
+Cache Driver: marko/cache-file (Marko\Cache\File\Driver\FileCacheDriver)
+```
+
+`cache:status` prints the path only for the file driver. Without an installed driver, `cache:status` and `page-cache:status` exit with 1 instead of 0. Adjust scripts that read this output or the exit code.
 
 ### APP_URL Must Be a Full URL
 
@@ -499,13 +602,16 @@ APP_URL=https://example.com
 
 Code that catches `UrlSigningException` for a malformed base URL must catch `InvalidBaseUrlException`.
 
-### Missing Attribute Classes on Parameters
+### Missing Classes in Controller Attributes
 
-**Before:** PHP ignored an attribute on a controller parameter when its class could not be found. Without the `use` line for `#[FromQuery]`, for example, the parameter was bound as if it had no attribute.
+The boot and `marko discovery:cache` stop with a `RouteException` when a class in an attribute on a controller cannot be found. The message names the controller, the action, the attribute and the missing class. This covers:
 
-**After:** the boot stops with a `RouteException` that names the attribute and the controller. 0.17 already did this for attributes on controller classes.
+- **The attribute itself**, on the controller, its methods and the parameters of its actions. The usual cause is a missing `use` line or a misspelled name, also for Marko's own attributes such as `#[Middleware]` or `#[FromQuery]`.
+- **An argument of the attribute** that needs the class to exist: a constant, an enum case or `new`. An example is `#[Get('/reports', name: RouteNames::REPORTS)]` without the class `RouteNames`. `RouteNames::class` is only a string and is not checked here.
 
-**What to do:** add the `use` line. If the attribute comes from a package under `require-dev`, the boot fails only in production, so move the package to `require` or remove the attribute.
+An attribute of a Marko package that is not installed is still skipped on a controller and its methods, but not on a parameter.
+
+**What to do:** nothing, if your app boots. Otherwise fix the name or add the `use` line. If the class comes from a package under `require-dev`, the boot fails only in production, so move the package to `require` or remove the attribute.
 
 ### Duplicate Table Names Throw
 
@@ -607,7 +713,7 @@ If you implement one of these interfaces, add the method. PHP stops with a fatal
 
 - **Repositories.** A class that extends `Repository` already has `saveIf()` and `findOneByOrFail(array $criteria): Entity`. If yours has a method with one of these names, its signature must match. `saveIf()` does not call `save()`, so repeat there what an overridden `save()` checks or changes.
 - **Query builders.** Extending `SqlQueryBuilder` gives you the new methods. A builder that implements the interface on its own must also convert values, because the database queue and the password reset tokens now pass date objects. Use `DatabaseTimezoneConfig::format()` for a `DateTimeInterface` and `->value` for a `BackedEnum`.
-- **Broadcasters and HTTP clients.** If your own driver encodes JSON, use `Marko\Core\Support\JsonEncoder::encode()` instead of `json_encode()`, so that it writes [dates as strings](#dates-in-json-are-strings) like Marko's drivers.
+- **Broadcasters and HTTP clients.** If your own driver encodes JSON, use `Marko\Core\Support\JsonEncoder::encode()` instead of `json_encode()`, so that it follows the [same rules](#what-your-app-sends-as-json) as Marko's drivers.
 - **Rotation strategies.** A subclass of `DailyRotation` or `SizeRotation` that changes the file name must override `ownsFile()`.
 - **Log config.** A negative `log.max_files` throws an `InvalidLogConfigException`.
 - **Database drivers.** Bind `DatabaseCreatorInterface` for parallel tests. Extend `AbstractDatabaseCreator`.
@@ -620,6 +726,7 @@ If you implement one of these interfaces, add the method. PHP stops with a fatal
 | `MySqlQueryBuilder`, `PgSqlQueryBuilder`, `SqliteQueryBuilder` | An optional `?DatabaseTimezoneConfig $databaseTimezoneConfig` is last. A Preference with its own constructor must accept it and pass it to the parent, or the container throws |
 | `DashboardController` (`admin-panel`) | A `SessionInterface $session` is last |
 | `ErrorReport` (`errors`) | A required `?RequestContext $request` is last. `ErrorReport::fromThrowable()` needs no change |
+| `StatusCommand` (`cache`, `queue`, `page-cache`) | A `DriverInspector` is last. The cache and page cache ones also take the cache |
 | The 20 [config classes](#config-classes-have-properties) | One parameter for each setting, instead of the config repository |
 
 **Removed:** `NotificationConfig`, `RedisQueueException`, `EncryptionException::invalidPreviousKeys()`, `ViteConfigurationException::renamedKeys()` and `InertiaConfigurationException::renamedKey()`.
