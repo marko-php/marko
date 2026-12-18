@@ -122,6 +122,7 @@ class RouteDiscovery
      * Class-level middleware and exclusions from the class and every ancestor,
      * so a #[Preference] subclass keeps its parent's middleware and exclusions.
      *
+     * @param ReflectionClass<object> $reflection
      * @return array{middleware: array<int, string>, withoutMiddleware: array<int, string>}
      * @throws RouteException
      */
@@ -148,6 +149,7 @@ class RouteDiscovery
      * Instantiate an attribute, or null when it belongs to an uninstalled
      * Marko package.
      *
+     * @param ReflectionAttribute<object> $attribute
      * @throws RouteException
      */
     private function instantiate(
@@ -215,6 +217,7 @@ class RouteDiscovery
      * The #[RoutePrefix] for a method's declaring class, or for its nearest
      * ancestor that has one.
      *
+     * @param ReflectionClass<object> $class
      * @throws RouteException|ConfigException|ContainerExceptionInterface When the prefix is invalid or its config value cannot be read
      */
     private function resolvePrefix(
@@ -260,6 +263,7 @@ class RouteDiscovery
     /**
      * A #[RoutePrefix] whose prefix is the config value joined to the literal one.
      *
+     * @param ReflectionClass<object> $class
      * @throws RouteException|ConfigException|ContainerExceptionInterface
      */
     private function resolveConfiguredPrefix(
@@ -307,7 +311,8 @@ class RouteDiscovery
     /**
      * The class and its ancestors, root ancestor first.
      *
-     * @return array<int, ReflectionClass>
+     * @param ReflectionClass<object> $reflection
+     * @return array<int, ReflectionClass<object>>
      */
     private function classHierarchy(
         ReflectionClass $reflection,
@@ -326,6 +331,7 @@ class RouteDiscovery
     /**
      * Middleware excluded by #[WithoutMiddleware] on a class or method.
      *
+     * @param ReflectionClass<object>|ReflectionMethod $reflection
      * @return array<int, string>
      * @throws RouteException
      */
@@ -350,6 +356,7 @@ class RouteDiscovery
     /**
      * Get middleware defined at the class level.
      *
+     * @param ReflectionClass<object> $reflection
      * @return array<string>
      * @throws RouteException
      */
@@ -374,6 +381,7 @@ class RouteDiscovery
     /**
      * The middleware of every Middleware attribute on the element, in declaration order, without duplicates.
      *
+     * @param ReflectionClass<object>|ReflectionMethod $element
      * @return array<string>
      * @throws RouteException
      */

@@ -201,6 +201,8 @@ readonly class RouteCollector
 
     /**
      * Check if a class has any route attributes on its methods, declared or inherited.
+     *
+     * @param ReflectionClass<object> $reflection
      */
     private function hasRouteAttributes(
         ReflectionClass $reflection,
@@ -214,6 +216,7 @@ readonly class RouteCollector
     /**
      * Check if a class is a Preference that extends a controller with routes.
      *
+     * @param ReflectionClass<object> $reflection
      * @throws ReflectionException
      */
     private function isPreferenceForController(

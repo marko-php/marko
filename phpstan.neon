@@ -222,4 +222,24 @@ parameters:
         -
             identifier: staticMethod.alreadyNarrowedType
             path: packages/testing/src/Http/AssertionCounter.php
+        # withForwardedOrigin() sets the property through clone(). PHPStan only sees the null from the
+        # constructor of this readonly class.
+        -
+            message: '#^Cannot access property \$(ip|scheme|host) on null\.$#'
+            identifier: property.nonObject
+            path: packages/routing/src/Http/Request.php
+        -
+            identifier: nullCoalesce.expr
+            path: packages/routing/src/Http/Request.php
+        -
+            identifier: notIdentical.alwaysFalse
+            path: packages/routing/src/Http/Request.php
+        # PHP has no native type for a resource, so the caller can pass anything.
+        -
+            identifier: function.alreadyNarrowedType
+            path: packages/routing/src/Http/RequestBody.php
+        # Reading the arguments evaluates them, which throws when one needs a class that does not exist.
+        -
+            identifier: method.resultUnused
+            path: packages/routing/src/RouteAttributeReader.php
     tmpDir: .phpstan-cache
