@@ -9,7 +9,7 @@ To skip a release, update straight to the newest one, but work through every sec
 
 ## From 0.17 to 0.18
 
-0.18 adds features that apps had to write themselves. Dates in JSON are now plain strings that every client can read. The release also finds more mistakes at boot: wrong config values, plugin hooks that can never run, and Preferences on interfaces. Many config classes now have properties instead of getters. There is no database migration. Some of the changes give no error, so start with [Changes That Give No Error](#changes-that-give-no-error).
+0.18 adds features that apps had to write themselves. JSON responses now hold the rows of collections and loaded relations, and dates as plain strings. The release also finds more mistakes at boot: wrong config values, plugin hooks that can never run, and Preferences on interfaces. Many config classes now have properties instead of getters. There is no database migration. Some of the changes give no error, so start with [Changes That Give No Error](#changes-that-give-no-error).
 
 What is new:
 
@@ -33,6 +33,7 @@ What is new:
 | [`.env` values end at a comment](#env-values-end-at-a-comment) | An unquoted value contains a space followed by `#` |
 | [Old Vite and Inertia keys are ignored](#old-vite-and-inertia-keys-are-ignored) | You skip 0.17 |
 | [Preferences on config getters have no effect](#preferences-that-override-a-config-getter) | A Preference extends a Marko config class, such as `EncryptionConfig` or `SessionConfig` |
+| [Loaded relations appear in JSON](#loaded-relations-appear-in-json) | Your app sends entities, collections or paginators as JSON |
 | [Dates in JSON are strings](#dates-in-json-are-strings) | Your app sends date objects in JSON responses, Inertia props, events, broadcasts or webhooks |
 | [Date objects in queries are converted](#date-objects-in-queries-are-converted) | You pass Carbon objects to the query builder |
 | [The flash template gets lists](#the-flash-template-of-the-admin-panel) | You override the flash template of the admin panel |
@@ -73,7 +74,8 @@ Composer also installs `marko/errors` with `marko/log`, and `marko/process` with
 - **Discovery cache.** If you use it, run `marko discovery:cache` as part of the deploy. A cache built by 0.17 stops the boot. The command checks config and plugins like a boot does, so run it with the production environment before you switch to the new code.
 - **Log files.** Set `LOG_MAX_FILES` before the first request if you want to keep files [older than 30 days](#old-log-files-are-deleted).
 - **`.env` files.** Check the files on your servers too, for [values that contain a comment sign](#env-values-end-at-a-comment) and for [`APP_URL`](#app_url-must-be-a-full-url).
-- **Page cache.** If you use it and cached JSON responses with dates, run `marko page-cache:clear`. Stored pages keep the [old date form](#dates-in-json-are-strings) until they expire.
+- **JSON responses.** Check what your entities [expose in JSON](#loaded-relations-appear-in-json) before you deploy.
+- **Page cache.** If you use it and cached JSON responses, run `marko page-cache:clear`. Stored pages keep the old form of [collections](#loaded-relations-appear-in-json) and [dates](#dates-in-json-are-strings) until they expire.
 - **Running processes.** Restart queue workers, `schedule:work` and every other long-running process. Jobs, sessions and cached values of 0.17 stay valid.
 
 Then boot the app once in development. It stops on a Preference on an interface, a plugin hook that cannot run, wrong config and a missing attribute class. The other errors on this page come later, when the code in question runs. Run your static analysis too, if you have it: it finds the removed getters.
@@ -268,6 +270,41 @@ readonly class VaultEncryptionConfig extends EncryptionConfig
 - **The object is built once and shared.** If your app changes or swaps the config repository while it runs, for example per tenant, these classes keep the first values. Decide such a value in the class that uses it.
 
 See [Replacing a Section Class](/docs/packages/config/#replacing-a-section-class).
+
+#### Loaded relations appear in JSON
+
+**Check what your entities expose before you upgrade.** A loaded relation inside an entity used to appear as `{}` in JSON. Now it sends its rows, with all their public properties. That includes a password hash, an internal note and the decrypted value of an `#[Encrypted]` property.
+
+**Before:** an `EntityCollection` was written as `{}`, and its rows were lost:
+
+```json
+{"id": 1, "title": "Hello World", "comments": {}}
+```
+
+**After:** it is a list of its entities:
+
+```json
+{"id": 1, "title": "Hello World", "comments": [{"id": 7, "body": "Nice", "authorEmail": "ann@example.com"}]}
+```
+
+This applies wherever an entity or a collection becomes JSON: `Response::json()`, Inertia props, events, broadcasts, webhooks, logs and your own `json_encode()`. A relation that is not loaded is still left out, and encoding never runs a query.
+
+**What to do:**
+
+- Find the places that send an entity with a loaded relation, for example after `with('comments')`. Where a client must not see every public property, use an [API resource](/docs/packages/api/) to choose the fields.
+- **Entities that refer to each other now throw.** An example is a post whose loaded comments hold that same post. `Response::json()` throws a `JsonException` with the message `Recursion detected`, and plain `json_encode()` returns `false`. Before, it worked because the collection was `{}`. Leave one direction unset, or use an API resource.
+
+Six more classes have content in JSON now. Most of them were `{}` before:
+
+| Class | In JSON |
+|---|---|
+| `OffsetPaginator`, `CursorPaginator` | `items`, `meta` and `links`, as in `toArray()` |
+| `Cursor` | The cursor string |
+| `ResourceCollection` | A list of its items |
+| `ValidationErrors` | The messages by field |
+| `DirectoryListing` | A list of its entries |
+
+If you extend one of these classes or `EntityCollection` and added public properties, those were written before. Override `jsonSerialize()` to keep that form. A paginator of your own that only implements the interface does not change. See [Collections in JSON](/docs/packages/database/#collections-in-json).
 
 #### Dates in JSON are strings
 
