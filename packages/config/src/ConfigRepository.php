@@ -9,6 +9,9 @@ use Marko\Config\Exceptions\ConfigNotFoundException;
 
 readonly class ConfigRepository implements ConfigRepositoryInterface
 {
+    /**
+     * @param array<mixed> $config
+     */
     public function __construct(
         private array $config,
         private ?string $defaultScope = null,
@@ -151,6 +154,7 @@ readonly class ConfigRepository implements ConfigRepositoryInterface
     }
 
     /**
+     * @return array<mixed>
      * @throws ConfigNotFoundException|ConfigException
      */
     public function getArray(
@@ -160,6 +164,9 @@ readonly class ConfigRepository implements ConfigRepositoryInterface
         return ConfigValue::toArray($key, $this->get($key, $scope));
     }
 
+    /**
+     * @return array<mixed>
+     */
     public function all(
         ?string $scope = null,
     ): array {

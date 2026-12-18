@@ -10,6 +10,10 @@ readonly class ConfigMerger
      * Merge $override over $base. Associative arrays merge recursively; any
      * other value, null included, replaces the base value. A RemoveKey value
      * removes the key, and no RemoveKey marker is left in the result.
+     *
+     * @param array<mixed> $base
+     * @param array<mixed> $override
+     * @return array<mixed>
      */
     public function merge(
         array $base,
@@ -36,6 +40,10 @@ readonly class ConfigMerger
         return $result;
     }
 
+    /**
+     * @param array<mixed> $configs
+     * @return array<mixed>
+     */
     public function mergeAll(
         array ...$configs,
     ): array {
@@ -51,6 +59,9 @@ readonly class ConfigMerger
     /**
      * Drop RemoveKey markers from an array that has nothing beneath it to
      * remove keys from. A list stays a list.
+     *
+     * @param array<mixed> $array
+     * @return array<mixed>
      */
     private function withoutRemovals(
         array $array,
@@ -69,6 +80,9 @@ readonly class ConfigMerger
         return $isList ? array_values($result) : $result;
     }
 
+    /**
+     * @param array<mixed> $array
+     */
     private function isAssociative(
         array $array,
     ): bool {

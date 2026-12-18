@@ -58,6 +58,7 @@ class ConfigValue
     /**
      * Accepts an array and returns it unchanged.
      *
+     * @return array<mixed>
      * @throws ConfigException
      */
     public static function toArray(

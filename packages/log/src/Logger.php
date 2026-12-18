@@ -32,6 +32,7 @@ readonly class Logger implements LoggerInterface
     }
 
     /**
+     * @param array<mixed> $context
      * @throws LogWriteException
      */
     public function emergency(
@@ -42,6 +43,7 @@ readonly class Logger implements LoggerInterface
     }
 
     /**
+     * @param array<mixed> $context
      * @throws LogWriteException
      */
     public function alert(
@@ -52,6 +54,7 @@ readonly class Logger implements LoggerInterface
     }
 
     /**
+     * @param array<mixed> $context
      * @throws LogWriteException
      */
     public function critical(
@@ -62,6 +65,7 @@ readonly class Logger implements LoggerInterface
     }
 
     /**
+     * @param array<mixed> $context
      * @throws LogWriteException
      */
     public function error(
@@ -72,6 +76,7 @@ readonly class Logger implements LoggerInterface
     }
 
     /**
+     * @param array<mixed> $context
      * @throws LogWriteException
      */
     public function warning(
@@ -82,6 +87,7 @@ readonly class Logger implements LoggerInterface
     }
 
     /**
+     * @param array<mixed> $context
      * @throws LogWriteException
      */
     public function notice(
@@ -92,6 +98,7 @@ readonly class Logger implements LoggerInterface
     }
 
     /**
+     * @param array<mixed> $context
      * @throws LogWriteException
      */
     public function info(
@@ -102,6 +109,7 @@ readonly class Logger implements LoggerInterface
     }
 
     /**
+     * @param array<mixed> $context
      * @throws LogWriteException
      */
     public function debug(
@@ -112,6 +120,7 @@ readonly class Logger implements LoggerInterface
     }
 
     /**
+     * @param array<mixed> $context
      * @throws LogWriteException
      */
     public function log(
