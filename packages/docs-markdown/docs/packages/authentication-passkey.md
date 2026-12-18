@@ -218,8 +218,8 @@ class PasskeySettingsController
         return Response::json(array_map(fn (PasskeyCredential $passkey): array => [
             'id' => $passkey->credentialId,
             'name' => $passkey->name,
-            'created_at' => $passkey->createdAt->format(DATE_ATOM),
-            'last_used_at' => $passkey->lastUsedAt?->format(DATE_ATOM),
+            'created_at' => $passkey->createdAt,
+            'last_used_at' => $passkey->lastUsedAt,
         ], $this->passkeyManager->forCurrentUser()));
     }
 
