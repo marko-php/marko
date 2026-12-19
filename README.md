@@ -201,9 +201,9 @@ It sets up Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, and JetBrains
 | If you know | You'll recognize | What's different |
 |---|---|---|
 | **Magento** | Modules, plugins, preferences, and observers | No XML, no generated code to manage, and a small core instead of a whole platform |
+| **Laravel** | Clean APIs and a fast start | Dependencies you can see instead of facades, and packages you can change from the outside |
 | **Drupal** | A site assembled from modules | Plain PHP instead of YAML files, and no hook names to learn |
 | **WordPress** | A large ecosystem of plugins you can drop in | Change any class, not only the places that offer a hook |
-| **Laravel** | Clean APIs and a fast start | Dependencies you can see instead of facades, and packages you can change from the outside |
 
 In one line: **Magento's extensibility, with Laravel's developer experience.** There are guides for [Magento](https://marko.build/docs/guides/coming-from-magento/) and [Laravel](https://marko.build/docs/guides/coming-from-laravel/) developers.
 
