@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Database\Migration;
 
 use Closure;
+use Error;
 use Marko\Core\Exceptions\ModuleException;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Exceptions\MigrationException;
@@ -31,7 +32,7 @@ class DataMigrator
      * Run all pending data migrations.
      *
      * @return array<string> List of applied migration names
-     * @throws MigrationException|ModuleException If a migration fails
+     * @throws Error|MigrationException|ModuleException If a migration fails
      */
     public function migrate(): array
     {
@@ -130,7 +131,7 @@ class DataMigrator
      *
      * @param array{name: string, path: string, source: string} $migration
      * @param Closure(): void $bookkeeping Runs after the migration, in the same transaction when there is one
-     * @throws MigrationException If migration fails
+     * @throws Error|MigrationException|ModuleException If migration fails
      */
     private function runMigration(
         array $migration,

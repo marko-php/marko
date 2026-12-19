@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Marko\Core\Container;
 
+use Error;
 use Marko\Core\Attributes\Preference;
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Discovery\DiscoverySkip;
+use Marko\Core\Discovery\DiscoverySkips;
+use Marko\Core\Exceptions\MarkoException;
 use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\Module\ModuleManifest;
@@ -20,7 +24,7 @@ class PreferenceDiscovery
      * structured records ready for registration in PreferenceRegistry.
      *
      * @return array<PreferenceRecord>
-     * @throws ModuleException|PreferenceConflictException
+     * @throws Error|ModuleException|PreferenceConflictException
      */
     public function discoverInModule(
         ModuleManifest $manifest,
@@ -59,22 +63,90 @@ class PreferenceDiscovery
                 continue;
             }
 
-            $preference = $attributes[0]->newInstance();
+            // A name written with a leading backslash is the same class, but never matches a lookup
+            $replaces = ltrim($attributes[0]->newInstance()->replaces, '\\');
 
-            if (interface_exists($preference->replaces)) {
-                throw PreferenceConflictException::replacesInterface(
-                    replacement: $className,
-                    interface: $preference->replaces,
-                    module: $manifest->name,
-                );
+            if (!$this->replacesAKnownClass($parser, $manifest, $filepath, $className, $replaces)) {
+                continue;
             }
 
             $records[] = new PreferenceRecord(
                 replacement: $className,
-                replaces: $preference->replaces,
+                replaces: $replaces,
             );
         }
 
         return $records;
+    }
+
+    /**
+     * Check that a Preference replaces a class that exists.
+     *
+     * @return bool False when the Preference is left out because the replaced class is skipped
+     * @throws Error|ModuleException|PreferenceConflictException
+     */
+    private function replacesAKnownClass(
+        ClassFileParser $parser,
+        ModuleManifest $manifest,
+        string $filepath,
+        string $className,
+        string $replaces,
+    ): bool {
+        try {
+            $isInterface = interface_exists($replaces);
+            $exists = $isInterface
+                || class_exists($replaces);
+        } catch (Error $error) {
+            $missingClass = MarkoException::extractMissingClass($error);
+
+            if (
+                $missingClass === null
+                || MarkoException::inferBasePackageName($missingClass) === null
+            ) {
+                throw $error;
+            }
+
+            if (!$parser->skipForSuggestedPackage($error->getFile(), $replaces, $missingClass)) {
+                throw ModuleException::missingClassInFile($error->getFile(), $replaces, $missingClass, $error);
+            }
+
+            $isInterface = false;
+            $exists = false;
+        }
+
+        if ($isInterface) {
+            throw PreferenceConflictException::replacesInterface(
+                replacement: $className,
+                interface: $replaces,
+                module: $manifest->name,
+            );
+        }
+
+        if ($exists) {
+            return true;
+        }
+
+        $skipped = array_find(
+            DiscoverySkips::all(),
+            fn (DiscoverySkip $skip): bool => $skip->className === $replaces,
+        );
+
+        if ($skipped !== null) {
+            DiscoverySkips::record(
+                new DiscoverySkip($filepath, $className, $skipped->missingClass, $skipped->missingPackage),
+            );
+
+            return false;
+        }
+
+        if ($parser->skipForSuggestedPackage($filepath, $className, $replaces)) {
+            return false;
+        }
+
+        throw PreferenceConflictException::replacesMissingClass(
+            replacement: $className,
+            missingClass: $replaces,
+            module: $manifest->name,
+        );
     }
 }

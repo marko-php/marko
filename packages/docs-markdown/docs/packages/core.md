@@ -552,6 +552,8 @@ Every skip can be seen:
 
 Skipped files are not written to the error log. Check the `discovery:cache` list when a Preference or Plugin seems to have no effect: a skipped class leaves the original implementation in place. A missing class outside the `Marko\` namespace is not skipped; it throws.
 
+A `#[Preference]` whose `replaces` names a class that does not exist stops the boot and `discovery:cache` with a `PreferenceConflictException`. The class must be autoloadable. The Preference is skipped, and listed by `discovery:cache`, in two cases: the module lists the package of that class under `suggest` and the package is not installed, or the file of the replaced class was skipped itself. A class of a disabled module is fine. A name with a leading backslash is the same class.
+
 #### Missing attribute classes
 
 A Marko attribute whose class does not exist is an error. PHP ignores such an attribute without a word, so a typo or a missing package would go unseen. Discovery looks at every class it loads: the attributes on the class, its methods, their parameters, its properties, and on the traits it uses. A name in the `Marko\` namespace that cannot be loaded stops the boot and `discovery:cache` with a `ModuleException`. There is no exception for an optional or suggested package: install the package, or remove the attribute. (A file that is skipped for a missing parent class, interface or trait is not loaded, so its attributes are not checked.)
@@ -581,7 +583,12 @@ Context: While loading /var/www/html/app/blog/src/Controller/PostController.php
 Suggestion: Install the package with: composer require marko/page-cache (a package in require-dev is not there after composer install --no-dev). If the class name is wrong, fix it. Remove the attribute if it is not wanted.
 ```
 
-A missing attribute that is not from Marko, such as one for an IDE or PHPStan, is ignored, as PHP does. Controllers are the exception: there the router needs every attribute class to exist (see [Your Own Attributes](/docs/packages/routing/#your-own-attributes)).
+A migration is checked the same way, before it runs. If a class attribute such as `#[WithoutTransaction]` has no `use` line, or a misspelled Marko name, the run stops before that migration. For a missing `use` line the error gives the line to add. This holds for data migrations and rollbacks too. Earlier migrations of the same run stay applied.
+
+A missing attribute that is not from Marko, such as one for an IDE or PHPStan, is ignored, as PHP does. Two cases are the exception:
+
+- Controllers: the router needs every attribute class to exist (see [Your Own Attributes](/docs/packages/routing/#your-own-attributes)).
+- A method attribute whose name is in a PSR-4 namespace of one of the app's modules stops the boot, also on a class that has no route. Without a `use` line, it is reported when one of the app's own route attributes has that short name, and the error gives the line to add. An attribute from elsewhere is still ignored on classes that are no controllers.
 
 When the check runs:
 

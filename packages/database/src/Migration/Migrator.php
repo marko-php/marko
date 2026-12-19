@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Database\Migration;
 
 use Closure;
+use Error;
 use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Database\Connection\ConnectionInterface;
@@ -37,7 +38,7 @@ class Migrator
      * Run all pending migrations.
      *
      * @return array<string> List of applied migration names
-     * @throws MigrationException If a migration fails
+     * @throws Error|MigrationException|ModuleException If a migration fails
      */
     public function migrate(): array
     {
@@ -68,7 +69,7 @@ class Migrator
      * Rollback the last batch of migrations.
      *
      * @return array<string> List of rolled back migration names
-     * @throws MigrationException|ModuleException If a rollback fails
+     * @throws Error|MigrationException|ModuleException If a rollback fails
      */
     public function rollback(): array
     {
@@ -94,7 +95,7 @@ class Migrator
      * Reset the database by rolling back all migrations.
      *
      * @return array<string> List of rolled back migration names
-     * @throws MigrationException|ModuleException If a rollback fails
+     * @throws Error|MigrationException|ModuleException If a rollback fails
      */
     public function reset(): array
     {
@@ -265,7 +266,7 @@ class Migrator
      *
      * @param array{name: string, path: string, data: bool} $migrationFile
      * @param Closure(): void $bookkeeping Runs after the migration, in the same transaction when there is one
-     * @throws MigrationException If migration fails
+     * @throws Error|MigrationException|ModuleException If migration fails
      */
     private function runMigration(
         array $migrationFile,

@@ -863,7 +863,7 @@ Current implementors: `UploadedPathRegistry` and `LoggedExceptions` (`marko/core
 
 Preferences replace one concrete class with another globally. Unlike bindings (interface → implementation), preferences swap class → class. Bind interfaces, prefer classes.
 
-Use the `#[Preference]` attribute on the replacement class to declare what it replaces. A `#[Preference]` whose `replaces` is an interface throws a `PreferenceConflictException` at discovery, live and in `discovery:cache`. The message shows the `bindings` line to write instead.
+Use the `#[Preference]` attribute on the replacement class to declare what it replaces. A `#[Preference]` whose `replaces` is an interface throws a `PreferenceConflictException` at discovery, live and in `discovery:cache`. The message shows the `bindings` line to write instead. A `replaces` that names a class that does not exist throws the same exception, unless the module lists that class's package under `suggest` and the package is not installed: then the Preference is skipped and `discovery:cache` lists it.
 
 ### Resolution Order
 
@@ -1402,7 +1402,7 @@ Error handling is provided by a module that binds `ErrorHandlerInterface`. This 
 |-------------------------------|--------------------------------------|-----------------------------------------------|
 | `BindingException`            | No implementation for interface      | Install appropriate driver package            |
 | `BindingConflictException`    | Multiple bindings, or multiple fallbacks with no binding, for same interface | Bind it in a higher-priority module or remove one |
-| `PreferenceConflictException` | Two Preferences for one class, or a Preference on an interface | Move or remove one; bind interfaces under `bindings` |
+| `PreferenceConflictException` | Two Preferences for one class, a Preference on an interface, or one that replaces a missing class | Move or remove one; bind interfaces under `bindings` |
 | `ModuleException`             | Module manifest issues               | Check syntax and dependencies                 |
 | `CircularDependencyException` | Modules depend on each other         | Refactor module boundaries                    |
 | `RouteConflictException`      | Duplicate route definitions          | Use Preference or change paths                |

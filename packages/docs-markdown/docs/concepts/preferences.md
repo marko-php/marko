@@ -79,6 +79,12 @@ return [
 
 `marko discovery:cache` fails with the same error. To replace the class that another module binds to the interface, name that class in `replaces`.
 
+## A Preference on a Missing Class Is an Error
+
+If `replaces` names a class that does not exist, boot and `marko discovery:cache` fail with a `PreferenceConflictException`. The class must be autoloadable, so check the spelling and the `use` line.
+
+The Preference is skipped instead when the module lists the package of that class under `suggest` in its `composer.json` and the package is not installed, or when the replaced class was [skipped itself](/docs/packages/core/#skipped-files). `discovery:cache` lists the skipped Preference. A class of a disabled module is fine. A name with a leading backslash is the same class.
+
 ## Preferences vs Plugins vs Bindings
 
 | Use Case | Tool |

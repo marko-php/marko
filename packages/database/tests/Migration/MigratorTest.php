@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Database\Exceptions\LostConnectionException;
@@ -831,7 +832,7 @@ PHP;
                 ->and($connection->committed)->toContain('CREATE TABLE a');
         });
 
-        it('runs a migration marked WithoutTransaction outside a transaction', function (): void {
+        it('runs a migration with the imported attribute outside a transaction', function (): void {
             file_put_contents(
                 $this->migrationsPath . '/2024_01_01_000000_first.php',
                 Helpers::getStatementMigrationContent('CREATE TABLE a', withoutTransaction: true),
@@ -985,5 +986,134 @@ PHP;
                     );
             },
         );
+
+        it('throws for a migration attribute without its use line', function (
+            string $method,
+            array $applied,
+        ): void {
+            $file = $this->migrationsPath . '/2024_01_01_000000_first.php';
+            file_put_contents($file, Helpers::getStatementMigrationContent(
+                'CREATE TABLE a',
+                'DROP TABLE a',
+                withoutTransaction: true,
+                attributeImport: '',
+            ));
+            $connection = new TransactionalConnectionFake(applied: $applied);
+            $migrator = new Migrator($connection, new MigrationRepository(), $this->paths);
+
+            try {
+                $migrator->$method();
+                $this->fail('The migration ran without its use line');
+            } catch (ModuleException $e) {
+                expect($e->getMessage())->toContain("'WithoutTransaction'")
+                    ->and($e->getContext())->toContain($file)
+                    ->and($e->getSuggestion())->toContain('use Marko\Database\Attributes\WithoutTransaction;')
+                    ->and($e->getMessage() . $e->getContext() . $e->getSuggestion())->not->toContain("\0");
+            }
+
+            $statements = implode("\n", $connection->committed);
+
+            expect($connection->transactions)->toBeEmpty()
+                ->and($statements)->not->toContain('CREATE TABLE a')
+                ->and($statements)->not->toContain('DROP TABLE a')
+                ->and($statements)->not->toContain('INSERT')
+                ->and($statements)->not->toContain('DELETE');
+        })->with([
+            'up' => ['migrate', []],
+            'rollback' => ['rollback', ['2024_01_01_000000_first']],
+            'reset' => ['reset', ['2024_01_01_000000_first']],
+        ]);
+
+        it('throws for a missing use line in a migration file with a namespace', function (
+            ?string $className,
+        ): void {
+            $file = $this->migrationsPath . '/2024_01_01_000000_first.php';
+            file_put_contents($file, Helpers::getNamespacedMigrationContent(
+                $className === null ? null : $className . bin2hex(random_bytes(4)),
+            ));
+            $connection = new TransactionalConnectionFake();
+            $migrator = new Migrator($connection, new MigrationRepository(), $this->paths);
+
+            try {
+                $migrator->migrate();
+                $this->fail('The migration ran without its use line');
+            } catch (ModuleException $e) {
+                expect($e->getMessage())->toContain("'App\\Reports\\WithoutTransaction'")
+                    ->and($e->getContext())->toContain($file)
+                    ->and($e->getSuggestion())->toContain('use Marko\Database\Attributes\WithoutTransaction;')
+                    ->and($e->getMessage() . $e->getContext() . $e->getSuggestion())->not->toContain("\0");
+            }
+
+            expect($connection->transactions)->toBeEmpty()
+                ->and($connection->committed)->not->toContain('CREATE TABLE a');
+        })->with([
+            'an anonymous class' => [null],
+            'a named class the file returns' => ['ReportsMigration'],
+        ]);
+
+        it('ignores a missing attribute on a migration that is not from Marko', function (
+            string $import,
+            string $attribute,
+        ): void {
+            file_put_contents($this->migrationsPath . '/2024_01_01_000000_first.php', str_replace(
+                '#[WithoutTransaction]',
+                "#[$attribute]",
+                Helpers::getStatementMigrationContent(
+                    'CREATE TABLE a',
+                    withoutTransaction: true,
+                    attributeImport: $import,
+                ),
+            ));
+            $connection = new TransactionalConnectionFake();
+            $brokenFile = $this->basePath . '/WithoutTransaction.php';
+            file_put_contents(
+                $brokenFile,
+                "<?php\nnamespace Acme\\Broken;\n#[\\Attribute]\nclass WithoutTransaction extends MissingParent {}\n",
+            );
+            $autoloader = function (string $class) use ($brokenFile): void {
+                if ($class === 'Acme\Broken\WithoutTransaction') {
+                    require_once $brokenFile;
+                }
+            };
+            spl_autoload_register($autoloader);
+
+            try {
+                new Migrator($connection, new MigrationRepository(), $this->paths)->migrate();
+            } finally {
+                spl_autoload_unregister($autoloader);
+            }
+
+            expect($connection->committed)->toContain('CREATE TABLE a');
+        })->with([
+            'a short name no Marko attribute has' => ['', 'Reportable'],
+            'an imported name of another vendor' => ['use Acme\Schema\WithoutTransaction;', 'WithoutTransaction'],
+            'an imported name of another vendor whose parent is missing' => [
+                'use Acme\Broken\WithoutTransaction;',
+                'WithoutTransaction',
+            ],
+        ]);
+
+        it('throws for a misspelled Marko attribute on a migration', function (): void {
+            $file = $this->migrationsPath . '/2024_01_01_000000_first.php';
+            file_put_contents($file, str_replace(
+                'WithoutTransaction',
+                'WithoutTransactions',
+                Helpers::getStatementMigrationContent('CREATE TABLE a', withoutTransaction: true),
+            ));
+            $connection = new TransactionalConnectionFake();
+            $migrator = new Migrator($connection, new MigrationRepository(), $this->paths);
+
+            try {
+                $migrator->migrate();
+                $this->fail('The migration ran with an attribute that does not exist');
+            } catch (ModuleException $e) {
+                expect($e->getMessage())->toContain("'Marko\\Database\\Attributes\\WithoutTransactions'")
+                    ->and($e->getContext())->toContain($file)
+                    ->and($e->getMessage() . $e->getContext() . $e->getSuggestion())->not->toContain("\0");
+            }
+
+            expect($connection->transactions)->toBeEmpty()
+                ->and($connection->committed)->not->toContain('CREATE TABLE a');
+        });
     });
 });

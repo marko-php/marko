@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Marko\Database\Migration;
 
 use Closure;
+use Error;
+use Marko\Core\Discovery\AttributeClassChecker;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Plugin\PluginInterceptedInterface;
 use Marko\Database\Attributes\WithoutTransaction;
 use Marko\Database\Connection\ConnectionInterface;
@@ -25,9 +28,13 @@ use Throwable;
  */
 readonly class MigrationTransaction
 {
+    public function __construct(
+        private AttributeClassChecker $attributeClassChecker = new AttributeClassChecker(),
+    ) {}
+
     /**
      * @param Closure(): void $work The migration's up() or down() and the write to the migrations table
-     * @throws MigrationException If the work fails or the transaction cannot be committed
+     * @throws Error|MigrationException|ModuleException If the work, the commit or the attribute check fails
      */
     public function run(
         string $name,
@@ -35,6 +42,9 @@ readonly class MigrationTransaction
         ConnectionInterface $connection,
         Closure $work,
     ): void {
+        // Outside the try below: a ModuleException would be wrapped there and lose its use line
+        $this->attributeClassChecker->checkObject($migration, 'the migration class');
+
         $outcome = null;
         $workReturned = false;
 

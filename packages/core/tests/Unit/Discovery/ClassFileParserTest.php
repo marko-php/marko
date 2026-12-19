@@ -1210,3 +1210,17 @@ it('throws ModuleException when extracting class names from an unreadable file',
     }
 })->skip(fn () => function_exists('posix_geteuid')
     && posix_geteuid() === 0, 'root can read any file');
+
+it('reads the namespace a file declares', function (string $source, string $expected): void {
+    $file = sys_get_temp_dir() . '/marko_namespace_' . bin2hex(random_bytes(8)) . '.php';
+    file_put_contents($file, $source);
+
+    try {
+        expect(new ClassFileParser()->declaredNamespace($file))->toBe($expected);
+    } finally {
+        unlink($file);
+    }
+})->with([
+    'a namespace' => ["<?php\nnamespace App\\Reports;\nreturn 1;", 'App\\Reports'],
+    'no namespace' => ["<?php\nreturn 1;", ''],
+]);

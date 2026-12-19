@@ -36,6 +36,21 @@ class PreferenceConflictException extends MarkoException
         );
     }
 
+    public static function replacesMissingClass(
+        string $replacement,
+        string $missingClass,
+        string $module,
+    ): self {
+        return new self(
+            message: "Class '$replacement' in module '$module' has a #[Preference] that replaces '$missingClass', but no class with this name exists",
+            context: "While discovering Preferences in module '$module'",
+            suggestion: ModuleException::missingClassSuggestion(
+                $missingClass,
+                'Remove the #[Preference] attribute if it is not wanted.',
+            ),
+        );
+    }
+
     public static function circularPreference(
         string $original,
         string $cycleTarget,

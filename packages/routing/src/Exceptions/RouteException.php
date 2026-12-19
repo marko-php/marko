@@ -44,6 +44,49 @@ class RouteException extends MarkoException
     }
 
     /**
+     * The class has no route that can be read, so it may be a service: the message says method, not controller.
+     */
+    public static function methodAttributeClassNotFound(
+        string $class,
+        string $method,
+        string $attribute,
+    ): self {
+        return new self(
+            message: "Attribute class '$attribute' not found on method '$class::$method()'",
+            context: 'While reading method attributes. A method attribute that cannot be found is ignored by PHP, so the class may have a route that is missing.',
+            suggestion: "Check the spelling of '$attribute', create the class, or remove the attribute if it is not wanted",
+        );
+    }
+
+    public static function methodAttributeParentNotFound(
+        string $class,
+        string $method,
+        string $attribute,
+        string $missingClass,
+        Error $previous,
+    ): self {
+        return new self(
+            message: "Attribute class '$attribute' on method '$class::$method()' cannot be loaded: it needs '$missingClass', which does not exist",
+            context: 'While reading method attributes. A method attribute that cannot be loaded is ignored by PHP, so the class may have a route that is missing.',
+            suggestion: "Install the package that provides '$missingClass', fix its name, or remove the attribute if it is not wanted",
+            previous: $previous,
+        );
+    }
+
+    public static function routeAttributeUseLineMissing(
+        string $class,
+        string $method,
+        string $attribute,
+        string $routeAttribute,
+    ): self {
+        return new self(
+            message: "Attribute class '$attribute' not found on method '$class::$method()'",
+            context: 'While reading method attributes. A method without a route that can be read is ignored by the router.',
+            suggestion: "The use line is missing: a short name is looked up in the namespace of the class. Add: use $routeAttribute;",
+        );
+    }
+
+    /**
      * Without $action the attribute is on the controller class. With $parameter it is on that parameter of $action.
      */
     public static function attributeArgumentClassNotFound(
