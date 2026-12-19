@@ -1,0 +1,30 @@
+name: Package Catalog Check
+
+on:
+  pull_request:
+    paths:
+      - 'packages/**/composer.json'
+      - 'packages/*'
+      - 'packages/docs-markdown/docs/packages/index.md'
+      - 'bin/check-package-catalog.sh'
+      - '.github/workflows/package-catalog-check.yml'
+  push:
+    branches:
+      - develop
+      - main
+    paths:
+      - 'packages/**/composer.json'
+      - 'packages/docs-markdown/docs/packages/index.md'
+      - 'bin/check-package-catalog.sh'
+      - '.github/workflows/package-catalog-check.yml'
+
+jobs:
+  check:
+    name: Catalog drift check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Run drift check
+        run: bin/check-package-catalog.sh

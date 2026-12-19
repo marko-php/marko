@@ -8,9 +8,17 @@ updates:
     schedule:
       interval: weekly
     target-branch: develop
+    # The PR title must start with a type the Auto Label workflow accepts.
+    commit-message:
+      prefix: chore
+      include: scope
 
   - package-ecosystem: npm
     directory: /docs
     schedule:
       interval: weekly
     target-branch: develop
+    # The PR title must start with a type the Auto Label workflow accepts.
+    commit-message:
+      prefix: chore
+      include: scope

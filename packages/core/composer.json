@@ -1,6 +1,6 @@
 {
     "name": "marko/core",
-    "description": "Marko Framework Core",
+    "description": "Modules, dependency injection, plugins, preferences, and events.",
     "license": "MIT",
     "type": "library",
     "require": {
