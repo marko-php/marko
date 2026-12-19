@@ -1,6 +1,6 @@
 {
     "name": "marko/core",
-    "description": "The Modular PHP Framework. Nothing is final. Modules, dependency injection, plugins, preferences, and events.",
+    "description": "Modules, dependency injection, plugins, preferences, and events.",
     "license": "MIT",
     "type": "library",
     "require": {

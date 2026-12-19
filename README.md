@@ -8,7 +8,7 @@
 
 **The Modular PHP Framework.** Nothing is final.
 
-In Marko, everything is a module: your code, the modules you buy or install, and the framework itself. Any module can change any other, without touching its code.
+In Marko, everything is a module: your code, the modules you buy or install, and the framework itself. Any module can be changed from another module, without touching the original code.
 
 [Documentation](https://marko.build/docs/) · [Watch the intro](https://shu.st/IdMa1L) · [Get started](https://marko.build/docs/getting-started/introduction/) · [Why Marko?](#why-marko) · [Packages](#packages)
 
@@ -24,7 +24,7 @@ In Marko, everything is a module: your code, the modules you buy or install, and
 
 Some applications are never finished by one team. A store adds a payment module, a shipping module, and a theme from three different vendors, then a developer has to make them behave as one. That is the world of Magento, Drupal, and WordPress: platforms built on modules that other people wrote.
 
-Marko is a framework for building applications like that, without the platform's weight.
+Marko is a framework for building applications like that, without the kitchen sink: you install only the parts you need.
 
 ### "Can't I do that with Symfony components?"
 
@@ -34,12 +34,12 @@ A **component** is a library. Your code calls it. Symfony's are excellent, but a
 
 A **module** is a finished feature: its routes, entities, templates, config, and commands in one folder. And in Marko, every module can be changed from the outside by any other.
 
-Say you buy a checkout module, and your client needs one step to work differently:
+Say you buy a third-party module, and your client needs one step to work differently:
 
 | | What you do |
 |---|---|
 | **Most frameworks** | Look for a hook, an event, a setting, or a service you can swap. If the author didn't leave one in the right place, fork the package and maintain it yourself |
-| **Marko** | Write a small module that changes that one method. The checkout module stays as it is, and you can still update it |
+| **Marko** | Write a small module that changes that one method. The third-party module stays as it is, and you can still update it |
 
 The author doesn't have to plan for it, and there is no list of approved extension points. It works on every module, and **the framework is made of modules too**, so it works on the router, the cache, and the mailer in exactly the same way.
 

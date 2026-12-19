@@ -1,6 +1,6 @@
 {
     "name": "marko/skeleton",
-    "description": "The Modular PHP Framework. Nothing is final. Start a new Marko application.",
+    "description": "Start a new Marko application.",
     "license": "MIT",
     "type": "project",
     "require": {

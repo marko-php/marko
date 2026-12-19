@@ -5,9 +5,9 @@ description: What is Marko and why should you use it?
 
 <iframe style="width: 100%; aspect-ratio: 16 / 9; border: 0; margin-top: -1.5rem;" data-no-scanlines data-no-captions src="https://www.youtube-nocookie.com/embed/P_1TtSBQ2vo?rel=0&iv_load_policy=3&cc_load_policy=0&enablejsapi=1" title="Introducing Marko: The Truly Modular PHP Framework" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe>
 
-Marko is the modular PHP framework. Everything is a module: your code, the modules you buy or install, and the framework itself. Any module can change any other, without touching its code.
+Marko is the modular PHP framework. Everything is a module: your code, the modules you buy or install, and the framework itself. Any module can be changed from another module, without touching the original code.
 
-It's made for applications that many people build together: a store with a payment module, a shipping module, and a theme from three different vendors. That is the world of Magento, Drupal, and WordPress. Marko gives you that kind of application without the platform's weight.
+It's made for applications that many people build together: a store with a payment module, a shipping module, and a theme from three different vendors. That is the world of Magento, Drupal, and WordPress. Marko gives you that kind of application without the kitchen sink: you install only the parts you need.
 
 ## Components Are Not Modules
 
@@ -15,7 +15,7 @@ A **component** is a library. Your code calls it. Symfony's components are excel
 
 A **module** is a finished feature: its routes, entities, templates, config, and commands in one folder. In Marko, every part of a module can be replaced or changed by a part in another module. The author doesn't have to plan for it, and it works on the framework's own modules in exactly the same way.
 
-So when a checkout module you bought needs one step to work differently, you don't look for a hook or fork the package. You write a small module that changes that one method, and you can still update the checkout.
+So when a third-party module you bought needs one step to work differently, you don't look for a hook or fork the package. You write a small module that changes that one method, and you can still update the original.
 
 ## Core Principles
 

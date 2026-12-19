@@ -1,6 +1,6 @@
 {
     "name": "marko/framework",
-    "description": "The Modular PHP Framework. Nothing is final. The core packages for a typical web application.",
+    "description": "The core packages for a typical Marko web application.",
     "license": "MIT",
     "type": "metapackage",
     "require": {
