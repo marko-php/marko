@@ -13,20 +13,20 @@ To skip a release, update straight to the newest one, but work through every sec
 
 What is new:
 
-- **Controllers** can receive the [signed-in user](/docs/packages/authentication/#the-current-user-in-controllers), an entity from a route parameter and a backed enum. They can redirect to a named route, and answer with one message that browsers and JSON clients both understand.
+- **Controllers** can receive the [signed-in user](/docs/packages/authentication/#the-current-user-in-controllers), an entity from a route parameter, and a backed enum. They can redirect to a named route, and answer with one message that browsers and JSON clients both understand.
 - **Logs** now hold every unexpected exception of a request, without any setup. Old log files are deleted automatically.
-- **Disks** can make temporary URLs, read part of a file and take large uploads straight from the browser, on S3 and on a local disk.
+- **Disks** can make temporary URLs, read part of a file, and take large uploads straight from the browser, on S3 and on a local disk.
 - **The database layer** can save a row only if it still has the values you expect, and increment a column. Queries accept dates and enums as they are.
 - **Keys** have commands that generate and rotate them. Waiting jobs and cached values survive a rotation of the encryption key.
 - **Templates** can load Vite assets with `vite()`. A form with an expired CSRF token can send the user back with a message and their input.
 - **Support staff** can [act as another user](/docs/packages/authentication/#impersonating-a-user) and return to their own account, if your app allows it.
 - **Packages** can declare [fallback bindings](/docs/concepts/dependency-injection/#fallbacks), and config can be a [typed class](/docs/packages/config/#typed-config-objects) that is checked at boot. The new [`marko/process`](/docs/packages/process/) runs external commands.
-- **Tests** get a database per parallel worker, helpers for CSRF and console commands, and fakes for the cache, locks, the rate limiter and processes.
+- **Tests** get a database per parallel worker, helpers for CSRF and console commands, and fakes for the cache, locks, the rate limiter, and processes.
 
 | Change | Affects you if |
 |---|---|
-| [Newer Guzzle, Predis and RoadRunner packages](#requirements-in-018) | You use `marko/http-guzzle`, `marko/redis`, `marko/queue-redis` or `marko/roadrunner` |
-| [JSON holds more, and dates are strings](#what-your-app-sends-as-json) | Your app sends entities, collections, API resources, dates or other objects as JSON |
+| [Newer Guzzle, Predis, and RoadRunner packages](#requirements-in-018) | You use `marko/http-guzzle`, `marko/redis`, `marko/queue-redis`, or `marko/roadrunner` |
+| [JSON holds more, and dates are strings](#what-your-app-sends-as-json) | Your app sends entities, collections, API resources, dates, or other objects as JSON |
 | [Session handlers need `update()`](#session-handlers-write-in-two-methods) | You extend a session handler, hook into its `write()`, or wrote your own |
 | [Range requests and streamed writes take another path](#disks-read-ranges-and-write-streams-directly) | A Preference or plugin on a disk changes or audits files |
 | [Old log files are deleted](#old-log-files-are-deleted) | You want to keep logs for more than 30 days |
@@ -38,11 +38,11 @@ What is new:
 | [The flash template gets lists](#the-flash-template-of-the-admin-panel) | You override the flash template of the admin panel |
 | [A Preference on an interface throws](#a-preference-on-an-interface-throws) | A `#[Preference]` names an interface |
 | [Config classes have properties](#config-classes-have-properties) | Your code or tests use a Marko config class |
-| [Wrong config stops the boot](#wrong-config-stops-the-boot) | Nearly always: the check covers sessions, encryption, security and more |
+| [Wrong config stops the boot](#wrong-config-stops-the-boot) | Nearly always: the check covers sessions, encryption, security, and more |
 | [Plugin hooks that cannot run stop the boot](#plugin-hooks-that-cannot-run-stop-the-boot) | You have plugins |
-| [Settings without an effect are removed](#settings-without-an-effect-are-removed) | You read a `driver` setting of the cache, queue, page cache, mail, session or pub/sub, or parse a status command |
+| [Settings without an effect are removed](#settings-without-an-effect-are-removed) | You read a `driver` setting of the cache, queue, page cache, mail, session, or pub/sub, or parse a status command |
 | [`APP_URL` must be a full URL](#app_url-must-be-a-full-url) | `APP_URL` has no `http://` or `https://` |
-| [Missing classes stop the boot](#missing-classes-stop-the-boot) | Your code names a class that does not exist in an attribute, a Preference or a class declaration |
+| [Missing classes stop the boot](#missing-classes-stop-the-boot) | Your code names a class that does not exist in an attribute, a Preference, or a class declaration |
 | [Duplicate table names throw](#duplicate-table-names-throw) | Two entities declare the same table |
 | [Ended transactions throw](#ended-and-aborted-transactions) | You catch database errors inside a transaction |
 | [`vite` is a template function](#template-functions-named-vite) | You registered your own template function with that name |
@@ -70,24 +70,24 @@ Composer also installs `marko/errors` with `marko/log`, `marko/process` with `ma
 ### Before You Deploy 0.18
 
 - **Migrations.** None of Marko's tables change. Still run `marko db:diff` once in development, because it now refuses [duplicate table names](#duplicate-table-names-throw).
-- **Discovery cache.** Run `marko discovery:cache` on every deploy, after `composer install --no-dev` and before the new version serves requests. It checks config, plugins and [missing classes](#missing-classes-stop-the-boot) like a boot does, so a class that comes from a package under `require-dev` shows there and not in a request. Run it with the production environment. If it fails, stop the deploy. A cache built by 0.17 stops the boot. If you do not want a discovery cache, any other `marko` command shows the same errors.
+- **Discovery cache.** Run `marko discovery:cache` on every deploy, after `composer install --no-dev` and before the new version serves requests. It checks config, plugins, and [missing classes](#missing-classes-stop-the-boot) like a boot does, so a class that comes from a package under `require-dev` shows there and not in a request. Run it with the production environment. If it fails, stop the deploy. A cache built by 0.17 stops the boot. If you do not want a discovery cache, any other `marko` command shows the same errors.
 - **Log files.** Set `LOG_MAX_FILES` before the first request if you want to keep files [older than 30 days](#old-log-files-are-deleted).
 - **`.env` files.** Check the files on your servers too, for [values that contain a comment sign](#env-values-end-at-a-comment) and for [`APP_URL`](#app_url-must-be-a-full-url).
 - **JSON.** Check [what your app sends](#check-what-your-app-sends) before you deploy.
 - **Page cache.** If you use it and cached JSON responses, run `marko page-cache:clear`. Stored pages keep the [old form](#what-your-app-sends-as-json) until they expire.
-- **Running processes.** Restart queue workers, `schedule:work` and every other long-running process. Jobs, sessions and cached values of 0.17 stay valid.
+- **Running processes.** Restart queue workers, `schedule:work`, and every other long-running process. Jobs, sessions, and cached values of 0.17 stay valid.
 
-Then boot the app once in development. It stops on a Preference on an interface, a plugin hook that cannot run, wrong config and a missing class. The other errors on this page come later, when the code in question runs. Run your static analysis too, if you have it: it finds the removed getters.
+Then boot the app once in development. It stops on a Preference on an interface, a plugin hook that cannot run, wrong config, and a missing class. The other errors on this page come later, when the code in question runs. Run your static analysis too, if you have it: it finds the removed getters.
 
 ### What Your App Sends as JSON
 
-Several changes decide together what is in your JSON. They apply wherever Marko writes JSON for a client or another system: `Response::json()` and arrays returned from an action, Inertia props, server-sent events, broadcasts, webhooks and the `json` option of the HTTP client. Most of them give no error in your app, so check the result.
+Several changes decide together what is in your JSON. They apply wherever Marko writes JSON for a client or another system: `Response::json()` and arrays returned from an action, Inertia props, server-sent events, broadcasts, webhooks, and the `json` option of the HTTP client. Most of them give no error in your app, so check the result.
 
 | What you send | In 0.18 |
 |---|---|
 | An entity | Its public properties, without the ones marked `#[Hidden]` |
 | A loaded relation or a collection | Its rows. Before, `{}` |
-| A paginator | `items`, `meta` and `links`. Before, `{}` |
+| A paginator | `items`, `meta`, and `links`. Before, `{}` |
 | An API resource inside other data | The fields of its `toArray()` |
 | A date | A string such as `2026-12-18T09:30:00-05:00` |
 | An object whose data JSON cannot show, such as a closure | An exception |
@@ -96,7 +96,7 @@ Several changes decide together what is in your JSON. They apply wherever Marko 
 
 Do this before you upgrade:
 
-1. **Look at every entity that your app can send**, also as a loaded relation of another one. All its public properties are in the JSON. That includes a password hash, an internal note and the decrypted value of an `#[Encrypted]` property.
+1. **Look at every entity that your app can send**, also as a loaded relation of another one. All its public properties are in the JSON. That includes a password hash, an internal note, and the decrypted value of an `#[Encrypted]` property.
 2. **Mark what a client must never see with `#[Hidden]`:**
 
    ```php
@@ -119,7 +119,7 @@ Do this before you upgrade:
 
    The property works as before in PHP and in the database. Only JSON leaves it out, also with plain `json_encode()`. The attribute is new in 0.18, so add it in the same change as the upgrade.
 3. **Use an [API resource](/docs/packages/api/)** where one client may see a field and another may not.
-4. **Compare the output.** Save the JSON of your main endpoints, Inertia pages and webhooks with 0.17, and compare it with 0.18.
+4. **Compare the output.** Save the JSON of your main endpoints, Inertia pages, and webhooks with 0.17, and compare it with 0.18.
 
 See [Hidden Properties](/docs/packages/database/#hidden-properties).
 
@@ -143,12 +143,12 @@ More classes have content in JSON now. Most of them were `{}` before:
 
 | Class | In JSON |
 |---|---|
-| `OffsetPaginator`, `CursorPaginator` | `items`, `meta` and `links`, as in `toArray()` |
+| `OffsetPaginator`, `CursorPaginator` | `items`, `meta`, and `links`, as in `toArray()` |
 | `Cursor` | The cursor string |
 | `ResourceCollection` | A list of its items |
 | `ValidationErrors` | The messages by field |
 | `DirectoryListing` | A list of its entries |
-| `MenuItem` (`admin`) | `id`, `label`, `url`, `icon`, `sort_order` and `permission` |
+| `MenuItem` (`admin`) | `id`, `label`, `url`, `icon`, `sort_order`, and `permission` |
 | `Uri\Rfc3986\Uri`, `Uri\WhatWg\Url` | The URL as a string, with a user name and password if it has them |
 
 **What to do:**
@@ -168,7 +168,7 @@ return Response::json(['post' => new PostResource($post)]);
 // {"post":{"title":"Hello World","slug":"hello-world"}}
 ```
 
-**What to do:** change clients, Inertia pages and webhook receivers that read the fields below a `resource` key, as in `post.resource.title`. They read `post.title` now. The output of `toResponse()` and of a resource nested in another resource does not change. See [Resources in Other Response Data](/docs/packages/api/#resources-in-other-response-data).
+**What to do:** change clients, Inertia pages, and webhook receivers that read the fields below a `resource` key, as in `post.resource.title`. They read `post.title` now. The output of `toResponse()` and of a resource nested in another resource does not change. See [Resources in Other Response Data](/docs/packages/api/#resources-in-other-response-data).
 
 #### Dates are strings
 
@@ -186,7 +186,7 @@ return Response::json(['post' => new PostResource($post)]);
 
 **What to do:**
 
-- Change the clients that read `created_at.date` to read `created_at`. This includes JavaScript, mobile apps and the receivers of your webhooks. In JavaScript, `new Date(value)` reads the string.
+- Change the clients that read `created_at.date` to read `created_at`. This includes JavaScript, mobile apps, and the receivers of your webhooks. In JavaScript, `new Date(value)` reads the string.
 - Update tests that check the old form.
 - If a client needs the timezone name or fractions of a second, send them yourself, for example `$date->getTimezone()->getName()`.
 
@@ -194,7 +194,7 @@ Nothing changes for dates that you format yourself, for date classes that implem
 
 #### Values that cannot be written throw
 
-**Before:** a closure, a generator, an exception or an object with only private properties was written as `{}`.
+**Before:** a closure, a generator, an exception, or an object with only private properties was written as `{}`.
 
 **After:** Marko throws an `UnencodableValueException`, a `JsonException`, that names the class and the place: `Closure cannot be written as JSON, at posts`. Plain `json_encode()` does not change.
 
@@ -203,7 +203,7 @@ Nothing changes for dates that you format yourself, for date classes that implem
 | A closure | Call it and pass the result |
 | A generator or iterator | Pass an array, for example with `iterator_to_array()` |
 | Your own class with only private or protected properties | Implement `JsonSerializable`, make the properties public, or pass an array |
-| A Marko object such as `UploadedFile`, `Cookie`, `RateLimitResult` or `HttpResponse` | Pass the values you need from its methods |
+| A Marko object such as `UploadedFile`, `Cookie`, `RateLimitResult`, or `HttpResponse` | Pass the values you need from its methods |
 | An Inertia prop with a closure inside an array | Make the whole prop the closure: `'user' => fn () => ['posts' => ...]` |
 | An object that is meant to be `{}` | Pass `new stdClass()` |
 
@@ -223,7 +223,7 @@ Some of Marko's classes use `#[Hidden]` too. If your code reads one of these key
 
 #### jsonSerialize() needs a return type
 
-`Entity`, `JsonResource`, `EntityCollection` and the other classes above implement `JsonSerializable` now. If a subclass of yours declares `jsonSerialize()` without a return type, PHP stops with a fatal error when it loads the class. Add one, such as `: mixed` or `: array`.
+`Entity`, `JsonResource`, `EntityCollection`, and the other classes above implement `JsonSerializable` now. If a subclass of yours declares `jsonSerialize()` without a return type, PHP stops with a fatal error when it loads the class. Add one, such as `: mixed` or `: array`.
 
 ### Changes That Give No Error
 
@@ -297,7 +297,7 @@ readonly class DecryptingS3Filesystem extends S3Filesystem
 }
 ```
 
-On a local disk, `readRange()` opens the file through `readStream()`, so your code still runs. Do not decrypt in both methods there, or it happens twice. The stream must now be a real file or `php://temp` stream that can seek. With a stream filter or a pipe, a range request throws a `FilesystemException`. Write the contents to `php://temp`, rewind it and return that.
+On a local disk, `readRange()` opens the file through `readStream()`, so your code still runs. Do not decrypt in both methods there, or it happens twice. The stream must now be a real file or `php://temp` stream that can seek. With a stream filter or a pipe, a range request throws a `FilesystemException`. Write the contents to `php://temp`, rewind it, and return that.
 
 **Streamed writes on a local disk.**
 
@@ -328,7 +328,7 @@ LOG_MAX_FILES=0
 **What to do:** nothing, if your app did not log these exceptions itself. Otherwise check these points:
 
 - **Double records.** A middleware that logs an exception and throws it again, or an error handler of your own that logs, now gives a second record. Remove that logging. In a middleware you can also tell Marko that the exception is already logged: inject `Marko\Core\Error\LoggedExceptions` and call `$this->loggedExceptions->add($exception)` before you throw it again. A middleware that logs and returns a response needs no change.
-- **The path is in the log.** The record holds the method, path and route of the request, never the query string, headers or body. A path such as `/reset/{token}` contains a secret.
+- **The path is in the log.** The record holds the method, path, and route of the request, never the query string, headers, or body. A path such as `/reset/{token}` contains a secret.
 - **RoadRunner.** An exception that is in the log is no longer written to STDERR. If you collect the worker's output, set `LOG_HANDLERS=file,stream`.
 
 To turn it off:
@@ -461,7 +461,7 @@ See [Overriding Another Module's Bindings](/docs/concepts/dependency-injection/#
 
 ### Config Classes Have Properties
 
-One rule decides which config classes changed. A class that only holds the settings of its own section has public properties now. A class that has to work something out, such as a lookup by name, keeps its methods. So `MailConfig`, `CacheConfig`, `LogConfig`, `QueueConfig` and others keep their methods, except for [`driver()`](#settings-without-an-effect-are-removed).
+One rule decides which config classes changed. A class that only holds the settings of its own section has public properties now. A class that has to work something out, such as a lookup by name, keeps its methods. So `MailConfig`, `CacheConfig`, `LogConfig`, `QueueConfig`, and others keep their methods, except for [`driver()`](#settings-without-an-effect-are-removed).
 
 | Package | Class | Getters that are properties now |
 |---|---|---|
@@ -518,7 +518,7 @@ A [Preference on one of these classes](#preferences-that-override-a-config-gette
 
 **Before:** a wrong value threw when something first read it. A setting that your app never used could hold anything.
 
-**After:** every setting of the classes in the [table above](#config-classes-have-properties) is checked at each boot that does not use the discovery cache, when its package is installed. `marko discovery:cache` checks them too. This affects nearly every app, because `marko/session`, `marko/security` and `marko/encryption` are on the list, and the cache and queue packages need `marko/encryption`.
+**After:** every setting of the classes in the [table above](#config-classes-have-properties) is checked at each boot that does not use the discovery cache, when its package is installed. `marko discovery:cache` checks them too. This affects nearly every app, because `marko/session`, `marko/security`, and `marko/encryption` are on the list, and the cache and queue packages need `marko/encryption`.
 
 These can stop an app that ran on 0.17:
 
@@ -544,7 +544,7 @@ Some values now throw another exception. A negative webhook time or `queue-redis
 
 **Before:** a `#[Before]` or `#[After]` hook on a method that the target does not have was skipped without an error.
 
-**After:** the boot and `marko discovery:cache` stop with a `PluginException`. It names the plugin, the hook and the closest method.
+**After:** the boot and `marko discovery:cache` stop with a `PluginException`. It names the plugin, the hook, and the closest method.
 
 **What to do:** the hook did nothing in most cases, so decide what it was meant to do:
 
@@ -553,8 +553,8 @@ Some values now throw another exception. A negative webhook time or `queue-redis
 | The plugin method is called `beforeSave()`, and the attribute names no method | Write `#[Before(method: 'save')]`, or rename the method to `save()` |
 | The name differs only in upper and lower case | Write it exactly as the target does |
 | The method is gone or is a property now, like the [config getters](#config-classes-have-properties) | Delete the hook, and use a Preference to change the value |
-| Only a subclass, an implementation or a Preference has the method | Make that class the target. Such a hook did run in some cases |
-| The method is protected, private, static or the constructor | Hook a public method, or use a Preference |
+| Only a subclass, an implementation, or a Preference has the method | Make that class the target. Such a hook did run in some cases |
+| The method is protected, private, static, or the constructor | Hook a public method, or use a Preference |
 
 ### Settings Without an Effect Are Removed
 
@@ -570,7 +570,7 @@ Nothing in Marko used these settings to decide anything, so your app works as be
 | `pubsub.driver` | `PUBSUB_DRIVER` | `PubSubConfig::driver()` |
 | `notification.channels` | None | The class `NotificationConfig` |
 
-**Drivers.** The installed driver package is what runs, for example `marko/cache-redis`. To change a driver, install the other package and remove the current one. `database.driver`, `queue.restart_signal_driver` and the `driver` of a guard or a disk do choose something, and stay.
+**Drivers.** The installed driver package is what runs, for example `marko/cache-redis`. To change a driver, install the other package and remove the current one. `database.driver`, `queue.restart_signal_driver`, and the `driver` of a guard or a disk do choose something, and stay.
 
 **Notification channels.** Each notification names its channels in its own `channels()` method.
 
@@ -580,7 +580,7 @@ Nothing in Marko used these settings to decide anything, so your app works as be
 - If your code calls one of the getters, use `Marko\Core\Module\DriverInspector` to find the driver that runs, or move the value to your own config.
 - `marko/notification` no longer installs `marko/config`. If your app uses it, require it directly.
 
-**The status commands show the real driver.** `cache:status`, `queue:status` and `page-cache:status` used to print the setting. They now print the package and class that run:
+**The status commands show the real driver.** `cache:status`, `queue:status`, and `page-cache:status` used to print the setting. They now print the package and class that run:
 
 ```text
 Cache Driver: marko/cache-file (Marko\Cache\File\Driver\FileCacheDriver)
@@ -604,17 +604,17 @@ Code that catches `UrlSigningException` for a malformed base URL must catch `Inv
 
 ### Missing Classes Stop the Boot
 
-Code that names a class that does not exist used to be ignored in several places. It is an error now. The boot and `marko discovery:cache` stop, in production too, and the message names the class, the place and the fix. Until you fix it, no `marko` command runs, because each one boots the app.
+Code that names a class that does not exist used to be ignored in several places. It is an error now. The boot and `marko discovery:cache` stop, in production too, and the message names the class, the place, and the fix. Until you fix it, no `marko` command runs, because each one boots the app.
 
-Marko checks every class that it loads from a module while it looks for controllers, observers, plugins, commands and so on. This includes installed packages:
+Marko checks every class that it loads from a module while it looks for controllers, observers, plugins, commands, and so on. This includes installed packages:
 
 | What is missing | Example | Exception |
 |---|---|---|
 | The class of a Marko attribute, anywhere in a class | `#[Cacheable]` without `marko/page-cache`, or a misspelled name | `ModuleException` |
 | The `use` line of a Marko attribute | `#[Observer]` without its import | `ModuleException`, with the line to add |
-| A Marko parent class, interface or trait | A class that implements an interface of a package that is not installed | `ModuleException` |
-| A class in the argument of an attribute on a controller. Only a constant, an enum case or `new` counts | `#[Get('/reports', name: RouteNames::REPORTS)]` without the class `RouteNames` | `RouteException` |
-| Any attribute class on a controller, its methods and the parameters of its actions | A missing `use` line for your own attribute | `RouteException` |
+| A Marko parent class, interface, or trait | A class that implements an interface of a package that is not installed | `ModuleException` |
+| A class in the argument of an attribute on a controller. Only a constant, an enum case, or `new` counts | `#[Get('/reports', name: RouteNames::REPORTS)]` without the class `RouteNames` | `RouteException` |
+| Any attribute class on a controller, its methods, and the parameters of its actions | A missing `use` line for your own attribute | `RouteException` |
 | A method attribute in the namespace of one of your modules, also on a class without another route | Your own route attribute with a typo in its name | `RouteException` |
 | The class that a Preference replaces | `#[Preference(replaces: OldMailer::class)]` after `OldMailer` was removed | `PreferenceConflictException` |
 | A Marko attribute on a migration, or its `use` line. It is checked when the migration runs or is rolled back, not at boot | `#[WithoutTransaction]` without its import | `ModuleException`, before the migration changes anything |
@@ -633,7 +633,7 @@ A Preference whose `replaces` is a string with a leading backslash now works. Be
 
 If you link Marko packages from another checkout with a Composer path repository, `vendor/bin/marko` now loads only the packages of your project. A package that your project does not require may show up as missing on the command line for the first time. Require it.
 
-**Optional packages in your own modules.** A class file is skipped in one case only: it needs a Marko parent class, interface or trait from a package that is not installed, or replaces a class of it with a Preference, and its module lists that package under `suggest`:
+**Optional packages in your own modules.** A class file is skipped in one case only: it needs a Marko parent class, interface, or trait from a package that is not installed, or replaces a class of it with a Preference, and its module lists that package under `suggest`:
 
 ```json title="composer.json"
 "suggest": {
@@ -670,7 +670,7 @@ A database can end or abort a transaction while your code is still inside it. Th
 | Database | What ends or aborts the transaction | Before | Now |
 |---|---|---|---|
 | MySQL, MariaDB | A deadlock that your code catches inside the transaction | Later statements were stored outside the transaction. A `commit()` right after the deadlock looked successful | The next statement or `commit()` throws, and nothing is stored |
-| MySQL, MariaDB | `CREATE`, `ALTER`, `DROP` or `TRUNCATE`, which commit what came before | Later statements were stored outside the transaction, and `commit()` threw | The next statement or `commit()` throws |
+| MySQL, MariaDB | `CREATE`, `ALTER`, `DROP`, or `TRUNCATE`, which commit what came before | Later statements were stored outside the transaction, and `commit()` threw | The next statement or `commit()` throws |
 | SQLite | A failed `INSERT OR ROLLBACK` | The same | The same |
 | MySQL, MariaDB, SQLite | `COMMIT` or `ROLLBACK` sent through `execute()` | The same | The same |
 | PostgreSQL | A failed statement, followed by a nested transaction | The nested `transaction()` threw a `QueryException` | It throws a `TransactionException` |
@@ -686,13 +686,13 @@ See [When the Database Ends the Transaction](/docs/packages/database/#when-the-d
 
 ### Template Functions Named vite
 
-`marko/vite` now registers the template functions `vite`, `vite_asset` and `vite_preload`. If your app registers one of these names with `#[TemplateFunctions]`, rendering a template throws a `ViewProviderException` that names both classes.
+`marko/vite` now registers the template functions `vite`, `vite_asset`, and `vite_preload`. If your app registers one of these names with `#[TemplateFunctions]`, rendering a template throws a `ViewProviderException` that names both classes.
 
 **What to do:** remove your function and use [the one from `marko/vite`](/docs/packages/vite/#in-templates), or rename yours. To keep your own version under the same name, replace `Marko\Vite\View\ViteFunctionProvider` with a Preference.
 
 ### Previous Encryption Keys
 
-The cache and the queue now also accept values that were signed with a key in `ENCRYPTION_PREVIOUS_KEYS`. Waiting jobs, failed jobs and cached values stay valid when you [rotate `ENCRYPTION_KEY`](/docs/packages/encryption/#rotating-the-key).
+The cache and the queue now also accept values that were signed with a key in `ENCRYPTION_PREVIOUS_KEYS`. Waiting jobs, failed jobs, and cached values stay valid when you [rotate `ENCRYPTION_KEY`](/docs/packages/encryption/#rotating-the-key).
 
 - **Every entry must be valid.** Each must be base64 of at least 16 bytes. Before, the cache and the queue did not read this setting. Now a malformed entry makes them throw a `TamperedCacheValueException` or a `SerializationException`. List only keys such as the ones `marko encryption:key` generates, or leave the setting empty.
 - **RabbitMQ workers check the keys first.** `RabbitmqQueue::pop()` throws for an empty or malformed key on every call, also when the queue is empty. Before, it threw only when a message was waiting.
@@ -703,7 +703,7 @@ If `php_admin_value` sets `session.use_strict_mode` to off, starting a session n
 
 ### Tests in 0.18
 
-**Parallel runs use their own databases.** With `pest --parallel`, `TestDatabase` gives each worker a database named `<database>_test_<token>`, creates it and migrates it. Before, all workers shared the one from `config/database.php`.
+**Parallel runs use their own databases.** With `pest --parallel`, `TestDatabase` gives each worker a database named `<database>_test_<token>`, creates it, and migrates it. Before, all workers shared the one from `config/database.php`.
 
 - Set `APP_ENV=testing` in `phpunit.xml`. In any other environment, a parallel run throws:
 
@@ -726,7 +726,7 @@ See [Parallel Runs](/docs/packages/testing/#parallel-runs).
 
 - A [config class with properties](#config-classes-have-properties) takes its values in the constructor, not a `FakeConfigRepository`. This includes the `EncryptionConfig` of a `CacheValueSigner` or `JobEnvelope` that you build by hand.
 - A fake config for a whole application needs every key of these classes for the installed packages. Set it before a class is first used, because the object does not change afterwards.
-- A container that you build without `Application` needs a binding for `UuidGeneratorInterface` to resolve a database, Redis or RabbitMQ queue.
+- A container that you build without `Application` needs a binding for `UuidGeneratorInterface` to resolve a database, Redis, or RabbitMQ queue.
 
 ### Custom Implementations in 0.18
 
@@ -760,7 +760,7 @@ If you implement one of these interfaces, add the method. PHP stops with a fatal
 | `StatusCommand` (`cache`, `queue`, `page-cache`) | A `DriverInspector` is last. The cache and page cache ones also take the cache |
 | The 20 [config classes](#config-classes-have-properties) | One parameter for each setting, instead of the config repository |
 
-**Removed:** `NotificationConfig`, `DiscoverySkip::message()`, `RedisQueueException`, `EncryptionException::invalidPreviousKeys()`, `ViteConfigurationException::renamedKeys()` and `InertiaConfigurationException::renamedKey()`.
+**Removed:** `NotificationConfig`, `DiscoverySkip::message()`, `RedisQueueException`, `EncryptionException::invalidPreviousKeys()`, `ViteConfigurationException::renamedKeys()`, and `InertiaConfigurationException::renamedKey()`.
 
 ## From 0.16 to 0.17
 
