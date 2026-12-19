@@ -174,8 +174,9 @@ Marko doesn't stop at what went wrong. Misspell a method in the plugin above and
 ```
 Error: Plugin 'App\Shout\Plugin\ShoutPlugin' hooks 'HelloController::indx()',
        but 'HelloController' has no method indx()
-
-Suggestion: The closest method of 'HelloController' that can be hooked is index().
+  Context: While registering plugin 'App\Shout\Plugin\ShoutPlugin'
+           targeting 'HelloController'
+  Suggestion: The closest method of 'HelloController' that can be hooked is index()
 ```
 
 Marko's rule is that nothing fails silently. If it can't do what your code says, it stops and tells you why.
