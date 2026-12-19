@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Routing\Exceptions\RouteException;
 use Marko\Routing\RouteDefinition;
 use Marko\Routing\RouteDiscovery;
 use Test\DiscoveryModule\DeleteController;
@@ -196,13 +197,20 @@ it('orders class middleware before inline before method middleware', function ()
     expect($combinedRoute->middleware)->toBe(['ClassMiddleware', 'InlineMiddleware', 'MethodMiddleware']);
 });
 
-it('skips missing Marko attribute classes and still discovers routes', function () {
+it('throws for a missing Marko attribute class next to a route attribute', function () {
     require_once $this->fixturesPath . '/src/MissingAttributeController.php';
 
-    $routes = $this->discovery->discoverFromClass(MissingAttributeController::class);
+    try {
+        $this->discovery->discoverFromClass(MissingAttributeController::class);
+        $exception = null;
+    } catch (RouteException $caught) {
+        $exception = $caught;
+    }
 
-    // The #[Get] route is still discovered, the missing Marko attribute is skipped
-    expect($routes)->toHaveCount(1)
-        ->and($routes[0]->method)->toBe('GET')
-        ->and($routes[0]->path)->toBe('/admin/dashboard');
+    expect($exception)->toBeInstanceOf(RouteException::class)
+        ->and($exception?->getMessage())
+        ->toBe(
+            "Attribute class 'Marko\\NonExistentPackage\\Attributes\\SomeAttribute' not found on controller '" . MissingAttributeController::class . "'",
+        )
+        ->and($exception?->getSuggestion())->toContain('remove the attribute if it is not wanted');
 });

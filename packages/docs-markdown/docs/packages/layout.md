@@ -166,6 +166,12 @@ Handles control which pages a component appears on:
 | `'products_product_show'` | Only `ProductController::show` (exact match) |
 | `[ProductController::class, 'show']` | Resolved to the exact handle |
 
+A handle such as `[ReportController::class, 'show']` whose class does not exist throws a `LayoutException`.
+
+### Missing Classes
+
+Code that names a class which is not there is an error. A `#[Component]` whose class, parent class or argument names a class that does not exist throws a `LayoutException`. The component is not left out. The exception names the component and the missing class. Install the package that provides the class, or fix the name.
+
 ### LayoutMiddleware
 
 `marko/layout` registers `LayoutMiddleware` as global middleware, so there is nothing to wire up. When a controller has a `#[Layout]` attribute, it delegates rendering to `LayoutProcessor` automatically.

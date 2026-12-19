@@ -26,8 +26,6 @@ use Marko\Routing\Http\Request;
 
 /**
  * Serves a file of a local disk to whoever holds its signed URL.
- *
- * It uses routing only through attributes and type hints, so it loads without marko/routing.
  */
 readonly class SignedFileController
 {

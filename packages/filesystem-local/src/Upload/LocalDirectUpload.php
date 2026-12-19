@@ -23,8 +23,6 @@ use Time\Duration;
 
 /**
  * Lets a browser upload a file to a local disk in parts: each part is sent with PUT to a signed URL.
- *
- * It uses routing only through type hints, so it loads without marko/routing.
  */
 readonly class LocalDirectUpload implements DirectUploadInterface
 {

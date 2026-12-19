@@ -34,10 +34,6 @@ return [
         'marko/pubsub' => 'pubsub:listen is started only when the container has a subscriber.',
         'marko/amphp' => 'pubsub:listen is started only when the container has a message handler.',
     ],
-    'marko/filesystem-local' => [
-        'marko/routing' => 'Only the signed URL code uses it.',
-        'marko/config' => 'Only the signed URL code uses it, and that code needs marko/routing, which requires marko/config.',
-    ],
     'marko/health' => [
         'marko/filesystem' => 'FilesystemHealthCheck runs only when the app lists it in health.checks (none run by default).',
         'marko/database' => 'DatabaseHealthCheck runs only when the app lists it in health.checks (none run by default).',

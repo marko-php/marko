@@ -18,7 +18,6 @@ use Marko\Filesystem\Local\SignedUrl\LocalSignedUrls;
 
 use function Marko\Filesystem\Local\Tests\Support\isolateDiscoveryEnvironment;
 use function Marko\Filesystem\Local\Tests\Support\restoreDiscoveryEnvironment;
-use function Marko\Filesystem\Local\Tests\Support\runWithoutRouting;
 use function Marko\Filesystem\Local\Tests\Support\temporaryUrlCleanup;
 use function Marko\Filesystem\Local\Tests\Support\temporaryUrlProject;
 
@@ -458,39 +457,6 @@ describe('local direct uploads', function (): void {
     })->with([
         'the uploads directory' => 'Uploads/x.bin',
         'the state of this disk' => 'UPLOADS/PRIVATE/x.bin',
-    ]);
-
-    it('still boots without marko/routing', function (array $environment, bool $logsTheSkip): void {
-        $this->base = temporaryUrlProject(disks: uploadDisks())['base'];
-
-        ['output' => $output, 'errors' => $errors] = runWithoutRouting($this->base, <<<'PHP'
-            $manager->disk('private')->write('note.txt', 'hello');
-
-            try {
-                $manager->capability(Marko\Filesystem\Contracts\DirectUploadInterface::class, 'private');
-                $capability = 'built';
-            } catch (Marko\Filesystem\Exceptions\FilesystemException $e) {
-                $capability = $e->getSuggestion();
-            }
-
-            echo json_encode([
-                'routing' => class_exists('Marko\\Routing\\Http\\Request'),
-                'middleware' => class_exists('Marko\\Filesystem\\Local\\Upload\\ReceivePartMiddleware', false),
-                'stored' => file_get_contents($base . '/storage/private/note.txt'),
-                'capability' => $capability,
-            ], JSON_THROW_ON_ERROR);
-            PHP, $environment);
-        $result = json_decode($output, true);
-
-        expect($result)->toBeArray($output . $errors)
-            ->and($result['routing'])->toBeFalse()
-            ->and($result['stored'])->toBe('hello')
-            ->and($result['capability'])->toContain('composer require marko/routing')
-            ->and($result['middleware'])->toBeFalse()
-            ->and(str_contains($errors, 'ReceivePartMiddleware'))->toBe($logsTheSkip, $errors);
-    })->with([
-        'outside production' => [['APP_ENV' => 'development'], true],
-        'in production' => [['APP_ENV' => 'production'], false],
     ]);
 
     it(

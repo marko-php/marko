@@ -51,7 +51,7 @@ class RouteDiscovery
             }
 
             foreach ($method->getAttributes() as $attribute) {
-                $instance = $this->instantiate(
+                $instance = $this->attributeReader->instantiate(
                     $attribute,
                     $method->getDeclaringClass()->getName(),
                     $method->getName(),
@@ -146,23 +146,6 @@ class RouteDiscovery
     }
 
     /**
-     * Instantiate an attribute, or null when it belongs to an uninstalled
-     * Marko package.
-     *
-     * @param ReflectionAttribute<object> $attribute
-     * @throws RouteException
-     */
-    private function instantiate(
-        ReflectionAttribute $attribute,
-        string $controller,
-        ?string $action = null,
-    ): ?object {
-        return $this->attributeReader->isReadable($attribute, $controller, $action)
-            ? $attribute->newInstance()
-            : null;
-    }
-
-    /**
      * Method-level middleware and exclusions that ancestors declare on the same
      * action, root ancestor first. Starts above the class that declares the
      * method, so an override keeps what its parent put on the action.
@@ -194,7 +177,7 @@ class RouteDiscovery
             $controller = $declaration->getDeclaringClass()->getName();
 
             foreach ($declaration->getAttributes() as $attribute) {
-                $instance = $this->instantiate($attribute, $controller, $declaration->getName());
+                $instance = $this->attributeReader->instantiate($attribute, $controller, $declaration->getName());
                 if ($instance instanceof Route) {
                     $middleware = array_merge($middleware, $instance->middleware);
                 }
@@ -205,7 +188,7 @@ class RouteDiscovery
             foreach ($this->attributeReader->matching($declaration, WithoutMiddleware::class) as $attribute) {
                 $withoutMiddleware = array_merge(
                     $withoutMiddleware,
-                    $this->instantiate($attribute, $controller, $declaration->getName())->middleware ?? [],
+                    $this->attributeReader->instantiate($attribute, $controller, $declaration->getName())->middleware,
                 );
             }
         }
@@ -344,11 +327,11 @@ class RouteDiscovery
         $action = $reflection instanceof ReflectionMethod ? $reflection->getName() : null;
 
         return array_merge(...array_map(
-            fn (ReflectionAttribute $attribute): array => $this->instantiate(
+            fn (ReflectionAttribute $attribute): array => $this->attributeReader->instantiate(
                 $attribute,
                 $controller,
                 $action,
-            )->middleware ?? [],
+            )->middleware,
             $this->attributeReader->matching($reflection, WithoutMiddleware::class),
         ));
     }
@@ -392,11 +375,11 @@ class RouteDiscovery
         $middleware = [];
 
         foreach ($this->attributeReader->matching($element, Middleware::class) as $attribute) {
-            $middleware = array_merge($middleware, $this->instantiate(
+            $middleware = array_merge($middleware, $this->attributeReader->instantiate(
                 $attribute,
                 $controller,
                 $element instanceof ReflectionMethod ? $element->getName() : null,
-            )->middleware ?? []);
+            )->middleware);
         }
 
         return array_values(array_unique($middleware));

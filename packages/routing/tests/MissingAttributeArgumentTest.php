@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Routing\Attributes\FromQuery;
 use Marko\Routing\Attributes\Get;
@@ -35,7 +36,9 @@ use Test\MissingAttributeArgument\ResolvesLabel;
 use Test\MissingAttributeArgument\Tagged;
 use Test\MissingAttributeArgument\UndefinedConstantArgumentController;
 use Test\MissingAttributeArgument\UninstalledClassAttributeController;
+use Test\MissingAttributeArgument\UninstalledClassChildController;
 use Test\MissingAttributeArgument\UninstalledMethodAttributeController;
+use Test\MissingAttributeArgument\UninstalledMethodChildController;
 
 foreach ([
     'Tagged',
@@ -43,6 +46,8 @@ foreach ([
     'UndefinedConstantArgumentController',
     'UninstalledMethodAttributeController',
     'UninstalledClassAttributeController',
+    'UninstalledClassChildController',
+    'UninstalledMethodChildController',
     'MisspelledMethodAttributeController',
     'ParentClassAttributeController',
     'ChildClassAttributeController',
@@ -240,17 +245,25 @@ it('throws when a method attribute is a misspelled class of an installed Marko p
         );
 });
 
-it('still skips an attribute from a Marko package that is not installed', function (
+it('throws for an attribute from a Marko package that is not installed', function (
     string $controller,
-    string $path,
+    string $declaringController,
 ): void {
-    $routes = new RouteDiscovery()->discoverFromClass($controller);
+    $exception = missingAttributeArgumentFailure($controller);
 
-    expect($routes)->toHaveCount(1)
-        ->and($routes[0]->path)->toBe($path);
+    expect($exception)->toBeInstanceOf(RouteException::class)
+        ->and($exception?->getMessage())
+        ->toBe(
+            "Attribute class 'Marko\\NonExistentPackage\\Attributes\\SomeAttribute' not found on controller '$declaringController'",
+        );
 })->with([
-    'on a method' => [UninstalledMethodAttributeController::class, '/maa/uninstalled-method'],
-    'on a class' => [UninstalledClassAttributeController::class, '/maa/uninstalled-class'],
+    'on a class' => [UninstalledClassAttributeController::class, UninstalledClassAttributeController::class],
+    'on the parent class' => [UninstalledClassChildController::class, UninstalledClassAttributeController::class],
+    'on a method' => [UninstalledMethodAttributeController::class, UninstalledMethodAttributeController::class],
+    'on the action a child overrides' => [
+        UninstalledMethodChildController::class,
+        UninstalledMethodAttributeController::class,
+    ],
 ]);
 
 it('rethrows an argument error that is not about a missing class', function (): void {
@@ -378,3 +391,33 @@ it('throws while the route cache is compiled', function (): void {
 
     expect($compile)->toThrow(RouteException::class, "Class 'Marko\\NonExistentPackage\\Names' not found");
 });
+
+it('throws for a controller whose only route attribute does not exist', function (
+    string $module,
+    string $attribute,
+    string $suggestion,
+): void {
+    $exception = null;
+
+    try {
+        collectMissingAttributeArgumentRoutes($module);
+    } catch (ModuleException $caught) {
+        $exception = $caught;
+    }
+
+    expect($exception)->toBeInstanceOf(ModuleException::class)
+        ->and($exception?->getMessage())->toContain("Attribute class '$attribute' on ")
+        ->and($exception?->getMessage())->toEndWith(' does not exist')
+        ->and($exception?->getSuggestion())->toContain($suggestion);
+})->with([
+    'a misspelled name' => [
+        'MisspelledOnlyRoute',
+        'Marko\Routing\Attributes\Gett',
+        'fix it',
+    ],
+    'a missing use line' => [
+        'MissingUseOnlyRoute',
+        'Test\MissingAttributeArgumentModules\MissingUseOnlyRoute\Get',
+        'use Marko\Routing\Attributes\Get;',
+    ],
+]);

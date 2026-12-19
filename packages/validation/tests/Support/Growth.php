@@ -24,22 +24,25 @@ class Growth
      * would be wrong: it is the one whose small side was slowed down.
      *
      * @param Closure(int): void $work Runs the work for the given number of elements
+     * @param (Closure(): int)|null $cpuMicroseconds Reads the CPU clock in microseconds, the process's own by default
      */
     public static function ratio(
         Closure $work,
         int $size,
         int $factor = 8,
+        ?Closure $cpuMicroseconds = null,
     ): float {
         $fastestSmall = PHP_INT_MAX;
         $fastestLarge = PHP_INT_MAX;
+        $clock = $cpuMicroseconds ?? self::cpuMicroseconds(...);
 
         for ($attempt = 0; $attempt < self::ATTEMPTS; $attempt++) {
             $small = self::cpuTime(static function () use ($work, $size, $factor): void {
                 for ($run = 0; $run < $factor; $run++) {
                     $work($size);
                 }
-            });
-            $large = self::cpuTime(static fn () => $work($size * $factor));
+            }, $clock);
+            $large = self::cpuTime(static fn () => $work($size * $factor), $clock);
 
             $fastestSmall = min($fastestSmall, $small);
             $fastestLarge = min($fastestLarge, $large);
@@ -52,14 +55,16 @@ class Growth
      * CPU time (user and system) of the closure, in microseconds.
      *
      * @param Closure(): mixed $run
+     * @param Closure(): int $clock
      */
     private static function cpuTime(
         Closure $run,
+        Closure $clock,
     ): int {
-        $start = self::cpuMicroseconds();
+        $start = $clock();
         $run();
 
-        return self::cpuMicroseconds() - $start;
+        return $clock() - $start;
     }
 
     private static function cpuMicroseconds(): int
