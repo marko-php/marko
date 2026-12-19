@@ -359,30 +359,69 @@ class PluginRegistry
             ),
         );
 
-        $similar = array_filter(
-            $names,
-            $this->isSimilarName(?, $method),
+        $ranks = [];
+
+        foreach ($names as $name) {
+            $rank = $this->similarityRank($name, $method);
+
+            if ($rank !== null) {
+                $ranks[$name] = $rank;
+            }
+        }
+
+        uksort(
+            $ranks,
+            fn (string $a, string $b): int => [$ranks[$a], $a] <=> [$ranks[$b], $b],
         );
 
-        usort(
-            $similar,
-            fn (string $a, string $b): int => [levenshtein($a, $method), $a] <=> [levenshtein($b, $method), $b],
-        );
-
-        return $similar[0] ?? null;
+        return array_key_first($ranks);
     }
 
     /**
-     * Whether two names differ by at most two edits, ignoring case, with at least three letters of
-     * the longer name unchanged: indx and index are similar, get and set are not.
+     * How near a method name is to the hooked name, lower is nearer; null when the names are not similar.
+     * A hooked name that is the method behind a leftover before or after prefix (beforeSave for save) ranks
+     * first. Otherwise the names must differ by at most two edits, ignoring case, with at least three letters
+     * of the longer name unchanged: indx and index are similar, get and set are not.
      */
-    private function isSimilarName(
+    private function similarityRank(
         string $name,
-        string $other,
-    ): bool {
-        $longest = max(strlen($name), strlen($other));
+        string $hooked,
+    ): ?int {
+        if (
+            preg_match('/^(?:before|after)([A-Z].*)$/', $hooked, $matches) === 1
+            && strcasecmp(lcfirst($matches[1]), $name) === 0
+        ) {
+            return -1;
+        }
 
-        return levenshtein(strtolower($name), strtolower($other)) <= max(0, min(2, $longest - 3));
+        $accessorPrefix = $this->accessorPrefix($hooked);
+
+        if (
+            $accessorPrefix !== null
+            && $this->accessorPrefix($name) !== null
+            && $this->accessorPrefix($name) !== $accessorPrefix
+        ) {
+            return null;
+        }
+
+        $longest = max(strlen($name), strlen($hooked));
+
+        if (levenshtein(strtolower($name), strtolower($hooked)) > max(0, min(2, $longest - 3))) {
+            return null;
+        }
+
+        return levenshtein($name, $hooked);
+    }
+
+    /**
+     * The accessor prefix (get, set, is, has, can) of a name, when an uppercase letter follows it.
+     */
+    private function accessorPrefix(
+        string $name,
+    ): ?string {
+        return preg_match('/^(get|set|is|has|can)[A-Z]/', $name, $matches) === 1
+            ? $matches[1]
+            : null;
     }
 
     /**

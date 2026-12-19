@@ -143,15 +143,10 @@ Every hook must name a method the target declares. If it does not, the applicati
 
 ```text
 Plugin 'App\Blog\Plugin\PostSavePlugin' hooks 'App\Blog\Repository\PostRepository::beforeSave()' with #[Before] on 'App\Blog\Plugin\PostSavePlugin::beforeSave()', but 'App\Blog\Repository\PostRepository' has no method beforeSave()
+  Suggestion: Did you mean save()? Rename the plugin method, or use #[Before(method: 'save')]
 ```
 
-This is the usual result of a leftover `beforeSave()` method name: without `method: 'save'`, the plugin hooks a method called `beforeSave`.
-
-When the target has a method with a similar name, the suggestion is the fix. For a hook `indx()` on a class with `index()`:
-
-```text
-Did you mean index()? Rename the plugin method, or use #[After(method: 'index')]
-```
+This is the usual result of a leftover `beforeSave()` method name: without `method: 'save'`, the plugin hooks a method called `beforeSave`. When the target has a method with a similar name, as here, the suggestion is the fix: a typo such as `indx()` for `index()` gets one too, and a hook that already sets `method:` is told to correct that value. A name that differs only in its accessor prefix, such as `getName()` for `setName()`, is not similar: a removed getter gets the advice for a removed method.
 
 A hook that can never run is also refused when:
 
