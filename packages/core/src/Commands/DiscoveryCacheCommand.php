@@ -63,8 +63,8 @@ readonly class DiscoveryCacheCommand implements CommandInterface
             $payload['sections'],
         ))));
 
-        // Files skipped because they reference an uninstalled Marko package are left out of the
-        // cache; list them so a typo or missing dependency in a Preference or Plugin is visible.
+        // Files skipped because their module suggests a Marko package that is not installed are
+        // left out of the cache; list them so it is clear which optional integrations are off.
         $skips = DiscoverySkips::all();
         $output->writeLine('skipped files: ' . count($skips));
 

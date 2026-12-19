@@ -12,7 +12,6 @@ use Marko\Filesystem\Local\SignedUrl\LocalSignedUrls;
 
 use function Marko\Filesystem\Local\Tests\Support\isolateDiscoveryEnvironment;
 use function Marko\Filesystem\Local\Tests\Support\restoreDiscoveryEnvironment;
-use function Marko\Filesystem\Local\Tests\Support\runWithoutRouting;
 use function Marko\Filesystem\Local\Tests\Support\temporaryUrlCleanup;
 use function Marko\Filesystem\Local\Tests\Support\temporaryUrlProject;
 
@@ -170,37 +169,6 @@ describe('local temporary URLs', function (): void {
             ->and(fn () => $client->get($url))
             ->toThrow(FilesystemException::class, "'$parameter'");
     })->with(['disk', 'path', 'upload', 'part', 'expires']);
-
-    it('boots and stores files without marko/routing', function (): void {
-        $project = temporaryUrlProject(disks: ['private' => [
-            'driver' => 'local',
-            'path' => 'storage/private',
-            'signed_urls' => true,
-        ]]);
-        $this->base = $project['base'];
-        ['output' => $output, 'errors' => $errors] = runWithoutRouting($this->base, <<<'PHP'
-            $manager->disk('private')->write('note.txt', 'hello');
-
-            try {
-                $manager->capability(Marko\Filesystem\Contracts\TemporaryUrlInterface::class, 'private');
-                $capability = 'built';
-            } catch (Marko\Filesystem\Exceptions\FilesystemException $e) {
-                $capability = $e->getSuggestion();
-            }
-
-            echo json_encode([
-                'routing' => class_exists('Marko\\Routing\\Http\\Request'),
-                'stored' => file_get_contents($base . '/storage/private/note.txt'),
-                'capability' => $capability,
-            ], JSON_THROW_ON_ERROR);
-            PHP);
-        $result = json_decode($output, true);
-
-        expect($result)->toBeArray($output . $errors)
-            ->and($result['routing'])->toBeFalse()
-            ->and($result['stored'])->toBe('hello')
-            ->and($result['capability'])->toContain('composer require marko/routing');
-    });
 
     it('builds a Preference of LocalTemporaryUrls', function (): void {
         $project = temporaryUrlProject(classes: [

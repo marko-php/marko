@@ -138,9 +138,13 @@ PHP;
     rmdir($tempDir);
 });
 
-it('skips files that reference missing Marko package classes', function (): void {
+it('skips files that need a suggested Marko package that is not installed', function (): void {
     $tempDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
     mkdir($tempDir . '/src', 0755, true);
+    file_put_contents(
+        $tempDir . '/composer.json',
+        '{"name": "test/module", "suggest": {"marko/non-existent-package": "Adds reports"}}',
+    );
 
     // Create an observer file that implements a non-existent Marko interface
     $observerCode = <<<'PHP'
@@ -170,10 +174,11 @@ PHP;
     $discovery = new ObserverDiscovery(new ClassFileParser());
     $observers = $discovery->discover([$manifest]);
 
-    // File is silently skipped — no exception, no observers from it
+    // The module suggests the package, so the file is skipped and gives no observers
     expect($observers)->toBeEmpty();
 
     // Cleanup
+    unlink($tempDir . '/composer.json');
     unlink($tempDir . '/src/MissingDependencyObserver.php');
     rmdir($tempDir . '/src');
     rmdir($tempDir);

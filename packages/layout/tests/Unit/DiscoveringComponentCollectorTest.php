@@ -117,12 +117,16 @@ it('skips classes without Component attribute', function (): void {
     rmdir($tmpDir);
 });
 
-it('skips files that fail to load gracefully', function (): void {
+it('skips a file that needs a suggested Marko package that is not installed', function (): void {
     $tmpDir = sys_get_temp_dir() . '/marko-layout-test-' . bin2hex(random_bytes(8));
     $srcDir = $tmpDir . '/src';
     mkdir($srcDir, 0755, true);
 
-    // File depends on a missing Marko package — ClassFileParser::loadClass returns false
+    // The module suggests the package it needs, so ClassFileParser::loadClass skips the file
+    file_put_contents(
+        $tmpDir . '/composer.json',
+        '{"name": "test/module", "suggest": {"marko/non-existent-package": "Adds reports"}}',
+    );
     file_put_contents($srcDir . '/MissingDepClass.php', <<<'PHP'
         <?php
         declare(strict_types=1);
@@ -148,6 +152,7 @@ it('skips files that fail to load gracefully', function (): void {
     expect($collection->count())->toBe(0);
 
     // Cleanup
+    unlink($tmpDir . '/composer.json');
     unlink($srcDir . '/MissingDepClass.php');
     rmdir($srcDir);
     rmdir($tmpDir);

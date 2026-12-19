@@ -17,7 +17,7 @@ To use the `vite()`, `vite_asset()` and `vite_preload()` template functions, als
 composer require marko/view marko/view-latte
 ```
 
-`marko/view` is optional. An app without it, such as an Inertia app, works unchanged: [discovery](/docs/packages/core/#skipped-files) skips the class that adds these functions.
+`marko/view` is optional. An app without it, such as an Inertia app, works unchanged: the module lists `marko/view` under `suggest`, so [discovery](/docs/packages/core/#skipped-files) skips the class that adds these functions.
 
 ## Configuration
 

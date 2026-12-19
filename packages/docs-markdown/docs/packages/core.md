@@ -541,13 +541,54 @@ skipped files: 1
 
 #### Skipped files
 
-Discovery skips a class file that references a class from a Marko package that is not installed, so a module can ship an integration with an optional package without a hard dependency on it. List that package under `suggest` in the module's `composer.json`: discovery then knows the skip is expected. Every skip can be seen:
+A class file that cannot be loaded because a parent class, interface or trait from a Marko package is missing is an error. The boot stops with a `ModuleException` that names the class, the missing class and the file, in production as well. Install the package, or fix the name if it is a typo.
+
+There is one exception. A module can ship an integration with an optional package. List that package under `suggest` in the module's `composer.json`. When the package is not installed, discovery skips the file and goes on. This is the only case where a file is skipped. A misspelled name, a package the module does not list under `suggest`, and a package that is installed but lacks the class all stop the boot.
+
+Every skip can be seen:
 
 - `discovery:cache` lists every skipped file, the class it declares, and the missing class and package.
-- Outside `production`, each skip is written once to the PHP error log, e.g. `[marko] Discovery skipped App\Blog\Plugin\SearchPlugin (...): it references Marko\Search\Contracts\SearchInterface, which is not available. Install marko/search if this class should be active, or fix the reference if it is a typo.` There is no line when the module that holds the class lists the missing package under `suggest` and the package is not installed. If the package is installed but the class is not in it, the line is still written, because that is a typo.
 - `Marko\Core\Discovery\DiscoverySkips::all()` returns the skips recorded in the current process, and `ClassFileParser::skippedFiles()` returns the ones a single parser recorded.
 
-Check this list when a Preference or Plugin seems to have no effect: a typo in a `Marko\*` class name or a missing dependency drops the class and leaves the original implementation in place. A missing class outside the `Marko\` namespace is not skipped; it throws.
+Skipped files are not written to the error log. Check the `discovery:cache` list when a Preference or Plugin seems to have no effect: a skipped class leaves the original implementation in place. A missing class outside the `Marko\` namespace is not skipped; it throws.
+
+#### Missing attribute classes
+
+A Marko attribute whose class does not exist is an error. PHP ignores such an attribute without a word, so a typo or a missing package would go unseen. Discovery looks at every class it loads: the attributes on the class, its methods, their parameters, its properties, and on the traits it uses. A name in the `Marko\` namespace that cannot be loaded stops the boot and `discovery:cache` with a `ModuleException`. There is no exception for an optional or suggested package: install the package, or remove the attribute. (A file that is skipped for a missing parent class, interface or trait is not loaded, so its attributes are not checked.)
+
+A Marko attribute whose `use` line is missing is an error as well. The message gives the exact line to add.
+
+Take a controller that caches a page with `marko/page-cache`:
+
+```php title="app/blog/src/Controller/PostController.php"
+use Marko\PageCache\Attributes\Cacheable;
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Http\Response;
+
+class PostController
+{
+    #[Get('/posts')]
+    #[Cacheable(ttlSeconds: 60)]
+    public function index(): Response { /* ... */ }
+}
+```
+
+Without `marko/page-cache` installed, the app does not boot:
+
+```
+Attribute class 'Marko\PageCache\Attributes\Cacheable' on method App\Blog\Controller\PostController::index() does not exist
+Context: While loading /var/www/html/app/blog/src/Controller/PostController.php
+Suggestion: Install the package with: composer require marko/page-cache (a package in require-dev is not there after composer install --no-dev). If the class name is wrong, fix it. Remove the attribute if it is not wanted.
+```
+
+A missing attribute that is not from Marko, such as one for an IDE or PHPStan, is ignored, as PHP does. Controllers are the exception: there the router needs every attribute class to exist (see [Your Own Attributes](/docs/packages/routing/#your-own-attributes)).
+
+When the check runs:
+
+- On a live boot, which is every request and command in development, and on `discovery:cache` in a deploy.
+- A boot from the discovery cache does not check again, except where a package reads class files itself.
+- In a deploy, run `marko discovery:cache` after `composer install --no-dev`. That is where the error shows: a package that is only in `require-dev` is not there any more, so move it to `require` when production code uses its attributes. A failed `discovery:cache` leaves the existing cache file as it was.
+- In a broken app every `marko` command prints the error and exits with status 1, because the app does not boot. The fix is an edit or `composer require`, and neither boots Marko.
 
 #### Clearing the cache
 

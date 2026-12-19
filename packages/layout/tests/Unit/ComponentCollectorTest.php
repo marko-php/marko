@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Marko\Layout\Tests\Unit;
 
+use Error;
 use Marko\Layout\Attributes\Component;
 use Marko\Layout\ComponentCollection;
 use Marko\Layout\ComponentCollector;
 use Marko\Layout\ComponentDefinition;
+use Marko\Layout\Exceptions\LayoutException;
 use Marko\Layout\HandleResolver;
+use Marko\Layout\Tests\Fixtures\ComponentWithMissingParent;
+use Marko\Nope\Controller\ReportsController;
+use Marko\Nope\Names;
 use Marko\Routing\RouteCollection;
 use Marko\Routing\RouteDefinition;
 
@@ -150,16 +155,32 @@ it('returns a ComponentCollection with all matching components', function (): vo
         ->and($collection->count())->toBe(3);
 });
 
-it('skips classes with attributes from uninstalled packages gracefully', function (): void {
+it('throws when a component class does not exist', function (
+    string $className,
+    string $missingClass,
+): void {
     $collector = new ComponentCollector(
         handleResolver: new HandleResolver(),
         routeCollection: new RouteCollection(),
     );
 
-    $result = $collector->discoverFromClass('Marko\NonExistentPackage\SomeClass');
+    $exception = null;
 
-    expect($result)->toBeNull();
-});
+    try {
+        $collector->discoverFromClass($className);
+    } catch (LayoutException $caught) {
+        $exception = $caught;
+    }
+
+    expect($exception)->toBeInstanceOf(LayoutException::class)
+        ->and($exception?->getMessage())
+        ->toContain($className)
+        ->toContain($missingClass);
+})->with([
+    'the class' => ['Marko\Nope\Components\Summary', 'Marko\Nope\Components\Summary'],
+    'its parent class' => [ComponentWithMissingParent::class, 'Marko\Nope\Components\Base'],
+    'a class of the app' => ['App\Reports\Summary', 'App\Reports\Summary'],
+]);
 
 it('discovers components targeting multiple handles', function (): void {
     $collector = new ComponentCollector(
@@ -172,3 +193,37 @@ it('discovers components targeting multiple handles', function (): void {
     expect($definition)->not->toBeNull()
         ->and($definition->handles)->toBe(['catalog_product_show', 'catalog_category_view']);
 });
+
+#[Component(template: 'reports/summary.phtml', handle: Names::SUMMARY)]
+class ConstantOfMissingClassComponent {}
+
+#[Component(template: 'reports/summary.phtml', handle: [ReportsController::class, 'show'])]
+class HandleOfMissingClassComponent {}
+
+it('throws when an argument of a component attribute names a class that does not exist', function (
+    string $component,
+    string $missingClass,
+    bool $hasError,
+): void {
+    $collector = new ComponentCollector(
+        handleResolver: new HandleResolver(),
+        routeCollection: new RouteCollection(),
+    );
+
+    $exception = null;
+
+    try {
+        $collector->discoverFromClass($component);
+    } catch (LayoutException $caught) {
+        $exception = $caught;
+    }
+
+    expect($exception)->toBeInstanceOf(LayoutException::class)
+        ->and($exception?->getMessage())
+        ->toContain($component)
+        ->toContain($missingClass)
+        ->and($exception?->getPrevious() instanceof Error)->toBe($hasError);
+})->with([
+    'a constant of a missing class' => [ConstantOfMissingClassComponent::class, Names::class, true],
+    'a handle of a missing controller' => [HandleOfMissingClassComponent::class, ReportsController::class, false],
+]);

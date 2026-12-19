@@ -73,6 +73,12 @@ The `extra.marko` object tells the framework this package is a Marko module:
 
 Without `"module": true`, a package in `vendor/` is treated as a regular Composer dependency and won't be loaded by the module system.
 
+### Classes from Other Marko Packages
+
+Code that names a class which is not there is an error. A class that uses a Marko parent class, interface, trait or attribute must have that package in `require`. A Marko attribute that cannot be loaded, or whose `use` line is missing, stops the boot and `discovery:cache` with a `ModuleException`. A package that is only in `require-dev` is not there after `composer install --no-dev`, so code that production loads must not use it.
+
+The one exception is an optional integration. List the package under `suggest` in `composer.json`. When it is not installed, discovery skips a class file that cannot be loaded for a missing parent class, interface or trait of that package. A class that does load is still checked for attributes, so listing a package under `suggest` does not excuse a missing attribute class on it. `discovery:cache` lists the skipped files.
+
 ### Full Example
 
 A complete module composer.json with all common fields:

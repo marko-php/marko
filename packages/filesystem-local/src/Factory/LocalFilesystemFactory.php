@@ -23,7 +23,6 @@ use Marko\Filesystem\Local\Filesystem\LocalFilesystem;
 use Marko\Filesystem\Local\SignedUrl\LocalTemporaryUrls;
 use Marko\Filesystem\Local\Upload\LocalDirectUpload;
 use Marko\Filesystem\Local\Upload\LocalUploadStore;
-use Marko\Routing\Signing\UrlSignerInterface;
 use ReflectionException;
 
 #[FilesystemDriver('local')]
@@ -198,21 +197,5 @@ class LocalFilesystemFactory implements DiskCapabilityFactoryInterface, Filesyst
                 suggestion: "Add 'signed_urls' => true to the disk '$diskName' in config/filesystem.php. All signed URLs of an app share the key routing.signing.key",
             );
         }
-
-        if (!$this->signerInstalled()) {
-            throw new FilesystemException(
-                message: "Disk '$diskName' needs marko/routing for $use",
-                context: 'Signed URLs of a local disk are signed and served by marko/routing, which is not installed',
-                suggestion: 'Run: composer require marko/routing',
-            );
-        }
-    }
-
-    /**
-     * Whether marko/routing, which owns UrlSignerInterface, is installed.
-     */
-    protected function signerInstalled(): bool
-    {
-        return interface_exists(UrlSignerInterface::class);
     }
 }

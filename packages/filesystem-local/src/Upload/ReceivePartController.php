@@ -12,8 +12,6 @@ use Marko\Routing\Http\Response;
 /**
  * The route a browser sends the parts of a direct upload to. ReceivePartMiddleware answers every
  * request, so the action is never reached.
- *
- * It uses routing only through attributes and type hints, so it loads without marko/routing.
  */
 readonly class ReceivePartController
 {

@@ -5,14 +5,11 @@ declare(strict_types=1);
 namespace Marko\Core\Discovery;
 
 /**
- * Process-wide record of every class file discovery skipped because it
- * references a class from an uninstalled Marko package.
+ * Process-wide record of every class file discovery skipped because its module
+ * suggests a Marko package that is not installed.
  *
- * Skipping is intentional (optional-package integrations), but a typo or a
- * missing dependency in a Preference or Plugin would otherwise make it vanish
- * without a trace. Every ClassFileParser records here, including the parsers
- * discovery classes construct internally, so tooling such as `discovery:cache`
- * can report the full list.
+ * Every ClassFileParser records here, including the parsers discovery classes
+ * construct internally, so tooling such as `discovery:cache` can report the full list.
  */
 class DiscoverySkips
 {
@@ -20,18 +17,12 @@ class DiscoverySkips
     private static array $skips = [];
 
     /**
-     * Record a skip. Returns false when the file was already recorded.
+     * Record a skip. A file already recorded keeps its first entry.
      */
     public static function record(
         DiscoverySkip $skip,
-    ): bool {
-        if (isset(self::$skips[$skip->filePath])) {
-            return false;
-        }
-
-        self::$skips[$skip->filePath] = $skip;
-
-        return true;
+    ): void {
+        self::$skips[$skip->filePath] ??= $skip;
     }
 
     /**

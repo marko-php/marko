@@ -6,7 +6,6 @@ namespace Marko\Core\Discovery;
 
 use Composer\InstalledVersions;
 use Error;
-use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Support\StreamContext;
@@ -27,7 +26,7 @@ class ClassFileParser
     private array $skippedFiles = [];
 
     public function __construct(
-        private readonly AppEnvironment $appEnvironment = new AppEnvironment(),
+        private readonly AttributeClassChecker $attributeChecker = new AttributeClassChecker(),
     ) {}
 
     /**
@@ -217,16 +216,13 @@ class ClassFileParser
     /**
      * Load a class file and verify the class exists.
      *
-     * Handles missing Marko package dependencies gracefully by returning false
-     * (the file depends on an uninstalled optional package). Non-Marko missing
-     * classes are re-thrown as real errors.
+     * A file that needs a missing Marko class throws a ModuleException, in every
+     * environment. The one exception is a module that lists the missing package
+     * under "suggest" in its composer.json while it is not installed: that file is
+     * skipped and recorded on this parser (skippedFiles()) and in DiscoverySkips.
+     * A missing class that is not a Marko class is re-thrown as the original Error.
      *
-     * A skip is never silent: it is recorded on this parser (skippedFiles()) and
-     * in the process-wide DiscoverySkips, and outside production a warning naming
-     * the skipped class and the missing class is written to the PHP error log,
-     * unless the module lists the missing package under "suggest" in its composer.json.
-     *
-     * @return bool True if the class was loaded successfully, false if skipped
+     * @return bool True if the class was loaded, false if it was skipped or is no class (interface, trait)
      * @throws Error|ModuleException
      */
     public function loadClass(
@@ -234,6 +230,8 @@ class ClassFileParser
         string $className,
     ): bool {
         if (class_exists($className, false)) {
+            $this->attributeChecker->check($className);
+
             return true;
         }
 
@@ -245,23 +243,32 @@ class ClassFileParser
             }
         } catch (Error $e) {
             $missingClass = MarkoException::extractMissingClass($e);
-            $missingPackage = $missingClass !== null ? MarkoException::inferBasePackageName($missingClass) : null;
+
             if (
-                $missingClass !== null
-                && $missingPackage !== null
+                $missingClass === null
+                || MarkoException::inferBasePackageName($missingClass) === null
             ) {
-                $this->recordSkip(new DiscoverySkip($filePath, $className, $missingClass, $missingPackage));
+                throw $e;
+            }
+
+            $suggestedPackage = $this->suggestedPackageFor($filePath, $missingClass);
+
+            if ($suggestedPackage !== null) {
+                $this->recordSkip(new DiscoverySkip($filePath, $className, $missingClass, $suggestedPackage));
 
                 return false;
             }
-            throw $e;
+
+            throw ModuleException::missingClassInFile($filePath, $className, $missingClass, $e);
         }
+
+        $this->attributeChecker->check($className);
 
         return true;
     }
 
     /**
-     * Files this parser skipped because they reference a class from an uninstalled Marko package.
+     * Files this parser skipped because their module suggests a Marko package that is not installed.
      *
      * @return list<DiscoverySkip>
      */
@@ -270,48 +277,42 @@ class ClassFileParser
         return array_values($this->skippedFiles);
     }
 
-    /**
-     * @throws ModuleException
-     */
     private function recordSkip(
         DiscoverySkip $skip,
     ): void {
         $this->skippedFiles[$skip->filePath] = $skip;
 
-        // Several discovery passes load the same file; warn once per file per process.
-        if (
-            DiscoverySkips::record($skip)
-            && !$this->appEnvironment->isProduction()
-            && !$this->isSuggestedPackage($skip)
-        ) {
-            error_log('[marko] ' . $skip->message());
-        }
+        DiscoverySkips::record($skip);
     }
 
     /**
-     * Whether the module holding the skipped class lists the missing package under "suggest"
-     * and the package is not installed, so the skip is expected and needs no log line.
+     * The package that the module lists under "suggest" for a missing class, when it is not installed.
      *
-     * An installed package that is still missing the class means the class name is a typo.
+     * An installed package that is still missing the class means the class name is wrong.
      *
      * @throws ModuleException
      */
-    private function isSuggestedPackage(
-        DiscoverySkip $skip,
-    ): bool {
-        $composerFile = $this->findNearestComposerFile($skip->filePath);
+    private function suggestedPackageFor(
+        string $filePath,
+        string $missingClass,
+    ): ?string {
+        $composerFile = $this->findNearestComposerFile($filePath);
 
         if ($composerFile === null) {
-            return false;
+            return null;
         }
 
         $composer = json_decode($this->readSource($composerFile), true);
         $suggested = (is_array($composer) && is_array($composer['suggest'] ?? null))
-            ? $composer['suggest']
+            ? array_map(strval(?), array_keys($composer['suggest']))
             : [];
+        $matcher = new SuggestedPackageMatcher();
 
-        return array_key_exists($skip->missingPackage, $suggested)
-            && !InstalledVersions::isInstalled($skip->missingPackage);
+        return array_find(
+            $suggested,
+            fn (string $package): bool => $matcher->matches($package, $missingClass)
+                && !InstalledVersions::isInstalled($package),
+        );
     }
 
     private function findNearestComposerFile(

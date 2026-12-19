@@ -25,8 +25,6 @@ use Time\Duration;
 
 /**
  * Builds and checks the signed URLs a local disk hands out.
- *
- * It uses routing only through type hints, so it loads without marko/routing.
  */
 readonly class LocalSignedUrls
 {

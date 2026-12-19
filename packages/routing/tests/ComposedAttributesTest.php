@@ -28,7 +28,6 @@ use Test\ComposedAttributesMissing\MissingUseController;
 use Test\ComposedAttributesMissing\MissingUseParentController;
 use Test\ComposedAttributesOptional\OptionalParentAttribute;
 use Test\ComposedAttributesOptional\OptionalParentMethodController;
-use Test\ComposedAttributesUninstalled\UninstalledMarkoAttributeController;
 use Test\InheritedMethodMiddleware\AuditMiddleware;
 use Test\InheritedMethodMiddleware\GuardMiddleware;
 use Test\StatelessModule\RouteOnlyMiddleware;
@@ -61,7 +60,6 @@ foreach ([
     'ComposedAttributes/Missing/MissingUseChildController',
     'ComposedAttributes/Missing/BrokenParentClassController',
     'ComposedAttributes/Missing/MissingUseMarkoController',
-    'ComposedAttributes/Missing/UninstalledMarkoAttributeController',
     'ComposedAttributes/Missing/OptionalParentMethodController',
     'ComposedAttributes/DisableChildController',
     'ComposedAttributes/KeepParentRoute',
@@ -296,15 +294,8 @@ it('throws for a method attribute whose parent class is in a Marko package that 
 
     expect($exception)->toBeInstanceOf(RouteException::class)
         ->and($exception?->getMessage())
-        ->toContain(OptionalParentAttribute::class)
+        ->toContain('Marko\NonExistentPackage\Attributes\MissingBase')
         ->toContain(OptionalParentMethodController::class);
-});
-
-it('ignores a class-level attribute from a Marko package that is not installed', function (): void {
-    $routes = (new RouteDiscovery())->discoverFromClass(UninstalledMarkoAttributeController::class);
-
-    expect($routes)->toHaveCount(1)
-        ->and($routes[0]->path)->toBe('/ca/uninstalled/index');
 });
 
 it(
