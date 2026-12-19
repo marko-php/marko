@@ -43,7 +43,7 @@ Say you buy a checkout module, and your client needs one step to work differentl
 
 The author doesn't have to plan for it, and there is no list of approved extension points. It works on every module, and **the framework is made of modules too**, so it works on the router, the cache, and the mailer in exactly the same way.
 
-That's what modular means here: not just "split into packages", but "every part can be replaced or changed by another part".
+That's what modular means here: not just "split into packages", but "every part of a module can be replaced or changed by a part in another module".
 
 ## Everything is a module
 
