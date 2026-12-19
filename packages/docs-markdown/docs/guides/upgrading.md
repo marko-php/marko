@@ -544,7 +544,7 @@ Some values now throw another exception. A negative webhook time or `queue-redis
 
 **Before:** a `#[Before]` or `#[After]` hook on a method that the target does not have was skipped without an error.
 
-**After:** the boot and `marko discovery:cache` stop with a `PluginException`. It names the plugin, the hook, and the closest method.
+**After:** the boot and `marko discovery:cache` stop with a `PluginException`. It names the plugin and the hook. When the target has a method with a similar name, it asks whether you meant that one. Otherwise it says what to do when the method was removed or only exists in a subclass.
 
 **What to do:** the hook did nothing in most cases, so decide what it was meant to do:
 
