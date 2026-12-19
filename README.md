@@ -163,6 +163,10 @@ Every feature is its own package. A new app starts with a small core and nothing
 
 No XML, no YAML, and no domain-specific language to wire it all together. Routes, plugins, and observers are PHP attributes. Settings are PHP arrays. If you know PHP, you can read all of Marko.
 
+### Opinionated, with sharp knives
+
+Marko has opinions, and the docs always show the recommended way. Nothing is locked, though: every class can be replaced and every method changed, so when your project needs something else, you can do it.
+
 ### No magic
 
 No facades, no magic methods, no hidden conventions. Dependencies are in the constructor and every class can be opened and read. And when a plugin does change a class, you can see it: Marko's editor support shows the plugins and observers of a class right above it. You never have to guess what happens or where.

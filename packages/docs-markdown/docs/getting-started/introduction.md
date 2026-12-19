@@ -21,7 +21,7 @@ So when a checkout module you bought needs one step to work differently, you don
 
 Marko is built on four core principles:
 
-1. **Pragmatically opinionated** — The right thing is easy, the wrong thing is annoying. Every "no" comes with a "yes, this way instead."
+1. **Pragmatically opinionated** — Marko has opinions, and the docs always show the recommended way. Nothing is locked, though: you get sharp knives, so when your project needs something else, you can do it.
 2. **True modularity** — Interface and implementation are split. Clean boundaries between packages. Everything is a module.
 3. **Explicit over implicit** — No magic methods, no hidden conventions. Everything is discoverable and type-safe.
 4. **Loud errors** — No silent failures. Every error tells you what went wrong, gives you context, and suggests a fix.
