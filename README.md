@@ -10,7 +10,7 @@
 
 In Marko, everything is a module: your code, the modules you buy or install, and the framework itself. Any module can change any other, without touching its code.
 
-[Documentation](https://marko.build/docs/) · [Get started](https://marko.build/docs/getting-started/introduction/) · [Why Marko?](#why-marko) · [Packages](#packages)
+[Documentation](https://marko.build/docs/) · [Watch the intro](https://shu.st/IdMa1L) · [Get started](https://marko.build/docs/getting-started/introduction/) · [Why Marko?](#why-marko) · [Packages](#packages)
 
 [![PHP 8.6.0+](https://img.shields.io/badge/PHP-8.6.0%2B-7A86B8?style=flat-square)](https://www.php.net/releases/8.6/en.php)
 [![License: MIT](https://img.shields.io/badge/License-MIT-E8B931?style=flat-square)](LICENSE)
@@ -44,6 +44,10 @@ Say you buy a checkout module, and your client needs one step to work differentl
 The author doesn't have to plan for it, and there is no list of approved extension points. It works on every module, and **the framework is made of modules too**, so it works on the router, the cache, and the mailer in exactly the same way.
 
 That's what modular means here: not just "split into packages", but "every part of a module can be replaced or changed by a part in another module".
+
+[![Introducing Marko: The Truly Modular PHP Framework](https://img.youtube.com/vi/P_1TtSBQ2vo/maxresdefault.jpg)](https://shu.st/IdMa1L)
+
+*Prefer to watch? [Introducing Marko](https://shu.st/IdMa1L) explains what it is and how it works.*
 
 ## Everything is a module
 
@@ -87,10 +91,6 @@ class HelloController
 ```
 
 That's the whole route. No route file, no base class, no registration.
-
-[![Introducing Marko: The Truly Modular PHP Framework](https://img.youtube.com/vi/P_1TtSBQ2vo/maxresdefault.jpg)](https://shu.st/IdMa1L)
-
-*Prefer to watch? [Introducing Marko](https://shu.st/IdMa1L) explains what it is and how it works.*
 
 ## Change any module from your own
 
