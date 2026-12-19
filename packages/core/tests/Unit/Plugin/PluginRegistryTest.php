@@ -1044,6 +1044,148 @@ it('gives the longer advice when no method has a similar name', function (string
     'get where only set exists' => ['get'],
 ]);
 
+class LeftoverPrefixHookTarget
+{
+    /** @noinspection PhpUnused - Test fixture */
+    public function save(): void {}
+
+    /** @noinspection PhpUnused - Test fixture */
+    public function getPost(): void {}
+
+    // One edit from the hooked name beforeSave, but the leftover prefix still names save()
+    /** @noinspection PhpUnused - Test fixture */
+    public function beforeSav(): void {}
+}
+
+class LeftoverPrefixHookPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function beforeSave(): void {}
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function afterSave(): void {}
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function afterGetPost(): void {}
+}
+
+it('suggests the method behind a leftover before or after prefix', function (
+    string $hook,
+    string $hooked,
+    string $closest,
+): void {
+    $thrown = pluginRegistryTestHookRefusal(
+        LeftoverPrefixHookPlugin::class,
+        LeftoverPrefixHookTarget::class,
+        $hook,
+        $hooked,
+    );
+
+    expect($thrown)->toBeInstanceOf(PluginException::class)
+        ->and($thrown->getSuggestion())
+        ->toBe("Did you mean $closest()? Rename the plugin method, or use #[$hook(method: '$closest')]");
+})->with([
+    'beforeSave with Before' => ['Before', 'beforeSave', 'save'],
+    'afterSave with After' => ['After', 'afterSave', 'save'],
+    'afterGetPost' => ['After', 'afterGetPost', 'getPost'],
+]);
+
+class AccessorPrefixHookTarget
+{
+    /** @noinspection PhpUnused - Test fixture */
+    public function setName(): void {}
+
+    /** @noinspection PhpUnused - Test fixture */
+    public function hasActive(): void {}
+}
+
+class AccessorPrefixHookPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function getName(): void {}
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function isActive(): void {}
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function getNme(): void {}
+}
+
+it('gives the longer advice for a different accessor prefix', function (string $hooked): void {
+    $thrown = pluginRegistryTestHookRefusal(
+        AccessorPrefixHookPlugin::class,
+        AccessorPrefixHookTarget::class,
+        'After',
+        $hooked,
+    );
+
+    expect($thrown)->toBeInstanceOf(PluginException::class)
+        ->and($thrown->getSuggestion())
+        ->toBe(
+            "If $hooked() was removed or became a property, delete the hook: plugins intercept methods, not properties. To change the class itself, use a Preference. If only a subclass or an implementation declares $hooked(), target that class",
+        );
+})->with([
+    'getName for setName' => ['getName'],
+    'isActive for hasActive' => ['isActive'],
+    'getNme for setName' => ['getNme'],
+]);
+
+class PrefixLikeWordHookTarget
+{
+    /** @noinspection PhpUnused - Test fixture */
+    public function issue(): void {}
+
+    /** @noinspection PhpUnused - Test fixture */
+    public function settle(): void {}
+
+    /** @noinspection PhpUnused - Test fixture */
+    public function getName(): void {}
+}
+
+class PrefixLikeWordHookPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function issu(): void {}
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function settel(): void {}
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function getNmae(): void {}
+}
+
+it('keeps a close match for words that only start like a prefix', function (
+    string $hooked,
+    string $closest,
+): void {
+    $thrown = pluginRegistryTestHookRefusal(
+        PrefixLikeWordHookPlugin::class,
+        PrefixLikeWordHookTarget::class,
+        'After',
+        $hooked,
+    );
+
+    expect($thrown)->toBeInstanceOf(PluginException::class)
+        ->and($thrown->getSuggestion())
+        ->toBe("Did you mean $closest()? Rename the plugin method, or use #[After(method: '$closest')]");
+})->with([
+    'issu for issue' => ['issu', 'issue'],
+    'settel for settle' => ['settel', 'settle'],
+]);
+
+it('keeps a close match when both names have the same accessor prefix', function (): void {
+    $thrown = pluginRegistryTestHookRefusal(
+        PrefixLikeWordHookPlugin::class,
+        PrefixLikeWordHookTarget::class,
+        'After',
+        'getNmae',
+    );
+
+    expect($thrown)->toBeInstanceOf(PluginException::class)
+        ->and($thrown->getSuggestion())
+        ->toBe("Did you mean getName()? Rename the plugin method, or use #[After(method: 'getName')]");
+});
+
 class PropertyAndMethodHookTarget
 {
     /** @noinspection PhpUnused - Test fixture */
