@@ -454,28 +454,81 @@ def message(version: str, summary: str | None, links: list[tuple[str, str]], men
     }
 
 
-def already_posted(channel: str, bot_user: str, version: str) -> bool:
+def already_posted(channel: str, bot: dict[str, str | None], version: str) -> bool:
     history = slack("conversations.history", {"channel": channel, "limit": 200})
     for item in history.get("messages", []):
         if (
-            item.get("user") == bot_user
+            is_bot(item, bot)
             and headline(version) in item.get("text", "")
         ):
             return True
     return False
 
 
-def bot_posts(channel: str, bot_user: str, version: str) -> list[dict]:
+def bot_identity() -> dict[str, str | None]:
+    """Who the token is: posts made with a custom username carry the bot_id and no user."""
+    auth = slack("auth.test", {})
+    return {"user_id": auth.get("user_id"), "bot_id": auth.get("bot_id")}
+
+
+def is_bot(item: dict, bot: dict[str, str | None]) -> bool:
+    """The bot's own message, by user or bot_id; never by username, which anyone can set."""
+    return bool(
+        (
+            bot["user_id"]
+            and item.get("user") == bot["user_id"]
+        )
+        or (
+            bot["bot_id"]
+            and item.get("bot_id") == bot["bot_id"]
+        )
+    )
+
+
+def channel_history(channel: str) -> list[dict]:
+    return slack("conversations.history", {"channel": channel, "limit": 200}).get("messages", [])
+
+
+def top_level_posts(messages: list[dict], bot: dict[str, str | None], version: str) -> list[dict]:
     """Every top-level post by the bot for the version: thread replies and broadcasts are not posts."""
-    history = slack("conversations.history", {"channel": channel, "limit": 200})
     return [
         item
-        for item in history.get("messages", [])
-        if item.get("user") == bot_user
+        for item in messages
+        if is_bot(item, bot)
         and headline(version) in item.get("text", "")
         and item.get("subtype") != "thread_broadcast"
         and item.get("thread_ts", item.get("ts")) == item.get("ts")
     ]
+
+
+def bot_posts(channel: str, bot: dict[str, str | None], version: str) -> list[dict]:
+    return top_level_posts(channel_history(channel), bot, version)
+
+
+def log_headline_matches(messages: list[dict], bot: dict[str, str | None], version: str) -> None:
+    """Show what the history holds for the headline, so a miss can be traced to the identity or the message."""
+    print("The bot's own identity:")
+    log_untrusted(f"user_id: {bot['user_id']}\nbot_id: {bot['bot_id']}")
+    for item in messages:
+        text = str(item.get("text", ""))
+        if headline(version) not in text:
+            continue
+        print(f"A message with the {version} headline:")
+        first_line = text.splitlines()[0] if text.splitlines() else ""
+        log_untrusted(
+            "\n".join(
+                f"{key}: {value}"
+                for key, value in (
+                    ("ts", item.get("ts")),
+                    ("thread_ts", item.get("thread_ts")),
+                    ("subtype", item.get("subtype")),
+                    ("user", item.get("user")),
+                    ("bot_id", item.get("bot_id")),
+                    ("username", item.get("username")),
+                    ("text", first_line),
+                )
+            )
+        )
 
 
 def unescape_slack(text: str) -> str:
@@ -484,13 +537,15 @@ def unescape_slack(text: str) -> str:
 
 
 def find_posts(
-    version: str, channels: list[tuple[str, str, bool]], bot_user: str
+    version: str, channels: list[tuple[str, str, bool]], bot: dict[str, str | None]
 ) -> list[tuple[str, str, bool, str]]:
     """Look up the one announcement per channel before anything is changed: (name, channel, mention, ts)."""
     found: list[tuple[str, str, bool, str]] = []
     for name, channel, mention in channels:
-        posts = bot_posts(channel, bot_user, version)
+        messages = channel_history(channel)
+        posts = top_level_posts(messages, bot, version)
         if not posts:
+            log_headline_matches(messages, bot, version)
             fail(f"no earlier post for {version} in #{name}; run the announce action instead")
         if len(posts) > 1:
             stamps = ", ".join(post["ts"] for post in posts)
@@ -502,15 +557,15 @@ def find_posts(
 def repair(
     version: str, summary: str, links: list[tuple[str, str]], channels: list[tuple[str, str, bool]]
 ) -> None:
-    bot_user = slack("auth.test", {})["user_id"]
-    found = find_posts(version, channels, bot_user)
+    bot = bot_identity()
+    found = find_posts(version, channels, bot)
     for name, channel, mention, ts in found:
         payload = message(version, summary, links, mention)
         slack("chat.update", {"channel": channel, "ts": ts, "text": payload["text"], "blocks": payload["blocks"]})
         print(f"Updated the {version} announcement in #{name}")
     expected = summary.split("\n\n")[0]
     for name, channel, _, _ in found:
-        posts = bot_posts(channel, bot_user, version)
+        posts = bot_posts(channel, bot, version)
         for post in posts:
             print(f"#{name} now has the {version} post {post['ts']}:")
             log_untrusted(post["text"])
@@ -527,13 +582,13 @@ def plain_slack_text(text: str) -> str:
     return unescape_slack(unwrapped)
 
 
-def bot_replies(channel: str, thread_ts: str, bot_user: str, text: str) -> list[dict]:
+def bot_replies(channel: str, thread_ts: str, bot: dict[str, str | None], text: str) -> list[dict]:
     """The bot's replies in the thread whose text equals the given text (after unescaping and stripping)."""
     thread = slack("conversations.replies", {"channel": channel, "ts": thread_ts, "limit": 200})
     return [
         item
         for item in thread.get("messages", [])
-        if item.get("user") == bot_user
+        if is_bot(item, bot)
         and item.get("ts") != thread_ts
         and plain_slack_text(item.get("text", "")).strip() == text.strip()
     ]
@@ -545,10 +600,10 @@ def reply(version: str, text: str, channels: list[tuple[str, str, bool]], previe
             print(f"--- #{name} reply ---")
             log_untrusted(text)
         return
-    bot_user = slack("auth.test", {})["user_id"]
-    found = find_posts(version, channels, bot_user)
+    bot = bot_identity()
+    found = find_posts(version, channels, bot)
     for name, channel, _, ts in found:
-        earlier = bot_replies(channel, ts, bot_user, text)
+        earlier = bot_replies(channel, ts, bot, text)
         if earlier:
             fail(f"the {version} thread in #{name} already has this reply (ts {earlier[0]['ts']}); nothing was posted")
     for name, channel, _, ts in found:
@@ -565,7 +620,7 @@ def reply(version: str, text: str, channels: list[tuple[str, str, bool]], previe
         )
         print(f"Replied in the {version} thread in #{name}")
     for name, channel, _, ts in found:
-        replies = bot_replies(channel, ts, bot_user, text)
+        replies = bot_replies(channel, ts, bot, text)
         for item in replies:
             print(f"#{name} thread now has the reply {item['ts']}:")
             log_untrusted(item["text"])
@@ -638,9 +693,9 @@ def main() -> None:
         repair(version, summary, links, channels)
         return
 
-    bot_user = slack("auth.test", {})["user_id"]
+    bot = bot_identity()
     for name, channel, mention in channels:
-        if already_posted(channel, bot_user, version):
+        if already_posted(channel, bot, version):
             print(f"#{name} already has the {version} announcement, skipping")
             continue
         slack("chat.postMessage", {"channel": channel, **message(version, summary, links, mention)})
