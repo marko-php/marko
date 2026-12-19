@@ -225,42 +225,47 @@ it('limits the split workflow token to read access', function () use ($workflowC
 });
 
 it(
-    'verifies the splitsh-lite download against a pinned sha256 before extracting it',
+    'downloads splitsh-lite once in the setup job and checks its pinned sha256 before sharing it',
     function () use ($jobSection, $stepContaining): void {
-        $step = $stepContaining($jobSection('split'), 'name: Install splitsh-lite');
+        $setup = $jobSection('setup');
+        $step = $stepContaining($setup, 'name: Download splitsh-lite');
 
         expect(preg_match('/SPLITSH_LITE_SHA256: [0-9a-f]{64}\n/', $step))->toBe(1)
-            ->and($step)->toContain('curl -fsSL')
-            ->toContain(' -o ')
-            ->not->toMatch('/\|\s*tar/')
-            ->and(strpos($step, 'sha256sum -c'))->toBeInt()
-            ->and(strpos($step, 'sha256sum -c'))->toBeLessThan(strpos($step, 'tar x'));
+            ->and($step)->toContain('gh release download v1.0.1 --repo splitsh/lite --pattern lite_linux_amd64.tar.gz')
+            ->toContain('GH_TOKEN: ${{ github.token }}')
+            ->toContain('for attempt in')
+            ->toContain('"${SPLITSH_LITE_SHA256}  lite_linux_amd64.tar.gz" | sha256sum -c -')
+            ->and(strpos($setup, 'sha256sum -c'))->toBeLessThan(strpos($setup, 'actions/upload-artifact'))
+            ->and($stepContaining($setup, 'actions/upload-artifact'))->toContain('name: splitsh-lite');
     },
 );
 
 it(
-    'retries the splitsh-lite download on any HTTP error',
+    'installs splitsh-lite in each split job from the artifact, never from the internet',
     function () use ($jobSection, $stepContaining): void {
-        $step = $stepContaining($jobSection('split'), 'name: Install splitsh-lite');
-        $curlStart = strpos($step, 'curl ');
-        $download = substr($step, $curlStart, strpos($step, "\n", $curlStart) - $curlStart);
+        $split = $jobSection('split');
+        $step = $stepContaining($split, 'name: Install splitsh-lite');
 
-        expect($download)
-            ->toContain('-fsSL')
-            ->toContain('--retry 5')
-            ->toContain('--retry-all-errors')
-            ->toContain('--retry-delay 2')
-            ->toContain('--connect-timeout 10');
+        expect($stepContaining($split, 'actions/download-artifact'))->toContain('name: splitsh-lite')
+            ->and(strpos($split, 'actions/download-artifact'))->toBeLessThan(
+                strpos($split, 'name: Install splitsh-lite'),
+            )
+            ->and($split)->not->toContain('splitsh/lite/releases')
+            ->not->toContain('gh release download')
+            ->and($step)->not->toMatch('/\|\s*tar/');
     },
 );
 
 it(
-    'still verifies the splitsh-lite checksum after downloading',
+    'checks the same pinned sha256 again in each split job before extracting',
     function () use ($jobSection, $stepContaining): void {
         $step = $stepContaining($jobSection('split'), 'name: Install splitsh-lite');
+        $download = $stepContaining($jobSection('setup'), 'name: Download splitsh-lite');
+        preg_match('/SPLITSH_LITE_SHA256: ([0-9a-f]{64})\n/', $step, $installed);
+        preg_match('/SPLITSH_LITE_SHA256: ([0-9a-f]{64})\n/', $download, $downloaded);
 
-        expect($step)->toContain('"${SPLITSH_LITE_SHA256}  lite_linux_amd64.tar.gz" | sha256sum -c -')
-            ->and(strpos($step, 'curl '))->toBeLessThan(strpos($step, 'sha256sum -c'))
+        expect($installed[1] ?? null)->toBe($downloaded[1] ?? 'missing')
+            ->and($step)->toContain('"${SPLITSH_LITE_SHA256}  lite_linux_amd64.tar.gz" | sha256sum -c -')
             ->and(strpos($step, 'sha256sum -c'))->toBeLessThan(strpos($step, 'tar x'));
     },
 );
