@@ -7,6 +7,762 @@ This page lists what to change in an existing application when you move to a new
 
 To skip a release, update straight to the newest one, but work through every section between your version and that one, oldest first. Where two sections name the same setting, the newer one applies.
 
+## From 0.17 to 0.18
+
+0.18 adds features that apps had to write themselves. JSON now holds what you put in it: the rows of collections and loaded relations, and dates as plain strings. The new `#[Hidden]` attribute keeps a property out. The release also finds more mistakes at boot: wrong config values, missing Marko classes, plugin hooks that can never run, and Preferences on interfaces. Many config classes now have properties instead of getters. There is no database migration. Some of the changes give no error, so start with [what your app sends as JSON](#what-your-app-sends-as-json) and the other [changes that give no error](#changes-that-give-no-error).
+
+What is new:
+
+- **Controllers** can receive the [signed-in user](/docs/packages/authentication/#the-current-user-in-controllers), an entity from a route parameter, and a backed enum. They can redirect to a named route, and answer with one message that browsers and JSON clients both understand.
+- **Logs** now hold every unexpected exception of a request, without any setup. Old log files are deleted automatically.
+- **Disks** can make temporary URLs, read part of a file, and take large uploads straight from the browser, on S3 and on a local disk.
+- **The database layer** can save a row only if it still has the values you expect, and increment a column. Queries accept dates and enums as they are.
+- **Keys** have commands that generate and rotate them. Waiting jobs and cached values survive a rotation of the encryption key.
+- **Templates** can load Vite assets with `vite()`. A form with an expired CSRF token can send the user back with a message and their input.
+- **Support staff** can [act as another user](/docs/packages/authentication/#impersonating-a-user) and return to their own account, if your app allows it.
+- **Packages** can declare [fallback bindings](/docs/concepts/dependency-injection/#fallbacks), and config can be a [typed class](/docs/packages/config/#typed-config-objects) that is checked at boot. The new [`marko/process`](/docs/packages/process/) runs external commands.
+- **Tests** get a database per parallel worker, helpers for CSRF and console commands, and fakes for the cache, locks, the rate limiter, and processes.
+
+| Change | Affects you if |
+|---|---|
+| [Newer Guzzle, Predis, and RoadRunner packages](#requirements-in-018) | You use `marko/http-guzzle`, `marko/redis`, `marko/queue-redis`, or `marko/roadrunner` |
+| [JSON holds more, and dates are strings](#what-your-app-sends-as-json) | Your app sends entities, collections, API resources, dates, or other objects as JSON |
+| [Session handlers need `update()`](#session-handlers-write-in-two-methods) | You extend a session handler, hook into its `write()`, or wrote your own |
+| [Range requests and streamed writes take another path](#disks-read-ranges-and-write-streams-directly) | A Preference or plugin on a disk changes or audits files |
+| [Old log files are deleted](#old-log-files-are-deleted) | You want to keep logs for more than 30 days |
+| [Unexpected exceptions are logged](#unexpected-exceptions-are-logged) | Your app already logs them, or you read the worker output of RoadRunner |
+| [`.env` values end at a comment](#env-values-end-at-a-comment) | An unquoted value contains a space followed by `#` |
+| [Old Vite and Inertia keys are ignored](#old-vite-and-inertia-keys-are-ignored) | You skip 0.17 |
+| [Preferences on config getters have no effect](#preferences-that-override-a-config-getter) | A Preference extends a Marko config class, such as `EncryptionConfig` or `SessionConfig` |
+| [Date objects in queries are converted](#date-objects-in-queries-are-converted) | You pass Carbon objects to the query builder |
+| [The flash template gets lists](#the-flash-template-of-the-admin-panel) | You override the flash template of the admin panel |
+| [A Preference on an interface throws](#a-preference-on-an-interface-throws) | A `#[Preference]` names an interface |
+| [Config classes have properties](#config-classes-have-properties) | Your code or tests use a Marko config class |
+| [Wrong config stops the boot](#wrong-config-stops-the-boot) | Nearly always: the check covers sessions, encryption, security, and more |
+| [Plugin hooks that cannot run stop the boot](#plugin-hooks-that-cannot-run-stop-the-boot) | You have plugins |
+| [Settings without an effect are removed](#settings-without-an-effect-are-removed) | You read a `driver` setting of the cache, queue, page cache, mail, session, or pub/sub, or parse a status command |
+| [`APP_URL` must be a full URL](#app_url-must-be-a-full-url) | `APP_URL` has no `http://` or `https://` |
+| [Missing classes stop the boot](#missing-classes-stop-the-boot) | Your code names a class that does not exist in an attribute, a Preference, or a class declaration |
+| [Duplicate table names throw](#duplicate-table-names-throw) | Two entities declare the same table |
+| [Ended transactions throw](#ended-and-aborted-transactions) | You catch database errors inside a transaction |
+| [`vite` is a template function](#template-functions-named-vite) | You registered your own template function with that name |
+| [Previous encryption keys are checked](#previous-encryption-keys) | You set `ENCRYPTION_PREVIOUS_KEYS` |
+| [Strict session IDs cannot be turned off](#strict-session-ids-cannot-be-turned-off) | Your PHP configuration locks `session.use_strict_mode` |
+| [Parallel tests use their own databases](#tests-in-018) | You test with `marko/testing` |
+| [Contracts and constructors changed](#custom-implementations-in-018) | You implement a Marko interface, or extend a Marko class |
+
+### Requirements in 0.18
+
+PHP stays at 8.6. Some packages need a newer dependency. Composer updates it for you, unless another package holds it back:
+
+| If you use | It requires |
+|---|---|
+| [`marko/http-guzzle`](/docs/packages/http-guzzle/) | `guzzlehttp/guzzle` 8.8.1 or later |
+| [`marko/redis`](/docs/packages/redis/), [`marko/queue-redis`](/docs/packages/queue-redis/) | `predis/predis` 3.8.1 or later |
+| [`marko/roadrunner`](/docs/packages/roadrunner/) | `spiral/roadrunner-http` 4.2.2 or later |
+
+```bash
+composer update "marko/*" --with-all-dependencies
+```
+
+Composer also installs `marko/errors` with `marko/log`, `marko/process` with `marko/testing`, and `marko/routing` and `marko/config` with `marko/filesystem-local`. An app with `marko/framework` has all but `marko/process` already.
+
+### Before You Deploy 0.18
+
+- **Migrations.** None of Marko's tables change. Still run `marko db:diff` once in development, because it now refuses [duplicate table names](#duplicate-table-names-throw).
+- **Discovery cache.** Run `marko discovery:cache` on every deploy, after `composer install --no-dev` and before the new version serves requests. It checks config, plugins, and [missing classes](#missing-classes-stop-the-boot) like a boot does, so a class that comes from a package under `require-dev` shows there and not in a request. Run it with the production environment. If it fails, stop the deploy. A cache built by 0.17 stops the boot. If you do not want a discovery cache, any other `marko` command shows the same errors.
+- **Log files.** Set `LOG_MAX_FILES` before the first request if you want to keep files [older than 30 days](#old-log-files-are-deleted).
+- **`.env` files.** Check the files on your servers too, for [values that contain a comment sign](#env-values-end-at-a-comment) and for [`APP_URL`](#app_url-must-be-a-full-url).
+- **`URL_SIGNING_KEY`.** Look at its value in every `.env` file. If it starts with `#`, the line was copied from an old docs example, and that text was used as the key. 0.18 reads such a line as empty. Set a new key with `marko routing:signing-key --write`, and don't add the old value to `URL_SIGNING_PREVIOUS_KEYS`. Links signed before, such as email verification links already sent, stop working.
+- **JSON.** Check [what your app sends](#check-what-your-app-sends) before you deploy.
+- **Page cache.** If you use it and cached JSON responses, run `marko page-cache:clear`. Stored pages keep the [old form](#what-your-app-sends-as-json) until they expire.
+- **Running processes.** Restart queue workers, `schedule:work`, and every other long-running process. Jobs, sessions, and cached values of 0.17 stay valid.
+
+Then boot the app once in development. It stops on a Preference on an interface, a plugin hook that cannot run, wrong config, and a missing class. The other errors on this page come later, when the code in question runs. Run your static analysis too, if you have it: it finds the removed getters.
+
+### What Your App Sends as JSON
+
+Several changes decide together what is in your JSON. They apply wherever Marko writes JSON for a client or another system: `Response::json()` and arrays returned from an action, Inertia props, server-sent events, broadcasts, webhooks, and the `json` option of the HTTP client. Most of them give no error in your app, so check the result.
+
+| What you send | In 0.18 |
+|---|---|
+| An entity | Its public properties, without the ones marked `#[Hidden]` |
+| A loaded relation or a collection | Its rows. Before, `{}` |
+| A paginator | `items`, `meta`, and `links`. Before, `{}` |
+| An API resource inside other data | The fields of its `toArray()` |
+| A date | A string such as `2026-12-18T09:30:00-05:00` |
+| An object whose data JSON cannot show, such as a closure | An exception |
+
+#### Check what your app sends
+
+Do this before you upgrade:
+
+1. **Look at every entity that your app can send**, also as a loaded relation of another one. All its public properties are in the JSON. That includes a password hash, an internal note, and the decrypted value of an `#[Encrypted]` property.
+2. **Mark what a client must never see with `#[Hidden]`:**
+
+   ```php
+   use Marko\Core\Attributes\Hidden;
+   use Marko\Database\Attributes\Column;
+   use Marko\Database\Attributes\Table;
+   use Marko\Database\Entity\Entity;
+
+   #[Table('accounts')]
+   class Account extends Entity
+   {
+       #[Column]
+       public string $name;
+
+       #[Column]
+       #[Hidden]
+       public string $passwordHash;
+   }
+   ```
+
+   The property works as before in PHP and in the database. Only JSON leaves it out, also with plain `json_encode()`. The attribute is new in 0.18, so add it in the same change as the upgrade.
+3. **Use an [API resource](/docs/packages/api/)** where one client may see a field and another may not.
+4. **Compare the output.** Save the JSON of your main endpoints, Inertia pages, and webhooks with 0.17, and compare it with 0.18.
+
+See [Hidden Properties](/docs/packages/database/#hidden-properties).
+
+#### Collections and relations have content
+
+**Before:** an `EntityCollection` was written as `{}`, and its rows were lost:
+
+```json
+{"id": 1, "title": "Hello World", "comments": {}}
+```
+
+**After:** it is a list of its entities:
+
+```json
+{"id": 1, "title": "Hello World", "comments": [{"id": 7, "body": "Nice", "authorEmail": "ann@example.com"}]}
+```
+
+A relation that is not loaded is still left out, and encoding never runs a query. This also applies to logs and to your own `json_encode()`.
+
+More classes have content in JSON now. Most of them were `{}` before:
+
+| Class | In JSON |
+|---|---|
+| `OffsetPaginator`, `CursorPaginator` | `items`, `meta`, and `links`, as in `toArray()` |
+| `Cursor` | The cursor string |
+| `ResourceCollection` | A list of its items |
+| `ValidationErrors` | The messages by field |
+| `DirectoryListing` | A list of its entries |
+| `MenuItem` (`admin`) | `id`, `label`, `url`, `icon`, `sort_order`, and `permission` |
+| `Uri\Rfc3986\Uri`, `Uri\WhatWg\Url` | The URL as a string, with a user name and password if it has them |
+
+**What to do:**
+
+- Remove a loaded relation that the client does not need, or choose the fields with an API resource.
+- **Entities that refer to each other now throw.** An example is a post whose loaded comments hold that same post. `Response::json()` throws a `JsonException` with the message `Recursion detected`, and plain `json_encode()` returns `false`. Leave one direction unset, or use an API resource.
+- If you extend one of Marko's classes above and added public properties, override `jsonSerialize()` to keep them. A paginator of your own that only implements the interface does not change.
+
+See [Collections in JSON](/docs/packages/database/#collections-in-json).
+
+#### API resources have one form everywhere
+
+A resource inside other response data is written with the fields of its `toArray()`, the same as `toResponse()` gives:
+
+```php
+return Response::json(['post' => new PostResource($post)]);
+// {"post":{"title":"Hello World","slug":"hello-world"}}
+```
+
+**What to do:** change clients, Inertia pages, and webhook receivers that read the fields below a `resource` key, as in `post.resource.title`. They read `post.title` now. The output of `toResponse()` and of a resource nested in another resource does not change. See [Resources in Other Response Data](/docs/packages/api/#resources-in-other-response-data).
+
+#### Dates are strings
+
+**Before:** a date object was written in PHP's internal form.
+
+**After:** it is an RFC 3339 string with its offset, at any depth:
+
+```json
+// Before
+{"created_at": {"date": "2026-12-18 09:30:00.000000", "timezone_type": 3, "timezone": "America/New_York"}}
+
+// After
+{"created_at": "2026-12-18T09:30:00-05:00"}
+```
+
+**What to do:**
+
+- Change the clients that read `created_at.date` to read `created_at`. This includes JavaScript, mobile apps, and the receivers of your webhooks. In JavaScript, `new Date(value)` reads the string.
+- Update tests that check the old form.
+- If a client needs the timezone name or fractions of a second, send them yourself, for example `$date->getTimezone()->getName()`.
+
+Nothing changes for dates that you format yourself, for date classes that implement `JsonSerializable`, such as Carbon, and for JSON that your app stores, such as JSON columns. See [Dates in JSON](/docs/packages/routing/#dates-in-json).
+
+#### Values that cannot be written throw
+
+**Before:** a closure, a generator, an exception, or an object with only private properties was written as `{}`.
+
+**After:** Marko throws an `UnencodableValueException`, a `JsonException`, that names the class and the place: `Closure cannot be written as JSON, at posts`. Plain `json_encode()` does not change.
+
+| Value | What to do |
+|---|---|
+| A closure | Call it and pass the result |
+| A generator or iterator | Pass an array, for example with `iterator_to_array()` |
+| Your own class with only private or protected properties | Implement `JsonSerializable`, make the properties public, or pass an array |
+| A Marko object such as `UploadedFile`, `Cookie`, `RateLimitResult`, or `HttpResponse` | Pass the values you need from its methods |
+| An Inertia prop with a closure inside an array | Make the whole prop the closure: `'user' => fn () => ['posts' => ...]` |
+| An object that is meant to be `{}` | Pass `new stdClass()` |
+
+See [Objects That Cannot Be Written](/docs/packages/core/#objects-that-cannot-be-written).
+
+#### Marko's own classes leave out their hashes
+
+Some of Marko's classes use `#[Hidden]` too. If your code reads one of these keys from JSON, read the property in PHP instead:
+
+| Class | Not in JSON |
+|---|---|
+| `AdminUser` | `password`, `rememberToken` |
+| `RememberToken`, `RememberTokenRecord` | `validatorHash` |
+| `PasswordResetToken`, `PasswordResetTokenRecord`, `PersonalAccessToken` | `tokenHash` |
+| `DatabaseSession` | `id`, `payload` |
+| `WebhookPayload` | `secret` |
+
+#### jsonSerialize() needs a return type
+
+`Entity`, `JsonResource`, `EntityCollection`, and the other classes above implement `JsonSerializable` now. If a subclass of yours declares `jsonSerialize()` without a return type, PHP stops with a fatal error when it loads the class. Add one, such as `: mixed` or `: array`.
+
+### Changes That Give No Error
+
+Nothing warns you about the changes in this part, so check them by hand.
+
+#### Session handlers write in two methods
+
+A session that was destroyed while another request was still using it now stays destroyed. Before, the other request stored it again when it finished. To make this work, Marko now writes a session in two ways: `write()` stores a new session, and the new `update()` stores changes to an existing one.
+
+**Before:** a subclass of `FileSessionHandler` or `DatabaseSessionHandler`, or a plugin on one, saw every changed session in `write()`.
+
+**After:** it sees only new sessions there. A handler that encrypts in `write()` stores all later changes without encryption.
+
+**What to do:** do the same work in `update()`:
+
+```php
+use Marko\Core\Attributes\Preference;
+use Marko\Encryption\Contracts\EncryptorInterface;
+use Marko\Session\File\Handler\FileSessionHandler;
+
+#[Preference(replaces: FileSessionHandler::class)]
+readonly class EncryptedSessionHandler extends FileSessionHandler
+{
+    // The constructor takes an EncryptorInterface $encryptor, and read() decrypts
+
+    public function write(
+        string $id,
+        string $data,
+    ): bool {
+        return parent::write($id, $this->encryptor->encrypt($data));
+    }
+
+    public function update(
+        string $id,
+        string $data,
+    ): bool {
+        return parent::update($id, $this->encryptor->encrypt($data));
+    }
+}
+```
+
+In a handler of your own, PHP stops with an error until you add `update()`. Check its `validateId()` as well, because that mistake is silent: it must return `true` only for an ID that the store holds. If it accepts every ID, changes to an unknown session are dropped. See [Custom Session Handlers](/docs/packages/session/#custom-session-handlers).
+
+#### Disks read ranges and write streams directly
+
+This matters when a Preference or plugin on a disk changes file contents, for example to decrypt them, or keeps a record of every access.
+
+**Range requests on S3.** A browser asks for a range when it seeks in a video or resumes a download.
+
+- **Before:** a range of a file sent with `FilesystemFileSource` came from the disk's `readStream()`.
+- **After:** it comes from the new `readRange()`, which asks S3 for only those bytes. A Preference or plugin on `readStream()` does not see it, so a disk that decrypts there sends encrypted bytes. Whole files still use `readStream()`.
+- **What to do:** override `readRange()` too. The method below reads ranges as 0.17 did. A plugin on `FilesystemInterface` cannot hook `readRange()`. Move it to `S3Filesystem` and hook both methods, or use a Preference.
+
+```php
+use Marko\Core\Attributes\Preference;
+use Marko\Filesystem\S3\Filesystem\S3Filesystem;
+use Marko\Routing\File\ResourceChunkReader;
+
+#[Preference(replaces: S3Filesystem::class)]
+readonly class DecryptingS3Filesystem extends S3Filesystem
+{
+    // readStream() decrypts
+
+    public function readRange(
+        string $path,
+        int $offset,
+        ?int $length = null,
+    ): iterable {
+        return new ResourceChunkReader()->read($this->readStream($path), $offset, $length);
+    }
+}
+```
+
+On a local disk, `readRange()` opens the file through `readStream()`, so your code still runs. Do not decrypt in both methods there, or it happens twice. The stream must now be a real file or `php://temp` stream that can seek. With a stream filter or a pipe, a range request throws a `FilesystemException`. Write the contents to `php://temp`, rewind it, and return that.
+
+**Streamed writes on a local disk.**
+
+- **Before:** `LocalFilesystem::writeStream()` read the whole stream and called `write()`.
+- **After:** it copies the stream in chunks and does not call `write()`. A Preference or plugin on `write()` alone misses streamed files.
+- **What to do:** cover `writeStream()` as well.
+
+#### Old log files are deleted
+
+**Before:** files in `log.path` stayed until you ran `marko log:clear`.
+
+**After:** [`marko/log-file`](/docs/packages/log-file/#automatic-cleanup) deletes the expired files of a channel each time it starts a new file for it. A file expires when it was last written to more than `LOG_MAX_FILES` days ago. The default is 30. A `max_files` in your own `config/log.php`, which only `log:clear` used until now, counts too.
+
+**What to do:** set a higher number, or keep every file:
+
+```bash title=".env"
+LOG_MAX_FILES=0
+```
+
+`0` has a new meaning for `marko log:clear` as well. Before, it deleted every log file. Now it deletes nothing. To clear old files anyway, run `marko log:clear --days=1`. If you scheduled `log:clear` only to remove old files, you can drop it.
+
+#### Unexpected exceptions are logged
+
+**Before:** an exception that nothing handled showed an error page, but Marko did not log it.
+
+**After:** with [`marko/log`](/docs/packages/log/#unexpected-exceptions) installed, it is logged once, with level error. HTTP exceptions such as a 404 are not. This covers requests, not console commands or queue jobs.
+
+**What to do:** nothing, if your app did not log these exceptions itself. Otherwise check these points:
+
+- **Double records.** A middleware that logs an exception and throws it again, or an error handler of your own that logs, now gives a second record. Remove that logging. In a middleware you can also tell Marko that the exception is already logged: inject `Marko\Core\Error\LoggedExceptions` and call `$this->loggedExceptions->add($exception)` before you throw it again. A middleware that logs and returns a response needs no change.
+- **The path is in the log.** The record holds the method, path, and route of the request, never the query string, headers, or body. A path such as `/reset/{token}` contains a secret.
+- **RoadRunner.** An exception that is in the log is no longer written to STDERR. If you collect the worker's output, set `LOG_HANDLERS=file,stream`.
+
+To turn it off:
+
+```bash title=".env"
+LOG_UNHANDLED_EXCEPTIONS=false
+```
+
+#### .env values end at a comment
+
+A comment can now follow a value in a `.env` file. In a value without quotes, everything from a `#` that follows whitespace is a comment.
+
+| Line | Before | After |
+|---|---|---|
+| `TITLE=Issue #42` | `Issue #42` | `Issue` |
+| `BRAND_COLOR= #ff0000` | `#ff0000` | Empty |
+| `BRAND_COLOR=#ff0000` | `#ff0000` | `#ff0000` |
+| `TITLE="Issue #42"` | `Issue #42` | `Issue #42` |
+
+**What to do:** find these lines, and put the values in quotes:
+
+```bash
+grep -nE "^[^#=]+=([^\"'].*)?[[:space:]]#" .env
+```
+
+A value in double quotes that contains a double quote followed by a space and `#` is cut too. Put it in single quotes. Variables that the server sets itself are not affected.
+
+#### Old Vite and Inertia keys are ignored
+
+0.17 renamed keys such as `useDevServer` and `assetEntry` to snake_case, and threw an error for the old names. 0.18 ignores an old key, and the default of the new key applies. If you come from 0.16 or earlier, rename them as listed in [Config Keys Are Renamed or Removed](#config-keys-are-renamed-or-removed).
+
+#### Preferences that override a config getter
+
+Many of Marko's config classes now have public properties instead of getters. [Config Classes Have Properties](#config-classes-have-properties) lists them. Marko reads the property, so it no longer calls a getter that your Preference overrides. The value from the config file is used instead. Look for a Preference that takes a secret or a header from another place, such as:
+
+- `EncryptionConfig::key()` from a secret store
+- `SecurityConfig::headerContentSecurityPolicy()` built in code
+- `SessionConfig::cookieDomain()` chosen per tenant
+
+Without a constructor of its own, such a Preference first stops the boot, because it must repeat the `#[ConfigSection]` attribute. **Adding the attribute makes the app boot, but your getter still has no effect.**
+
+**What to do:** search your modules for classes that extend one of the listed classes. Work out the value in the constructor instead, and leave the attribute out:
+
+```php
+// Before
+#[Preference(replaces: EncryptionConfig::class)]
+readonly class VaultEncryptionConfig extends EncryptionConfig
+{
+    public function __construct(
+        ConfigRepositoryInterface $config,
+        private Vault $vault,
+    ) {
+        parent::__construct($config);
+    }
+
+    public function key(): string
+    {
+        return $this->vault->get('encryption-key');
+    }
+}
+
+// After
+#[Preference(replaces: EncryptionConfig::class)]
+readonly class VaultEncryptionConfig extends EncryptionConfig
+{
+    public function __construct(
+        ConfigHydrator $configHydrator,
+        Vault $vault,
+    ) {
+        $config = $configHydrator->hydrate(EncryptionConfig::class);
+
+        parent::__construct(
+            key: $vault->get('encryption-key'),
+            cipher: $config->cipher,
+            previousKeys: $config->previousKeys,
+            aadFallback: $config->aadFallback,
+        );
+    }
+}
+```
+
+- **The "before" class above still boots.** It throws a `TypeError` only when the object is first built, because the parent constructor takes the values now.
+- **A Preference that overrides no getter** only needs the attribute, for example `#[ConfigSection('session')]`.
+- **The object is built once and shared.** If your app changes or swaps the config repository while it runs, for example per tenant, these classes keep the first values. Decide such a value in the class that uses it.
+
+See [Replacing a Section Class](/docs/packages/config/#replacing-a-section-class).
+
+#### Date objects in queries are converted
+
+The query builder now accepts any date object and converts it to `database.timezone`, as saving an entity does.
+
+**Before:** most date objects threw an error. One with a `__toString()` method, such as Carbon, was sent as its own text, in its own timezone.
+
+**After:** Carbon objects are converted too. The value changes when the object's timezone is not `database.timezone`.
+
+**What to do:** nothing, if you mean a moment in time. To send a clock time as it is, pass a string: `$date->format('Y-m-d H:i:s')`.
+
+#### The flash template of the admin panel
+
+The admin panel now shows flash messages correctly, also on the dashboard. The dashboard passes a list of messages for each type.
+
+**What to do:** if your app overrides `admin-panel::partials/flash`, loop over the types and their messages. A template that prints `flashMessages.success` as text does not show them. Your own admin pages must pass `flashMessages` themselves. See [Flash Messages](/docs/packages/admin-panel/#flash-messages).
+
+### A Preference on an Interface Throws
+
+Bind interfaces, and use Preferences for classes. A `#[Preference]` that names an interface worked by accident. Now the boot and `marko discovery:cache` stop with a `PreferenceConflictException`, which shows the line to write instead.
+
+```php
+// Before
+#[Preference(replaces: PaymentInterface::class)]
+class MyPayment implements PaymentInterface {}
+```
+
+```php title="module.php"
+// After, without the attribute on the class
+return [
+    'bindings' => [
+        PaymentInterface::class => MyPayment::class,
+    ],
+];
+```
+
+**In a package in `vendor/`**, a binding does not work when another package already binds the interface, because both have the same priority. Use one of these:
+
+- Put the Preference on the class that the other package binds, for example `#[Preference(replaces: StripePayment::class)]`. This does not work when that package binds a closure that builds the object itself.
+- Call `$container->bind()` in a `boot` callback, and load after the other package.
+- If the other package is yours and its binding is only a backup, move it to `fallbacks`. Any binding then replaces it.
+
+See [Overriding Another Module's Bindings](/docs/concepts/dependency-injection/#overriding-another-modules-bindings).
+
+### Config Classes Have Properties
+
+One rule decides which config classes changed. A class that only holds the settings of its own section has public properties now. A class that has to work something out, such as a lookup by name, keeps its methods. So `MailConfig`, `CacheConfig`, `LogConfig`, `QueueConfig`, and others keep their methods, except for [`driver()`](#settings-without-an-effect-are-removed).
+
+| Package | Class | Getters that are properties now |
+|---|---|---|
+| `amphp` | `AmphpConfig` | `shutdownTimeout`, `channels` |
+| `authentication-token` | `TokenConfig` | `expirationDays` |
+| `cache-redis` | `RedisCacheConfig` | `connection`, `prefix` |
+| `cors` | `CorsConfig` | `paths`, `allowedOrigins`, `allowedMethods`, `allowedHeaders`, `exposeHeaders`, `supportsCredentials`, `maxAge` |
+| `encryption` | `EncryptionConfig` | `key`, `cipher`, `previousKeys`, `aadFallback` |
+| `forms` | `FormsConfig` | `neverFlash`, `fallbackRedirect` |
+| `media` | `MediaConfig` | `disk`, `maxFileSize`, `allowedMimeTypes`, `allowedExtensions`, `mimeExtensionMap` |
+| `media-imagick` | `ImagickConfig` | `allowedRasterFormats`, `maxWidth`, `maxHeight`, `maxPixels`, `maxFrames`, `memoryBytes`, `mapBytes`, `diskBytes`, `timeSeconds` |
+| `notification-database` | `NotificationDatabaseConfig` | `claimRetentionDays` |
+| `pagination` | `PaginationConfig` | `perPage`, `maxPerPage`. `clampPerPage()` stays a method |
+| `pubsub` | `PubSubConfig` | `prefix`. `driver()` [is removed](#settings-without-an-effect-are-removed) |
+| `queue-redis` | `RedisQueueConfig` | `connection`, `prefix`, `blockFor` |
+| `ratelimiter` | `RateLimiterConfig` | `defaultMaxAttempts`, `defaultDecay`, `ipv6Prefix` |
+| `search` | `SearchConfig` | `maxPerPage`, `maxOffset`. `clampPerPage()` stays a method |
+| `security` | `SecurityConfig` | `csrfSessionKey`, `headerXContentTypeOptions`, `headerXFrameOptions`, `headerXXssProtection`, `headerStrictTransportSecurity`, `headerReferrerPolicy`, `headerContentSecurityPolicy` |
+| `session` | `SessionConfig` | `lifetime`, `expireOnClose`, `path`, `cookieName`, `cookiePath`, `cookieDomain`, `cookieSecure`, `cookieHttpOnly`, `cookieSameSite`, `gcProbability`, `gcDivisor`. `driver()` [is removed](#settings-without-an-effect-are-removed) |
+| `translation` | `TranslationConfig` | None. It had properties already, and only its constructor changes |
+| `view-latte` | `LatteViewConfig` | `strictTypes` |
+| `view-twig` | `TwigViewConfig` | `cacheDirectory`, `extension`, `autoRefresh`, `strictVariables`, `autoescape`, `debug`, `charset` |
+| `webhook` | `WebhookConfig` | None. It had properties already, and only its constructor changes |
+
+**What to do:** drop the parentheses. The names and types are the same:
+
+```php
+// Before
+$seconds = Durations::toSeconds($sessionConfig->lifetime());
+
+// After
+$seconds = Durations::toSeconds($sessionConfig->lifetime);
+```
+
+A call to a removed getter throws an `Error` only when the line runs. To find the files to check:
+
+```bash
+grep -rlE "\b(Amphp|Token|RedisCache|Cors|Encryption|Forms|Media|Imagick|NotificationDatabase|Pagination|PubSub|RedisQueue|RateLimiter|Search|Security|Session|Translation|LatteView|TwigView|Webhook)Config\b" app modules tests
+```
+
+**The constructors take the values** instead of the config repository. Code that injects one of these classes needs no change. Where you build one with `new`, pass the values:
+
+```php
+// Before
+new PaginationConfig($configRepository);
+
+// After
+new PaginationConfig(perPage: 15, maxPerPage: 100);
+```
+
+A [Preference on one of these classes](#preferences-that-override-a-config-getter) needs a check by hand. A plugin on a removed getter [stops the boot](#plugin-hooks-that-cannot-run-stop-the-boot).
+
+### Wrong Config Stops the Boot
+
+**Before:** a wrong value threw when something first read it. A setting that your app never used could hold anything.
+
+**After:** every setting of the classes in the [table above](#config-classes-have-properties) is checked at each boot that does not use the discovery cache, when its package is installed. `marko discovery:cache` checks them too. This affects nearly every app, because `marko/session`, `marko/security`, and `marko/encryption` are on the list, and the cache and queue packages need `marko/encryption`.
+
+These can stop an app that ran on 0.17:
+
+| Setting | Value that stops the boot | What to do |
+|---|---|---|
+| Any variable that a config file reads with `Env`, also in other sections | One that cannot be read, such as `CACHE_TTL=abc` | Fix or remove the variable |
+| The lists in `cors`, `amphp.channels`, `encryption.previous_keys`, `forms.never_flash`, `media.allowed_mime_types`, `media.allowed_extensions`, `media-imagick.allowed_raster_formats` | A list with keys or gaps, such as the result of `array_filter()` | Wrap it in `array_values()` |
+| Every other setting in the checked sections, also one you do not use | `null` or a wrong type | Use the type of the shipped config file |
+| `session.lifetime`, `ratelimiter.default_decay_seconds`, `queue-redis.block_for` | A negative number | Use 0 or more |
+| `pagination.max_per_page`, `search.max_per_page` | Below 1 | Use 1 or more |
+| `authentication-token.token_expiration_days`, `notification-database.claim_retention_days` | Below 1 | Use 1 or more, or `null` |
+| `ratelimiter.ipv6_prefix` | Outside 1 to 128 | Use a number in that range |
+| `forms.fallback_redirect` | Not a path on your site | Start it with one `/` |
+| `forms.never_flash` | A blank entry | Remove it |
+| `webhook.timeout`, `webhook.timestamp_tolerance`, `webhook.max_body_bytes`, `webhook.max_response_bytes` | 0 or less | Use 1 or more |
+| `webhook.max_retries`, `webhook.retry_delay` | A negative number | Use 0 or more |
+
+The message names the key. An empty `ENCRYPTION_KEY` does not stop the boot. It throws where the key is used, as before.
+
+Some values now throw another exception. A negative webhook time or `queue-redis.block_for` throws `Marko\Core\Exceptions\InvalidDurationException`. An entry of `encryption.previous_keys` or `forms.never_flash` that cannot be a string, such as an array, throws a `ConfigException`.
+
+### Plugin Hooks That Cannot Run Stop the Boot
+
+**Before:** a `#[Before]` or `#[After]` hook on a method that the target does not have was skipped without an error.
+
+**After:** the boot and `marko discovery:cache` stop with a `PluginException`. It names the plugin and the hook. When the target has a method with a similar name, it asks whether you meant that one. Otherwise it says what to do when the method was removed or only exists in a subclass.
+
+**What to do:** the hook did nothing in most cases, so decide what it was meant to do:
+
+| Cause | Fix |
+|---|---|
+| The plugin method is called `beforeSave()`, and the attribute names no method | Write `#[Before(method: 'save')]`, or rename the method to `save()` |
+| The name differs only in upper and lower case | Write it exactly as the target does |
+| The method is gone or is a property now, like the [config getters](#config-classes-have-properties) | Delete the hook, and use a Preference to change the value |
+| Only a subclass, an implementation, or a Preference has the method | Make that class the target. Such a hook did run in some cases |
+| The method is protected, private, static, or the constructor | Hook a public method, or use a Preference |
+
+### Settings Without an Effect Are Removed
+
+Nothing in Marko used these settings to decide anything, so your app works as before. A leftover value in your config or `.env` is ignored.
+
+| Setting | Environment variable | Removed getter |
+|---|---|---|
+| `cache.driver` | `CACHE_DRIVER` | `CacheConfig::driver()` |
+| `queue.driver` | None | `QueueConfig::driver()` |
+| `page-cache.driver` | `PAGE_CACHE_DRIVER` | `PageCacheConfig::driver()` |
+| `mail.driver` | None | `MailConfig::driver()` |
+| `session.driver` | None | `SessionConfig::driver()` |
+| `pubsub.driver` | `PUBSUB_DRIVER` | `PubSubConfig::driver()` |
+| `notification.channels` | None | The class `NotificationConfig` |
+
+**Drivers.** The installed driver package is what runs, for example `marko/cache-redis`. To change a driver, install the other package and remove the current one. `database.driver`, `queue.restart_signal_driver`, and the `driver` of a guard or a disk do choose something, and stay.
+
+**Notification channels.** Each notification names its channels in its own `channels()` method.
+
+**What to do:**
+
+- Delete the settings from your config files and `.env`, and the file `config/notification.php`.
+- If your code calls one of the getters, use `Marko\Core\Module\DriverInspector` to find the driver that runs, or move the value to your own config.
+- `marko/notification` no longer installs `marko/config`. If your app uses it, require it directly.
+
+**The status commands show the real driver.** `cache:status`, `queue:status`, and `page-cache:status` used to print the setting. They now print the package and class that run:
+
+```text
+Cache Driver: marko/cache-file (Marko\Cache\File\Driver\FileCacheDriver)
+```
+
+`cache:status` prints the path only for the file driver. Without an installed driver, `cache:status` and `page-cache:status` exit with 1 instead of 0. Adjust scripts that read this output or the exit code.
+
+### APP_URL Must Be a Full URL
+
+**Before:** with `APP_URL=example.com`, absolute links were built without a scheme, and did not work.
+
+**After:** building an absolute URL, or signing a relative one, throws an `InvalidBaseUrlException`. This happens when the link is built, so it can first show up in a queued mail. An empty `APP_URL` keeps its own errors, and relative URLs are not affected.
+
+**What to do:** start `APP_URL`, or `routing.url` in your config, with `http://` or `https://` and a host. A port and a path are allowed, a query or a fragment is not:
+
+```bash title=".env"
+APP_URL=https://example.com
+```
+
+Code that catches `UrlSigningException` for a malformed base URL must catch `InvalidBaseUrlException`.
+
+### Missing Classes Stop the Boot
+
+Code that names a class that does not exist used to be ignored in several places. It is an error now. The boot and `marko discovery:cache` stop, in production too, and the message names the class, the place, and the fix. Until you fix it, no `marko` command runs, because each one boots the app.
+
+Marko checks every class that it loads from a module while it looks for controllers, observers, plugins, commands, and so on. This includes installed packages:
+
+| What is missing | Example | Exception |
+|---|---|---|
+| The class of a Marko attribute, anywhere in a class | `#[Cacheable]` without `marko/page-cache`, or a misspelled name | `ModuleException` |
+| The `use` line of a Marko attribute | `#[Observer]` without its import | `ModuleException`, with the line to add |
+| A Marko parent class, interface, or trait | A class that implements an interface of a package that is not installed | `ModuleException` |
+| A class in the argument of an attribute on a controller. Only a constant, an enum case, or `new` counts | `#[Get('/reports', name: RouteNames::REPORTS)]` without the class `RouteNames` | `RouteException` |
+| Any attribute class on a controller, its methods, and the parameters of its actions | A missing `use` line for your own attribute | `RouteException` |
+| A method attribute in the namespace of one of your modules, also on a class without another route | Your own route attribute with a typo in its name | `RouteException` |
+| The class that a Preference replaces | `#[Preference(replaces: OldMailer::class)]` after `OldMailer` was removed | `PreferenceConflictException` |
+| A Marko attribute on a migration, or its `use` line. It is checked when the migration runs or is rolled back, not at boot | `#[WithoutTransaction]` without its import | `ModuleException`, before the migration changes anything |
+| A class that a `#[Component]` names | A parent class or argument from a package that is not installed | `LayoutException` |
+
+Outside controllers, a missing attribute from elsewhere is still ignored, such as one for your IDE. The namespace decides: if a module uses `Acme\Blog\` and an optional package has the attribute `Acme\Blog\Extra\Feature`, that attribute on a method counts as the module's own. Without the package, it stops the boot too.
+
+A Preference whose `replaces` is a string with a leading backslash now works. Before, it had no effect.
+
+**What to do:**
+
+1. Run any `marko` command in development. If it stops, do what the message says: install the package, fix the name, add the `use` line, or remove the attribute.
+2. If the package is under `require-dev` and production code uses it, move it to `require`. Otherwise the app boots in development and stops in production.
+3. Run `marko discovery:cache` in the deploy, [as described above](#before-you-deploy-018).
+4. If a migration stops, add the `use` line from the message and run `marko db:migrate` again. Earlier migrations of the same run stay applied.
+
+If you link Marko packages from another checkout with a Composer path repository, `vendor/bin/marko` now loads only the packages of your project. A package that your project does not require may show up as missing on the command line for the first time. Require it.
+
+**Optional packages in your own modules.** A class file is skipped in one case only: it needs a Marko parent class, interface, or trait from a package that is not installed, or replaces a class of it with a Preference, and its module lists that package under `suggest`:
+
+```json title="composer.json"
+"suggest": {
+    "marko/view": "Adds the template functions"
+}
+```
+
+There is no such exception for attributes. If a module that you publish uses the attributes of a package, move the package to `require`. See [Skipped Files](/docs/packages/core/#skipped-files) and [Missing Attribute Classes](/docs/packages/core/#missing-attribute-classes).
+
+### Duplicate Table Names Throw
+
+**Before:** when two entities declared the same table, the one registered last replaced the other without an error.
+
+**After:** `db:diff` and `db:migrate` throw an `EntityException` that names the table and both classes. This includes an entity of yours that extends an entity of a package and repeats its table name, and an own `notification_claims` or `remember_tokens` table next to Marko's.
+
+**What to do:** to add columns to a package's table, [extend it](/docs/packages/database/#table-extension):
+
+```php
+// Before
+#[Table('blog_posts')]
+class ShopPost extends Post {}
+
+// After
+#[Table(extends: Post::class)]
+class ShopPost extends Entity {}
+```
+
+The new columns are then a companion of the post: read them with `$post->companion(ShopPost::class)`. For two different tables, rename one. Write a migration that renames the table in the database before you run `db:migrate`.
+
+### Ended and Aborted Transactions
+
+A database can end or abort a transaction while your code is still inside it. The next statement now throws a `Marko\Database\Exceptions\TransactionException`.
+
+| Database | What ends or aborts the transaction | Before | Now |
+|---|---|---|---|
+| MySQL, MariaDB | A deadlock that your code catches inside the transaction | Later statements were stored outside the transaction. A `commit()` right after the deadlock looked successful | The next statement or `commit()` throws, and nothing is stored |
+| MySQL, MariaDB | `CREATE`, `ALTER`, `DROP`, or `TRUNCATE`, which commit what came before | Later statements were stored outside the transaction, and `commit()` threw | The next statement or `commit()` throws |
+| SQLite | A failed `INSERT OR ROLLBACK` | The same | The same |
+| MySQL, MariaDB, SQLite | `COMMIT` or `ROLLBACK` sent through `execute()` | The same | The same |
+| PostgreSQL | A failed statement, followed by a nested transaction | The nested `transaction()` threw a `QueryException` | It throws a `TransactionException` |
+
+**What to do:**
+
+- Let a `DeadlockException` leave the `transaction()` callback, and pass `attempts` to run it again.
+- Move schema changes out of transactions on MySQL and MariaDB.
+- Open and close transactions with Marko's methods, not with SQL.
+- Where you catch `QueryException` around a commit or a nested transaction for these cases, catch `TransactionException`. It does not extend `QueryException`.
+
+See [When the Database Ends the Transaction](/docs/packages/database/#when-the-database-ends-the-transaction).
+
+### Template Functions Named vite
+
+`marko/vite` now registers the template functions `vite`, `vite_asset`, and `vite_preload`. If your app registers one of these names with `#[TemplateFunctions]`, rendering a template throws a `ViewProviderException` that names both classes.
+
+**What to do:** remove your function and use [the one from `marko/vite`](/docs/packages/vite/#in-templates), or rename yours. To keep your own version under the same name, replace `Marko\Vite\View\ViteFunctionProvider` with a Preference.
+
+### Previous Encryption Keys
+
+The cache and the queue now also accept values that were signed with a key in `ENCRYPTION_PREVIOUS_KEYS`. Waiting jobs, failed jobs, and cached values stay valid when you [rotate `ENCRYPTION_KEY`](/docs/packages/encryption/#rotating-the-key).
+
+- **Every entry must be valid.** Each must be base64 of at least 16 bytes. Before, the cache and the queue did not read this setting. Now a malformed entry makes them throw a `TamperedCacheValueException` or a `SerializationException`. List only keys such as the ones `marko encryption:key` generates, or leave the setting empty.
+- **RabbitMQ workers check the keys first.** `RabbitmqQueue::pop()` throws for an empty or malformed key on every call, also when the queue is empty. Before, it threw only when a message was waiting.
+
+### Strict Session IDs Cannot Be Turned Off
+
+If `php_admin_value` sets `session.use_strict_mode` to off, starting a session now throws a `SessionException`. Before, the session started without strict mode. Remove that line from the PHP configuration.
+
+### Tests in 0.18
+
+**Parallel runs use their own databases.** With `pest --parallel`, `TestDatabase` gives each worker a database named `<database>_test_<token>`, creates it, and migrates it. Before, all workers shared the one from `config/database.php`.
+
+- Set `APP_ENV=testing` in `phpunit.xml`. In any other environment, a parallel run throws:
+
+  ```xml title="phpunit.xml"
+  <php>
+      <env name="APP_ENV" value="testing" force="true"/>
+  </php>
+  ```
+
+- Allow the test database user to create databases, or create them by hand.
+- If your `config/database.php` adds `TEST_TOKEN` to the name, remove that.
+
+See [Parallel Runs](/docs/packages/testing/#parallel-runs).
+
+**`actingAs()` ends with the test.** On a shared application, the user stayed signed in for the next tests. Call it in each test or in `beforeEach()`, not in `beforeAll()`.
+
+**Assertions of the fakes count.** A test that only checks a fake is no longer risky. Remove `->throwsNoExceptions()` and `expectNotToPerformAssertions()` from such tests, or PHPUnit reports them as risky now.
+
+**Values that tests must provide:**
+
+- A [config class with properties](#config-classes-have-properties) takes its values in the constructor, not a `FakeConfigRepository`. This includes the `EncryptionConfig` of a `CacheValueSigner` or `JobEnvelope` that you build by hand.
+- A fake config for a whole application needs every key of these classes for the installed packages. Set it before a class is first used, because the object does not change afterwards.
+- A container that you build without `Application` needs a binding for `UuidGeneratorInterface` to resolve a database, Redis, or RabbitMQ queue.
+
+### Custom Implementations in 0.18
+
+If you implement one of these interfaces, add the method. PHP stops with a fatal error when it loads a class without it.
+
+| Contract | Change |
+|---|---|
+| `SessionHandlerInterface` | New `update(string $id, string $data): bool`. Replace the data of a session that exists, in one atomic step, and return `true`. If it is gone, store nothing and return `false` |
+| `SessionInterface` | `save()` returns `bool`. `false` means that changes were dropped, because the session no longer exists. This also applies to subclasses of `Session` and `FakeSession` |
+| `FilesystemManagerInterface` | New `capability(string $capability, ?string $disk = null): object`. Return the disk when it is an instance of `$capability`, otherwise throw `UnsupportedFilesystemFeatureException::capability()` |
+| `RotationStrategyInterface` (`log-file`) | New `ownsFile(string $filePath, string $channel): bool`. Return `true` only for names that `getCurrentPath()` gives for that channel, because expired files it accepts are deleted |
+| `RepositoryInterface` | New `saveIf(Entity $entity, array $expected): bool` |
+| `QueryBuilderInterface`, `EntityQueryBuilderInterface` | New `increment(string $column, int\|float $amount = 1): int` and `updateReturning(array $data, array $columns): array`. `update()` can receive `Sql` values |
+
+- **Repositories.** A class that extends `Repository` already has `saveIf()` and `findOneByOrFail(array $criteria): Entity`. If yours has a method with one of these names, its signature must match. `saveIf()` does not call `save()`, so repeat there what an overridden `save()` checks or changes.
+- **Query builders.** Extending `SqlQueryBuilder` gives you the new methods. A builder that implements the interface on its own must also convert values, because the database queue and the password reset tokens now pass date objects. Use `DatabaseTimezoneConfig::format()` for a `DateTimeInterface` and `->value` for a `BackedEnum`.
+- **Broadcasters and HTTP clients.** If your own driver encodes JSON, use `Marko\Core\Support\JsonEncoder::encode()` instead of `json_encode()`, so that it follows the [same rules](#what-your-app-sends-as-json) as Marko's drivers.
+- **Rotation strategies.** A subclass of `DailyRotation` or `SizeRotation` that changes the file name must override `ownsFile()`.
+- **Log config.** A negative `log.max_files` throws an `InvalidLogConfigException`.
+- **Database drivers.** Bind `DatabaseCreatorInterface` for parallel tests. Extend `AbstractDatabaseCreator`.
+- **Entity lookups.** `EntityNotFoundException::$id` can be `null`, when `findOneByOrFail()` finds nothing.
+
+**Changed constructors.** These matter only if you replace the class with your own constructor, or build it with `new`:
+
+| Class | Constructor now |
+|---|---|
+| `MySqlQueryBuilder`, `PgSqlQueryBuilder`, `SqliteQueryBuilder` | An optional `?DatabaseTimezoneConfig $databaseTimezoneConfig` is last. A Preference with its own constructor must accept it and pass it to the parent, or the container throws |
+| `DashboardController` (`admin-panel`) | A `SessionInterface $session` is last |
+| `ErrorReport` (`errors`) | A required `?RequestContext $request` is last. `ErrorReport::fromThrowable()` needs no change |
+| `ClassFileParser` (`core`) | An optional `AttributeClassChecker`, instead of the `AppEnvironment` |
+| `StatusCommand` (`cache`, `queue`, `page-cache`) | A `DriverInspector` is last. The cache and page cache ones also take the cache |
+| The 20 [config classes](#config-classes-have-properties) | One parameter for each setting, instead of the config repository |
+
+**Removed:** `NotificationConfig`, `DiscoverySkip::message()`, `RedisQueueException`, `EncryptionException::invalidPreviousKeys()`, `ViteConfigurationException::renamedKeys()`, and `InertiaConfigurationException::renamedKey()`.
+
 ## From 0.16 to 0.17
 
 0.17 requires PHP 8.6 and uses its new types in the public API. It also turns many silent mistakes into errors, and makes Preferences, plugins and templates work that were ignored before.
@@ -235,7 +991,7 @@ A `final` class whose interface has a plugin can also give a plain `TypeError`. 
 - When both a class and its interface have plugins, requesting the class runs the class's plugins.
 - A class whose interface has a plugin is now a generated subclass when you request it by class name. Calls it makes to its own hooked methods go through the plugin too.
 - For a class behind an interface with a plugin, asking for another of its interfaces that declares a property now returns the plugin wrapper. It implements that interface, but it is not an instance of the class. Use the interface, or ask for the class by name.
-- `has()` is now `true` for an interface that only a class with `#[Preference]` provides, as `get()` already returned it. Nullable parameters of controller actions, and packages that look for an optional cache, logger, mailer, queue or session, now use that class. Remove the `#[Preference]` if you do not want that.
+- `has()` is now `true` for an interface that only a class with `#[Preference]` provides, as `get()` already returned it. Nullable parameters of controller actions, and packages that look for an optional cache, logger, mailer, queue or session, now use that class. Remove the `#[Preference]` if you do not want that. In 0.18, a Preference on an interface [throws](#a-preference-on-an-interface-throws).
 - A replacement that loses to a higher-priority Preference no longer receives the `arguments` of the replaced class. Set its own if you build it directly.
 
 ### App Templates Win
@@ -379,7 +1135,7 @@ See [Commands and Queue Jobs](/docs/packages/authentication/#commands-and-queue-
 
 **Your own routing attributes.** A subclass of `#[Middleware]`, `#[WithoutMiddleware]`, `#[RoutePrefix]`, `#[DisableRoute]` or `#[InheritRoute]` now works like the attribute itself. Before, it was ignored. Check the controllers that use one, and remove it where you do not want its effect. See [Your Own Attributes](/docs/packages/routing/#your-own-attributes).
 
-**Missing attribute classes.** An attribute on a controller class whose own class cannot be found now throws a `RouteException` at boot. The usual cause is a missing `use` line. An attribute from a Marko package that is not installed is still ignored.
+**Missing attribute classes.** An attribute on a controller class whose own class cannot be found now throws a `RouteException` at boot. The usual cause is a missing `use` line. In 0.17, an attribute from a Marko package that is not installed is still ignored. In 0.18 it [stops the boot](#missing-classes-stop-the-boot).
 
 **Results that cannot be sent.** An action that returns an object such as a paginator, or a resource, throws a `RouteException` that names the action. A resource was sent as the text `Resource id #...` before. Return its content, for example `stream_get_contents($stream)`, or a `Response`.
 
@@ -733,7 +1489,7 @@ The prefix must start with `/` and cannot be `/` itself, or the boot fails. A su
 
 - **`queue:retry --all`** skips a job it cannot retry, goes on with the rest and exits with 1. Before, it stopped at that job.
 - **`RabbitmqQueue::size()`** throws when the broker cannot be reached. Before, it returned 0.
-- **Queued webhooks work without your own binding.** `marko/webhook` now ships and binds `WebhookAttemptRepositoryInterface`, which extends `RepositoryInterface`. Delete your own class and binding, or make the class extend `Repository`. A package in `vendor/` that binds the interface stops the boot: use a Preference there.
+- **Queued webhooks work without your own binding.** `marko/webhook` now ships and binds `WebhookAttemptRepositoryInterface`, which extends `RepositoryInterface`. Delete your own class and binding, or make the class extend `Repository`. A package in `vendor/` that binds the interface stops the boot: there, put a Preference on the class `WebhookAttemptRepository`.
 - **An invalid cron expression throws** an `InvalidCronExpressionException` at boot, also when only one part is wrong, as in `0,99 * * * *`. Before, the invalid part never ran.
 - **`*/n` for days of the month and months counts from 1**, as cron does. `*/2` runs on days 1, 3 and 5, not on 2, 4 and 6. Write `2-31/2` to keep the old days.
 - **Weekday ranges that end in 7**, such as `1-7`, now run. Before, they never did.
@@ -787,7 +1543,7 @@ Exception messages no longer start with the PHP function name: `Failed to open s
 
 **Disk config.** A `public` value that is not a boolean throws an `ArgumentException` instead of a `TypeError`. Use `true` or `false`.
 
-**Media.** `marko/media` now binds its own manager, URL generator, attachment service and repositories. Your bindings in `app/` and `modules/` still win, and you can delete repositories that the shipped ones replace. A package in `vendor/` that binds one of these interfaces stops the boot: use a Preference there.
+**Media.** `marko/media` now binds its own manager, URL generator, attachment service and repositories. Your bindings in `app/` and `modules/` still win, and you can delete repositories that the shipped ones replace. A package in `vendor/` that binds one of these interfaces stops the boot: there, put a Preference on the class that Marko binds, such as `MediaManager` or `MediaRepository`.
 
 **Imagick thumbnails** keep their proportions, as with GD. `thumbnail()` with 80 turns a 200 x 100 image into 80 x 40, not a padded 80 x 80. Crop or pad them yourself if you need squares.
 
@@ -914,7 +1670,7 @@ If you implement or extend one of these, change its signature to match. PHP stop
 | | `orderByRaw(string $expression, SortDirection $direction = SortDirection::Ascending): static` |
 
 - **Plugins** on these methods need the same parameter types. A `#[Before]` plugin on `later()` takes `Duration $delay`.
-- **Session handlers** read `SessionConfig::lifetime()` as a `Duration`. Replace `$sessionConfig->lifetime() * 60` with `Durations::toSeconds($sessionConfig->lifetime())`.
+- **Session handlers** read `SessionConfig::lifetime()` as a `Duration`. Replace `$sessionConfig->lifetime() * 60` with `Durations::toSeconds($sessionConfig->lifetime())`. In 0.18, `lifetime` is a [property](#config-classes-have-properties).
 - **Page cache drivers** read `CachePolicy::$ttl` as a `Duration`. Zero still means the default ttl.
 - **HTTP client drivers** (`HttpClientInterface`) receive a float such as `30.0` as the `timeout` option from the webhook, Mercure and Pusher packages. It was an integer.
 - **Query builders and search drivers** can turn the enum into `ASC` or `DESC` with `SortDirectionConverter::toSql()` from `marko/database`.
