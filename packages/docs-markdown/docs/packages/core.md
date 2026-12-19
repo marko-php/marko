@@ -267,7 +267,7 @@ Any other name (for example `staging`) is none of these. Code that should only a
 [marko/errors-simple](/docs/packages/errors-simple/) registers the error handler from its boot callback, also when [marko/errors-advanced](/docs/packages/errors-advanced/) is installed. The boot callback runs near the end of boot. To cover everything before that (`.env` loading, discovery, `module.php` files, earlier boot callbacks), `Application::initialize()` first installs `Marko\Core\Error\BootstrapErrorHandler`:
 
 - Outside development (including an unset environment) it sets `display_errors` to `0` and answers an uncaught exception with a generic `500`: `Server Error` as plain text, or `{"message":"Server Error"}` when the request wants JSON by the [JSON or HTML](/docs/packages/routing/#json-or-html) rule (a JSON body without an `Accept` preference counts). The full exception, stack trace included, goes to `error_log()`. The context and suggestion of a `MarkoException`, or of any exception that implements [`DetailedExceptionInterface`](#detailedexceptioninterface), are logged too, in every environment. The trace follows `php.ini`: call arguments appear only when `zend.exception_ignore_args` is off, and `#[SensitiveParameter]` arguments are always masked. In production, use `php.ini-production` or set `zend.exception_ignore_args=1`; PHP with no `php.ini` loaded records arguments by default. Mark your own secret parameters with `#[SensitiveParameter]`.
-- In development (`development`, `dev`, `local`, including when set only in `.env`) it shows the exception's class and message, escaped. For a `MarkoException`, or any exception that implements `DetailedExceptionInterface`, it also shows the context and suggestion, as `Context:` and `Suggestion:` lines, or as `context` and `suggestion` keys in JSON. An empty one is left out.
+- In development (`development`, `dev`, `local`, including when set only in `.env`) it shows the exception's class and message as plain text (`text/plain`, with `X-Content-Type-Options: nosniff`). If the response had already started, the text is HTML-escaped, because it may land in a page. For a `MarkoException`, or any exception that implements `DetailedExceptionInterface`, it also shows the context and suggestion, as `Context:` and `Suggestion:` lines, or as `context` and `suggestion` keys in JSON. An empty one is left out.
 - The process exits with status `255`, so a failed boot in a CLI command or deploy script is still a failure.
 
 The errors module's boot callback removes the bootstrap handler before registering its own, so the two never stack. Without an errors module, `initialize()` removes it once boot succeeds. When boot fails, the handler stays installed so it can handle the uncaught exception. A test that expects `initialize()` to throw and catches the exception removes it with `$app->bootstrapErrorHandler->unregister()`.
@@ -552,6 +552,8 @@ Every skip can be seen:
 
 Skipped files are not written to the error log. Check the `discovery:cache` list when a Preference or Plugin seems to have no effect: a skipped class leaves the original implementation in place. A missing class outside the `Marko\` namespace is not skipped; it throws.
 
+A `#[Preference]` whose `replaces` names a class that does not exist stops the boot and `discovery:cache` with a `PreferenceConflictException`. The class must be autoloadable. The Preference is skipped, and listed by `discovery:cache`, in two cases: the module lists the package of that class under `suggest` and the package is not installed, or the file of the replaced class was skipped itself. A class of a disabled module is fine. A name with a leading backslash is the same class.
+
 #### Missing attribute classes
 
 A Marko attribute whose class does not exist is an error. PHP ignores such an attribute without a word, so a typo or a missing package would go unseen. Discovery looks at every class it loads: the attributes on the class, its methods, their parameters, its properties, and on the traits it uses. A name in the `Marko\` namespace that cannot be loaded stops the boot and `discovery:cache` with a `ModuleException`. There is no exception for an optional or suggested package: install the package, or remove the attribute. (A file that is skipped for a missing parent class, interface or trait is not loaded, so its attributes are not checked.)
@@ -581,7 +583,12 @@ Context: While loading /var/www/html/app/blog/src/Controller/PostController.php
 Suggestion: Install the package with: composer require marko/page-cache (a package in require-dev is not there after composer install --no-dev). If the class name is wrong, fix it. Remove the attribute if it is not wanted.
 ```
 
-A missing attribute that is not from Marko, such as one for an IDE or PHPStan, is ignored, as PHP does. Controllers are the exception: there the router needs every attribute class to exist (see [Your Own Attributes](/docs/packages/routing/#your-own-attributes)).
+A migration is checked the same way, before it runs. If a class attribute such as `#[WithoutTransaction]` has no `use` line, or a misspelled Marko name, the run stops before that migration. For a missing `use` line the error gives the line to add. This holds for data migrations and rollbacks too. Earlier migrations of the same run stay applied.
+
+A missing attribute that is not from Marko, such as one for an IDE or PHPStan, is ignored, as PHP does. Two cases are the exception:
+
+- Controllers: the router needs every attribute class to exist (see [Your Own Attributes](/docs/packages/routing/#your-own-attributes)).
+- A method attribute whose name is in a PSR-4 namespace of one of the app's modules stops the boot, also on a class that has no route. Without a `use` line, it is reported when one of the app's own route attributes has that short name, and the error gives the line to add. An attribute from elsewhere is still ignored on classes that are no controllers.
 
 When the check runs:
 

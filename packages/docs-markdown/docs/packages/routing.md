@@ -729,6 +729,8 @@ Every attribute on a controller, its parent classes, its actions and their param
 
 The same goes for a class that an attribute argument needs: a constant, an enum case or `new`. If `#[Get('/reports', name: RouteNames::REPORTS)]` names a `RouteNames` that does not exist, boot and `discovery:cache` fail with a `RouteException` that names the controller, the action, the attribute and the missing class. Install the package that provides the class, or fix its name. This covers attributes on controllers and their parent classes, on methods and on the parameters of routed actions. `RouteNames::class` is only a string, so it is not checked here.
 
+A method attribute is also checked on a class that has no other route. The boot fails with a `RouteException` when its name is in a PSR-4 namespace of one of the app's modules and the class cannot be found. Without a `use` line, it fails when one of the app's own route attributes has that short name, and the error gives the line to add. An attribute from elsewhere, such as one for an IDE or PHPStan, is still ignored on classes that are no controllers.
+
 ### Skipping Middleware
 
 Modules register **global** middleware that runs on every route. `marko/session-file` and `marko/session-database` register the session middleware, for example. `#[WithoutMiddleware]` removes middleware from one route, or from every route in a class. It accepts a class name or an array, and it works on global and route middleware alike:

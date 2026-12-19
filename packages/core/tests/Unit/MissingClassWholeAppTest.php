@@ -6,16 +6,20 @@ use Marko\Core\Application;
 use Marko\Core\Discovery\DiscoveryCache;
 use Marko\Core\Discovery\DiscoveryCompiler;
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Exceptions\PreferenceConflictException;
 
 /**
  * A project with one app module whose PSR-4 namespace is unique to this call, so a class that
  * failed to load in this process cannot hide the error of the next boot.
  *
  * @param array<string, string> $classes short class name => body of the class (after the namespace line)
+ * @param array<string, string> $disabledClasses the same, for a second app module that is disabled,
+ *                                               in the namespace "{namespace}Archive"
  * @return array{base: string, namespace: string}
  */
 function wholeAppProject(
     array $classes,
+    array $disabledClasses = [],
 ): array {
     $id = bin2hex(random_bytes(6));
     $base = sys_get_temp_dir() . "/marko-whole-app-$id";
@@ -44,7 +48,40 @@ function wholeAppProject(
         );
     }
 
+    if ($disabledClasses !== []) {
+        mkdir("$base/app/archive/src", 0755, true);
+        file_put_contents("$base/app/archive/composer.json", json_encode([
+            'name' => 'app/archive',
+            'autoload' => ['psr-4' => ["{$namespace}Archive\\" => 'src/']],
+            'extra' => ['marko' => ['module' => true]],
+        ]));
+        file_put_contents("$base/app/archive/module.php", "<?php\n\nreturn ['enabled' => false];\n");
+    }
+
+    foreach ($disabledClasses as $name => $body) {
+        file_put_contents(
+            "$base/app/archive/src/$name.php",
+            "<?php\n\ndeclare(strict_types=1);\n\nnamespace {$namespace}Archive;\n\n$body",
+        );
+    }
+
     return ['base' => $base, 'namespace' => $namespace];
+}
+
+/**
+ * The body of an observer class that loads without an error.
+ */
+function wholeAppObserverSource(): string
+{
+    return <<<'PHP'
+        use Marko\Core\Attributes\Observer;
+
+        #[Observer(event: 'NAMESPACE\ReportBuilt')]
+        class ReportObserver
+        {
+            public function handle(): void {}
+        }
+        PHP;
 }
 
 function wholeAppApplication(
@@ -69,6 +106,24 @@ function wholeAppCompileCache(
     $cache->write($payload);
 
     return $cache->path();
+}
+
+/**
+ * Add a class with a Preference for a class that does not exist to the app module.
+ *
+ * @param array{base: string, namespace: string} $project
+ * @return string the part of the error message that names the missing class
+ */
+function wholeAppWriteGonePreference(
+    array $project,
+): string {
+    file_put_contents(
+        $project['base'] . '/app/reports/src/GoneReplacement.php',
+        "<?php\n\nnamespace {$project['namespace']};\n\nuse Marko\\Core\\Attributes\\Preference;\n\n"
+            . "#[Preference(replaces: GoneReport::class)]\nclass GoneReplacement {}\n",
+    );
+
+    return "that replaces '{$project['namespace']}\\GoneReport', but no class with this name exists";
 }
 
 function wholeAppCleanup(
@@ -185,17 +240,7 @@ describe('a missing Marko class in a whole app', function (): void {
     ]);
 
     it('fails discovery:cache and keeps the existing cache file', function (): void {
-        $project = wholeAppProject([
-            'ReportObserver' => <<<'PHP'
-            use Marko\Core\Attributes\Observer;
-
-            #[Observer(event: 'NAMESPACE\ReportBuilt')]
-            class ReportObserver
-            {
-                public function handle(): void {}
-            }
-            PHP,
-        ]);
+        $project = wholeAppProject(['ReportObserver' => wholeAppObserverSource()]);
         $this->bases[] = $project['base'];
         $cachePath = wholeAppCompileCache($project['base']);
         $before = file_get_contents($cachePath);
@@ -216,17 +261,7 @@ describe('a missing Marko class in a whole app', function (): void {
     });
 
     it('boots from an existing discovery cache without checking again', function (): void {
-        $project = wholeAppProject([
-            'ReportObserver' => <<<'PHP'
-            use Marko\Core\Attributes\Observer;
-
-            #[Observer(event: 'NAMESPACE\ReportBuilt')]
-            class ReportObserver
-            {
-                public function handle(): void {}
-            }
-            PHP,
-        ]);
+        $project = wholeAppProject(['ReportObserver' => wholeAppObserverSource()]);
         $this->bases[] = $project['base'];
         wholeAppCompileCache($project['base']);
 
@@ -266,6 +301,61 @@ describe('a missing Marko class in a whole app', function (): void {
         $app = Application::boot($project['base']);
 
         expect($app->observerRegistry->getObserversFor($project['namespace'] . '\\ReportBuilt'))->toHaveCount(1);
+    });
+
+    it('stops a live boot and discovery:cache for a preference that replaces a missing class', function (): void {
+        $project = wholeAppProject(['ReportObserver' => wholeAppObserverSource()]);
+        $this->bases[] = $project['base'];
+        $cachePath = wholeAppCompileCache($project['base']);
+        $before = file_get_contents($cachePath);
+        $message = wholeAppWriteGonePreference($project);
+
+        // With the cache file there, boot() reads it: the command boots live, as discovery:cache does
+        $app = wholeAppApplication($project['base']);
+
+        expect(fn () => $app->initialize(false))->toThrow(PreferenceConflictException::class, $message)
+            ->and(file_get_contents($cachePath))->toBe($before);
+
+        $app->bootstrapErrorHandler->unregister();
+
+        $withoutCache = wholeAppProject([]);
+        $this->bases[] = $withoutCache['base'];
+        $message = wholeAppWriteGonePreference($withoutCache);
+        $caught = null;
+
+        try {
+            Application::boot($withoutCache['base']);
+        } catch (PreferenceConflictException $e) {
+            $caught = $e;
+            restore_exception_handler();
+        }
+
+        expect($caught)->toBeInstanceOf(PreferenceConflictException::class)
+            ->and($caught->getMessage())->toContain($message);
+    });
+
+    it('accepts a preference for a class of a disabled module', function (): void {
+        $project = wholeAppProject(
+            [
+                'ArchiveReplacement' => <<<'PHP'
+                use Marko\Core\Attributes\Preference;
+                use NAMESPACEArchive\ArchivedReport;
+
+                #[Preference(replaces: ArchivedReport::class)]
+                class ArchiveReplacement {}
+                PHP,
+            ],
+            [
+                'ArchivedReport' => "class ArchivedReport {}\n",
+            ],
+        );
+        $this->bases[] = $project['base'];
+
+        $app = Application::boot($project['base']);
+        $namespace = $project['namespace'];
+
+        expect($app->preferenceRegistry->getPreference("{$namespace}Archive\\ArchivedReport"))
+            ->toBe("$namespace\\ArchiveReplacement");
     });
 
     it('stops the boot when an attribute of the app cannot be loaded, whatever the file order', function (

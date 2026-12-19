@@ -35,6 +35,8 @@ readonly class RouteCollector
 
     private PreferenceRouteResolver $resolver;
 
+    private MethodAttributeChecker $methodAttributeChecker;
+
     public function __construct(
         private PreferenceRegistry $preferenceRegistry,
         private ClassFileParser $classFileParser,
@@ -43,6 +45,7 @@ readonly class RouteCollector
     ) {
         $this->discovery = new RouteDiscovery($container);
         $this->resolver = new PreferenceRouteResolver($this->preferenceRegistry, $this->discovery);
+        $this->methodAttributeChecker = new MethodAttributeChecker($this->attributeReader, $this->classFileParser);
     }
 
     /**
@@ -59,8 +62,21 @@ readonly class RouteCollector
         /** @var array<string, bool> $processedControllers */
         $processedControllers = [];
 
+        /** @var list<class-string> $otherClasses */
+        $otherClasses = [];
+
+        /** @var list<class-string> $routeAttributes */
+        $routeAttributes = [];
+
         foreach ($modules as $module) {
-            foreach ($this->findControllerClasses($module) as $className) {
+            ['controllers' => $controllers, 'others' => $others] = $this->findControllerClasses($module);
+            $otherClasses = [...$otherClasses, ...$others];
+            $routeAttributes = [
+                ...$routeAttributes,
+                ...array_filter($others, fn (string $class): bool => is_subclass_of($class, Route::class)),
+            ];
+
+            foreach ($controllers as $className) {
                 // Skip if this controller's parent has a Preference that replaces it
                 // (we'll process the Preference class instead)
                 if ($this->preferenceRegistry->getPreference($className) !== null) {
@@ -81,6 +97,8 @@ readonly class RouteCollector
                 }
             }
         }
+
+        $this->methodAttributeChecker->check($modules, $otherClasses, $routeAttributes);
 
         return $routes;
     }
@@ -146,9 +164,9 @@ readonly class RouteCollector
     }
 
     /**
-     * Find controller classes in a module's src directory.
+     * Find controller classes in a module's src directory, and the other classes it loaded.
      *
-     * @return array<string>
+     * @return array{controllers: list<class-string>, others: list<class-string>}
      * @throws ReflectionException|ModuleException
      */
     private function findControllerClasses(
@@ -156,10 +174,10 @@ readonly class RouteCollector
     ): array {
         $srcPath = $module->path . '/src';
         if (!is_dir($srcPath)) {
-            return [];
+            return ['controllers' => [], 'others' => []];
         }
 
-        $classes = [];
+        $classes = ['controllers' => [], 'others' => []];
 
         foreach ($this->classFileParser->findPhpFiles($srcPath) as $file) {
             $filePath = $file->getPathname();
@@ -176,9 +194,8 @@ readonly class RouteCollector
 
             // Check if the class has any route attributes (including from parent)
             // or if it's a Preference that replaces a controller with routes
-            if ($this->isRoutableController($className)) {
-                $classes[] = $className;
-            }
+            $kind = $this->isRoutableController($className) ? 'controllers' : 'others';
+            $classes[$kind][] = $className;
         }
 
         return $classes;

@@ -73,6 +73,68 @@ class AttributeClassChecker
     }
 
     /**
+     * Check the class attributes of an object that is already loaded, such as the anonymous class a
+     * migration file returns. $label names it in messages, because the name of an anonymous class
+     * holds a NUL byte.
+     *
+     * @throws Error|ModuleException
+     */
+    public function checkObject(
+        object $object,
+        string $label,
+    ): void {
+        $class = new ReflectionClass($object);
+
+        if (!$class->isAnonymous()) {
+            $this->check($class->name);
+
+            return;
+        }
+
+        foreach ($class->getAttributes() as $attribute) {
+            $this->checkAnonymousClassAttribute($attribute->getName(), $label, $class);
+        }
+    }
+
+    /**
+     * The namespace of an anonymous class is the one of its parent, so a name that is not a Marko name
+     * counts as a missing use line only when it is written in the namespace the file declares.
+     *
+     * @param ReflectionClass<object> $class
+     * @throws Error|ModuleException
+     */
+    private function checkAnonymousClassAttribute(
+        string $name,
+        string $label,
+        ReflectionClass $class,
+    ): void {
+        if (str_starts_with($name, 'Marko\\')) {
+            $this->checkAttribute($name, $label, $class);
+
+            return;
+        }
+
+        $marko = $this->markoAttributeNamed(substr($name, (int) strrpos('\\' . $name, '\\')));
+        $file = (string) $class->getFileName();
+
+        if (
+            $marko !== null
+            && $this->namespaceOf($name) === (new ClassFileParser($this))->declaredNamespace($file)
+            && !class_exists($name)
+        ) {
+            throw ModuleException::missingAttributeUseLine($name, $label, $file, $marko);
+        }
+    }
+
+    private function namespaceOf(
+        string $name,
+    ): string {
+        $position = strrpos($name, '\\');
+
+        return $position === false ? '' : substr($name, 0, $position);
+    }
+
+    /**
      * @param ReflectionClass<object> $class
      * @throws Error|ModuleException
      */
@@ -208,10 +270,7 @@ class AttributeClassChecker
         string $name,
         ReflectionClass $class,
     ): bool {
-        $position = strrpos($name, '\\');
-        $namespace = $position === false ? '' : substr($name, 0, $position);
-
-        return $namespace === $class->getNamespaceName();
+        return $this->namespaceOf($name) === $class->getNamespaceName();
     }
 
     private function markoAttributeNamed(

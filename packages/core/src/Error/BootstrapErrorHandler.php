@@ -21,10 +21,11 @@ use Throwable;
  * Outside development (an unset environment counts as production) it answers
  * with a generic 500 and no details, turns display_errors off, and writes the
  * full exception to error_log(). In development it shows the exception's
- * class and message, escaped. For a DetailedExceptionInterface exception (a
- * MarkoException is one), development also shows its context and suggestion
- * (when not empty), and the log includes them in every environment. The
- * logged trace follows php.ini
+ * class and message as plain text, escaped only when the headers were already
+ * sent, since the output may then land in HTML. For a
+ * DetailedExceptionInterface exception (a MarkoException is one), development
+ * also shows its context and suggestion (when not empty), and the log includes
+ * them in every environment. The logged trace follows php.ini
  * (zend.exception_ignore_args): arguments appear only when PHP captured them,
  * and #[SensitiveParameter] arguments are always masked.
  *
@@ -135,21 +136,26 @@ class BootstrapErrorHandler
         $development = $this->appEnvironment->isDevelopment();
         $json = JsonNegotiation::serverWantsJson($_SERVER);
 
-        if (
-            PHP_SAPI !== 'cli'
-            && !headers_sent()
-        ) {
+        $cli = PHP_SAPI === 'cli';
+        $canSendHeaders = !$cli
+            && !headers_sent();
+        $plainText = $cli
+            || $canSendHeaders;
+
+        if ($canSendHeaders) {
             http_response_code(500);
             header('Content-Type: ' . ($json ? 'application/json' : 'text/plain; charset=UTF-8'));
+            header('X-Content-Type-Options: nosniff');
         }
 
-        echo $this->render($throwable, $development, $json);
+        echo $this->render($throwable, $development, $json, $plainText);
     }
 
     private function render(
         Throwable $throwable,
         bool $development,
         bool $json,
+        bool $plainText,
     ): string {
         if (!$development) {
             return $json
@@ -171,8 +177,11 @@ class BootstrapErrorHandler
             );
         }
 
-        return self::GENERIC_MESSAGE . ': ' . htmlspecialchars($detail, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\n"
-            . htmlspecialchars($this->fixLines($throwable), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $text = self::GENERIC_MESSAGE . ': ' . $detail . "\n" . $this->fixLines($throwable);
+
+        return $plainText
+            ? $text
+            : htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     /**

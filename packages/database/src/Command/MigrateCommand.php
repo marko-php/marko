@@ -11,6 +11,7 @@ use Marko\Core\Command\ErrorOutput;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Core\Environment\AppEnvironment;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Database\Diff\DiffCalculator;
 use Marko\Database\Diff\ExpressionDefaultCanonicalizer;
@@ -68,7 +69,7 @@ readonly class MigrateCommand implements CommandInterface
     ) {}
 
     /**
-     * @throws EntityException|MigrationException
+     * @throws EntityException|MigrationException|ModuleException
      */
     public function execute(
         Input $input,

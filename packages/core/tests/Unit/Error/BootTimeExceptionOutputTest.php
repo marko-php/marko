@@ -113,10 +113,10 @@ it('prints no stack trace, paths or message for a boot-time exception when APP_E
         ->and(str_contains($log, 'Stack trace'))->toBeTrue($log);
 });
 
-it('shows the escaped message for a boot-time exception in development', function (): void {
+it('shows the message as it is for a boot-time exception in development', function (): void {
     ['output' => $output] = runBootTimeExceptionProject(['APP_ENV' => 'development']);
 
-    expect(str_contains($output, 'SECRET-BOOT-DETAIL &lt;b&gt;tag&lt;/b&gt;'))->toBeTrue($output)
+    expect(str_contains($output, 'SECRET-BOOT-DETAIL <b>tag</b>'))->toBeTrue($output)
         ->and(str_contains($output, 'Stack trace'))->toBeFalse($output);
 });
 

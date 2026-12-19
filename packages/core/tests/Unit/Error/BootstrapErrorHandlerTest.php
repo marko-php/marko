@@ -6,6 +6,8 @@ use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Error\BootstrapErrorHandler;
 use Marko\Core\Exceptions\MarkoException;
 use Marko\Core\Exceptions\UnencodableValueException;
+use Marko\Core\Support\ErrorCapture;
+use PHPUnit\Framework\Assert;
 
 const BOOTSTRAP_HANDLER_NEGOTIATION_KEYS = ['HTTP_ACCEPT', 'CONTENT_TYPE', 'HTTP_CONTENT_TYPE'];
 
@@ -78,6 +80,98 @@ function bootstrapTraceLog(
     unlink($logFile);
 
     return $log;
+}
+
+/**
+ * Fails a boot in development on a real web server, optionally after HTML was already sent.
+ *
+ * @return array{headers: array<int, string>, body: string}
+ */
+function bootstrapHandlerWebResponse(
+    bool $htmlSentFirst,
+): array {
+    static $responses = [];
+
+    if (isset($responses[(int) $htmlSentFirst])) {
+        return $responses[(int) $htmlSentFirst];
+    }
+
+    $directory = sys_get_temp_dir() . '/marko-bootstrap-web-' . bin2hex(random_bytes(8));
+    mkdir($directory);
+    $script = $directory . '/index.php';
+    $serverLog = $directory . '/server.log';
+    $autoload = dirname(__DIR__, 5) . '/vendor/autoload.php';
+    $sendHtml = $htmlSentFirst ? "echo '<p>report</p>'; flush();" : '';
+
+    file_put_contents($script, <<<PHP
+        <?php
+
+        declare(strict_types=1);
+
+        require '$autoload';
+
+        \$handler = new Marko\\Core\\Error\\BootstrapErrorHandler(
+            new Marko\\Core\\Environment\\AppEnvironment(['APP_ENV' => 'local']),
+        );
+        \$handler->register();
+        $sendHtml
+
+        throw new Marko\\Core\\Exceptions\\MarkoException(
+            message: "<i>It's \\"the\\" message</i>",
+            context: '<b>"ctx"</b>',
+            suggestion: "<script>it's</script>",
+        );
+        PHP);
+
+    $probe = stream_socket_server('tcp://127.0.0.1:0');
+    $port = (int) substr((string) stream_socket_get_name($probe, false), strlen('127.0.0.1:'));
+    fclose($probe);
+
+    $environment = array_diff_key(
+        getenv(),
+        array_flip(['PARATEST', 'TEST_TOKEN', 'UNIQUE_TEST_TOKEN']),
+        array_filter(
+            getenv(),
+            str_starts_with(?, 'PEST_PARALLEL'),
+            ARRAY_FILTER_USE_KEY,
+        ),
+    );
+    $process = proc_open(
+        [PHP_BINARY, '-S', "127.0.0.1:$port", $script],
+        [0 => ['file', '/dev/null', 'r'], 1 => ['file', $serverLog, 'w'], 2 => ['file', $serverLog, 'w']],
+        $pipes,
+        $directory,
+        $environment,
+    );
+
+    try {
+        $deadline = microtime(true) + 10;
+
+        while (
+            ($connection = ErrorCapture::run($refusal, fn (): mixed => stream_socket_client("tcp://127.0.0.1:$port")))
+            === false
+        ) {
+            Assert::assertLessThan($deadline, microtime(true), $refusal . "\n" . file_get_contents($serverLog));
+            usleep(20000);
+        }
+
+        fclose($connection);
+
+        $body = (string) file_get_contents(
+            "http://127.0.0.1:$port/",
+            false,
+            stream_context_create(['http' => ['ignore_errors' => true]]),
+        );
+        $headers = http_get_last_response_headers() ?? [];
+    } finally {
+        proc_terminate($process);
+        proc_close($process);
+        unlink($script);
+        unlink($serverLog);
+        rmdir($directory);
+    }
+
+    return $responses[(int) $htmlSentFirst] = ['headers' => $headers, 'body' => $body];
 }
 
 describe('BootstrapErrorHandler', function (): void {
@@ -166,15 +260,6 @@ describe('BootstrapErrorHandler', function (): void {
         expect($output)->toBe('{"message":"Server Error"}');
     });
 
-    it('shows the escaped exception message in development', function (): void {
-        $handler = new BootstrapErrorHandler(new AppEnvironment(['APP_ENV' => 'development']));
-
-        $output = bootstrapHandlerRender($handler, new RuntimeException('<script>x</script>'));
-
-        expect($output)->toContain('RuntimeException: &lt;script&gt;x&lt;/script&gt;')
-            ->and($output)->not->toContain('<script>');
-    });
-
     it('shows the context and suggestion of a MarkoException in development', function (): void {
         $handler = new BootstrapErrorHandler(new AppEnvironment(['APP_ENV' => 'local']));
 
@@ -213,23 +298,49 @@ describe('BootstrapErrorHandler', function (): void {
         );
     });
 
-    it('escapes the context and suggestion in development', function (): void {
+    it('shows quotes and tags as they are on the command line', function (): void {
         $handler = new BootstrapErrorHandler(new AppEnvironment(['APP_ENV' => 'local']));
 
         $output = bootstrapHandlerRender(
             $handler,
             new MarkoException(
-                message: 'The message',
+                message: "<i>It's \"the\" message</i>",
                 context: '<b>"ctx"</b>',
                 suggestion: "<script>it's</script>\nsecond line",
             ),
         );
 
         expect($output)->toBe(
-            "Server Error: Marko\\Core\\Exceptions\\MarkoException: The message\n"
-            . "Context: &lt;b&gt;&quot;ctx&quot;&lt;/b&gt;\n"
-            . "Suggestion: &lt;script&gt;it&#039;s&lt;/script&gt;\nsecond line\n",
+            "Server Error: Marko\\Core\\Exceptions\\MarkoException: <i>It's \"the\" message</i>\n"
+            . "Context: <b>\"ctx\"</b>\n"
+            . "Suggestion: <script>it's</script>\nsecond line\n",
         );
+    });
+
+    it('answers a web request with plain text that is not escaped', function (): void {
+        $response = bootstrapHandlerWebResponse(htmlSentFirst: false);
+        $report = implode("\n", $response['headers']) . "\n\n" . $response['body'];
+
+        expect($response['headers'])
+            ->toContain('Content-Type: text/plain; charset=UTF-8')
+            ->toContain('X-Content-Type-Options: nosniff')
+            ->and(str_contains(
+                $response['body'],
+                "MarkoException: <i>It's \"the\" message</i>\nContext: <b>\"ctx\"</b>\nSuggestion: <script>it's</script>\n",
+            ))->toBeTrue($report);
+    });
+
+    it('escapes the output when the headers were already sent', function (): void {
+        $response = bootstrapHandlerWebResponse(htmlSentFirst: true);
+        $report = implode("\n", $response['headers']) . "\n\n" . $response['body'];
+
+        expect(str_contains(
+            $response['body'],
+            'MarkoException: &lt;i&gt;It&#039;s &quot;the&quot; message&lt;/i&gt;'
+            . "\nContext: &lt;b&gt;&quot;ctx&quot;&lt;/b&gt;\nSuggestion: &lt;script&gt;it&#039;s&lt;/script&gt;\n",
+        ))->toBeTrue($report)
+            ->and(str_contains($response['body'], '<script>'))->toBeFalse($report)
+            ->and(str_contains($response['body'], '<p>report</p>'))->toBeTrue($report);
     });
 
     it('leaves out an empty context or suggestion', function (): void {
@@ -287,7 +398,7 @@ describe('BootstrapErrorHandler', function (): void {
         );
     });
 
-    it('never shows the context or suggestion outside development', function (): void {
+    it('shows no details in production', function (): void {
         $exception = new MarkoException(
             message: 'The message',
             context: 'The context',
