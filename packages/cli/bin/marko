@@ -3,12 +3,15 @@
 
 declare(strict_types=1);
 
-// Autoloader for CLI package
-$autoloaders = [
-    __DIR__ . '/../vendor/autoload.php',        // CLI package has own vendor (installed globally)
-    __DIR__ . '/../../../autoload.php',          // Installed as dependency in project
-    __DIR__ . '/../../../vendor/autoload.php',   // Monorepo development (packages/cli/bin -> root/vendor)
-];
+// Autoloader for CLI package. Use the one Composer's proxy names, if any: when this package
+// is symlinked into a project, the paths below lead to another autoloader.
+$autoloaders = isset($GLOBALS['_composer_autoload_path'])
+    ? [$GLOBALS['_composer_autoload_path']]
+    : [
+        __DIR__ . '/../vendor/autoload.php',        // CLI package has own vendor (installed globally)
+        __DIR__ . '/../../../autoload.php',          // Installed as dependency in project
+        __DIR__ . '/../../../vendor/autoload.php',   // Monorepo development (packages/cli/bin -> root/vendor)
+    ];
 
 foreach ($autoloaders as $autoloader) {
     if (file_exists($autoloader)) {
