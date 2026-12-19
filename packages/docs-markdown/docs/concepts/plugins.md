@@ -139,17 +139,25 @@ To fix it, give one of the plugins a different `sortOrder`. Because the default 
 
 ### Hooks That Can Never Run
 
-Every hook must name a method the target declares. If it does not, the application refuses to boot (and `marko discovery:cache` fails) with a `PluginException` that names the plugin, the hook, the target and the closest method that can be hooked:
+Every hook must name a method the target declares. If it does not, the application refuses to boot (and `marko discovery:cache` fails) with a `PluginException` that names the plugin, the hook, and the target:
 
 ```text
 Plugin 'App\Blog\Plugin\PostSavePlugin' hooks 'App\Blog\Repository\PostRepository::beforeSave()' with #[Before] on 'App\Blog\Plugin\PostSavePlugin::beforeSave()', but 'App\Blog\Repository\PostRepository' has no method beforeSave()
 ```
 
-This is the usual result of a leftover `beforeSave()` method name: without `method: 'save'`, the plugin hooks a method called `beforeSave`. The same error is thrown when:
+This is the usual result of a leftover `beforeSave()` method name: without `method: 'save'`, the plugin hooks a method called `beforeSave`.
+
+When the target has a method with a similar name, the suggestion is the fix. For a hook `indx()` on a class with `index()`:
+
+```text
+Did you mean index()? Rename the plugin method, or use #[After(method: 'index')]
+```
+
+A hook that can never run is also refused when:
 
 - the name differs in case from the target's method (`getpost` for `getPost()`)
-- the method is declared only by a subclass, an implementation or a Preference: target that class instead
-- the method exists but is protected, private, static or the constructor
+- the method is declared only by a subclass, an implementation, or a Preference: target that class instead
+- the method exists but is protected, private, static, or the constructor
 - the name is a public property of the target: plugins intercept methods, not properties
 
 A `__call()` on the target does not count as a method.
