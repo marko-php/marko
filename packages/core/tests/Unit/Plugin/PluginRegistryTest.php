@@ -916,22 +916,160 @@ function pluginRegistryTestRefusal(
     return null;
 }
 
-it('names the closest existing method for a hook on a missing method', function (string $targetClass): void {
-    $thrown = pluginRegistryTestRefusal(new PluginDefinition(
-        pluginClass: MissingHookPlugin::class,
+class TypoHookTarget
+{
+    /** @noinspection PhpUnused - Test fixture */
+    public function index(): void {}
+
+    /** @noinspection PhpUnused - Test fixture */
+    public function show(): void {}
+}
+
+class TypoHookPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function indx(): void {}
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function idnex(): void {}
+}
+
+// Registers a plugin that hooks one name with the given attribute; returns the exception that refuses it
+function pluginRegistryTestHookRefusal(
+    string $pluginClass,
+    string $targetClass,
+    string $hook,
+    string $hooked,
+    ?string $pluginMethod = null,
+): ?PluginException {
+    $entry = [$hooked => ['pluginMethod' => $pluginMethod ?? $hooked, 'sortOrder' => 10]];
+
+    return pluginRegistryTestRefusal(new PluginDefinition(
+        pluginClass: $pluginClass,
         targetClass: $targetClass,
-        beforeMethods: ['saveOrdre' => ['pluginMethod' => 'saveOrdre', 'sortOrder' => 10]],
+        beforeMethods: $hook === 'Before' ? $entry : [],
+        afterMethods: $hook === 'After' ? $entry : [],
     ));
+}
+
+it('suggests only the closest method for a typo in a hook', function (
+    string $pluginClass,
+    string $targetClass,
+    string $hook,
+    string $hooked,
+    string $closest,
+): void {
+    $thrown = pluginRegistryTestHookRefusal($pluginClass, $targetClass, $hook, $hooked);
 
     expect($thrown)->toBeInstanceOf(PluginException::class)
         ->and($thrown->getSuggestion())
-        ->toContain('The closest method of')
-        ->toContain("'$targetClass' that can be hooked is saveOrder()");
+        ->toBe("Did you mean $closest()? Rename the plugin method, or use #[$hook(method: '$closest')]");
 })->with([
-    'class' => [MissingHookTargetClass::class],
-    'interface' => [MissingHookTargetInterface::class],
-    'class with __call()' => [MissingHookTargetMagicClass::class],
+    'indx with After' => [TypoHookPlugin::class, TypoHookTarget::class, 'After', 'indx', 'index'],
+    'indx with Before' => [TypoHookPlugin::class, TypoHookTarget::class, 'Before', 'indx', 'index'],
+    'idnex' => [TypoHookPlugin::class, TypoHookTarget::class, 'After', 'idnex', 'index'],
+    'saveOrdre on a class' => [MissingHookPlugin::class, MissingHookTargetClass::class, 'Before', 'saveOrdre', 'saveOrder'],
+    'saveOrdre on an interface' => [MissingHookPlugin::class, MissingHookTargetInterface::class, 'Before', 'saveOrdre', 'saveOrder'],
+    'saveOrdre on a class with __call()' => [MissingHookPlugin::class, MissingHookTargetMagicClass::class, 'Before', 'saveOrdre', 'saveOrder'],
+    'a name that differs only in case' => [CaseHookPlugin::class, CaseHookTarget::class, 'Before', 'Save', 'save'],
 ]);
+
+class ExplicitHookPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    #[Before(method: 'indx')]
+    public function beforeIndex(): void {}
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    #[After(method: 'indx')]
+    public function afterIndex(): void {}
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    #[Before(method: 'indx')]
+    public function indx(): void {}
+}
+
+class ExplicitSameNameAfterHookPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    #[After(method: 'indx')]
+    public function indx(): void {}
+}
+
+it('says only to correct the method value when the hook sets it', function (
+    string $pluginClass,
+    string $hook,
+    string $pluginMethod,
+): void {
+    $thrown = pluginRegistryTestHookRefusal($pluginClass, TypoHookTarget::class, $hook, 'indx', $pluginMethod);
+
+    expect($thrown)->toBeInstanceOf(PluginException::class)
+        ->and($thrown->getSuggestion())
+        ->toBe("Did you mean index()? Correct it to method: 'index'");
+})->with([
+    'another name with Before' => [ExplicitHookPlugin::class, 'Before', 'beforeIndex'],
+    'another name with After' => [ExplicitHookPlugin::class, 'After', 'afterIndex'],
+    'the same name with Before' => [ExplicitHookPlugin::class, 'Before', 'indx'],
+    'the same name with After' => [ExplicitSameNameAfterHookPlugin::class, 'After', 'indx'],
+]);
+
+class FarHookTarget
+{
+    /** @noinspection PhpUnused - Test fixture */
+    public function set(): void {}
+
+    /** @noinspection PhpUnused - Test fixture */
+    public function cacheKey(): void {}
+}
+
+class FarHookPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function get(): void {}
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function renderInvoice(): void {}
+}
+
+it('gives the longer advice when no method has a similar name', function (string $hooked): void {
+    $thrown = pluginRegistryTestHookRefusal(FarHookPlugin::class, FarHookTarget::class, 'After', $hooked);
+
+    expect($thrown)->toBeInstanceOf(PluginException::class)
+        ->and($thrown->getSuggestion())
+        ->toBe(
+            "If $hooked() was removed or became a property, delete the hook: plugins intercept methods, not properties. To change the class itself, use a Preference. If only a subclass or an implementation declares $hooked(), target that class",
+        );
+})->with([
+    'an unrelated name' => ['renderInvoice'],
+    'get where only set exists' => ['get'],
+]);
+
+class PropertyAndMethodHookTarget
+{
+    /** @noinspection PhpUnused - Test fixture */
+    public int $maxAge = 60;
+
+    /** @noinspection PhpUnused - Test fixture */
+    public function maxAges(): int
+    {
+        return 60;
+    }
+}
+
+it('keeps the property advice when a method has a similar name', function (): void {
+    $thrown = pluginRegistryTestHookRefusal(
+        PropertyHookPlugin::class,
+        PropertyAndMethodHookTarget::class,
+        'After',
+        'maxAge',
+    );
+
+    expect($thrown)->toBeInstanceOf(PluginException::class)
+        ->and($thrown->getSuggestion())
+        ->toBe(
+            "The closest method of 'PropertyAndMethodHookTarget' that can be hooked is maxAges(). If maxAge() was removed or became a property, delete the hook: plugins intercept methods, not properties. To change the class itself, replace it with a Preference. A method that only a subclass or an implementation declares needs that class as the plugin target",
+        );
+});
 
 class PropertyHookTarget
 {
@@ -990,9 +1128,7 @@ it('refuses a hook whose name differs from the method only in case', function ()
 
     expect($thrown)->toBeInstanceOf(PluginException::class)
         ->and($thrown->getMessage())
-        ->toContain("'CaseHookTarget::Save()'")
-        ->and($thrown->getSuggestion())
-        ->toContain("'CaseHookTarget' that can be hooked is save()");
+        ->toContain("'CaseHookTarget::Save()'");
 });
 
 interface ParentHookInterface

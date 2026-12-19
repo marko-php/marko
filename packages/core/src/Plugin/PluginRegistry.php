@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Core\Plugin;
 
+use Marko\Core\Attributes\After;
+use Marko\Core\Attributes\Before;
 use Marko\Core\Attributes\Plugin;
 use Marko\Core\Exceptions\PluginException;
 use ReflectionClass;
@@ -66,6 +68,7 @@ class PluginRegistry
                     pluginMethod: $pluginMethod,
                     closestMethod: $this->closestHookableMethod($reflection, $hookedMethod),
                     property: $this->publicPropertyBehind($reflection, $hookedMethod),
+                    explicitMethod: $this->hasExplicitMethod($plugin->pluginClass, $pluginMethod, $hook),
                 );
             }
 
@@ -292,6 +295,26 @@ class PluginRegistry
     }
 
     /**
+     * Whether the #[Before] or #[After] attribute of the plugin method sets `method:` itself, also
+     * when it equals the plugin method's own name.
+     *
+     * @param class-string $pluginClass
+     * @param 'Before'|'After' $hook
+     *
+     * @throws ReflectionException
+     */
+    private function hasExplicitMethod(
+        string $pluginClass,
+        string $pluginMethod,
+        string $hook,
+    ): bool {
+        $attributeClass = $hook === 'Before' ? Before::class : After::class;
+        $attribute = new ReflectionMethod($pluginClass, $pluginMethod)->getAttributes($attributeClass)[0] ?? null;
+
+        return $attribute?->newInstance()->method !== null;
+    }
+
+    /**
      * The public property that a hooked name stands for, as it is or with a get/is prefix: both
      * getMaxAge and maxAge stand for $maxAge.
      *
@@ -336,12 +359,30 @@ class PluginRegistry
             ),
         );
 
-        usort(
+        $similar = array_filter(
             $names,
+            $this->isSimilarName(?, $method),
+        );
+
+        usort(
+            $similar,
             fn (string $a, string $b): int => [levenshtein($a, $method), $a] <=> [levenshtein($b, $method), $b],
         );
 
-        return $names[0] ?? null;
+        return $similar[0] ?? null;
+    }
+
+    /**
+     * Whether two names differ by at most two edits, ignoring case, with at least three letters of
+     * the longer name unchanged: indx and index are similar, get and set are not.
+     */
+    private function isSimilarName(
+        string $name,
+        string $other,
+    ): bool {
+        $longest = max(strlen($name), strlen($other));
+
+        return levenshtein(strtolower($name), strtolower($other)) <= max(0, min(2, $longest - 3));
     }
 
     /**
