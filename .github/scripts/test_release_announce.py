@@ -854,7 +854,99 @@ class SlackActionTest(unittest.TestCase):
     never reach the network or a real workspace even when a real SLACK_BOT_TOKEN is exported."""
 
     BOT = "UBOT"
+    BOT_ID = "BBOT"
     SECTION = "## [0.17.0]\n### Fixed\n* a fix"
+
+    def bot_id_post(self, ts: str = "1.1", text: str = "<!channel> Marko 0.17.0 release\n\nOld text.", **extra: str) -> dict:
+        """A post made with a custom username: a bot_message item with a bot_id and no user."""
+        return {"subtype": "bot_message", "bot_id": self.BOT_ID, "username": "The Marko Knight", "ts": ts, "text": text, **extra}
+
+    def test_repair_finds_a_bot_message_post_that_has_a_bot_id_and_no_user(self) -> None:
+        result = self.run_main(action="repair", history={"C1": [self.bot_id_post()]})
+
+        self.assertFalse(result.failed, result.errors)
+        updates = [payload for method, payload in result.calls if method == "chat.update"]
+        self.assertEqual(["1.1"], [payload["ts"] for payload in updates])
+
+    def test_reply_finds_its_post_and_earlier_replies_by_bot_id(self) -> None:
+        text = "Advisories note"
+        earlier = {"subtype": "bot_message", "bot_id": self.BOT_ID, "ts": "5.5", "thread_ts": "1.1", "text": text}
+
+        result = self.run_main(
+            action="reply",
+            reply_text=text,
+            history={"C1": [self.bot_id_post()]},
+            threads={("C1", "1.1"): [earlier]},
+        )
+
+        self.assertTrue(result.failed)
+        self.assertIn("already has this reply (ts 5.5)", result.errors)
+
+        result = self.run_main(
+            action="reply",
+            reply_text=text,
+            history={"C1": [self.bot_id_post()]},
+        )
+
+        self.assertFalse(result.failed, result.errors)
+        self.assertIn("chat.postMessage", self.methods(result))
+
+    def test_announce_skips_a_channel_whose_post_has_only_the_bot_id(self) -> None:
+        result = self.run_main(history={"C1": [self.bot_id_post()]})
+
+        self.assertFalse(result.failed, result.errors)
+        self.assertIn("#releases already has the 0.17.0 announcement, skipping", result.output)
+        self.assertNotIn("chat.postMessage", self.methods(result))
+
+    def test_messages_of_another_bot_or_a_person_are_never_the_bots(self) -> None:
+        text = "Marko 0.17.0 release"
+        impostors = [
+            {"subtype": "bot_message", "bot_id": "BOTHER", "username": "The Marko Knight", "ts": "1.1", "text": text},
+            {"user": "U9", "username": "The Marko Knight", "ts": "2.2", "text": text},
+            {"username": "The Marko Knight", "ts": "3.3", "text": text},
+        ]
+        for name, bot in (
+            ("user and bot id", {"user_id": self.BOT, "bot_id": self.BOT_ID}),
+            ("user only", {"user_id": self.BOT, "bot_id": None}),
+            ("bot id only", {"user_id": None, "bot_id": self.BOT_ID}),
+        ):
+            with self.subTest(identity=name):
+                with mock.patch.object(release_announce, "slack", lambda *_: {"ok": True, "messages": impostors}):
+                    posts = release_announce.bot_posts("C1", bot, "0.17.0")
+                    posted = release_announce.already_posted("C1", bot, "0.17.0")
+
+                self.assertEqual([], posts)
+                self.assertFalse(posted)
+
+    def test_a_missing_post_logs_what_the_history_holds_for_the_headline(self) -> None:
+        hostile = "Marko 0.17.0 release\n::error::injected"
+        history = {
+            "C1": [
+                {"subtype": "bot_message", "bot_id": "BOTHER", "username": "Imposter", "ts": "2.2", "thread_ts": "1.1", "text": hostile},
+                {"user": "U9", "ts": "3.3", "text": "Marko 0.16.0 release"},
+            ]
+        }
+
+        result = self.run_main(action="repair", history=history)
+
+        self.assertTrue(result.failed)
+        self.assertEqual(1, self.methods(result).count("conversations.history"))
+        lines = result.output.splitlines()
+        self.assertFalse([line for line in lines if line.startswith("::")])
+        for expected in (
+            f"| user_id: {self.BOT}",
+            f"| bot_id: {self.BOT_ID}",
+            "| ts: 2.2",
+            "| thread_ts: 1.1",
+            "| subtype: bot_message",
+            "| user: None",
+            "| bot_id: BOTHER",
+            "| username: Imposter",
+            "| text: Marko 0.17.0 release",
+        ):
+            self.assertIn(expected, lines)
+        self.assertNotIn("| ts: 3.3", lines)
+        self.assertFalse([line for line in lines if "injected" in line])
 
     def post(self, ts: str = "1.1", text: str = "<!channel> Marko 0.17.0 release\n\nOld text.", **extra: str) -> dict:
         return {"user": self.BOT, "ts": ts, "text": text, **extra}
@@ -888,7 +980,7 @@ class SlackActionTest(unittest.TestCase):
         def fake_slack(method: str, payload: dict) -> dict:
             calls.append((method, payload))
             if method == "auth.test":
-                return {"ok": True, "user_id": self.BOT}
+                return {"ok": True, "user_id": self.BOT, "bot_id": self.BOT_ID}
             if method == "conversations.history":
                 return {"ok": True, "messages": [dict(item) for item in state[payload["channel"]]]}
             if method == "chat.update":
@@ -1104,7 +1196,7 @@ class SlackActionTest(unittest.TestCase):
         ]
 
         with mock.patch.object(release_announce, "slack", lambda *_: {"ok": True, "messages": messages}):
-            posts = release_announce.bot_posts("C1", self.BOT, "0.17.0")
+            posts = release_announce.bot_posts("C1", {"user_id": self.BOT, "bot_id": self.BOT_ID}, "0.17.0")
 
         self.assertEqual(["1.1", "2.2"], [post["ts"] for post in posts])
 
