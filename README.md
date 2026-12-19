@@ -6,7 +6,7 @@
 ██      ██  ██    ██  ██    ██  ██   ██   ██████
 ```
 
-**The Modular PHP Framework.**
+**The Modular PHP Framework.** Nothing is final.
 
 In Marko, everything is a module: your code, the modules you buy or install, and the framework itself. Any module can change any other, without touching its code.
 

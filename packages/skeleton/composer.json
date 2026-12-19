@@ -1,6 +1,6 @@
 {
     "name": "marko/skeleton",
-    "description": "Marko Framework - Application Skeleton",
+    "description": "The Modular PHP Framework. Nothing is final. Start a new Marko application.",
     "license": "MIT",
     "type": "project",
     "require": {
@@ -55,7 +55,7 @@
         "marko/notification-database": "Database-backed notification driver",
         "marko/page-cache-file": "File-based page cache driver",
         "marko/validation-database": "Entity-backed Exists and Unique rules (looks records up through marko/database)",
-        "marko/database-readwrite":"Read/write connection splitting decorator (optional — works alongside a base driver)",
+        "marko/database-readwrite": "Read/write connection splitting decorator (optional — works alongside a base driver)",
         "marko/page-cache-entity": "Auto-purges page-cache tags on entity save/delete (optional add-on)"
     },
     "config": {
