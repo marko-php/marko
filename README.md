@@ -157,7 +157,7 @@ Your changes live in your own modules. Update a package and they are still there
 
 ### Only what you need
 
-Every feature is its own package. A new Marko app installs 13 of them and two small PSR interfaces, and nothing else. Add a database, a queue, or an admin panel when you want one. Less code means less to load, less to upgrade, and less to understand.
+Every feature is its own package. A new app starts with a small core and nothing it doesn't use. Add a database, a queue, or an admin panel when you want one. Less code means less to load, less to upgrade, and less to understand.
 
 ### It's just PHP
 
