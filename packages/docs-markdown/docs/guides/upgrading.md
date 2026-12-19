@@ -9,7 +9,7 @@ To skip a release, update straight to the newest one, but work through every sec
 
 ## From 0.17 to 0.18
 
-0.18 adds features that apps had to write themselves. JSON now holds what you put in it: the rows of collections and loaded relations, and dates as plain strings. The new `#[Hidden]` attribute keeps a property out. The release also finds more mistakes at boot: wrong config values, plugin hooks that can never run, missing classes in controller attributes, and Preferences on interfaces. Many config classes now have properties instead of getters. There is no database migration. Some of the changes give no error, so start with [what your app sends as JSON](#what-your-app-sends-as-json) and the other [changes that give no error](#changes-that-give-no-error).
+0.18 adds features that apps had to write themselves. JSON now holds what you put in it: the rows of collections and loaded relations, and dates as plain strings. The new `#[Hidden]` attribute keeps a property out. The release also finds more mistakes at boot: wrong config values, missing Marko classes, plugin hooks that can never run, and Preferences on interfaces. Many config classes now have properties instead of getters. There is no database migration. Some of the changes give no error, so start with [what your app sends as JSON](#what-your-app-sends-as-json) and the other [changes that give no error](#changes-that-give-no-error).
 
 What is new:
 
@@ -42,7 +42,7 @@ What is new:
 | [Plugin hooks that cannot run stop the boot](#plugin-hooks-that-cannot-run-stop-the-boot) | You have plugins |
 | [Settings without an effect are removed](#settings-without-an-effect-are-removed) | You read a `driver` setting of the cache, queue, page cache, mail, session or pub/sub, or parse a status command |
 | [`APP_URL` must be a full URL](#app_url-must-be-a-full-url) | `APP_URL` has no `http://` or `https://` |
-| [Missing classes in controller attributes throw](#missing-classes-in-controller-attributes) | An attribute on a controller, or its argument, names a class that does not exist |
+| [Missing classes stop the boot](#missing-classes-stop-the-boot) | Your code uses an attribute or a class of a Marko package that is not installed, or has a typo in its name |
 | [Duplicate table names throw](#duplicate-table-names-throw) | Two entities declare the same table |
 | [Ended transactions throw](#ended-and-aborted-transactions) | You catch database errors inside a transaction |
 | [`vite` is a template function](#template-functions-named-vite) | You registered your own template function with that name |
@@ -65,19 +65,19 @@ PHP stays at 8.6. Some packages need a newer dependency. Composer updates it for
 composer update "marko/*" --with-all-dependencies
 ```
 
-Composer also installs `marko/errors` with `marko/log`, and `marko/process` with `marko/testing`.
+Composer also installs `marko/errors` with `marko/log`, `marko/process` with `marko/testing`, and `marko/routing` and `marko/config` with `marko/filesystem-local`. An app with `marko/framework` has all but `marko/process` already.
 
 ### Before You Deploy 0.18
 
 - **Migrations.** None of Marko's tables change. Still run `marko db:diff` once in development, because it now refuses [duplicate table names](#duplicate-table-names-throw).
-- **Discovery cache.** If you use it, run `marko discovery:cache` as part of the deploy. A cache built by 0.17 stops the boot. The command checks config and plugins like a boot does, so run it with the production environment before you switch to the new code.
+- **Discovery cache.** Run `marko discovery:cache` on every deploy, after `composer install --no-dev` and before the new version serves requests. It checks config, plugins and [missing classes](#missing-classes-stop-the-boot) like a boot does, so a class that comes from a package under `require-dev` shows there and not in a request. Run it with the production environment. If it fails, stop the deploy. A cache built by 0.17 stops the boot.
 - **Log files.** Set `LOG_MAX_FILES` before the first request if you want to keep files [older than 30 days](#old-log-files-are-deleted).
 - **`.env` files.** Check the files on your servers too, for [values that contain a comment sign](#env-values-end-at-a-comment) and for [`APP_URL`](#app_url-must-be-a-full-url).
 - **JSON.** Check [what your app sends](#check-what-your-app-sends) before you deploy.
 - **Page cache.** If you use it and cached JSON responses, run `marko page-cache:clear`. Stored pages keep the [old form](#what-your-app-sends-as-json) until they expire.
 - **Running processes.** Restart queue workers, `schedule:work` and every other long-running process. Jobs, sessions and cached values of 0.17 stay valid.
 
-Then boot the app once in development. It stops on a Preference on an interface, a plugin hook that cannot run, wrong config and a missing class in a controller attribute. The other errors on this page come later, when the code in question runs. Run your static analysis too, if you have it: it finds the removed getters.
+Then boot the app once in development. It stops on a Preference on an interface, a plugin hook that cannot run, wrong config and a missing class. The other errors on this page come later, when the code in question runs. Run your static analysis too, if you have it: it finds the removed getters.
 
 ### What Your App Sends as JSON
 
@@ -602,16 +602,38 @@ APP_URL=https://example.com
 
 Code that catches `UrlSigningException` for a malformed base URL must catch `InvalidBaseUrlException`.
 
-### Missing Classes in Controller Attributes
+### Missing Classes Stop the Boot
 
-The boot and `marko discovery:cache` stop with a `RouteException` when a class in an attribute on a controller cannot be found. The message names the controller, the action, the attribute and the missing class. This covers:
+Code that names a Marko class that does not exist is an error now. The boot and `marko discovery:cache` stop, in production too, and the message names the class, the place and the fix. Until you fix it, no `marko` command runs, because each one boots the app.
 
-- **The attribute itself**, on the controller, its methods and the parameters of its actions. The usual cause is a missing `use` line or a misspelled name, also for Marko's own attributes such as `#[Middleware]` or `#[FromQuery]`.
-- **An argument of the attribute** that needs the class to exist: a constant, an enum case or `new`. An example is `#[Get('/reports', name: RouteNames::REPORTS)]` without the class `RouteNames`. `RouteNames::class` is only a string and is not checked here.
+Marko checks every class that it loads from a module while it looks for controllers, observers, plugins, commands and so on. This includes installed packages:
 
-An attribute of a Marko package that is not installed is still skipped on a controller and its methods, but not on a parameter.
+| What is missing | Example | Exception |
+|---|---|---|
+| The class of a Marko attribute, anywhere in a class | `#[Cacheable]` without `marko/page-cache`, or a misspelled name | `ModuleException` |
+| The `use` line of a Marko attribute | `#[Observer]` without its import | `ModuleException`, with the line to add |
+| A Marko parent class, interface or trait | A class that implements an interface of a package that is not installed | `ModuleException` |
+| A class in the argument of an attribute on a controller. Only a constant, an enum case or `new` counts | `#[Get('/reports', name: RouteNames::REPORTS)]` without the class `RouteNames` | `RouteException` |
+| Any attribute class on a controller, its methods and the parameters of its actions | A missing `use` line for your own attribute | `RouteException` |
+| A class that a `#[Component]` names | A parent class or argument from a package that is not installed | `LayoutException` |
 
-**What to do:** nothing, if your app boots. Otherwise fix the name or add the `use` line. If the class comes from a package under `require-dev`, the boot fails only in production, so move the package to `require` or remove the attribute.
+Outside controllers, a missing attribute that is not from Marko is still ignored, such as one for your IDE.
+
+**What to do:**
+
+1. Run any `marko` command in development. If it stops, do what the message says: install the package, fix the name, add the `use` line, or remove the attribute.
+2. If the package is under `require-dev` and production code uses it, move it to `require`. Otherwise the app boots in development and stops in production.
+3. Run `marko discovery:cache` in the deploy, [as described above](#before-you-deploy-018).
+
+**Optional packages in your own modules.** A class file is skipped in one case only: it needs a Marko parent class, interface or trait from a package that is not installed, and its module lists that package under `suggest`:
+
+```json title="composer.json"
+"suggest": {
+    "marko/view": "Adds the template functions"
+}
+```
+
+There is no such exception for attributes. If a module that you publish uses the attributes of a package, move the package to `require`. See [Skipped Files](/docs/packages/core/#skipped-files) and [Missing Attribute Classes](/docs/packages/core/#missing-attribute-classes).
 
 ### Duplicate Table Names Throw
 
@@ -726,10 +748,11 @@ If you implement one of these interfaces, add the method. PHP stops with a fatal
 | `MySqlQueryBuilder`, `PgSqlQueryBuilder`, `SqliteQueryBuilder` | An optional `?DatabaseTimezoneConfig $databaseTimezoneConfig` is last. A Preference with its own constructor must accept it and pass it to the parent, or the container throws |
 | `DashboardController` (`admin-panel`) | A `SessionInterface $session` is last |
 | `ErrorReport` (`errors`) | A required `?RequestContext $request` is last. `ErrorReport::fromThrowable()` needs no change |
+| `ClassFileParser` (`core`) | An optional `AttributeClassChecker`, instead of the `AppEnvironment` |
 | `StatusCommand` (`cache`, `queue`, `page-cache`) | A `DriverInspector` is last. The cache and page cache ones also take the cache |
 | The 20 [config classes](#config-classes-have-properties) | One parameter for each setting, instead of the config repository |
 
-**Removed:** `NotificationConfig`, `RedisQueueException`, `EncryptionException::invalidPreviousKeys()`, `ViteConfigurationException::renamedKeys()` and `InertiaConfigurationException::renamedKey()`.
+**Removed:** `NotificationConfig`, `DiscoverySkip::message()`, `RedisQueueException`, `EncryptionException::invalidPreviousKeys()`, `ViteConfigurationException::renamedKeys()` and `InertiaConfigurationException::renamedKey()`.
 
 ## From 0.16 to 0.17
 
@@ -1103,7 +1126,7 @@ See [Commands and Queue Jobs](/docs/packages/authentication/#commands-and-queue-
 
 **Your own routing attributes.** A subclass of `#[Middleware]`, `#[WithoutMiddleware]`, `#[RoutePrefix]`, `#[DisableRoute]` or `#[InheritRoute]` now works like the attribute itself. Before, it was ignored. Check the controllers that use one, and remove it where you do not want its effect. See [Your Own Attributes](/docs/packages/routing/#your-own-attributes).
 
-**Missing attribute classes.** An attribute on a controller class whose own class cannot be found now throws a `RouteException` at boot. The usual cause is a missing `use` line. An attribute from a Marko package that is not installed is still ignored.
+**Missing attribute classes.** An attribute on a controller class whose own class cannot be found now throws a `RouteException` at boot. The usual cause is a missing `use` line. In 0.17, an attribute from a Marko package that is not installed is still ignored. In 0.18 it [stops the boot](#missing-classes-stop-the-boot).
 
 **Results that cannot be sent.** An action that returns an object such as a paginator, or a resource, throws a `RouteException` that names the action. A resource was sent as the text `Resource id #...` before. Return its content, for example `stream_get_contents($stream)`, or a `Response`.
 
