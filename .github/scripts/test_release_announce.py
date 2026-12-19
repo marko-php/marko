@@ -7,6 +7,7 @@ import re
 import sys
 import types
 import unittest
+import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 from typing import NoReturn
@@ -1354,6 +1355,60 @@ class SlackActionTest(unittest.TestCase):
                 self.assertTrue(result.failed)
                 self.assertIn("::error::", result.errors)
                 self.assertNotIn("chat.postMessage", self.methods(result))
+
+
+class SlackEncodingTest(unittest.TestCase):
+    def call(self, method: str, payload: dict) -> urllib.request.Request:
+        sent: list[urllib.request.Request] = []
+
+        def fake_urlopen(
+            request: urllib.request.Request, timeout: float | None = None
+        ) -> mock.MagicMock:
+            sent.append(request)
+            response = mock.MagicMock()
+            response.read.return_value = b'{"ok": true}'
+            response.__enter__.return_value = response
+            return response
+
+        with (
+            mock.patch.dict(os.environ, {"SLACK_BOT_TOKEN": "xoxb-test"}),
+            mock.patch.object(release_announce.urllib.request, "urlopen", fake_urlopen),
+        ):
+            release_announce.slack(method, payload)
+        return sent[0]
+
+    def test_slack_sends_conversations_replies_form_encoded(self) -> None:
+        request = self.call("conversations.replies", {"channel": "C1", "ts": "1.2", "limit": 200})
+
+        self.assertEqual("application/x-www-form-urlencoded", request.get_header("Content-type"))
+        self.assertEqual(b"channel=C1&ts=1.2&limit=200", request.data)
+        self.assertEqual("https://slack.com/api/conversations.replies", request.full_url)
+
+    def test_slack_sends_the_other_read_methods_form_encoded(self) -> None:
+        history = self.call("conversations.history", {"channel": "C1", "limit": 200})
+        auth = self.call("auth.test", {})
+
+        self.assertEqual("application/x-www-form-urlencoded", history.get_header("Content-type"))
+        self.assertEqual(b"channel=C1&limit=200", history.data)
+        self.assertEqual("https://slack.com/api/auth.test", auth.full_url)
+        self.assertEqual("application/x-www-form-urlencoded", auth.get_header("Content-type"))
+
+    def test_slack_sends_write_methods_as_json(self) -> None:
+        for method in ("chat.postMessage", "chat.update"):
+            with self.subTest(method=method):
+                request = self.call(method, {"channel": "C1", "text": "hi", "unfurl_links": False})
+
+                self.assertEqual("application/json; charset=utf-8", request.get_header("Content-type"))
+                self.assertEqual(
+                    {"channel": "C1", "text": "hi", "unfurl_links": False}, json.loads(request.data)
+                )
+
+    def test_slack_keeps_the_bearer_token_header_for_both_encodings(self) -> None:
+        for method in ("conversations.replies", "chat.postMessage"):
+            with self.subTest(method=method):
+                request = self.call(method, {"channel": "C1"})
+
+                self.assertEqual("Bearer xoxb-test", request.get_header("Authorization"))
 
 
 if __name__ == "__main__":

@@ -57,6 +57,8 @@ MODEL = "claude-opus-5-5"
 SENDER_NAME = "The Marko Knight"
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 ACTIONS = ("announce", "repair", "reply")
+# Slack's read methods take form-encoded arguments; the write methods take a JSON body.
+FORM_ENCODED_METHODS = ("auth.test", "conversations.history", "conversations.replies")
 # Slack stores a link as <url> or <url|label>; only these targets are unwrapped.
 SLACK_LINK = re.compile(r"<((?:https?://|mailto:)[^|>\s]+)(?:\|([^>]*))?>", re.IGNORECASE)
 # Slack mention syntax (<!channel>, <@U1>, <#C1>) and the broadcast words; plain "@username" is fine.
@@ -134,11 +136,20 @@ def env(name: str, default: str | None = None) -> str:
     return value
 
 
-def http_json(url: str, *, headers: dict[str, str] | None = None, data: dict | None = None) -> dict:
+def http_json(
+    url: str, *, headers: dict[str, str] | None = None, data: dict | None = None, form: bool = False
+) -> dict:
+    content_type = "application/json; charset=utf-8"
     body = json.dumps(data).encode() if data is not None else None
+    if (
+        form
+        and data is not None
+    ):
+        content_type = "application/x-www-form-urlencoded"
+        body = urllib.parse.urlencode({key: str(value) for key, value in data.items()}).encode()
     request = urllib.request.Request(url, data=body, headers=headers or {})
     if body is not None:
-        request.add_header("Content-Type", "application/json; charset=utf-8")
+        request.add_header("Content-Type", content_type)
     last_error: Exception | None = None
     for attempt in range(4):
         try:
@@ -175,6 +186,7 @@ def slack(method: str, payload: dict) -> dict:
         f"https://slack.com/api/{method}",
         headers={"Authorization": f"Bearer {env('SLACK_BOT_TOKEN')}"},
         data=payload,
+        form=method in FORM_ENCODED_METHODS,
     )
     if not result.get("ok"):
         fail(f"Slack {method} failed: {result.get('error')} {result.get('needed', '')}".strip())
