@@ -253,7 +253,6 @@ describe('a missing Marko class in a whole app', function (): void {
 
             #[Observer(event: 'NAMESPACE\ReportBuilt')]
             #[Audited]
-            #[Vendored]
             class ReportObserver
             {
                 #[Pure]
@@ -261,7 +260,22 @@ describe('a missing Marko class in a whole app', function (): void {
                 public function handle(#[SensitiveParameter] string $report = ''): void {}
             }
             PHP,
-            // An attribute of another vendor whose parent class does not exist
+        ]);
+        $this->bases[] = $project['base'];
+
+        $app = Application::boot($project['base']);
+
+        expect($app->observerRegistry->getObserversFor($project['namespace'] . '\\ReportBuilt'))->toHaveCount(1);
+    });
+
+    it('stops the boot when an attribute of the app cannot be loaded, whatever the file order', function (
+        string $userName,
+    ): void {
+        $project = wholeAppProject([
+            $userName => <<<'PHP'
+            #[Vendored]
+            class NAME {}
+            PHP,
             'Vendored' => <<<'PHP'
             use Attribute;
             use Vendor\Missing\Base;
@@ -271,9 +285,23 @@ describe('a missing Marko class in a whole app', function (): void {
             PHP,
         ]);
         $this->bases[] = $project['base'];
+        $userFile = $project['base'] . "/app/reports/src/$userName.php";
+        file_put_contents($userFile, str_replace('NAME', $userName, (string) file_get_contents($userFile)));
 
-        $app = Application::boot($project['base']);
+        $caught = null;
 
-        expect($app->observerRegistry->getObserversFor($project['namespace'] . '\\ReportBuilt'))->toHaveCount(1);
-    });
+        try {
+            Application::boot($project['base']);
+        } catch (Error $e) {
+            $caught = $e;
+            // A failed boot leaves the bootstrap error handler installed
+            restore_exception_handler();
+        }
+
+        expect($caught)->toBeInstanceOf(Error::class)
+            ->and($caught->getMessage())->toContain('Vendor\\Missing\\Base');
+    })->with([
+        'a file that sorts before the attribute' => ['AaaUser'],
+        'a file that sorts after the attribute' => ['ZzzUser'],
+    ]);
 });

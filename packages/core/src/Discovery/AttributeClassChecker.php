@@ -167,6 +167,18 @@ class AttributeClassChecker
         }
 
         $file = (string) $class->getFileName();
+        $marko = $isInNamespace
+            ? $this->markoAttributeNamed(substr($name, (int) strrpos('\\' . $name, '\\')))
+            : null;
+
+        // An own attribute is loaded only when a Marko attribute has its name, so that its own file reports
+        // its errors: a file that failed once is not required again and would be left out without a word.
+        if (
+            !$isMarko
+            && $marko === null
+        ) {
+            return;
+        }
 
         try {
             if (class_exists($name)) {
@@ -174,7 +186,7 @@ class AttributeClassChecker
             }
         } catch (Error $e) {
             if (!$isMarko) {
-                return;
+                throw $e;
             }
 
             throw MarkoException::extractMissingClass($e) === null
@@ -182,17 +194,11 @@ class AttributeClassChecker
                 : ModuleException::missingAttributeParent($name, $subject, $file, $e);
         }
 
-        $marko = $isInNamespace
-            ? $this->markoAttributeNamed(substr($name, (int) strrpos('\\' . $name, '\\')))
-            : null;
-
         if ($marko !== null) {
             throw ModuleException::missingAttributeUseLine($name, $subject, $file, $marko);
         }
 
-        if ($isMarko) {
-            throw ModuleException::missingAttributeClass($name, $subject, $file);
-        }
+        throw ModuleException::missingAttributeClass($name, $subject, $file);
     }
 
     /**

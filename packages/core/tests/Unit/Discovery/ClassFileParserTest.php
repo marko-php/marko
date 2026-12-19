@@ -859,7 +859,7 @@ function withAutoloadedClass(
         spl_autoload_register($autoloader);
 
         try {
-            return $callback();
+            return $callback($path);
         } finally {
             spl_autoload_unregister($autoloader);
         }
@@ -1033,32 +1033,41 @@ describe('loadClass for the attributes of a class', function (): void {
     it('does not throw for a class that passed before', function (): void {
         $suffix = bin2hex(random_bytes(6));
         $className = "App\\Reports\\Passed$suffix";
-        $attributeName = "App\\Reports\\Gone$suffix";
         $code = "<?php\n\ndeclare(strict_types=1);\n\nnamespace App\\Reports;\n\n"
-            . "#[Gone$suffix]\nclass Passed$suffix {}\n";
+            . "#[\\Marko\\Core\\Attributes\\Observer(event: 'x')]\nclass Passed$suffix {}\n";
         $parser = new ClassFileParser();
-        $lookups = 0;
-        $counter = function (string $name) use ($attributeName, &$lookups): void {
-            if ($name === $attributeName) {
-                $lookups++;
-            }
-        };
-        spl_autoload_register($counter);
 
-        try {
-            $loaded = withClassFileParserSource(
-                $code,
-                fn (string $path): array => [
-                    $parser->loadClass($path, $className),
-                    $parser->loadClass($path, $className),
-                ],
-            );
-        } finally {
-            spl_autoload_unregister($counter);
-        }
+        $loaded = withClassFileParserSource(
+            $code,
+            fn (string $path): array => [
+                $parser->loadClass($path, $className),
+                $parser->loadClass($path, $className),
+            ],
+        );
 
-        expect($loaded)->toBe([true, true])
-            ->and($lookups)->toBe(1);
+        expect($loaded)->toBe([true, true]);
+    });
+
+    it('leaves the error of an own attribute whose parent is missing to its own file', function (): void {
+        $suffix = bin2hex(random_bytes(6));
+        $namespace = "App\\Reports$suffix";
+        $attributeCode = "<?php\n\ndeclare(strict_types=1);\n\nnamespace $namespace;\n\n"
+            . "#[\\Attribute]\nclass Vendored extends \\Vendor\\Missing\\Base {}\n";
+        $parser = new ClassFileParser();
+
+        $run = fn (): mixed => withAutoloadedClass(
+            "$namespace\\Vendored",
+            $attributeCode,
+            function (string $attributePath) use ($parser, $namespace): bool {
+                $result = loadClassWithBody("#[Vendored]\nclass NAME {}", $namespace);
+
+                expect($result['caught'])->toBeNull();
+
+                return $parser->loadClass($attributePath, "$namespace\\Vendored");
+            },
+        );
+
+        expect($run)->toThrow(Error::class, 'Vendor\\Missing\\Base');
     });
 
     it('rethrows an error of a Marko attribute that is not a missing class', function (): void {

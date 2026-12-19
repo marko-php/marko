@@ -587,7 +587,7 @@ When the check runs:
 
 - On a live boot, which is every request and command in development, and on `discovery:cache` in a deploy.
 - A boot from the discovery cache does not check again, except where a package reads class files itself.
-- A package that is only in `require-dev` is not there after `composer install --no-dev`. An attribute from it must not be in code that production loads.
+- In a deploy, run `marko discovery:cache` after `composer install --no-dev`. That is where the error shows: a package that is only in `require-dev` is not there any more, so move it to `require` when production code uses its attributes. A failed `discovery:cache` leaves the existing cache file as it was.
 - In a broken app every `marko` command prints the error and exits with status 1, because the app does not boot. The fix is an edit or `composer require`, and neither boots Marko.
 
 #### Clearing the cache
