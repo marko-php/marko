@@ -22,7 +22,7 @@ In Marko, everything is a module: your code, the modules you buy or install, and
 
 ## Why Marko?
 
-Some applications are never finished by one team. A store adds a payment module, a shipping module and a theme from three different vendors, then a developer has to make them behave as one. That is the world of Magento, Drupal and WordPress: platforms built on modules that other people wrote.
+Some applications are never finished by one team. A store adds a payment module, a shipping module, and a theme from three different vendors, then a developer has to make them behave as one. That is the world of Magento, Drupal, and WordPress: platforms built on modules that other people wrote.
 
 Marko is a framework for building applications like that, without the platform's weight.
 
@@ -32,16 +32,16 @@ Components and modules solve different problems.
 
 A **component** is a library. Your code calls it. Symfony's are excellent, but a pile of components doesn't say how one finished feature changes another.
 
-A **module** is a finished feature: its routes, entities, templates, config and commands in one folder. And in Marko, every module can be changed from the outside by any other.
+A **module** is a finished feature: its routes, entities, templates, config, and commands in one folder. And in Marko, every module can be changed from the outside by any other.
 
 Say you buy a checkout module, and your client needs one step to work differently:
 
 | | What you do |
 |---|---|
-| **Most frameworks** | Look for a hook, an event, a setting or a service you can swap. If the author didn't leave one in the right place, fork the package and maintain it yourself |
+| **Most frameworks** | Look for a hook, an event, a setting, or a service you can swap. If the author didn't leave one in the right place, fork the package and maintain it yourself |
 | **Marko** | Write a small module that changes that one method. The checkout module stays as it is, and you can still update it |
 
-The author doesn't have to plan for it, and there is no list of approved extension points. It works on every module, and **the framework is made of modules too**, so it works on the router, the cache and the mailer in exactly the same way.
+The author doesn't have to plan for it, and there is no list of approved extension points. It works on every module, and **the framework is made of modules too**, so it works on the router, the cache, and the mailer in exactly the same way.
 
 That's what modular means here: not just "split into packages", but "every part can be replaced or changed by another part".
 
@@ -157,11 +157,11 @@ Your changes live in your own modules. Update a package and they are still there
 
 ### Only what you need
 
-Every feature is its own package. A new Marko app installs 13 of them and two small PSR interfaces, and nothing else. Add a database, a queue or an admin panel when you want one. Less code means less to load, less to upgrade and less to understand.
+Every feature is its own package. A new Marko app installs 13 of them and two small PSR interfaces, and nothing else. Add a database, a queue, or an admin panel when you want one. Less code means less to load, less to upgrade, and less to understand.
 
 ### It's just PHP
 
-No XML, no YAML, no configuration language to learn. Routes, plugins and observers are PHP attributes. Settings are PHP arrays. If you know PHP, you can read all of Marko.
+No XML, no YAML, no configuration language to learn. Routes, plugins, and observers are PHP attributes. Settings are PHP arrays. If you know PHP, you can read all of Marko.
 
 ### No magic
 
@@ -189,17 +189,17 @@ composer require --dev marko/devai
 marko devai:install
 ```
 
-- An **MCP server** lets the agent look up your modules, routes, config, plugins and observers.
-- A **language server** gives your editor completions, definitions and errors for Marko code.
+- An **MCP server** lets the agent look up your modules, routes, config, plugins, and observers.
+- A **language server** gives your editor completions, definitions, and errors for Marko code.
 - **Guidelines and skills** teach it how Marko does things, and any package can bring its own.
 
-It sets up Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI and JetBrains Junie. Explicit code and clear errors help agents as much as they help you. [Read more](https://marko.build/docs/ai-assisted-development/).
+It sets up Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, and JetBrains Junie. Explicit code and clear errors help agents as much as they help you. [Read more](https://marko.build/docs/ai-assisted-development/).
 
 ## Where you might be coming from
 
 | If you know | You'll recognize | What's different |
 |---|---|---|
-| **Magento** | Modules, plugins, preferences and observers | No XML, no generated code to manage, and a small core instead of a whole platform |
+| **Magento** | Modules, plugins, preferences, and observers | No XML, no generated code to manage, and a small core instead of a whole platform |
 | **Drupal** | A site assembled from modules | Plain PHP instead of YAML files, and no hook names to learn |
 | **WordPress** | A large ecosystem of plugins you can drop in | Change any class, not only the places that offer a hook |
 | **Laravel** | Clean APIs and a fast start | Dependencies you can see instead of facades, and packages you can change from the outside |
@@ -282,7 +282,7 @@ Marko ships as separate packages, so you install only what you need.
 
 | Package | Description |
 |---------|-------------|
-| [log](packages/log/README.md) | Logging contracts, shared logger and formatters |
+| [log](packages/log/README.md) | Logging contracts, shared logger, and formatters |
 | [log-file](packages/log-file/README.md) | File-based log driver |
 | [log-stream](packages/log-stream/README.md) | Stream log driver (stdout/stderr) |
 
@@ -400,7 +400,7 @@ Marko ships as separate packages, so you install only what you need.
 
 | Package | Description |
 |---------|-------------|
-| [vite](packages/vite/README.md) | Vite integration — asset manifest resolution, dev-server detection and template functions |
+| [vite](packages/vite/README.md) | Vite integration — asset manifest resolution, dev-server detection, and template functions |
 | [inertia](packages/inertia/README.md) | Inertia.js protocol — middleware, response factory, shared data, SSR |
 | [inertia-react](packages/inertia-react/README.md) | React frontend marker binding for Inertia |
 | [inertia-svelte](packages/inertia-svelte/README.md) | Svelte frontend marker binding for Inertia |
