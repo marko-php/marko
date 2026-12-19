@@ -42,7 +42,7 @@ What is new:
 | [Plugin hooks that cannot run stop the boot](#plugin-hooks-that-cannot-run-stop-the-boot) | You have plugins |
 | [Settings without an effect are removed](#settings-without-an-effect-are-removed) | You read a `driver` setting of the cache, queue, page cache, mail, session or pub/sub, or parse a status command |
 | [`APP_URL` must be a full URL](#app_url-must-be-a-full-url) | `APP_URL` has no `http://` or `https://` |
-| [Missing classes stop the boot](#missing-classes-stop-the-boot) | Your code uses an attribute or a class of a Marko package that is not installed, or has a typo in its name |
+| [Missing classes stop the boot](#missing-classes-stop-the-boot) | Your code names a class that does not exist in an attribute, a Preference or a class declaration |
 | [Duplicate table names throw](#duplicate-table-names-throw) | Two entities declare the same table |
 | [Ended transactions throw](#ended-and-aborted-transactions) | You catch database errors inside a transaction |
 | [`vite` is a template function](#template-functions-named-vite) | You registered your own template function with that name |
@@ -70,7 +70,7 @@ Composer also installs `marko/errors` with `marko/log`, `marko/process` with `ma
 ### Before You Deploy 0.18
 
 - **Migrations.** None of Marko's tables change. Still run `marko db:diff` once in development, because it now refuses [duplicate table names](#duplicate-table-names-throw).
-- **Discovery cache.** Run `marko discovery:cache` on every deploy, after `composer install --no-dev` and before the new version serves requests. It checks config, plugins and [missing classes](#missing-classes-stop-the-boot) like a boot does, so a class that comes from a package under `require-dev` shows there and not in a request. Run it with the production environment. If it fails, stop the deploy. A cache built by 0.17 stops the boot.
+- **Discovery cache.** Run `marko discovery:cache` on every deploy, after `composer install --no-dev` and before the new version serves requests. It checks config, plugins and [missing classes](#missing-classes-stop-the-boot) like a boot does, so a class that comes from a package under `require-dev` shows there and not in a request. Run it with the production environment. If it fails, stop the deploy. A cache built by 0.17 stops the boot. If you do not want a discovery cache, any other `marko` command shows the same errors.
 - **Log files.** Set `LOG_MAX_FILES` before the first request if you want to keep files [older than 30 days](#old-log-files-are-deleted).
 - **`.env` files.** Check the files on your servers too, for [values that contain a comment sign](#env-values-end-at-a-comment) and for [`APP_URL`](#app_url-must-be-a-full-url).
 - **JSON.** Check [what your app sends](#check-what-your-app-sends) before you deploy.
@@ -604,7 +604,7 @@ Code that catches `UrlSigningException` for a malformed base URL must catch `Inv
 
 ### Missing Classes Stop the Boot
 
-Code that names a Marko class that does not exist is an error now. The boot and `marko discovery:cache` stop, in production too, and the message names the class, the place and the fix. Until you fix it, no `marko` command runs, because each one boots the app.
+Code that names a class that does not exist used to be ignored in several places. It is an error now. The boot and `marko discovery:cache` stop, in production too, and the message names the class, the place and the fix. Until you fix it, no `marko` command runs, because each one boots the app.
 
 Marko checks every class that it loads from a module while it looks for controllers, observers, plugins, commands and so on. This includes installed packages:
 
@@ -615,17 +615,25 @@ Marko checks every class that it loads from a module while it looks for controll
 | A Marko parent class, interface or trait | A class that implements an interface of a package that is not installed | `ModuleException` |
 | A class in the argument of an attribute on a controller. Only a constant, an enum case or `new` counts | `#[Get('/reports', name: RouteNames::REPORTS)]` without the class `RouteNames` | `RouteException` |
 | Any attribute class on a controller, its methods and the parameters of its actions | A missing `use` line for your own attribute | `RouteException` |
+| A method attribute in the namespace of one of your modules, also on a class without another route | Your own route attribute with a typo in its name | `RouteException` |
+| The class that a Preference replaces | `#[Preference(replaces: OldMailer::class)]` after `OldMailer` was removed | `PreferenceConflictException` |
+| A Marko attribute on a migration, or its `use` line. It is checked when the migration runs or is rolled back, not at boot | `#[WithoutTransaction]` without its import | `ModuleException`, before the migration changes anything |
 | A class that a `#[Component]` names | A parent class or argument from a package that is not installed | `LayoutException` |
 
-Outside controllers, a missing attribute that is not from Marko is still ignored, such as one for your IDE.
+Outside controllers, a missing attribute from elsewhere is still ignored, such as one for your IDE. The namespace decides: if a module uses `Acme\Blog\` and an optional package has the attribute `Acme\Blog\Extra\Feature`, that attribute on a method counts as the module's own. Without the package, it stops the boot too.
+
+A Preference whose `replaces` is a string with a leading backslash now works. Before, it had no effect.
 
 **What to do:**
 
 1. Run any `marko` command in development. If it stops, do what the message says: install the package, fix the name, add the `use` line, or remove the attribute.
 2. If the package is under `require-dev` and production code uses it, move it to `require`. Otherwise the app boots in development and stops in production.
 3. Run `marko discovery:cache` in the deploy, [as described above](#before-you-deploy-018).
+4. If a migration stops, add the `use` line from the message and run `marko db:migrate` again. Earlier migrations of the same run stay applied.
 
-**Optional packages in your own modules.** A class file is skipped in one case only: it needs a Marko parent class, interface or trait from a package that is not installed, and its module lists that package under `suggest`:
+If you link Marko packages from another checkout with a Composer path repository, `vendor/bin/marko` now loads only the packages of your project. A package that your project does not require may show up as missing on the command line for the first time. Require it.
+
+**Optional packages in your own modules.** A class file is skipped in one case only: it needs a Marko parent class, interface or trait from a package that is not installed, or replaces a class of it with a Preference, and its module lists that package under `suggest`:
 
 ```json title="composer.json"
 "suggest": {
