@@ -5,6 +5,10 @@ name: Release Announce
 # without it. .github/scripts/release-announce.py does the checks and fails the run (posting
 # nothing) when any of them does not pass. Without a usable summary it posts the headline and
 # links, and the run shows a warning. A re-run never posts the same release twice.
+#
+# Run by hand (workflow_dispatch), it has three actions, each previewed first with preview=true:
+# announce posts the release, repair replaces an existing post in place, and reply adds the
+# reply_text in the post's thread. Inputs reach the script through env only, never through run.
 on:
   workflow_run:
     workflows: [Split Packages]
@@ -19,6 +23,15 @@ on:
         type: choice
         options: [general, releases, both]
         default: general
+      action:
+        description: announce posts the release, repair replaces its existing post, reply adds a thread reply
+        type: choice
+        options: [announce, repair, reply]
+        default: announce
+      reply_text:
+        description: Text of the thread reply (only for the reply action)
+        type: string
+        default: ''
       preview:
         description: Print the messages instead of posting them
         type: boolean
@@ -59,6 +72,8 @@ jobs:
       - name: Announce
         env:
           TARGET: ${{ inputs.target || 'both' }}
+          ACTION: ${{ inputs.action || 'announce' }}
+          REPLY_TEXT: ${{ inputs.reply_text }}
           PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview && 'true' || 'false' }}
           GITHUB_TOKEN: ${{ github.token }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}

@@ -273,11 +273,27 @@ in both channels. The reply names the affected packages, says to upgrade to the 
 and links <https://github.com/marko-php/marko/security/advisories>. Use no `@channel`, and
 give no details beyond what the advisories say.
 
-Post as the announcement's bot: `chat.postMessage` with `thread_ts` set to the `ts` of the
-announcement (find it with `conversations.history`, its text holds `Marko <version> release`)
-and `username` set to `The Marko Knight`. The bot token is only a CI secret, so ask the user
-to export `SLACK_BOT_TOKEN`. Without it, give the user the reply text to post. If the
-announcement is missing in a channel, say so instead of starting a new message there.
+Post it with the Release Announce workflow, which holds the bot token, so nobody exports it
+locally. Preview first, check the output, then post with `preview=false`:
+
+```bash
+gh workflow run release-announce.yml --ref develop -f version=<version> -f target=both \
+  -f action=reply -f preview=true -f reply_text='<reply text>'
+gh workflow run release-announce.yml --ref develop -f version=<version> -f target=both \
+  -f action=reply -f preview=false -f reply_text='<reply text>'
+```
+
+The reply goes in the thread of the announcement as The Marko Knight. The workflow refuses
+Slack mentions in the text. It fails, posting nothing, when a channel has no announcement or
+more than one, or when a thread already has the same reply, so a re-run never posts twice.
+Afterwards it reads each thread back and fails unless the reply is there exactly once. If the announcement is missing, say so instead of starting a new message.
+
+### Repair an announcement
+
+When a posted announcement is wrong, run the same workflow with `-f action=repair`, previewing
+first with `-f preview=true`. It replaces the bot's existing post in place instead of posting
+again, and fails, changing nothing, when a channel has no earlier post. It calls Claude again,
+so the posted summary can differ from an earlier preview.
 
 ## Guardrails
 
