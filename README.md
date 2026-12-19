@@ -6,11 +6,11 @@
 ██      ██  ██    ██  ██    ██  ██   ██   ██████
 ```
 
-**Enterprise-grade extensibility meets modern PHP.**
+**The modular framework, all in on PHP.**
 
-Override anything. Intercept any method. Extend any module — all without touching vendor code.
+In Marko, everything is a module: your code, the packages you install, and the framework itself. Any module can change any other, without touching its code.
 
-Documentation, guides, and tutorials at [marko.build/docs](https://marko.build/docs/).
+[Documentation](https://marko.build/docs/) · [Get started](https://marko.build/docs/getting-started/introduction/) · [Packages](#packages)
 
 [![PHP 8.6.0+](https://img.shields.io/badge/PHP-8.6.0%2B-7A86B8?style=flat-square)](https://www.php.net/releases/8.6/en.php)
 [![License: MIT](https://img.shields.io/badge/License-MIT-E8B931?style=flat-square)](LICENSE)
@@ -20,78 +20,34 @@ Documentation, guides, and tutorials at [marko.build/docs](https://marko.build/d
 
 ---
 
-## Why Marko?
+## Everything is a module
 
-Rapid-development frameworks are great — until you need to customize a third-party module. Enterprise frameworks let you override anything, but demand months of learning.
+A module is a folder with a `composer.json`. It can hold routes, entities, templates, config, commands, or a single class. Marko finds it and wires it in.
 
-Marko bridges the gap.
+There is no special kind of code for "the app" and another for "the framework". The router is a module. The database is a module. Your blog is a module. They all have the same structure and follow the same rules, so once you can build one, you can read, replace or extend all of them.
 
-**Magento's deep extensibility + Laravel's developer experience + loud, helpful errors.**
+Modules load from three places, and later ones win:
 
-Marko is a modular PHP 8.6+ framework where everything is a module: your app code, third-party packages, …even the framework. All integration areas follow the same structure and rules. Later modules always win, so your app layer cleanly overrides vendor without patches, forks, or hacks.
+| Location | Purpose | Priority |
+|----------|---------|----------|
+| `vendor/` | Framework and Composer packages | Lowest |
+| `modules/` | Modules you install by hand | Middle |
+| `app/` | Your application | Highest |
 
-### What makes Marko different
-
-- **True modularity** — Interface and implementation are always separate. Swap any driver (database, cache, mail, queue) without touching a line of application code.
-- **Preferences** — Replace a class with your own, framework-wide. One attribute on your class is all it takes.
-- **Plugins** — Intercept any public method with `before` and `after` hooks. Modify inputs, transform outputs, or add behavior — all without inheritance.
-- **PHP-native configuration** — No XML. No YAML. Every route, binding, and plugin is defined in PHP, including full IDE autocompletion and `::class` constants.
-- **Attribute-driven** — Routes, plugins, observers, layouts, commands, and more are declared with PHP attributes. Discovery is automatic.
-- **Loud errors** — No silent failures. When something goes wrong, Marko tells you exactly what happened, where, and how to fix it.
-
-## Watch the Introduction
-
-Learn what Marko is, why it exists, and how it works in this short video overview.
-
-[![Introducing Marko: The Truly Modular PHP Framework](https://img.youtube.com/vi/P_1TtSBQ2vo/maxresdefault.jpg)](https://shu.st/IdMa1L)
-
-[Introducing Marko: The Truly Modular PHP Framework](https://shu.st/IdMa1L)
+That order is the whole idea: **your code always has the last word.**
 
 ## Quick Start
 
 ```bash
 composer create-project marko/skeleton my-app
 cd my-app
-cp .env.example .env
+vendor/bin/marko up
 ```
 
-Start the dev server:
-
-```bash
-composer global require marko/cli
-marko up
-```
-
-Visit [http://localhost:8000](http://localhost:8000) to see `Hello from Marko!`. It comes from the starter module the skeleton ships, `app/hello`. A module is a folder with a `composer.json`:
-
-```json
-{
-    "name": "app/hello",
-    "autoload": {
-        "psr-4": {
-            "App\\Hello\\": "src/"
-        }
-    },
-    "extra": {
-        "marko": {
-            "module": true
-        }
-    }
-}
-```
-
-Its controller, `app/hello/src/Controller/HelloController.php`, declares the route:
+Open [http://localhost:8000](http://localhost:8000). You're looking at your first module, `app/hello`:
 
 ```php
-<?php
-
-declare(strict_types=1);
-
-namespace App\Hello\Controller;
-
-use Marko\Routing\Attributes\Get;
-use Marko\Routing\Http\Response;
-
+// app/hello/src/Controller/HelloController.php
 class HelloController
 {
     #[Get('/')]
@@ -102,87 +58,61 @@ class HelloController
 }
 ```
 
-Edit the response and reload the page, or follow [Your First Application](https://marko.build/docs/getting-started/first-application/) to add your own module.
+That's the whole route. No route file, no base class, no registration.
 
-## Module System
+## Change any module from your own
 
-Everything in Marko is a module. Modules are discovered automatically from three locations, loaded in priority order:
-
-| Location | Purpose | Priority |
-|----------|---------|----------|
-| `vendor/` | Framework & third-party packages | Lowest |
-| `modules/` | Locally installed third-party modules | Middle |
-| `app/` | Your application code | Highest |
-
-**Later modules always win.** Your `app/` modules can override controllers, templates, config, and DI bindings from any vendor package — without modifying vendor code.
-
-### Extending vendor behavior
-
-**Bindings** — Choose the implementation behind an interface:
+Now change that page without editing it. Add a second module, `app/shout`, with a `composer.json` and one class:
 
 ```php
-// app/my-module/module.php
-return [
-    'bindings' => [
-        PaymentProcessorInterface::class => MyPaymentProcessor::class,
-    ],
-];
-```
-
-**Preferences** — Replace a class with your own:
-
-```php
-#[Preference(replaces: OrderTotals::class)]
-class MyOrderTotals extends OrderTotals
+// app/shout/src/Plugin/ShoutPlugin.php
+#[Plugin(target: HelloController::class)]
+class ShoutPlugin
 {
-    // Override only what you need
-}
-```
-
-**Plugins** — Intercept any public method:
-
-```php
-#[Plugin(target: OrderService::class)]
-class OrderPlugin
-{
-    #[Before]
-    public function place(Order $order): null
+    #[After]
+    public function index(Response $result): Response
     {
-        // Runs before OrderService::place() — method name matches target
-        return null;
-    }
-}
-
-#[Plugin(target: OrderService::class)]
-class OrderAuditPlugin
-{
-    #[After(method: 'place')]
-    public function auditPlace(
-        OrderResult $result,
-        Order $order,
-    ): OrderResult {
-        // Custom method name — `method` param maps it to OrderService::place()
-        return $result;
+        return new Response(strtoupper($result->body()));
     }
 }
 ```
 
-**Observers** — React to system events:
+Reload the page: `HELLO FROM MARKO!`. Delete the module and the original is back.
 
-```php
-#[Observer(event: OrderPlaced::class)]
-class SendOrderNotification
-{
-    public function handle(OrderPlaced $event): void
-    {
-        // Decoupled, event-driven logic
-    }
-}
-```
+Here both modules are yours. It works the same when the first one is a package you installed, or part of Marko. There are three tools, and they work on every module:
+
+| Tool | What it does |
+|---|---|
+| **Plugin** | Changes the input or output of a public method |
+| **Preference** | Replaces a whole class with yours, everywhere |
+| **Observer** | Reacts when something happens |
+
+## What modularity gives you
+
+- **Upgrades stay possible.** Your changes live in your modules, so `composer update` doesn't overwrite them and there is no fork to maintain.
+- **Use only what you need.** Every feature is its own package. Start with routing and add a database, queue or admin panel when you want one.
+- **Drivers swap cleanly.** Database, cache, queue, mail and the rest are an interface plus a driver. Change the driver, keep your code.
+- **Features stay in one place.** A module's routes, entities, templates and tests live together. Move the folder and the feature moves with it.
+
+## All in on PHP
+
+Marko is written for PHP 8.6, and PHP is the only language you need to extend it.
+
+- **Configuration is PHP.** Routes, plugins and observers are attributes. Bindings and settings are plain arrays your IDE understands.
+- **The API uses modern PHP.** Strict types, native enums and `Time\Duration`, not strings and bare integers.
+- **Nothing is hidden.** No facades, no magic methods, no global helpers. You can follow every call.
+- **Errors tell you the fix.** Marko says what went wrong, where, and what to do about it.
+
+## Watch the Introduction
+
+[![Introducing Marko: The Truly Modular PHP Framework](https://img.youtube.com/vi/P_1TtSBQ2vo/maxresdefault.jpg)](https://shu.st/IdMa1L)
 
 ## Packages
 
-Marko ships as composable packages — require only what you need. Packages with interchangeable backends split the interface from its drivers, so you can swap drivers without changing application code.
+Marko ships as separate packages, so you install only what you need.
+
+<details>
+<summary>See all packages</summary>
 
 ### Core
 
@@ -400,6 +330,8 @@ Marko ships as composable packages — require only what you need. Packages with
 | Package | Description |
 |---------|-------------|
 | [testing](packages/testing/README.md) | Test fakes, assertions, and Pest expectations |
+
+</details>
 
 ## Requirements
 
