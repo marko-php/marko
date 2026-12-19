@@ -1,6 +1,6 @@
 {
     "name": "marko/marko",
-    "description": "Marko Framework - Enterprise-grade extensibility with modern developer experience",
+    "description": "The Modular PHP Framework. Everything is a module, even the framework itself.",
     "type": "project",
     "license": "MIT",
     "repositories": [
