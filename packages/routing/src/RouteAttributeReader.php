@@ -17,6 +17,14 @@ use ReflectionParameter;
 class RouteAttributeReader
 {
     /**
+     * The first error that stopped an attribute class from loading, by attribute name. With
+     * require_once the attribute's own file does not report it again, and class_exists() only says false.
+     *
+     * @var array<string, Error>
+     */
+    private array $loadErrors = [];
+
+    /**
      * The attributes on a class, method or parameter that are of the given type or extend it, in declaration order.
      *
      * An attribute whose class, or whose parent class, cannot be loaded does not match. This method does
@@ -37,6 +45,15 @@ class RouteAttributeReader
             $element->getAttributes(),
             $this->isOfType(?, $type),
         ));
+    }
+
+    /**
+     * The error that stopped the attribute class from loading when matching() read it, if one did.
+     */
+    public function loadError(
+        string $attribute,
+    ): ?Error {
+        return $this->loadErrors[$attribute] ?? null;
     }
 
     /**
@@ -176,6 +193,8 @@ class RouteAttributeReader
             if (MarkoException::extractMissingClass($error) === null) {
                 throw $error;
             }
+
+            $this->loadErrors[$attribute->getName()] ??= $error;
 
             return false;
         }

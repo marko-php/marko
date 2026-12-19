@@ -67,6 +67,28 @@ class ClassFileParser
     }
 
     /**
+     * The namespace a PHP file declares, or an empty string for a file without one.
+     *
+     * @throws ModuleException
+     */
+    public function declaredNamespace(
+        string $filePath,
+    ): string {
+        $tokens = token_get_all($this->readSource($filePath));
+
+        foreach ($tokens as $position => $token) {
+            if (
+                is_array($token)
+                && $token[0] === T_NAMESPACE
+            ) {
+                return $this->readNamespace($tokens, $position + 1);
+            }
+        }
+
+        return '';
+    }
+
+    /**
      * Extract the fully qualified class name from a PHP file.
      *
      * Returns the first class, interface, trait or enum the file declares.
@@ -251,11 +273,7 @@ class ClassFileParser
                 throw $e;
             }
 
-            $suggestedPackage = $this->suggestedPackageFor($filePath, $missingClass);
-
-            if ($suggestedPackage !== null) {
-                $this->recordSkip(new DiscoverySkip($filePath, $className, $missingClass, $suggestedPackage));
-
+            if ($this->skipForSuggestedPackage($filePath, $className, $missingClass)) {
                 return false;
             }
 
@@ -263,6 +281,28 @@ class ClassFileParser
         }
 
         $this->attributeChecker->check($className);
+
+        return true;
+    }
+
+    /**
+     * Record a skip of a file when its module suggests the package of the missing class and it is not installed.
+     *
+     * @return bool True when the skip is recorded, false when the missing class is an error
+     * @throws ModuleException
+     */
+    public function skipForSuggestedPackage(
+        string $filePath,
+        string $className,
+        string $missingClass,
+    ): bool {
+        $suggestedPackage = $this->suggestedPackageFor($filePath, $missingClass);
+
+        if ($suggestedPackage === null) {
+            return false;
+        }
+
+        $this->recordSkip(new DiscoverySkip($filePath, $className, $missingClass, $suggestedPackage));
 
         return true;
     }

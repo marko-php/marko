@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Database\Exceptions\MigrationException;
 use Marko\Database\Migration\DataMigrationDiscovery;
 use Marko\Database\Migration\DataMigrator;
 use Marko\Database\Migration\MigrationRepository;
+use Marko\Database\Migration\Migrator;
 use Marko\Database\Tests\Migration\Helpers;
 use Marko\Database\Tests\Migration\TransactionalConnectionFake;
 
@@ -73,6 +75,37 @@ describe('DataMigrator', function (): void {
             expect($connection->transactions)->toBeEmpty()
                 ->and($connection->committed)->toContain('INSERT INTO a');
         });
+
+        it('throws for a data migration attribute without its use line', function (
+            string $method,
+            array $applied,
+        ): void {
+            $file = $this->dataPath . '/001_seed.php';
+            file_put_contents($file, Helpers::getStatementMigrationContent(
+                'INSERT INTO a',
+                'DELETE FROM a',
+                withoutTransaction: true,
+                dataMigration: true,
+                attributeImport: '',
+            ));
+            $connection = new TransactionalConnectionFake(applied: $applied);
+            $runner = $method === 'migrate'
+                ? ($this->dataMigrator)($connection)
+                : new Migrator($connection, new MigrationRepository(), $this->paths);
+
+            expect(fn () => $runner->$method())->toThrow(ModuleException::class, "'WithoutTransaction'");
+
+            $statements = implode("\n", $connection->committed);
+
+            expect($connection->transactions)->toBeEmpty()
+                ->and($statements)->not->toContain('INSERT INTO a')
+                ->and($statements)->not->toContain('DELETE FROM a')
+                ->and($statements)->not->toContain('INSERT INTO "migrations"')
+                ->and($statements)->not->toContain('DELETE FROM "migrations"');
+        })->with([
+            'up' => ['migrate', []],
+            'rollback' => ['rollback', ['001_seed']],
+        ]);
 
         it('says a failed data migration was rolled back when it ran inside a transaction', function (): void {
             file_put_contents(

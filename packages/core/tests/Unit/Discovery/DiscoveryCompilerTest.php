@@ -68,6 +68,17 @@ function compilerTestWritePreference(
     );
 }
 
+// Helper to write and load an empty class: the temporary modules have no autoloader,
+// and a Preference may only replace a class that exists
+function compilerTestWriteLoadedClass(
+    array $module,
+    string $namespace,
+    string $class,
+): void {
+    compilerTestWriteClass($module, $namespace, $class, "class $class {}");
+    require_once $module['dir'] . "/src/$class.php";
+}
+
 // Recursively remove a directory
 function compilerTestCleanup(
     string $dir,
@@ -163,6 +174,8 @@ class ReplacementService
 }
 PHP;
             file_put_contents($module['dir'] . '/src/ReplacementService.php', $preferenceCode);
+
+            compilerTestWriteLoadedClass($module, 'DiscoveryCompilerTest\\Pref', 'OriginalService');
 
             $compiler = new DiscoveryCompiler(new Container());
             $payload = $compiler->compile([$module['manifest']]);
@@ -301,6 +314,7 @@ class ReplacementSvc
 }
 PHP;
             file_put_contents($module['dir'] . '/src/ReplacementSvc.php', $preferenceCode);
+            compilerTestWriteLoadedClass($module, 'DiscoveryCompilerTest\\Equiv', 'OriginalSvc');
 
             // Build the cache
             $cachePath = $cacheDir . '/discovery.php';
@@ -382,6 +396,8 @@ class ReplacementB
 }
 PHP;
             file_put_contents($moduleB['dir'] . '/src/ReplacementB.php', $prefB);
+            compilerTestWriteLoadedClass($moduleA, 'DiscoveryCompilerTest\\MultiA', 'OriginalA');
+            compilerTestWriteLoadedClass($moduleB, 'DiscoveryCompilerTest\\MultiB', 'OriginalB');
 
             $compiler = new DiscoveryCompiler(new Container());
             // Pass modules in A-then-B order
@@ -402,6 +418,7 @@ PHP;
         $original = 'DiscoveryCompilerTest\\Winner\\Original';
         compilerTestWritePreference($vendor, 'DiscoveryCompilerTest\\Winner', 'VendorReplacement', $original);
         compilerTestWritePreference($app, 'DiscoveryCompilerTest\\Winner', 'AppReplacement', $original);
+        compilerTestWriteLoadedClass($app, 'DiscoveryCompilerTest\\Winner', 'Original');
 
         // The vendor module loads first, so a list in load order ends with the loser
         $payload = new DiscoveryCompiler(new Container())->compile([$vendor['manifest'], $app['manifest']]);
@@ -419,6 +436,8 @@ PHP;
         $namespace = 'DiscoveryCompilerTest\\Chain';
         compilerTestWritePreference($module, $namespace, 'B', "$namespace\\A");
         compilerTestWritePreference($module, $namespace, 'C', "$namespace\\B");
+        compilerTestWriteLoadedClass($module, $namespace, 'A');
+        require_once $module['dir'] . '/src/B.php';
 
         $payload = new DiscoveryCompiler(new Container())->compile([$module['manifest']]);
         $links = array_column($payload['preferences'], 'replacement', 'replaces');
@@ -436,6 +455,7 @@ PHP;
         $original = 'DiscoveryCompilerTest\\Conflict\\Original';
         compilerTestWritePreference($first, 'DiscoveryCompilerTest\\Conflict', 'FirstReplacement', $original);
         compilerTestWritePreference($second, 'DiscoveryCompilerTest\\Conflict', 'SecondReplacement', $original);
+        compilerTestWriteLoadedClass($first, 'DiscoveryCompilerTest\\Conflict', 'Original');
 
         $compile = fn () => new DiscoveryCompiler(new Container())->compile([$first['manifest'], $second['manifest']]);
 

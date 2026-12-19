@@ -2400,6 +2400,8 @@ return new #[WithoutTransaction] class () extends Migration {
 
 A migration that opts out and fails may be partly applied, and it is not recorded. Keep it to the one statement that needs it.
 
+If the attribute has no `use` line, or its Marko name is misspelled, the run stops before that migration. For a missing `use` line the error gives the line to add. The same holds for data migrations and rollbacks. Earlier migrations of the same run stay applied.
+
 #### Failure Messages
 
 The `MigrationException` message says what the failure left behind:

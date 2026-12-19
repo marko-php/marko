@@ -252,6 +252,7 @@ final class Helpers
      * @param bool $failAfterStatement Throw after the statement ran, so the migration fails halfway
      * @param bool $withoutTransaction Mark the migration class with #[WithoutTransaction]
      * @param bool $dataMigration Extend DataMigration instead of Migration
+     * @param string $attributeImport The use line of #[WithoutTransaction]; '' leaves it out
      */
     public static function getStatementMigrationContent(
         string $upStatement,
@@ -259,6 +260,7 @@ final class Helpers
         bool $failAfterStatement = false,
         bool $withoutTransaction = false,
         bool $dataMigration = false,
+        string $attributeImport = 'use Marko\Database\Attributes\WithoutTransaction;',
     ): string {
         $attribute = $withoutTransaction ? '#[WithoutTransaction] ' : '';
         $parent = $dataMigration ? 'DataMigration' : 'Migration';
@@ -267,7 +269,7 @@ final class Helpers
         return <<<PHP
             <?php
             declare(strict_types=1);
-            use Marko\Database\Attributes\WithoutTransaction;
+            $attributeImport
             use Marko\Database\Connection\ConnectionInterface;
             use Marko\Database\Migration\\$parent;
             return new {$attribute}class () extends $parent {
@@ -284,6 +286,43 @@ final class Helpers
                     $failure
                 }
             };
+            PHP;
+    }
+
+    /**
+     * Returns the content of a migration file in the namespace App\Reports, marked #[WithoutTransaction]
+     * without a use line for it.
+     *
+     * @param string|null $className The named class the file returns; null returns an anonymous class
+     */
+    public static function getNamespacedMigrationContent(
+        ?string $className = null,
+    ): string {
+        $declaration = $className === null
+            ? 'return new #[WithoutTransaction] class ()'
+            : "#[WithoutTransaction]\nclass $className";
+        $return = $className === null ? '' : "return new $className();";
+        $end = $className === null ? ';' : '';
+
+        return <<<PHP
+            <?php
+            declare(strict_types=1);
+            namespace App\\Reports;
+            use Marko\\Database\\Connection\\ConnectionInterface;
+            use Marko\\Database\\Migration\\Migration;
+            $declaration extends Migration {
+                public function up(
+                    ConnectionInterface \$connection,
+                ): void {
+                    \$connection->execute('CREATE TABLE a');
+                }
+                public function down(
+                    ConnectionInterface \$connection,
+                ): void {
+                    \$connection->execute('DROP TABLE a');
+                }
+            }$end
+            $return
             PHP;
     }
 
