@@ -221,6 +221,7 @@ class PluginException extends MarkoException
         string $pluginMethod,
         ?string $closestMethod = null,
         ?string $property = null,
+        bool $explicitMethod = false,
     ): self {
         $closest = $closestMethod === null
             ? ''
@@ -229,10 +230,17 @@ class PluginException extends MarkoException
             ? ''
             : ": '$targetClass::\$$property' is a property now";
 
+        $suggestion = match (true) {
+            $property !== null => $closest . "If $method() was removed or became a property, delete the hook: plugins intercept methods, not properties. To change the class itself, replace it with a Preference. A method that only a subclass or an implementation declares needs that class as the plugin target",
+            $closestMethod === null => "If $method() was removed or became a property, delete the hook: plugins intercept methods, not properties. To change the class itself, use a Preference. If only a subclass or an implementation declares $method(), target that class",
+            $explicitMethod => "Did you mean $closestMethod()? Correct it to method: '$closestMethod'",
+            default => "Did you mean $closestMethod()? Rename the plugin method, or use #[$hook(method: '$closestMethod')]",
+        };
+
         return new self(
             message: "Plugin '$pluginClass' hooks '$targetClass::$method()' with #[$hook] on '$pluginClass::$pluginMethod()', but '$targetClass' has no method $method()$propertyNote",
             context: "While registering plugin '$pluginClass' targeting '$targetClass'",
-            suggestion: $closest . "If $method() was removed or became a property, delete the hook: plugins intercept methods, not properties. To change the class itself, replace it with a Preference. A method that only a subclass or an implementation declares needs that class as the plugin target",
+            suggestion: $suggestion,
         );
     }
 
