@@ -8,6 +8,121 @@ Entries from `0.4.0` onward are generated automatically by `bin/release.sh` from
 
 <!-- new-entries-below — do not remove this marker; bin/release.sh inserts new versions directly below it -->
 
+## [0.18.0] - 2026-12-19
+
+### Breaking Changes
+* fix(database-pgsql): report aborted transactions when creating a savepoint by @VitaliyBoyko in https://github.com/marko-php/marko/pull/1124
+* fix(database): reject duplicate table names across entities by @VitaliyBoyko in https://github.com/marko-php/marko/pull/1127
+* refactor: remove the errors for the old camelcase vite and inertia config keys by @markshust in https://github.com/marko-php/marko/pull/1132
+* fix: throw at the next statement after the database ended the transaction by @markshust in https://github.com/marko-php/marko/pull/1133
+* feat: give controller actions the typed current user by @markshust in https://github.com/marko-php/marko/pull/1135
+* fix: reject a malformed routing.url by @markshust in https://github.com/marko-php/marko/pull/1141
+* feat: add fallback bindings and reject preferences on interfaces by @markshust in https://github.com/marko-php/marko/pull/1143
+* feat: convert dates and backed enums in query builder values by @markshust in https://github.com/marko-php/marko/pull/1144
+* feat: give parallel test workers their own database and undo test changes automatically by @markshust in https://github.com/marko-php/marko/pull/1155
+* feat: add guarded saves and expression updates by @markshust in https://github.com/marko-php/marko/pull/1156
+* feat!: support comments after a value in .env files by @markshust in https://github.com/marko-php/marko/pull/1158
+* feat: keep jobs and cached values valid across a key rotation by @markshust in https://github.com/marko-php/marko/pull/1168
+* feat: delete expired log files automatically by @markshust in https://github.com/marko-php/marko/pull/1169
+* feat: vite template functions, multi-entry tags and asset urls by @markshust in https://github.com/marko-php/marko/pull/1170
+* feat: temporary urls, ranged reads and direct uploads for disks by @markshust in https://github.com/marko-php/marko/pull/1171
+* feat: keep a session destroyed when another request is still using it by @markshust in https://github.com/marko-php/marko/pull/1172
+* feat: log unexpected exceptions by default, exactly once by @markshust in https://github.com/marko-php/marko/pull/1174
+* feat: typed config objects checked at boot by @markshust in https://github.com/marko-php/marko/pull/1178
+* fix: count passed assertions of the fakes with phpunit by @markshust in https://github.com/marko-php/marko/pull/1182
+* fix: show flash messages in the admin layout by @markshust in https://github.com/marko-php/marko/pull/1183
+* fix: refuse a plugin hook on a method that does not exist by @markshust in https://github.com/marko-php/marko/pull/1188
+* refactor: remove the unused notification.channels setting by @markshust in https://github.com/marko-php/marko/pull/1189
+* refactor: read plain config settings from properties by @markshust in https://github.com/marko-php/marko/pull/1191
+* refactor: remove the unused pubsub.driver setting by @markshust in https://github.com/marko-php/marko/pull/1195
+* feat!: write dates in json as rfc 3339 strings by @markshust in https://github.com/marko-php/marko/pull/1202
+* fix: write the items of collections and paginators in json by @markshust in https://github.com/marko-php/marko/pull/1207
+* fix: throw for a missing class in an attribute argument by @markshust in https://github.com/marko-php/marko/pull/1208
+* fix: write a nested api resource in its own form in json by @markshust in https://github.com/marko-php/marko/pull/1209
+* refactor: remove the driver settings that switch nothing by @markshust in https://github.com/marko-php/marko/pull/1214
+* feat!: throw for a value that cannot be written as json by @markshust in https://github.com/marko-php/marko/pull/1216
+* feat: keep a property out of json with #[Hidden] by @markshust in https://github.com/marko-php/marko/pull/1220
+* feat!: make a missing marko class in code an error by @markshust in https://github.com/marko-php/marko/pull/1221
+* feat!: report three missing classes that were silent by @markshust in https://github.com/marko-php/marko/pull/1226
+### New Features
+* feat: bind backed enums to controller parameters by @markshust in https://github.com/marko-php/marko/pull/1128
+* feat: exception, method and path filters on #[HttpExceptionResponder] by @markshust in https://github.com/marko-php/marko/pull/1130
+* feat: report and render unexpected exceptions with their request by @markshust in https://github.com/marko-php/marko/pull/1134
+* feat: allow any character in cache keys by @markshust in https://github.com/marko-php/marko/pull/1136
+* feat: set the language server's memory limit with MARKO_LSP_MEMORY_LIMIT by @markshust in https://github.com/marko-php/marko/pull/1138
+* feat: redirect back with a message on an expired csrf token by @markshust in https://github.com/marko-php/marko/pull/1139
+* feat: add UriReader::origin() by @markshust in https://github.com/marko-php/marko/pull/1140
+* feat: add an injectable uuid generator by @markshust in https://github.com/marko-php/marko/pull/1142
+* feat: let a package bind its own unhandled exception handler by @markshust in https://github.com/marko-php/marko/pull/1145
+* feat: add commands that generate the encryption and url signing keys by @markshust in https://github.com/marko-php/marko/pull/1148
+* feat: redirect to a named route and answer with a message by @markshust in https://github.com/marko-php/marko/pull/1151
+* feat: add marko/process, an injectable process runner by @markshust in https://github.com/marko-php/marko/pull/1152
+* feat: keep the output of detached dev processes by @markshust in https://github.com/marko-php/marko/pull/1154
+* feat: stream the raw request body by @markshust in https://github.com/marko-php/marko/pull/1157
+* feat: add csrf, console and early autoloading helpers for tests by @markshust in https://github.com/marko-php/marko/pull/1161
+* feat: bind entities from route parameters by @markshust in https://github.com/marko-php/marko/pull/1163
+* feat: let an administrator act as another user by @markshust in https://github.com/marko-php/marko/pull/1165
+* feat: add test fakes for the cache, locks and the rate limiter by @markshust in https://github.com/marko-php/marko/pull/1167
+* feat: give FakeFilesystem temporary urls, ranged reads and direct uploads by @markshust in https://github.com/marko-php/marko/pull/1179
+* feat: complete middleware classes and route paths in marko/lsp by @markshust in https://github.com/marko-php/marko/pull/1219
+* feat: give only the answer for a mistyped plugin hook by @markshust in https://github.com/marko-php/marko/pull/1228
+* feat: match a leftover before or after prefix in plugin hook suggestions by @markshust in https://github.com/marko-php/marko/pull/1230
+### Bug Fixes
+* fix: post each release to slack as one short message by @markshust in https://github.com/marko-php/marko/pull/1129
+* fix: use the default of an enum parameter in the container by @markshust in https://github.com/marko-php/marko/pull/1137
+* fix: require dependency releases without known advisories by @markshust in https://github.com/marko-php/marko/pull/1160
+* fix: reject an override that drops a parameter attribute by @markshust in https://github.com/marko-php/marko/pull/1166
+* fix: name a package that exists when discovery skips a class by @markshust in https://github.com/marko-php/marko/pull/1173
+* fix: read a session file removed during the lock wait as missing by @markshust in https://github.com/marko-php/marko/pull/1175
+* fix: do not log a skipped class when its module suggests the missing package by @markshust in https://github.com/marko-php/marko/pull/1176
+* fix: show the expired-token message on the admin login page by @markshust in https://github.com/marko-php/marko/pull/1177
+* fix: keep placeholder text in log messages and report failed log:clear deletions by @markshust in https://github.com/marko-php/marko/pull/1180
+* fix: answer a malformed pagination cursor with a 400 by @markshust in https://github.com/marko-php/marko/pull/1185
+* fix: record the real exit code of a dev process that ends at once by @markshust in https://github.com/marko-php/marko/pull/1199
+* fix: declare every package the shipped code uses by @markshust in https://github.com/marko-php/marko/pull/1203
+* fix: show the boot error page as plain text without html entities by @markshust in https://github.com/marko-php/marko/pull/1224
+* fix: use the autoloader of the project in vendor/bin/marko by @markshust in https://github.com/marko-php/marko/pull/1225
+### Documentation
+* docs: tidy the json endpoint example in the first application guide by @markshust in https://github.com/marko-php/marko/pull/1121
+* docs: add 0.14 to 0.16 steps and the notification_claims note to the upgrade guide by @markshust in https://github.com/marko-php/marko/pull/1131
+* docs: say that integration is a required check by @markshust in https://github.com/marko-php/marko/pull/1150
+* docs: teach the current way first in guides, tutorials and devai guidelines by @markshust in https://github.com/marko-php/marko/pull/1181
+* docs: hide unpublished posts on the blog tutorial's public page by @markshust in https://github.com/marko-php/marko/pull/1184
+* docs: add the 0.17 to 0.18 upgrade guide by @markshust in https://github.com/marko-php/marko/pull/1186
+* docs: correct what a readStream() hook sees for range requests by @markshust in https://github.com/marko-php/marko/pull/1187
+* docs: show how to write a narrow repository contract by @markshust in https://github.com/marko-php/marko/pull/1190
+* docs: say when the url signing key is needed by @markshust in https://github.com/marko-php/marko/pull/1192
+* docs: give the database packages complete types by @markshust in https://github.com/marko-php/marko/pull/1197
+* docs: give 29 more packages complete types by @markshust in https://github.com/marko-php/marko/pull/1198
+* docs: give the tooling and view packages complete types by @markshust in https://github.com/marko-php/marko/pull/1201
+* docs: say how many files a PHPStan ignore may name by @markshust in https://github.com/marko-php/marko/pull/1212
+* docs: rewrite the readme around modularity by @markshust in https://github.com/marko-php/marko/pull/1229
+### Refactoring
+* refactor: remove expressions that have no effect by @markshust in https://github.com/marko-php/marko/pull/1200
+* refactor: cover 11 more packages with static analysis by @markshust in https://github.com/marko-php/marko/pull/1205
+### Testing
+* test: see a lock wait reliably in the database concurrency tests by @markshust in https://github.com/marko-php/marko/pull/1146
+* test: make elapsed-time checks independent of machine load by @markshust in https://github.com/marko-php/marko/pull/1147
+* test: follow the contender's own session in the database concurrency tests by @markshust in https://github.com/marko-php/marko/pull/1149
+* test: give the process tests room on a busy machine by @markshust in https://github.com/marko-php/marko/pull/1153
+* test: fix a deprecation and tight start probes in two tests by @markshust in https://github.com/marko-php/marko/pull/1164
+* test: measure growth from the fastest runs by @markshust in https://github.com/marko-php/marko/pull/1206
+* test: remove a symlink loop from the roadrunner fixture by @markshust in https://github.com/marko-php/marko/pull/1213
+* test: check the growth measurement with a fake clock by @markshust in https://github.com/marko-php/marko/pull/1222
+### CI
+* ci: keep the rabbitmq health check from creating the erlang cookie by @markshust in https://github.com/marko-php/marko/pull/1159
+* ci: run static analysis on 38 more packages by @markshust in https://github.com/marko-php/marko/pull/1196
+* ci: run static analysis on every package by @markshust in https://github.com/marko-php/marko/pull/1210
+* ci: download splitsh-lite once for all split jobs by @markshust in https://github.com/marko-php/marko/pull/1231
+### Maintenance
+* chore(deps): bump astro from 7.5.0 to 7.5.1 in /docs by @dependabot[bot] in https://github.com/marko-php/marko/pull/1217
+* chore(deps): bump @fontsource/inter from 5.3.1 to 5.3.2 in /docs by @dependabot[bot] in https://github.com/marko-php/marko/pull/1218
+* chore(deps): Bump astro from 7.5.1 to 7.5.2 in /docs by @dependabot[bot] in https://github.com/marko-php/marko/pull/1232
+
+## New Contributors
+* @VitaliyBoyko made their first contribution in https://github.com/marko-php/marko/pull/1124
+
+
 ## [0.17.0] - 2026-12-13
 
 ### Breaking Changes
