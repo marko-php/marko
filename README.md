@@ -161,7 +161,7 @@ Every feature is its own package. A new app starts with a small core and nothing
 
 ### It's just PHP
 
-No XML, no YAML, no configuration language to learn. Routes, plugins, and observers are PHP attributes. Settings are PHP arrays. If you know PHP, you can read all of Marko.
+No XML, no YAML, and no domain-specific language to wire it all together. Routes, plugins, and observers are PHP attributes. Settings are PHP arrays. If you know PHP, you can read all of Marko.
 
 ### No magic
 
