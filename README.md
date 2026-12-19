@@ -173,14 +173,17 @@ No facades, no magic methods, no hidden conventions. Dependencies are in the con
 
 ### Errors that tell you the fix
 
-Marko doesn't stop at what went wrong. Misspell a method in the plugin above and you get this (shortened here):
+Marko doesn't stop at what went wrong. Misspell a method in the plugin above and you get this:
 
 ```
-Error: Plugin 'App\Shout\Plugin\ShoutPlugin' hooks 'HelloController::indx()',
-       but 'HelloController' has no method indx()
+Error: Plugin 'App\Shout\Plugin\ShoutPlugin' hooks
+       'App\Hello\Controller\HelloController::indx()' with #[After] on
+       'App\Shout\Plugin\ShoutPlugin::indx()', but
+       'App\Hello\Controller\HelloController' has no method indx()
   Context: While registering plugin 'App\Shout\Plugin\ShoutPlugin'
-           targeting 'HelloController'
-  Suggestion: The closest method of 'HelloController' that can be hooked is index()
+           targeting 'App\Hello\Controller\HelloController'
+  Suggestion: Did you mean index()? Rename the plugin method,
+              or use #[After(method: 'index')]
 ```
 
 Marko's rule is that nothing fails silently. If it can't do what your code says, it stops and tells you why.
