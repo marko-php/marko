@@ -20,6 +20,18 @@ class PluginRegistry
      */
     private array $plugins = [];
 
+    private ?PluginArrangement $arrangement = null;
+
+    /**
+     * Set the order plugins run in. It is given after construction, because it is only known once every
+     * plugin has been discovered.
+     */
+    public function setArrangement(
+        PluginArrangement $arrangement,
+    ): void {
+        $this->arrangement = $arrangement;
+    }
+
     /**
      * Register a plugin definition.
      *
@@ -117,48 +129,6 @@ class PluginRegistry
             }
         }
 
-        if (!isset($this->plugins[$targetClass])) {
-            $this->plugins[$targetClass] = [];
-        }
-
-        foreach ($this->plugins[$targetClass] as $existing) {
-            foreach ($plugin->beforeMethods as $targetMethod => $entry) {
-                foreach ($existing->beforeMethods as $existingTarget => $existingEntry) {
-                    if (
-                        $existingTarget === $targetMethod
-                        && $existingEntry['sortOrder'] === $entry['sortOrder']
-                    ) {
-                        throw PluginException::conflictingSortOrder(
-                            targetClass: $targetClass,
-                            targetMethod: $targetMethod,
-                            timing: 'before',
-                            pluginClass1: $existing->pluginClass,
-                            pluginClass2: $plugin->pluginClass,
-                            sortOrder: $entry['sortOrder'],
-                        );
-                    }
-                }
-            }
-
-            foreach ($plugin->afterMethods as $targetMethod => $entry) {
-                foreach ($existing->afterMethods as $existingTarget => $existingEntry) {
-                    if (
-                        $existingTarget === $targetMethod
-                        && $existingEntry['sortOrder'] === $entry['sortOrder']
-                    ) {
-                        throw PluginException::conflictingSortOrder(
-                            targetClass: $targetClass,
-                            targetMethod: $targetMethod,
-                            timing: 'after',
-                            pluginClass1: $existing->pluginClass,
-                            pluginClass2: $plugin->pluginClass,
-                            sortOrder: $entry['sortOrder'],
-                        );
-                    }
-                }
-            }
-        }
-
         $this->plugins[$targetClass][] = $plugin;
     }
 
@@ -190,7 +160,7 @@ class PluginRegistry
      * Get sorted before methods for a specific target method.
      *
      * @param class-string $targetClass
-     * @return array<array{pluginClass: class-string, method: string, sortOrder: int, subject: bool}>
+     * @return array<array{pluginClass: class-string, method: string, subject: bool}>
      */
     public function getBeforeMethodsFor(
         string $targetClass,
@@ -203,7 +173,7 @@ class PluginRegistry
      * Get sorted after methods for a specific target method.
      *
      * @param class-string $targetClass
-     * @return array<array{pluginClass: class-string, method: string, sortOrder: int, subject: bool}>
+     * @return array<array{pluginClass: class-string, method: string, subject: bool}>
      */
     public function getAfterMethodsFor(
         string $targetClass,
@@ -425,10 +395,10 @@ class PluginRegistry
     }
 
     /**
-     * Get sorted plugin methods for a specific target method.
+     * Get the plugin methods of a specific target method, in the order they run.
      *
      * @param 'before'|'after' $type
-     * @return array<array{pluginClass: class-string, method: string, sortOrder: int, subject: bool}>
+     * @return array<array{pluginClass: class-string, method: string, subject: bool}>
      */
     private function getSortedMethodsFor(
         string $targetClass,
@@ -446,15 +416,20 @@ class PluginRegistry
                     $methods[] = [
                         'pluginClass' => $plugin->pluginClass,
                         'method' => $entry['pluginMethod'],
-                        'sortOrder' => $entry['sortOrder'],
                         'subject' => $entry['subject'] ?? false,
                     ];
                 }
             }
         }
 
-        // Sort by sortOrder (lower values run first)
-        usort($methods, fn (array $a, array $b) => $a['sortOrder'] <=> $b['sortOrder']);
+        // A plugin the arrangement does not mention runs after the arranged ones. The sort is stable, so
+        // equally placed methods stay in registration order
+        $positions = $this->arrangement?->positions($targetClass, $targetMethod, $type) ?? [];
+        usort(
+            $methods,
+            fn (array $a, array $b): int => ($positions[$a['pluginClass']] ?? PHP_INT_MAX)
+                <=> ($positions[$b['pluginClass']] ?? PHP_INT_MAX),
+        );
 
         return $methods;
     }

@@ -66,7 +66,7 @@ function resetterContainerPlugging(
     $registry->register(new PluginDefinition(
         pluginClass: ResetterCurrentUserPlugin::class,
         targetClass: $targetClass,
-        beforeMethods: ['name' => ['pluginMethod' => 'beforeName', 'sortOrder' => 10]],
+        beforeMethods: ['name' => ['pluginMethod' => 'beforeName']],
     ));
     $container->setPluginInterceptor(
         new PluginInterceptor($container, $registry, new InterceptorClassGenerator()),
@@ -174,7 +174,7 @@ describe('RequestStateResetter', function (): void {
             $registry->register(new PluginDefinition(
                 pluginClass: ResetterCurrentUserPlugin::class,
                 targetClass: $targetClass,
-                beforeMethods: ['name' => ['pluginMethod' => 'beforeName', 'sortOrder' => 10]],
+                beforeMethods: ['name' => ['pluginMethod' => 'beforeName']],
             ));
         }
         $interceptor = new PluginInterceptor($container, $registry, new InterceptorClassGenerator());

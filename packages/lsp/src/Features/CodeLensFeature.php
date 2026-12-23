@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Lsp\Features;
 
 use Marko\CodeIndexer\Cache\IndexCache;
+use Marko\CodeIndexer\Exceptions\IndexCacheException;
 
 readonly class CodeLensFeature
 {
@@ -15,6 +16,7 @@ readonly class CodeLensFeature
      * For each class, emit lenses for observer count (if event class) and plugin count (if target class).
      *
      * @return list<array{range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, command: array{title: string, command: string, arguments: list<string>}}>
+     * @throws IndexCacheException
      */
     public function lenses(
         string $documentText,
@@ -70,6 +72,7 @@ readonly class CodeLensFeature
      * Return locations for a class's observers (called when lens is clicked / executed).
      *
      * @return list<array{uri: string, range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, label: string}>
+     * @throws IndexCacheException
      */
     public function resolveObservers(
         string $eventClass,
@@ -89,6 +92,7 @@ readonly class CodeLensFeature
 
     /**
      * @return list<array{uri: string, range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, label: string}>
+     * @throws IndexCacheException
      */
     public function resolvePlugins(
         string $targetClass,
@@ -99,7 +103,7 @@ readonly class CodeLensFeature
             $locations[] = [
                 'uri' => 'class://' . $p->class,
                 'range' => ['start' => ['line' => 0, 'character' => 0], 'end' => ['line' => 0, 'character' => 0]],
-                'label' => "$p->class::$p->method [$p->type, sortOrder: $p->sortOrder]",
+                'label' => "$p->class::$p->method [$p->type]",
             ];
         }
 

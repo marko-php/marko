@@ -55,7 +55,7 @@ function queueStatusContainer(
         $registry->register(new PluginDefinition(
             pluginClass: QueueStatusSizePlugin::class,
             targetClass: QueueInterface::class,
-            beforeMethods: ['size' => ['pluginMethod' => 'beforeSize', 'sortOrder' => 10]],
+            beforeMethods: ['size' => ['pluginMethod' => 'beforeSize']],
         ));
         $container->setPluginInterceptor(
             new PluginInterceptor($container, $registry, new InterceptorClassGenerator()),

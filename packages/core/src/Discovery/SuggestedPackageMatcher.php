@@ -7,9 +7,11 @@ namespace Marko\Core\Discovery;
 use Marko\Core\Exceptions\MarkoException;
 
 /**
- * Tells whether a package name a module suggests is the package of a missing Marko class.
+ * Tells whether a package name a module suggests is the package of a missing class.
  *
- * A driver package matches without regard to hyphens: Marko\Database\MySql is marko/database-mysql.
+ * Names are compared without hyphens or case: Marko\Database\MySql is marko/database-mysql.
+ * Outside Marko, the first two namespace segments are the vendor and the package, so
+ * Acme\GiftWrap\... is acme/gift-wrap. A package that does not follow this is not matched.
  */
 class SuggestedPackageMatcher
 {
@@ -23,15 +25,16 @@ class SuggestedPackageMatcher
         string $missingClass,
     ): bool {
         $candidates = array_map(
-            $this->withoutHyphens(?),
+            $this->comparable(?),
             array_filter([
                 MarkoException::inferBasePackageName($missingClass),
                 MarkoException::inferPackageName($missingClass),
                 $this->renamedPackage($missingClass),
+                $this->thirdPartyPackage($missingClass),
             ]),
         );
 
-        return in_array($this->withoutHyphens($package), $candidates, true);
+        return in_array($this->comparable($package), $candidates, true);
     }
 
     private function renamedPackage(
@@ -42,9 +45,27 @@ class SuggestedPackageMatcher
         return self::RENAMED_PACKAGES[$namespace] ?? null;
     }
 
-    private function withoutHyphens(
+    private function thirdPartyPackage(
+        string $missingClass,
+    ): ?string {
+        $parts = explode('\\', ltrim($missingClass, '\\'));
+
+        if (
+            count($parts) < 3
+            || $parts[0] === 'Marko'
+        ) {
+            return null;
+        }
+
+        return "$parts[0]/$parts[1]";
+    }
+
+    /**
+     * A package name as it is compared: without hyphens, in lower case.
+     */
+    private function comparable(
         string $packageName,
     ): string {
-        return str_replace('-', '', $packageName);
+        return strtolower(str_replace('-', '', $packageName));
     }
 }

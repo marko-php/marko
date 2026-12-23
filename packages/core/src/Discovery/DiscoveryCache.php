@@ -12,6 +12,7 @@ use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\CachedModule;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Path\ProjectPaths;
+use Marko\Core\Plugin\PluginArrangement;
 use Marko\Core\Plugin\PluginDefinition;
 use Marko\Core\Support\ErrorCapture;
 use Marko\Core\Support\StreamContext;
@@ -22,17 +23,17 @@ use StreamException;
  * Reads and writes the compiled discovery cache file.
  *
  * Besides the preferences, plugins, observers and commands found by attribute
- * discovery, the file holds the resolved module list (composer-derived fields,
+ * discovery, the file holds the plugin arrangement, the resolved module list (composer-derived fields,
  * paths relative to the project root), the global middleware order, one
  * section per DiscoveryCacheContributorInterface, and a fingerprint of the
  * installed packages and module directories so a stale file fails loudly.
  *
- * @phpstan-type CachePayload array{preferences: PreferenceRecord[], plugins: PluginDefinition[], observers: ObserverDefinition[], commands: CommandDefinition[], modules?: array<ModuleManifest|CachedModule>, globalMiddleware?: array<int, string>, sections?: array<string, array<mixed>>}
- * @phpstan-type LoadedCache array{preferences: PreferenceRecord[], plugins: PluginDefinition[], observers: ObserverDefinition[], commands: CommandDefinition[], modules: CachedModule[], globalMiddleware: array<int, string>, sections: array<string, array<mixed>>}
+ * @phpstan-type CachePayload array{preferences: PreferenceRecord[], plugins: PluginDefinition[], observers: ObserverDefinition[], commands: CommandDefinition[], modules?: array<ModuleManifest|CachedModule>, globalMiddleware?: array<int, string>, sections?: array<string, array<mixed>>, pluginArrangement?: PluginArrangement}
+ * @phpstan-type LoadedCache array{preferences: PreferenceRecord[], plugins: PluginDefinition[], observers: ObserverDefinition[], commands: CommandDefinition[], modules: CachedModule[], globalMiddleware: array<int, string>, sections: array<string, array<mixed>>, pluginArrangement: PluginArrangement}
  */
 class DiscoveryCache
 {
-    public const int CACHE_VERSION = 6;
+    public const int CACHE_VERSION = 7;
 
     private const array REQUIRED_KEYS = [
         'fingerprint',
@@ -43,6 +44,7 @@ class DiscoveryCache
         'commands',
         'globalMiddleware',
         'sections',
+        'pluginArrangement',
     ];
 
     public function __construct(
@@ -139,6 +141,7 @@ class DiscoveryCache
             ),
             'globalMiddleware' => array_values($payload['globalMiddleware'] ?? []),
             'sections' => $payload['sections'] ?? [],
+            'pluginArrangement' => ($payload['pluginArrangement'] ?? new PluginArrangement())->toArray(),
             'preferences' => array_map(
                 fn (PreferenceRecord $r) => [
                     'replacement' => $r->replacement,
@@ -262,14 +265,17 @@ class DiscoveryCache
             }
         }
 
+        $plugins = $this->hydratePlugins($path, $data['plugins']);
+
         $loaded = [
             'preferences' => $this->hydratePreferences($path, $data['preferences']),
-            'plugins' => $this->hydratePlugins($path, $data['plugins']),
+            'plugins' => $plugins,
             'observers' => $this->hydrateObservers($path, $data['observers']),
             'commands' => $this->hydrateCommands($path, $data['commands']),
             'modules' => $this->hydrateModules($path, $data['modules']),
             'globalMiddleware' => $this->hydrateGlobalMiddleware($path, $data['globalMiddleware']),
             'sections' => $this->hydrateSections($path, $data['sections']),
+            'pluginArrangement' => PluginArrangement::fromArray($path, $data['pluginArrangement'], $plugins),
         ];
 
         if ($data['fingerprint'] !== $this->discoveryFingerprint->compute($this->projectPaths)) {
@@ -393,6 +399,9 @@ class DiscoveryCache
             'after' => $module->after,
             'before' => $module->before,
             'globalMiddleware' => $module->globalMiddleware,
+            'plugins' => $module->plugins,
+            'disabledPlugins' => $module->disabledPlugins,
+            'enabledPlugins' => $module->enabledPlugins,
         ];
     }
 
@@ -424,6 +433,9 @@ class DiscoveryCache
             $this->assertArrayField($path, $record, 'modules', $i, 'after');
             $this->assertArrayField($path, $record, 'modules', $i, 'before');
             $this->assertArrayField($path, $record, 'modules', $i, 'globalMiddleware');
+            $this->assertArrayField($path, $record, 'modules', $i, 'plugins');
+            $this->assertArrayField($path, $record, 'modules', $i, 'disabledPlugins');
+            $this->assertArrayField($path, $record, 'modules', $i, 'enabledPlugins');
 
             $result[] = new CachedModule(
                 name: $record['name'],
@@ -436,6 +448,9 @@ class DiscoveryCache
                 after: $record['after'],
                 before: $record['before'],
                 globalMiddleware: $record['globalMiddleware'],
+                plugins: $record['plugins'],
+                disabledPlugins: $record['disabledPlugins'],
+                enabledPlugins: $record['enabledPlugins'],
             );
         }
 

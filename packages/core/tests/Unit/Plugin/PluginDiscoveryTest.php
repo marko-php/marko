@@ -61,13 +61,11 @@ function createPluginClass(
     }
 
     $methods = '';
-    foreach ($beforeMethods as $method => $sortOrder) {
-        $sortOrderParam = $sortOrder !== 0 ? "sortOrder: $sortOrder" : '';
-        $methods .= "\n    #[Before($sortOrderParam)]\n    public function $method(): void {}\n";
+    foreach ($beforeMethods as $method) {
+        $methods .= "\n    #[Before]\n    public function $method(): void {}\n";
     }
-    foreach ($afterMethods as $method => $sortOrder) {
-        $sortOrderParam = $sortOrder !== 0 ? "sortOrder: $sortOrder" : '';
-        $methods .= "\n    #[After($sortOrderParam)]\n    public function $method(): void {}\n";
+    foreach ($afterMethods as $method) {
+        $methods .= "\n    #[After]\n    public function $method(): void {}\n";
     }
 
     $content = <<<PHP
@@ -98,7 +96,7 @@ it('discovers plugin classes in module src directories', function (): void {
         className: 'UserServicePlugin',
         namespace: 'Acme\Blog\Plugin',
         targetClass: 'Acme\Blog\Services\UserService',
-        beforeMethods: ['getUser' => 0],
+        beforeMethods: ['getUser'],
     );
 
     // Create composer.json for autoloading
@@ -123,9 +121,8 @@ it('discovers plugin classes in module src directories', function (): void {
 
     expect($definitions)
         ->toBeArray()
-        ->toHaveCount(1);
-
-    expect($definitions[0])
+        ->toHaveCount(1)
+        ->and($definitions[0])
         ->toBeInstanceOf(PluginDefinition::class)
         ->and($definitions[0]->pluginClass)->toEndWith('UserServicePlugin');
 
@@ -142,7 +139,7 @@ it('discovers plugin classes in module src directories with new naming', functio
         className: 'ProductServicePlugin',
         namespace: 'Acme\Shop\Plugin',
         targetClass: 'Acme\Shop\Services\ProductService',
-        beforeMethods: ['getProduct' => 0],
+        beforeMethods: ['getProduct'],
     );
 
     file_put_contents(
@@ -166,9 +163,8 @@ it('discovers plugin classes in module src directories with new naming', functio
 
     expect($definitions)
         ->toBeArray()
-        ->toHaveCount(1);
-
-    expect($definitions[0])
+        ->toHaveCount(1)
+        ->and($definitions[0])
         ->toBeInstanceOf(PluginDefinition::class)
         ->and($definitions[0]->pluginClass)->toEndWith('ProductServicePlugin');
 
@@ -188,11 +184,11 @@ class TargetService
 class TargetServicePlugin
 {
     /** @noinspection PhpUnused - Discovered via reflection */
-    #[Before(sortOrder: 10)]
+    #[Before]
     public function doSomething(): void {}
 
     /** @noinspection PhpUnused - Discovered via reflection */
-    #[After(sortOrder: 20)]
+    #[After]
     public function doSomethingAfter(): void {}
 }
 
@@ -213,19 +209,16 @@ it('extracts target-method-keyed before methods from plugin class', function ():
         ->toBeArray()
         ->toHaveKey('doSomething')
         ->and($definition->beforeMethods['doSomething'])->toHaveKey('pluginMethod')
-        ->and($definition->beforeMethods['doSomething'])->toHaveKey('sortOrder')
-        ->and($definition->beforeMethods['doSomething']['pluginMethod'])->toBe('doSomething')
-        ->and($definition->beforeMethods['doSomething']['sortOrder'])->toBe(10);
+        ->and($definition->beforeMethods['doSomething']['pluginMethod'])->toBe('doSomething');
 });
 
-it('extracts before methods with their sort orders', function (): void {
-    $discovery = new PluginDiscovery();
-    $definition = $discovery->parsePluginClass(TargetServicePlugin::class);
+it('discovers plugin methods without a sort order', function (): void {
+    $definition = new PluginDiscovery()->parsePluginClass(TargetServicePlugin::class);
 
     expect($definition->beforeMethods)
-        ->toBeArray()
-        ->toHaveKey('doSomething')
-        ->and($definition->beforeMethods['doSomething']['sortOrder'])->toBe(10);
+        ->toBe(['doSomething' => ['pluginMethod' => 'doSomething', 'subject' => false]])
+        ->and($definition->afterMethods)
+        ->toBe(['doSomethingAfter' => ['pluginMethod' => 'doSomethingAfter', 'subject' => false]]);
 });
 
 it('extracts target-method-keyed after methods from plugin class', function (): void {
@@ -236,19 +229,7 @@ it('extracts target-method-keyed after methods from plugin class', function (): 
         ->toBeArray()
         ->toHaveKey('doSomethingAfter')
         ->and($definition->afterMethods['doSomethingAfter'])->toHaveKey('pluginMethod')
-        ->and($definition->afterMethods['doSomethingAfter'])->toHaveKey('sortOrder')
-        ->and($definition->afterMethods['doSomethingAfter']['pluginMethod'])->toBe('doSomethingAfter')
-        ->and($definition->afterMethods['doSomethingAfter']['sortOrder'])->toBe(20);
-});
-
-it('extracts after methods with their sort orders', function (): void {
-    $discovery = new PluginDiscovery();
-    $definition = $discovery->parsePluginClass(TargetServicePlugin::class);
-
-    expect($definition->afterMethods)
-        ->toBeArray()
-        ->toHaveKey('doSomethingAfter')
-        ->and($definition->afterMethods['doSomethingAfter']['sortOrder'])->toBe(20);
+        ->and($definition->afterMethods['doSomethingAfter']['pluginMethod'])->toBe('doSomethingAfter');
 });
 
 // Test fixture for class without Plugin attribute
@@ -301,11 +282,11 @@ class SimpleTargetService
 class SimpleTargetPlugin
 {
     /** @noinspection PhpUnused */
-    #[Before(sortOrder: 5)]
+    #[Before]
     public function save(): void {}
 
     /** @noinspection PhpUnused */
-    #[After(sortOrder: 10)]
+    #[After]
     public function save2(): void {}
 }
 
@@ -315,8 +296,7 @@ it('resolves target method from plugin method name when no method param', functi
 
     expect($definition->beforeMethods)
         ->toHaveKey('save')
-        ->and($definition->beforeMethods['save']['pluginMethod'])->toBe('save')
-        ->and($definition->beforeMethods['save']['sortOrder'])->toBe(5);
+        ->and($definition->beforeMethods['save']['pluginMethod'])->toBe('save');
 });
 
 class ExplicitMethodTargetService
@@ -330,7 +310,7 @@ class ExplicitMethodTargetService
 class ExplicitBeforePlugin
 {
     /** @noinspection PhpUnused */
-    #[Before(method: 'save', sortOrder: 3)]
+    #[Before(method: 'save')]
     public function validateInput(): void {}
 }
 
@@ -338,7 +318,7 @@ class ExplicitBeforePlugin
 class ExplicitAfterPlugin
 {
     /** @noinspection PhpUnused */
-    #[After(method: 'delete', sortOrder: 7)]
+    #[After(method: 'delete')]
     public function auditDelete(): void {}
 }
 
@@ -348,8 +328,7 @@ it('resolves target method from Before attribute method param', function (): voi
 
     expect($definition->beforeMethods)
         ->toHaveKey('save')
-        ->and($definition->beforeMethods['save']['pluginMethod'])->toBe('validateInput')
-        ->and($definition->beforeMethods['save']['sortOrder'])->toBe(3);
+        ->and($definition->beforeMethods['save']['pluginMethod'])->toBe('validateInput');
 });
 
 it('resolves target method from After attribute method param', function (): void {
@@ -358,8 +337,7 @@ it('resolves target method from After attribute method param', function (): void
 
     expect($definition->afterMethods)
         ->toHaveKey('delete')
-        ->and($definition->afterMethods['delete']['pluginMethod'])->toBe('auditDelete')
-        ->and($definition->afterMethods['delete']['sortOrder'])->toBe(7);
+        ->and($definition->afterMethods['delete']['pluginMethod'])->toBe('auditDelete');
 });
 
 class MappingTargetService
@@ -371,7 +349,7 @@ class MappingTargetService
 class MappingPlugin
 {
     /** @noinspection PhpUnused */
-    #[Before(method: 'process', sortOrder: 1)]
+    #[Before(method: 'process')]
     public function validateProcess(): void {}
 }
 
@@ -382,8 +360,7 @@ it('builds PluginDefinition with correct target-to-plugin method mapping', funct
     expect($definition->pluginClass)->toBe(MappingPlugin::class)
         ->and($definition->targetClass)->toBe(MappingTargetService::class)
         ->and($definition->beforeMethods)->toHaveKey('process')
-        ->and($definition->beforeMethods['process']['pluginMethod'])->toBe('validateProcess')
-        ->and($definition->beforeMethods['process']['sortOrder'])->toBe(1);
+        ->and($definition->beforeMethods['process']['pluginMethod'])->toBe('validateProcess');
 });
 
 class MixedTargetService
@@ -401,7 +378,7 @@ class MixedPlugin
     public function run(): void {}
 
     /** @noinspection PhpUnused */
-    #[After(method: 'stop', sortOrder: 15)]
+    #[After(method: 'stop')]
     public function logStop(): void {}
 }
 
@@ -412,10 +389,8 @@ it('handles mixed standard and explicit method params in same plugin', function 
     expect($definition->beforeMethods)
         ->toHaveKey('run')
         ->and($definition->beforeMethods['run']['pluginMethod'])->toBe('run')
-        ->and($definition->beforeMethods['run']['sortOrder'])->toBe(0)
         ->and($definition->afterMethods)->toHaveKey('stop')
-        ->and($definition->afterMethods['stop']['pluginMethod'])->toBe('logStop')
-        ->and($definition->afterMethods['stop']['sortOrder'])->toBe(15);
+        ->and($definition->afterMethods['stop']['pluginMethod'])->toBe('logStop');
 });
 
 // Fixtures for duplicate hook detection tests
@@ -531,7 +506,6 @@ it('records that a before method takes the subject when its first parameter is m
 
     expect($definition->beforeMethods['save'])->toBe([
         'pluginMethod' => 'save',
-        'sortOrder' => 0,
         'subject' => true,
     ]);
 });
@@ -648,7 +622,7 @@ it(
 class PDSubjectAfterPlugin
 {
     /** @noinspection PhpUnused */
-    #[After(sortOrder: 5)]
+    #[After]
     public function save(
         #[Subject] PDSubjectTarget $subject,
         mixed $result,
@@ -663,7 +637,6 @@ it('records that an after method takes the subject when its first parameter is m
 
     expect($definition->afterMethods['save'])->toBe([
         'pluginMethod' => 'save',
-        'sortOrder' => 5,
         'subject' => true,
     ]);
 });
@@ -1010,7 +983,7 @@ it(
             className: 'ValidPlugin',
             namespace: 'Acme\Dangling',
             targetClass: 'Acme\Dangling\Target',
-            beforeMethods: ['run' => 0],
+            beforeMethods: ['run'],
         );
         symlink($tempDir . '/src/missing-target', $tempDir . '/src/.#ValidPlugin.php');
         $manifest = new ModuleManifest(name: 'acme/dangling', version: '1.0.0', path: $tempDir);
@@ -1160,4 +1133,69 @@ class MentionsPlugin
 PHP;
 
     expect(discoverPluginsInSource('MentionsPlugin.php', $content))->toBeEmpty();
+});
+
+#[Plugin(target: SimpleTargetService::class)]
+class UnknownArgumentPlugin
+{
+    /** @noinspection PhpUnused */
+    #[Before(sortOrder: 10)]
+    public function save(): void {}
+}
+
+it('names the plugin and method when an attribute has an unknown argument', function (): void {
+    expect(fn () => new PluginDiscovery()->parsePluginClass(UnknownArgumentPlugin::class))
+        ->toThrow(function (PluginException $exception): void {
+            expect($exception->getMessage())
+                ->toContain(UnknownArgumentPlugin::class . '::save()')
+                ->toContain('#[Before]')
+                ->toContain('Unknown named parameter $sortOrder')
+                ->and($exception->getSuggestion())
+                ->toContain("only 'method'")
+                ->toContain("under 'plugins' in module.php")
+                ->and($exception->getPrevious())->toBeInstanceOf(Error::class);
+        });
+});
+
+#[Plugin(target: SimpleTargetService::class)]
+class WrongArgumentTypePlugin
+{
+    /** @noinspection PhpUnused */
+    #[After(10)]
+    public function save(): void {}
+}
+
+// PHP only refuses the number because this file declares strict_types=1, as a plugin file should
+it('names the plugin and method when an attribute argument has the wrong type', function (): void {
+    expect(fn () => new PluginDiscovery()->parsePluginClass(WrongArgumentTypePlugin::class))
+        ->toThrow(function (PluginException $exception): void {
+            expect($exception->getMessage())
+                ->toContain(WrongArgumentTypePlugin::class . '::save()')
+                ->toContain('#[After]')
+                ->toContain('must be of type ?string, int given')
+                ->and($exception->getSuggestion())
+                ->toContain("only 'method'")
+                ->toContain("under 'plugins' in module.php")
+                ->and($exception->getPrevious())->toBeInstanceOf(TypeError::class);
+        });
+});
+
+#[Plugin(target: 'simpletargetservice')]
+class WrongCaseTargetPlugin
+{
+    /** @noinspection PhpUnused */
+    #[Before]
+    public function save(): void {}
+}
+
+it('rejects a plugin target written in the wrong case', function (): void {
+    expect(fn () => new PluginDiscovery()->parsePluginClass(WrongCaseTargetPlugin::class))
+        ->toThrow(function (PluginException $exception): void {
+            expect($exception->getMessage())
+                ->toContain(WrongCaseTargetPlugin::class)
+                ->toContain("'simpletargetservice'")
+                ->toContain("'SimpleTargetService'")
+                ->and($exception->getSuggestion())
+                ->toContain('#[Plugin(target: \SimpleTargetService::class)]');
+        });
 });

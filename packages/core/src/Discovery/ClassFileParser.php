@@ -22,7 +22,7 @@ use StreamException;
  */
 class ClassFileParser
 {
-    /** @var array<string, DiscoverySkip> skips this parser recorded, keyed by file path */
+    /** @var array<string, DiscoverySkip> skips this parser recorded, keyed by file path and class name */
     private array $skippedFiles = [];
 
     public function __construct(
@@ -242,7 +242,7 @@ class ClassFileParser
      * environment. The one exception is a module that lists the missing package
      * under "suggest" in its composer.json while it is not installed: that file is
      * skipped and recorded on this parser (skippedFiles()) and in DiscoverySkips.
-     * A missing class that is not a Marko class is re-thrown as the original Error.
+     * A class file that needs a missing class outside Marko re-throws the original Error.
      *
      * @return bool True if the class was loaded, false if it was skipped or is no class (interface, trait)
      * @throws Error|ModuleException
@@ -288,6 +288,8 @@ class ClassFileParser
     /**
      * Record a skip of a file when its module suggests the package of the missing class and it is not installed.
      *
+     * @param list<string> $presentPackages Packages that are there although Composer did not install them, in
+     *        lower case
      * @return bool True when the skip is recorded, false when the missing class is an error
      * @throws ModuleException
      */
@@ -295,8 +297,9 @@ class ClassFileParser
         string $filePath,
         string $className,
         string $missingClass,
+        array $presentPackages = [],
     ): bool {
-        $suggestedPackage = $this->suggestedPackageFor($filePath, $missingClass);
+        $suggestedPackage = $this->suggestedPackageFor($filePath, $missingClass, $presentPackages);
 
         if ($suggestedPackage === null) {
             return false;
@@ -308,7 +311,7 @@ class ClassFileParser
     }
 
     /**
-     * Files this parser skipped because their module suggests a Marko package that is not installed.
+     * Classes this parser skipped because their module suggests a package that is not installed.
      *
      * @return list<DiscoverySkip>
      */
@@ -320,7 +323,7 @@ class ClassFileParser
     private function recordSkip(
         DiscoverySkip $skip,
     ): void {
-        $this->skippedFiles[$skip->filePath] = $skip;
+        $this->skippedFiles[$skip->key()] = $skip;
 
         DiscoverySkips::record($skip);
     }
@@ -330,11 +333,13 @@ class ClassFileParser
      *
      * An installed package that is still missing the class means the class name is wrong.
      *
+     * @param list<string> $presentPackages
      * @throws ModuleException
      */
     private function suggestedPackageFor(
         string $filePath,
         string $missingClass,
+        array $presentPackages,
     ): ?string {
         $composerFile = $this->findNearestComposerFile($filePath);
 
@@ -351,11 +356,15 @@ class ClassFileParser
         return array_find(
             $suggested,
             fn (string $package): bool => $matcher->matches($package, $missingClass)
-                && !InstalledVersions::isInstalled($package),
+                && !in_array(strtolower($package), $presentPackages, true)
+                && !InstalledVersions::isInstalled(strtolower($package)),
         );
     }
 
-    private function findNearestComposerFile(
+    /**
+     * The composer.json of the package a file belongs to.
+     */
+    public function findNearestComposerFile(
         string $filePath,
     ): ?string {
         $directory = dirname($filePath);

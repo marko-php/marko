@@ -602,11 +602,66 @@ Pushing takes the atomic lock `unique-job:{class}:{uniqueId}` through [`LockFact
 - A retry is not a final failure, so the lock stays held while the job waits for its next attempt. A `Processed` job that calls `release()` from `handle()` keeps its lock too.
 - Every final failure goes through `FailedJobHandler`, so the lock is released for a job that runs out of attempts in the worker, times out (before the worker exits), is failed at pop time by the database or Redis driver after crashed reservations, or fails in the sync driver.
 - `uniqueFor()` returns the lock's lifetime as a `Duration` and it must be greater than zero, or the push throws a `QueueException`: a lock that never expires would block the job forever after a crash. Once it expires, the job can be pushed again even if the first copy never ran. The same happens when the driver throws while storing the job: the lock was already taken, so it stays held until it expires.
-- Uniqueness lives in `marko/queue`, as the `UniqueJobPushPlugin` (a `#[Before]` plugin on `QueueInterface::push()` and `later()`, with `sortOrder` 100 so it takes the lock after `RetryDeadlinePlugin` and the other push plugins have run) and three lifecycle observers, so every driver gets it with no driver code. Code that builds a driver by hand, outside the container, skips the plugin.
+- Uniqueness lives in `marko/queue`, as the `UniqueJobPushPlugin` (a `#[Before]` plugin on `QueueInterface::push()` and `later()` that takes the lock after the other push plugins have run, see [Push Plugin Order](#push-plugin-order)) and three lifecycle observers, so every driver gets it with no driver code. Code that builds a driver by hand, outside the container, skips the plugin.
 - The lock reaches as far as the lock store does: install [`marko/cache-redis`](/docs/packages/cache-redis/) when workers or web servers run on more than one host. [`marko/cache-file`](/docs/packages/cache-file/) locks one host and [`marko/cache-array`](/docs/packages/cache-array/) one process.
 - Without `marko/cache` installed, pushing a unique job throws a `QueueException` telling you to `composer require marko/cache marko/cache-redis`. With `marko/cache` but no lock store bound, it throws a `QueueException` naming `LockFactoryInterface` and the cache drivers that provide one. Uniqueness never quietly turns off. Jobs that aren't unique never touch the lock store, so an app without `marko/cache` can still queue them.
 - A job that implements `JobInterface` directly, without extending `Job`, also declares `public ?string $uniqueLockOwner { get; }` and `setUniqueLockOwner(string $owner): void`.
 - In tests, build the fake with `FakeQueue::withLockFactory(new FakeLockFactory())` to push unique jobs. No lock driver is needed. See [`FakeQueue`](/docs/packages/testing/#fakequeue).
+
+### Push Plugin Order
+
+The `module.php` of `marko/queue` has an order list for `QueueInterface::push()`, and the same one for `later()`:
+
+```php
+'before' => [
+    JobMethodsPlugin::class,
+    OtherPlugins::class,
+    UniqueJobPushPlugin::class,
+],
+```
+
+`OtherPlugins::class` is the marker: the plugins a list does not name run there, including `RetryDeadlinePlugin` and your own.
+
+- `JobMethodsPlugin` runs first, so no other plugin sees a job the queue would refuse.
+- `UniqueJobPushPlugin` runs last, right before the driver stores the job, so a plugin that throws or skips the push never leaves the unique-job lock held.
+
+An app plugin needs no list to run between those two. Write one only to order it against the other plugins at the marker, such as to run a quota check before them:
+
+```php title="app/quota/module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Quota\Plugin\QuotaPlugin;
+use Marko\Core\Plugin\OtherPlugins;
+use Marko\Queue\Plugin\JobMethodsPlugin;
+use Marko\Queue\Plugin\UniqueJobPushPlugin;
+use Marko\Queue\QueueInterface;
+
+$order = [
+    'before' => [
+        JobMethodsPlugin::class,
+        QuotaPlugin::class,
+        OtherPlugins::class,
+        UniqueJobPushPlugin::class,
+    ],
+];
+
+return [
+    'plugins' => [
+        QueueInterface::class => [
+            'push' => $order,
+            'later' => $order,
+        ],
+    ],
+];
+```
+
+Here `QuotaPlugin` has a `#[Before]` method for both `push()` and `later()`. A list that names a plugin on a method it does not act on stops the boot.
+
+An app list replaces the package's list for that method completely; the two are not combined. Keep both positions. A plugin the list leaves out is not turned off: it runs at the marker, where `vendor` plugins run before `app` plugins. So if you leave out `UniqueJobPushPlugin`, it takes the lock before an app plugin at the marker runs, and a job that your plugin then refuses stays locked until `uniqueFor()` expires.
+
+Run `marko plugin:list QueueInterface` to see the resulting order. See [Plugins](/docs/concepts/plugins/) for the full rules.
 
 ### Named Queues
 

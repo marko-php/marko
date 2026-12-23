@@ -118,25 +118,6 @@ public function show(string $slug): ?string
 
 For `after` plugins, the first parameter is the result from the original method, followed by the arguments (possibly modified by before plugins). Return the (possibly modified) result.
 
-### Sort Order
-
-Use the `sortOrder` parameter to control the order when multiple plugins target the same method. Lower values run first. The default is `0`, and negative values are supported:
-
-```php
-#[Before(sortOrder: -10)]
-public function getPost(int $id): null { /* runs before plugins with the default 0 */ }
-```
-
-### Sort Order Conflicts
-
-Marko never breaks a tie by load order. If two plugins hook the same target method with the same timing (`before` or `after`) and the same `sortOrder`, the application refuses to boot and throws a `PluginException` that names both plugins:
-
-```text
-Two plugins have conflicting sort order (0) for before hook on 'App\Blog\Repository\PostRepository::getPost()': App\Seo\Plugin\PostSeoPlugin and App\Cache\Plugin\PostCachePlugin
-```
-
-To fix it, give one of the plugins a different `sortOrder`. Because the default is `0`, two plugins that both leave it unset will conflict when they hook the same method. A `before` plugin and an `after` plugin with the same `sortOrder` don't conflict, because each timing is ordered separately.
-
 ### Hooks That Can Never Run
 
 Every hook must name a method the target declares. If it does not, the application refuses to boot (and `marko discovery:cache` fails) with a `PluginException` that names the plugin, the hook, and the target:
@@ -156,6 +137,8 @@ A hook that can never run is also refused when:
 - the name is a public property of the target: plugins intercept methods, not properties
 
 A `__call()` on the target does not count as a method.
+
+The target itself is checked too. A `#[Plugin(target: ...)]` that names an existing class or interface in the wrong case, or by a `class_alias`, stops the boot with a `PluginException` that gives the right name. A leading backslash is ignored.
 
 ## Advanced: Explicit Method Targeting
 
@@ -207,33 +190,342 @@ The `method:` parameter accepts the exact target method name. The plugin method 
 
 When multiple plugins target the same method:
 
-1. All `before` plugins run (in sort order)
+1. All `before` plugins run, in [their order](#the-order-without-a-list)
 2. The original method runs (unless a before plugin short-circuited)
-3. All `after` plugins run (in sort order)
+3. All `after` plugins run, ordered the same way as `before` plugins
 
-When a `before` plugin short-circuits, its value is returned straight away: the remaining `before` plugins, the original method and every `after` plugin are skipped.
+When a `before` plugin short-circuits, its value is returned straight away: the remaining `before` plugins, the original method, and every `after` plugin are skipped.
 
 ### After Plugin Result Chaining
 
 When multiple after plugins target the same method, each plugin's return value becomes the next plugin's `$result` input. The plugins form a chain — the final result is whatever the last after plugin returns.
 
-```php
-// Target method returns: 10
+Say `ScoreService::score()` returns `10`, one plugin doubles the result, and another adds a bonus of `5`. With the doubling plugin first, the result is `25`. In the other order, it is `30`. An [order list](#order-lists) picks one:
 
-#[After(sortOrder: 10)]
-public function double(int $result): int
-{
-    return $result * 2; // 10 → 20
-}
+```php title="app/scoring/module.php"
+<?php
 
-#[After(sortOrder: 20)]
-public function addBonus(int $result): int
-{
-    return $result + 5; // 20 → 25
-}
+declare(strict_types=1);
 
-// Final result: 25
+use App\Scoring\Plugin\AddBonusPlugin;
+use App\Scoring\Plugin\DoubleScorePlugin;
+use App\Scoring\Service\ScoreService;
+use Marko\Core\Plugin\OtherPlugins;
+
+return [
+    'plugins' => [
+        ScoreService::class => [
+            'score' => [
+                'after' => [
+                    DoubleScorePlugin::class, // 10 → 20
+                    AddBonusPlugin::class,    // 20 → 25
+                    OtherPlugins::class,
+                ],
+            ],
+        ],
+    ],
+];
 ```
+
+## Plugin Order
+
+You don't need to configure anything to have several plugins on one method. They run in a fixed order, and you write a list only when that order is wrong.
+
+A plugin on a class that a Preference replaces is ordered together with the plugins on the replacement (see [Plugins on a replaced class](#plugins-on-a-replaced-class)).
+
+The next sections use one store example. `OrderService::place()` has four `before` plugins. The three vendor modules load in the order shown:
+
+| Plugin | Module | Where it lives |
+|---|---|---|
+| `ReserveStockPlugin` | `acme/inventory` | `vendor/` |
+| `GiftNotePlugin` | `acme/gift-wrap` | `vendor/` |
+| `LoyaltyPlugin` | `acme/loyalty` | `vendor/` |
+| `FraudCheckPlugin` | `app/store` | `app/` |
+
+Each one is an ordinary plugin. It says nothing about order:
+
+```php title="app/store/src/Plugin/FraudCheckPlugin.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Store\Plugin;
+
+use Acme\Store\Service\OrderService;
+use Acme\Store\ValueObject\Order;
+use Marko\Core\Attributes\Before;
+use Marko\Core\Attributes\Plugin;
+
+#[Plugin(target: OrderService::class)]
+class FraudCheckPlugin
+{
+    #[Before]
+    public function place(Order $order): null
+    {
+        // Throw here to stop a suspicious order
+        return null;
+    }
+}
+```
+
+### The Order Without a List
+
+Plugins with no list run in this order:
+
+1. **Tier** --- plugins from `vendor/` modules, then `modules/`, then `app/`
+2. **Module load order** --- within one tier, the order in which the modules load (see [`composer.json` `require` and `sequence`](/docs/concepts/modularity/#module-composition))
+3. **Class name** --- within one module, by full class name, namespace included
+
+Two plugins never conflict here. In the store, the three vendor plugins run first, and `FraudCheckPlugin` runs last because it is in `app/`.
+
+### Order Lists
+
+The store wants the fraud check first and the stock reservation last. An order list in `module.php` says so:
+
+```php title="app/store/module.php"
+<?php
+
+declare(strict_types=1);
+
+use Acme\Inventory\Plugin\ReserveStockPlugin;
+use Acme\Store\Service\OrderService;
+use App\Store\Plugin\FraudCheckPlugin;
+use Marko\Core\Plugin\OtherPlugins;
+
+return [
+    'plugins' => [
+        OrderService::class => [
+            'place' => [
+                'before' => [
+                    FraudCheckPlugin::class,
+                    OtherPlugins::class,
+                    ReserveStockPlugin::class,
+                ],
+            ],
+        ],
+    ],
+];
+```
+
+The list is in run order. The keys are:
+
+- the plugin's **target**, written as in `#[Plugin(target: ...)]`, class or interface
+- the **method** on that target
+- `before` or `after`
+
+`OtherPlugins::class` is a marker. It stands for every plugin the list does not name. Those plugins run at that spot, in the [order they would have without a list](#the-order-without-a-list). Here `GiftNotePlugin` and `LoyaltyPlugin` run at the marker, and a plugin you install next month runs there too.
+
+Every list needs the marker exactly once. Put it first, between two plugins, or last.
+
+### When Two Modules List the Same Method
+
+Lists are never merged. For one method and timing, the list from the highest tier wins: `app/` beats `modules/`, and `modules/` beats `vendor/`.
+
+Say `acme/inventory` ships its own list, to keep the stock reservation last:
+
+```php title="vendor/acme/inventory/module.php"
+<?php
+
+declare(strict_types=1);
+
+use Acme\Inventory\Plugin\ReserveStockPlugin;
+use Acme\Store\Service\OrderService;
+use Marko\Core\Plugin\OtherPlugins;
+
+return [
+    'plugins' => [
+        OrderService::class => [
+            'place' => [
+                'before' => [
+                    OtherPlugins::class,
+                    ReserveStockPlugin::class,
+                ],
+            ],
+        ],
+    ],
+];
+```
+
+The list in `app/store` replaces it completely. Nothing from the vendor list carries over.
+
+:::caution
+If your list leaves out a plugin that the replaced list placed, that plugin runs at **your** marker like any other. There is no error. If the app list above named only `FraudCheckPlugin`, then `ReserveStockPlugin` would run at the marker, ahead of the gift note and loyalty plugins. Before you replace a list, look at it with [`marko plugin:list`](#listing-plugins), and keep the positions that matter.
+:::
+
+Mistakes inside a replaced list are ignored too: a missing marker, a plugin named twice, or a plugin that was renamed. The target class, the method name, and the shape of the entry are still checked in every list.
+
+Two lists for the same method and timing in the **same** winning tier stop the boot, because neither one is more important. To settle it, write one list in a higher tier. Two tied lists in a lower tier are no problem once a higher list replaces them both.
+
+## Turning Plugins Off and On
+
+Any module can turn off a plugin, including a plugin from another module. You don't edit vendor code.
+
+For **one method**, use `disabled` next to the order list:
+
+```php title="app/store/module.php"
+<?php
+
+declare(strict_types=1);
+
+use Acme\GiftWrap\Plugin\GiftNotePlugin;
+use Acme\Store\Service\OrderService;
+
+return [
+    'plugins' => [
+        OrderService::class => [
+            'place' => [
+                'disabled' => [GiftNotePlugin::class],
+            ],
+        ],
+    ],
+];
+```
+
+For **every method the plugin acts on**, use `disabledPlugins`:
+
+```php title="app/store/module.php"
+<?php
+
+declare(strict_types=1);
+
+use Acme\Loyalty\Plugin\LoyaltyPlugin;
+
+return [
+    'disabledPlugins' => [LoyaltyPlugin::class],
+];
+```
+
+`enabled` and `enabledPlugins` turn a plugin back on after another module turned it off. A plugin is on unless something says otherwise.
+
+A switch covers both the `before` and the `after` of the plugin on that method. A plugin that is off does not run, even when a list names it. That is not an error.
+
+### Which Statement Wins
+
+For one plugin on one method:
+
+1. **The highest tier decides.** Only statements from the highest tier that says anything count. An app `disabledPlugins` beats a vendor `enabled` for one method.
+2. **Within one module, the method beats the whole plugin.** A module can say "off everywhere, except on `place()`".
+3. **Two modules in the deciding tier that disagree stop the boot.** This also holds when one speaks of the method and the other of the whole plugin.
+4. **One module in the deciding tier that says both on and off at the same level stops the boot.**
+
+This app turns a plugin off everywhere except on `place()`:
+
+```php title="app/store/module.php"
+<?php
+
+declare(strict_types=1);
+
+use Acme\Loyalty\Plugin\LoyaltyPlugin;
+use Acme\Store\Service\OrderService;
+
+return [
+    'plugins' => [
+        OrderService::class => [
+            'place' => [
+                'enabled' => [LoyaltyPlugin::class],
+            ],
+        ],
+    ],
+    'disabledPlugins' => [LoyaltyPlugin::class],
+];
+```
+
+A plugin that is off is not registered, so a problem that only shows at registration, such as a [final target](#constraints), does not stop the boot. The plugin class itself is still read. A mistake in its attributes, such as an argument `#[Before]` does not accept, or a target written in the wrong case, stops the boot even when the plugin is off.
+
+## Optional Plugins
+
+A list or switch can name a plugin from a package that may not be installed, and the `plugins` key can name such a target. List that package under `suggest` in the `composer.json` of the module whose `module.php` names the plugin:
+
+```json title="app/store/composer.json"
+{
+    "name": "app/store",
+    "suggest": {
+        "acme/gift-wrap": "Adds gift notes to orders"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\Store\\": "src/"
+        }
+    },
+    "extra": {
+        "marko": {
+            "module": true
+        }
+    }
+}
+```
+
+When `acme/gift-wrap` is not installed, and no enabled module has that name, entries that name its classes are dropped, and `marko discovery:cache` lists them under `skipped files`. Without the `suggest` line, a class that does not exist stops the boot. So does a missing class in a package that **is** installed or is an enabled module, because the name must be wrong. A disabled module counts as not installed.
+
+Marko finds the package from the namespace: `Acme\GiftWrap\Plugin\GiftNotePlugin` belongs to `acme/gift-wrap`. The first two parts are the vendor and the package, and hyphens and case are ignored. A package whose namespace does not follow this is not matched.
+
+Two other entries are dropped without an error:
+
+- A plugin whose own class file discovery [skipped](/docs/packages/core/#skipped-files) because an optional package is missing
+- A plugin of a disabled module, also when its class cannot be loaded
+
+## What Stops the Boot
+
+Plugin mistakes in `module.php` stop the boot and `marko discovery:cache` with a `PluginException` that names the module and says what to write:
+
+- A winning list without `OtherPlugins::class`, with it twice, or with a plugin twice
+- `OtherPlugins::class` in `disabled`, `enabled`, `disabledPlugins`, or `enabledPlugins`
+- A target class that does not exist, or a method that neither that class nor its Preference replacement has (a target class from a [suggested package](#optional-plugins) is skipped instead)
+- An entry in a winning list, or in any switch, that is not an existing class, is not a plugin, or does not act on that target, method, and timing (see [Optional Plugins](#optional-plugins) for the exception)
+- An entry in a winning list, or in any switch, that names a plugin discovery cannot find in its enabled module: it is outside `src/`, or is not the first class in its file
+- Two lists for one method and timing in the winning tier
+- Two modules in the deciding tier that disagree on a switch, or one module that contradicts itself
+- A key other than `before`, `after`, `disabled`, and `enabled` under a method, one of these four directly under the class with the method name left out, or a value with the wrong shape
+
+Switches are all checked, also one that a higher tier overrules.
+
+### When the Mistake Is in a Module You Did Not Write
+
+The error shows the module and the path of the file with the mistake. Don't edit a file in `vendor/`: the next `composer update` overwrites it. What you can do depends on the mistake:
+
+- **A mistake inside an order list** --- write your own list for that method in `app/`. It replaces the vendor's list, and only the winning list is checked.
+- **Two vendor modules that disagree**, on a list or on a switch --- write your own list or switch in `app/`. It settles the conflict.
+- **A switch that names a missing plugin, a missing target class or method, an entry with the wrong shape, or a plugin that still uses `sortOrder`** --- your app cannot overrule these. Update the module, or report the problem to its author. Until it is fixed, stay on the last version that worked, or remove the module.
+
+## Listing Plugins
+
+`marko plugin:list` shows the plugins on each method in run order, and which module decided each position. It changes nothing. You can narrow it down by class, short or full, and by method:
+
+```bash
+marko plugin:list
+marko plugin:list OrderService
+marko plugin:list OrderService::place
+```
+
+With the lists from `app/store` and `acme/inventory` above:
+
+```text
+Acme\Store\Service\OrderService::place()
+  before (order set by app/store)
+    1. App\Store\Plugin\FraudCheckPlugin          app/store        placed by app/store
+    2. Acme\GiftWrap\Plugin\GiftNotePlugin        acme/gift-wrap   at the marker
+    3. Acme\Loyalty\Plugin\LoyaltyPlugin          acme/loyalty     at the marker
+    4. Acme\Inventory\Plugin\ReserveStockPlugin   acme/inventory   placed by app/store
+    Replaced list of acme/inventory:
+       (other plugins)
+       Acme\Inventory\Plugin\ReserveStockPlugin
+```
+
+A plugin that is off has a `-` instead of a number, and shows who turned it off. Here `app/store` also disables the gift note:
+
+```text
+Acme\Store\Service\OrderService::place()
+  before (order set by app/store)
+    1. App\Store\Plugin\FraudCheckPlugin          app/store        placed by app/store
+    -  Acme\GiftWrap\Plugin\GiftNotePlugin        acme/gift-wrap   disabled by app/store
+    2. Acme\Loyalty\Plugin\LoyaltyPlugin          acme/loyalty     at the marker
+    3. Acme\Inventory\Plugin\ReserveStockPlugin   acme/inventory   placed by app/store
+    Replaced list of acme/inventory:
+       (other plugins)
+       Acme\Inventory\Plugin\ReserveStockPlugin
+```
+
+A plugin that a module turned back on shows `enabled by` and the module name after its position.
 
 ## Receiving the Intercepted Instance
 
@@ -336,10 +628,9 @@ When a plugin targets an interface, it fires regardless of which concrete implem
 
 A plugin on a class that a Preference replaces also runs on the final replacement. A Preference replaces a class, so the plugin's target is a class here. The replacement must extend or implement it, or boot fails with a `PluginException`.
 
-For a class target, boot also fails when:
+Boot also fails when the replacement is final, or overrides a hooked method as final. A plugin that is [off](#turning-plugins-off-and-on) is not checked.
 
-- the replacement is final, or overrides a hooked method as final
-- a plugin on the replaced class and a plugin on the replacement hook the same method with the same timing and sort order
+Plugins on the replaced class and on the replacement run as one group on the replacement. For [order lists](#order-lists) and switches, the two class names mean the same target. A list under either name orders all of them, and a list under each name in one tier is two lists for one method, which stops the boot. `marko plugin:list` shows them under the replacement, and you can filter by either name.
 
 ### Other interfaces of the target
 
@@ -385,9 +676,9 @@ Container resolves HasherInterface
     → Returns the interceptor (which wraps BcryptHasher internally)
 
 Your code calls $hasher->hash('password')
-    → Interceptor runs before plugins (in sort order)
+    → Interceptor runs before plugins (in plugin order)
     → Interceptor calls BcryptHasher::hash('password')
-    → Interceptor runs after plugins (in sort order)
+    → Interceptor runs after plugins (in plugin order)
     → Returns the final result
 ```
 
@@ -405,6 +696,7 @@ The strategy depends on the target:
 | Non-final concrete class, readonly or not | Generated class `extends` the concrete class --- works even when the constructor has mandatory promoted dependencies resolved via DI |
 | Final class, or a hook on a final method | Error at registration — target the interface instead |
 | Hook on a method the target does not declare, or one that is not public and non-static | Error at registration — [hook a method the target declares](#hooks-that-can-never-run) |
+| Target written in the wrong case, or by a `class_alias` | Error at discovery — use the declared name |
 | Hook on a method with a by-reference parameter or return | Error at registration — hook another method, or use a Preference |
 
 An interface plugin gives one of two objects, depending on what is requested:

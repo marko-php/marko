@@ -77,7 +77,7 @@ Without `"module": true`, a package in `vendor/` is treated as a regular Compose
 
 Code that names a class which is not there is an error. A class that uses a Marko parent class, interface, trait or attribute must have that package in `require`. A Marko attribute that cannot be loaded, or whose `use` line is missing, stops the boot and `discovery:cache` with a `ModuleException`. A package that is only in `require-dev` is not there after `composer install --no-dev`, so code that production loads must not use it.
 
-The one exception is an optional integration. List the package under `suggest` in `composer.json`. When it is not installed, discovery skips a class file that cannot be loaded for a missing parent class, interface or trait of that package. A class that does load is still checked for attributes, so listing a package under `suggest` does not excuse a missing attribute class on it. `discovery:cache` lists the skipped files.
+The one exception is an optional integration. List the package under `suggest` in `composer.json`. When it is not installed, discovery skips a class file that cannot be loaded for a missing parent class, interface or trait of that package. A class that does load is still checked for attributes, so listing a package under `suggest` does not excuse a missing attribute class on it. `discovery:cache` lists the skipped files. Plugin lists and switches in `module.php` follow the same rule: an entry for a missing class of a suggested package that is not installed is skipped. Outside `marko/*`, the package is matched from the first two namespace segments (`Acme\GiftWrap\...` is `acme/gift-wrap`).
 
 ### Full Example
 
@@ -166,6 +166,9 @@ return [
 | `shutdown` | `Closure` | `null` | Runs in `Application::shutdown()`, in reverse load order; its parameters are injected |
 | `globalMiddleware` | array | `[]` | Global HTTP middleware classes |
 | `discovery` | array | `[]`   | Discovery cache contributor classes |
+| `plugins` | array | `[]` | Plugin order lists (`before`, `after`, with the `OtherPlugins::class` marker) and switches (`disabled`, `enabled`), by target class and method. See "Plugin System" in `architecture.md` |
+| `disabledPlugins` | array | `[]` | Plugin classes to turn off everywhere |
+| `enabledPlugins` | array | `[]` | Plugin classes to turn back on everywhere |
 | `arguments` | array | `[]`   | Constructor argument values by class and parameter name; unlisted parameters autowire. Values: a class name, a literal, an enum case, `null`, or a closure factory `fn (ContainerInterface $c) => ...`. Prefer over a closure binding |
 
 ### Simple Bindings

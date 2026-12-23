@@ -285,7 +285,7 @@ it(
         $registry->register(new PluginDefinition(
             pluginClass: PCSDI_BeforePlugin::class,
             targetClass: PCSDI_ConcreteService::class,
-            beforeMethods: ['work' => ['pluginMethod' => 'work', 'sortOrder' => 10]],
+            beforeMethods: ['work' => ['pluginMethod' => 'work']],
         ));
 
         $dep = new PCSDI_Dep(value: 'injected');
@@ -314,7 +314,7 @@ it(
         $registry->register(new PluginDefinition(
             pluginClass: PCSDI_AfterPlugin::class,
             targetClass: PCSDI_ConcreteService::class,
-            afterMethods: ['work' => ['pluginMethod' => 'work', 'sortOrder' => 10]],
+            afterMethods: ['work' => ['pluginMethod' => 'work']],
         ));
 
         $dep = new PCSDI_Dep(value: 'injected');
@@ -343,7 +343,7 @@ it(
         $registry->register(new PluginDefinition(
             pluginClass: PCSDI_BeforePlugin::class,
             targetClass: PCSDI_ConcreteService::class,
-            beforeMethods: ['work' => ['pluginMethod' => 'work', 'sortOrder' => 10]],
+            beforeMethods: ['work' => ['pluginMethod' => 'work']],
         ));
 
         $dep = new PCSDI_Dep(value: 'real-value');
@@ -372,7 +372,7 @@ it(
         $registry->register(new PluginDefinition(
             pluginClass: PCSDI_BeforePlugin::class,
             targetClass: PCSDI_ConcreteService::class,
-            beforeMethods: ['work' => ['pluginMethod' => 'work', 'sortOrder' => 10]],
+            beforeMethods: ['work' => ['pluginMethod' => 'work']],
         ));
 
         $dep = new PCSDI_Dep(value: 'dep-value');
@@ -401,7 +401,7 @@ it(
         $registry->register(new PluginDefinition(
             pluginClass: PCSDI_ChildWorkBeforePlugin::class,
             targetClass: PCSDI_ChildService::class,
-            beforeMethods: ['childWork' => ['pluginMethod' => 'childWork', 'sortOrder' => 10]],
+            beforeMethods: ['childWork' => ['pluginMethod' => 'childWork']],
         ));
 
         $baseDep = new PCSDI_BaseDep(baseValue: 'from-base');
@@ -430,7 +430,7 @@ it(
         $registry->register(new PluginDefinition(
             pluginClass: PCSDI_WorkBeforePlugin::class,
             targetClass: PCSDI_ConcreteServiceCtorSideEffect::class,
-            beforeMethods: ['work' => ['pluginMethod' => 'work', 'sortOrder' => 10]],
+            beforeMethods: ['work' => ['pluginMethod' => 'work']],
         ));
 
         $dep = new PCSDI_Dep(value: 'side-effect-test');
@@ -462,7 +462,7 @@ it(
         $registry->register(new PluginDefinition(
             pluginClass: PCSDI_BeforePlugin::class,
             targetClass: PCSDI_ConcreteService::class,
-            beforeMethods: ['work' => ['pluginMethod' => 'work', 'sortOrder' => 10]],
+            beforeMethods: ['work' => ['pluginMethod' => 'work']],
         ));
 
         $dep = new PCSDI_Dep(value: 'original');
@@ -492,7 +492,7 @@ it(
         $registry->register(new PluginDefinition(
             pluginClass: PCSDI_BeforePlugin::class,
             targetClass: PCSDI_ReadonlyConcreteService::class,
-            beforeMethods: ['work' => ['pluginMethod' => 'work', 'sortOrder' => 10]],
+            beforeMethods: ['work' => ['pluginMethod' => 'work']],
         ));
 
         $target = new PCSDI_ReadonlyConcreteService();
@@ -516,7 +516,7 @@ it('copies a property with hooks by its raw value', function (): void {
     $registry->register(new PluginDefinition(
         pluginClass: PCSDI_WorkBeforePlugin::class,
         targetClass: PCSDI_HookedPropertyService::class,
-        beforeMethods: ['work' => ['pluginMethod' => 'work', 'sortOrder' => 10]],
+        beforeMethods: ['work' => ['pluginMethod' => 'work']],
     ));
 
     $proxy = makePcsDiInterceptor(new Container(), $registry)->createProxy(
@@ -533,7 +533,7 @@ it('skips virtual properties when copying the target\'s state', function (): voi
     $registry->register(new PluginDefinition(
         pluginClass: PCSDI_WorkBeforePlugin::class,
         targetClass: PCSDI_VirtualPropertyService::class,
-        beforeMethods: ['work' => ['pluginMethod' => 'work', 'sortOrder' => 10]],
+        beforeMethods: ['work' => ['pluginMethod' => 'work']],
     ));
 
     $proxy = makePcsDiInterceptor(new Container(), $registry)->createProxy(
@@ -550,7 +550,7 @@ it('copies a readonly property that a child class declares again', function (): 
     $registry->register(new PluginDefinition(
         pluginClass: PCSDI_WorkBeforePlugin::class,
         targetClass: PCSDI_RedeclaredChild::class,
-        beforeMethods: ['work' => ['pluginMethod' => 'work', 'sortOrder' => 10]],
+        beforeMethods: ['work' => ['pluginMethod' => 'work']],
     ));
 
     $proxy = makePcsDiInterceptor(new Container(), $registry)->createProxy(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Core\Exceptions\CircularDependencyException;
 use Marko\Core\Exceptions\MissingDependencyException;
+use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Module\DependencyResolver;
 use Marko\Core\Module\ModuleManifest;
 
@@ -518,4 +519,11 @@ it('throws a missing dependency error naming a module that requires a disabled d
 
     expect(fn () => $resolver->resolve([$moduleA, $moduleB]))
         ->toThrow(MissingDependencyException::class);
+});
+
+it('does not take two namesakes without a directory for one module', function (): void {
+    $manifest = new ModuleManifest(name: 'vendor/module-a', version: '1.0.0');
+
+    expect(fn (): array => new DependencyResolver()->resolve([$manifest, $manifest]))
+        ->toThrow(ModuleException::class, "Two enabled modules are named 'vendor/module-a'");
 });

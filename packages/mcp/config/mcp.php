@@ -14,6 +14,7 @@ return [
         'allowed_commands' => [
             'list',
             'module:list',
+            'plugin:list',
             'route:list',
             'db:status',
             'db:diff',

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Marko\Core\Module;
 
+use Marko\Core\Exceptions\ArgumentException;
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Exceptions\PluginException;
 
 /**
  * Registers PSR-4 autoloaders for non-vendor Marko modules.
@@ -32,7 +34,7 @@ class ModuleAutoloader
      *
      * Safe to call multiple times; duplicate namespace+path pairs are silently skipped.
      *
-     * @throws ModuleException
+     * @throws ModuleException|ArgumentException|PluginException
      */
     public function register(): void
     {

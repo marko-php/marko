@@ -609,7 +609,7 @@ it('creates interceptor implementing interface when plugin targets an interface'
     $registry->register(new PluginDefinition(
         pluginClass: PIT_GreeterBeforePlugin::class,
         targetClass: PIT_GreeterInterface::class,
-        beforeMethods: ['greet' => ['pluginMethod' => 'greet', 'sortOrder' => 10]],
+        beforeMethods: ['greet' => ['pluginMethod' => 'greet']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -627,7 +627,7 @@ it('creates interceptor that passes instanceof check for target interface', func
     $registry->register(new PluginDefinition(
         pluginClass: PIT_GreeterBeforePlugin::class,
         targetClass: PIT_GreeterInterface::class,
-        beforeMethods: ['greet' => ['pluginMethod' => 'greet', 'sortOrder' => 10]],
+        beforeMethods: ['greet' => ['pluginMethod' => 'greet']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -640,20 +640,20 @@ it('creates interceptor that passes instanceof check for target interface', func
     expect($proxy)->toBeInstanceOf(PIT_GreeterInterface::class);
 });
 
-it('executes before plugins in sort order then calls target method', function (): void {
+it('executes every before plugin then calls target method', function (): void {
     $container = new Container();
     $registry = new PluginRegistry();
 
     $registry->register(new PluginDefinition(
         pluginClass: PIT_SimpleSecondBeforePlugin::class,
         targetClass: PIT_SimpleService::class,
-        beforeMethods: ['doAction' => ['pluginMethod' => 'doAction', 'sortOrder' => 20]],
+        beforeMethods: ['doAction' => ['pluginMethod' => 'doAction']],
     ));
 
     $registry->register(new PluginDefinition(
         pluginClass: PIT_SimpleBeforePlugin::class,
         targetClass: PIT_SimpleService::class,
-        beforeMethods: ['doAction' => ['pluginMethod' => 'doAction', 'sortOrder' => 10]],
+        beforeMethods: ['doAction' => ['pluginMethod' => 'doAction']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -674,7 +674,7 @@ it('passes method arguments to before plugins', function (): void {
     $registry->register(new PluginDefinition(
         pluginClass: PIT_ArgsBeforePlugin::class,
         targetClass: PIT_ArgsService::class,
-        beforeMethods: ['process' => ['pluginMethod' => 'process', 'sortOrder' => 10]],
+        beforeMethods: ['process' => ['pluginMethod' => 'process']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -693,7 +693,7 @@ it('short-circuits when before plugin returns non-null non-array value', functio
     $registry->register(new PluginDefinition(
         pluginClass: PIT_ShortCircuitBeforePlugin::class,
         targetClass: PIT_ShortCircuitService::class,
-        beforeMethods: ['fetch' => ['pluginMethod' => 'fetch', 'sortOrder' => 10]],
+        beforeMethods: ['fetch' => ['pluginMethod' => 'fetch']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -716,7 +716,7 @@ it('passes through to target method when before plugin returns null', function (
     $registry->register(new PluginDefinition(
         pluginClass: PIT_PassThroughBeforePlugin::class,
         targetClass: PIT_ShortCircuitService::class,
-        beforeMethods: ['fetch' => ['pluginMethod' => 'fetch', 'sortOrder' => 10]],
+        beforeMethods: ['fetch' => ['pluginMethod' => 'fetch']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -739,7 +739,7 @@ it('modifies arguments when before plugin returns an array', function (): void {
     $registry->register(new PluginDefinition(
         pluginClass: PIT_ArgsModifyingBeforePlugin::class,
         targetClass: PIT_ArgsService::class,
-        beforeMethods: ['process' => ['pluginMethod' => 'process', 'sortOrder' => 10]],
+        beforeMethods: ['process' => ['pluginMethod' => 'process']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -757,7 +757,7 @@ it('throws PluginArgumentCountException when before plugin returns array with wr
     $registry->register(new PluginDefinition(
         pluginClass: PIT_WrongCountBeforePlugin::class,
         targetClass: PIT_RequiredParamService::class,
-        beforeMethods: ['create' => ['pluginMethod' => 'create', 'sortOrder' => 10]],
+        beforeMethods: ['create' => ['pluginMethod' => 'create']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -777,13 +777,13 @@ it('chains argument modifications through multiple before plugins', function ():
     $registry->register(new PluginDefinition(
         pluginClass: PIT_ChainArgFirstPlugin::class,
         targetClass: PIT_ChainArgService::class,
-        beforeMethods: ['transform' => ['pluginMethod' => 'transform', 'sortOrder' => 10]],
+        beforeMethods: ['transform' => ['pluginMethod' => 'transform']],
     ));
 
     $registry->register(new PluginDefinition(
         pluginClass: PIT_ChainArgSecondPlugin::class,
         targetClass: PIT_ChainArgService::class,
-        beforeMethods: ['transform' => ['pluginMethod' => 'transform', 'sortOrder' => 20]],
+        beforeMethods: ['transform' => ['pluginMethod' => 'transform']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -798,20 +798,20 @@ it('chains argument modifications through multiple before plugins', function ():
     expect($result)->toBe('result: hello-first-second x3');
 });
 
-it('executes after plugins in sort order after target method', function (): void {
+it('executes every after plugin after the target method', function (): void {
     $container = new Container();
     $registry = new PluginRegistry();
 
     $registry->register(new PluginDefinition(
         pluginClass: PIT_SimpleSecondAfterPlugin::class,
         targetClass: PIT_SimpleService::class,
-        afterMethods: ['doAction' => ['pluginMethod' => 'doAction', 'sortOrder' => 20]],
+        afterMethods: ['doAction' => ['pluginMethod' => 'doAction']],
     ));
 
     $registry->register(new PluginDefinition(
         pluginClass: PIT_SimpleAfterPlugin::class,
         targetClass: PIT_SimpleService::class,
-        afterMethods: ['doAction' => ['pluginMethod' => 'doAction', 'sortOrder' => 10]],
+        afterMethods: ['doAction' => ['pluginMethod' => 'doAction']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -831,7 +831,7 @@ it('passes result and arguments to after plugins', function (): void {
     $registry->register(new PluginDefinition(
         pluginClass: PIT_ArgsAfterPlugin::class,
         targetClass: PIT_ArgsService::class,
-        afterMethods: ['process' => ['pluginMethod' => 'process', 'sortOrder' => 10]],
+        afterMethods: ['process' => ['pluginMethod' => 'process']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -851,13 +851,13 @@ it('chains modified results through multiple after plugins', function (): void {
     $registry->register(new PluginDefinition(
         pluginClass: PIT_DoublerAfterPlugin::class,
         targetClass: PIT_ResultModService::class,
-        afterMethods: ['getValue' => ['pluginMethod' => 'getValue', 'sortOrder' => 10]],
+        afterMethods: ['getValue' => ['pluginMethod' => 'getValue']],
     ));
 
     $registry->register(new PluginDefinition(
         pluginClass: PIT_AdderAfterPlugin::class,
         targetClass: PIT_ResultModService::class,
-        afterMethods: ['getValue' => ['pluginMethod' => 'getValue', 'sortOrder' => 20]],
+        afterMethods: ['getValue' => ['pluginMethod' => 'getValue']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -881,13 +881,13 @@ it('passes modified arguments from before plugins to after plugins', function ()
     $registry->register(new PluginDefinition(
         pluginClass: PIT_ArgsModifyingBeforePlugin::class,
         targetClass: PIT_ArgsService::class,
-        beforeMethods: ['process' => ['pluginMethod' => 'process', 'sortOrder' => 10]],
+        beforeMethods: ['process' => ['pluginMethod' => 'process']],
     ));
 
     $registry->register(new PluginDefinition(
         pluginClass: PIT_ArgsAfterPlugin::class,
         targetClass: PIT_ArgsService::class,
-        afterMethods: ['process' => ['pluginMethod' => 'process', 'sortOrder' => 10]],
+        afterMethods: ['process' => ['pluginMethod' => 'process']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -909,13 +909,13 @@ it('executes complete before-target-after flow', function (): void {
     $registry->register(new PluginDefinition(
         pluginClass: PIT_CompleteFlowBeforePlugin::class,
         targetClass: PIT_CompleteFlowService::class,
-        beforeMethods: ['process' => ['pluginMethod' => 'process', 'sortOrder' => 10]],
+        beforeMethods: ['process' => ['pluginMethod' => 'process']],
     ));
 
     $registry->register(new PluginDefinition(
         pluginClass: PIT_CompleteFlowAfterPlugin::class,
         targetClass: PIT_CompleteFlowService::class,
-        afterMethods: ['process' => ['pluginMethod' => 'process', 'sortOrder' => 10]],
+        afterMethods: ['process' => ['pluginMethod' => 'process']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -963,7 +963,7 @@ it('injects plugin dependencies via container', function (): void {
     $registry->register(new PluginDefinition(
         pluginClass: PIT_DIPlugin::class,
         targetClass: PIT_DISaveService::class,
-        beforeMethods: ['save' => ['pluginMethod' => 'save', 'sortOrder' => 10]],
+        beforeMethods: ['save' => ['pluginMethod' => 'save']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -986,7 +986,7 @@ it('calls plugin method by name returned from registry', function (): void {
     $registry->register(new PluginDefinition(
         pluginClass: PIT_ExplicitMethodPlugin::class,
         targetClass: PIT_MethodNameService::class,
-        beforeMethods: ['save' => ['pluginMethod' => 'validateInput', 'sortOrder' => 10]],
+        beforeMethods: ['save' => ['pluginMethod' => 'validateInput']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -1010,7 +1010,7 @@ it('executes plugins using explicit method param with different method names', f
     $registry->register(new PluginDefinition(
         pluginClass: PIT_ExplicitMethodPlugin::class,
         targetClass: PIT_MethodNameService::class,
-        beforeMethods: ['save' => ['pluginMethod' => 'validateInput', 'sortOrder' => 10]],
+        beforeMethods: ['save' => ['pluginMethod' => 'validateInput']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -1035,7 +1035,7 @@ it(
         $registry->register(new PluginDefinition(
             pluginClass: PIT_HasherPlugin::class,
             targetClass: PIT_HasherInterface::class,
-            beforeMethods: ['hash' => ['pluginMethod' => 'hash', 'sortOrder' => 10]],
+            beforeMethods: ['hash' => ['pluginMethod' => 'hash']],
         ));
 
         $interceptor = makePluginInterceptor($container, $registry);
@@ -1060,7 +1060,7 @@ it('exposes original target via getPluginTarget', function (): void {
     $registry->register(new PluginDefinition(
         pluginClass: PIT_GreeterBeforePlugin::class,
         targetClass: PIT_GreeterInterface::class,
-        beforeMethods: ['greet' => ['pluginMethod' => 'greet', 'sortOrder' => 10]],
+        beforeMethods: ['greet' => ['pluginMethod' => 'greet']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -1078,7 +1078,7 @@ it('intercepts a readonly class with a plugin of its own', function (): void {
     $registry->register(new PluginDefinition(
         pluginClass: PIT_ReadonlyServicePlugin::class,
         targetClass: PIT_ReadonlyService::class,
-        beforeMethods: ['doWork' => ['pluginMethod' => 'doWork', 'sortOrder' => 10]],
+        beforeMethods: ['doWork' => ['pluginMethod' => 'doWork']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -1099,7 +1099,7 @@ it('keeps the values of readonly and private properties on the interceptor', fun
     $registry->register(new PluginDefinition(
         pluginClass: PIT_ReadonlyChildPlugin::class,
         targetClass: PIT_ReadonlyChild::class,
-        beforeMethods: ['values' => ['pluginMethod' => 'values', 'sortOrder' => 10]],
+        beforeMethods: ['values' => ['pluginMethod' => 'values']],
     ));
 
     $proxy = makePluginInterceptor(new Container(), $registry)->createProxy(
@@ -1119,7 +1119,7 @@ it('creates interceptor implementing PluginInterceptedInterface', function (): v
     $registry->register(new PluginDefinition(
         pluginClass: PIT_SimpleBeforePlugin::class,
         targetClass: PIT_SimpleService::class,
-        beforeMethods: ['doAction' => ['pluginMethod' => 'doAction', 'sortOrder' => 10]],
+        beforeMethods: ['doAction' => ['pluginMethod' => 'doAction']],
     ));
 
     $interceptor = makePluginInterceptor($container, $registry);
@@ -1199,7 +1199,7 @@ function pitPluggedRegistry(
     $registry->register(new PluginDefinition(
         pluginClass: PIT_PingPlugin::class,
         targetClass: PIT_PluggedInterface::class,
-        beforeMethods: ['ping' => ['pluginMethod' => 'ping', 'sortOrder' => 10, 'subject' => $subject]],
+        beforeMethods: ['ping' => ['pluginMethod' => 'ping', 'subject' => $subject]],
     ));
 
     return $registry;
@@ -1449,7 +1449,7 @@ function pitsPricedRegistry(): PluginRegistry
     $registry->register(new PluginDefinition(
         pluginClass: PITS_PriceAfterPlugin::class,
         targetClass: PITS_PricedInterface::class,
-        afterMethods: ['price' => ['pluginMethod' => 'price', 'sortOrder' => 10]],
+        afterMethods: ['price' => ['pluginMethod' => 'price']],
     ));
 
     return $registry;
@@ -1461,7 +1461,7 @@ function pitsStoppableRegistry(): PluginRegistry
     $registry->register(new PluginDefinition(
         pluginClass: PITS_StopBeforePlugin::class,
         targetClass: PITS_StoppableInterface::class,
-        beforeMethods: ['stop' => ['pluginMethod' => 'stop', 'sortOrder' => 10]],
+        beforeMethods: ['stop' => ['pluginMethod' => 'stop']],
     ));
 
     return $registry;
@@ -1527,7 +1527,7 @@ it('keeps the plugins of an interceptor that a closure binding returns', functio
     $registry->register(new PluginDefinition(
         pluginClass: PITS_PriceTakeOnePlugin::class,
         targetClass: PITS_Both::class,
-        afterMethods: ['price' => ['pluginMethod' => 'price', 'sortOrder' => 10]],
+        afterMethods: ['price' => ['pluginMethod' => 'price']],
     ));
     $container = new Container();
     $container->setPluginInterceptor(makePluginInterceptor($container, $registry));
@@ -1597,7 +1597,7 @@ function pitkClassAndInterfaceRegistry(): PluginRegistry
     $registry->register(new PluginDefinition(
         pluginClass: PITS_PriceTakeOnePlugin::class,
         targetClass: PITS_Base::class,
-        afterMethods: ['price' => ['pluginMethod' => 'price', 'sortOrder' => 10]],
+        afterMethods: ['price' => ['pluginMethod' => 'price']],
     ));
 
     return $registry;

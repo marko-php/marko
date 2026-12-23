@@ -6,6 +6,7 @@ namespace Marko\Core\Module;
 
 use Marko\Core\Exceptions\CircularDependencyException;
 use Marko\Core\Exceptions\MissingDependencyException;
+use Marko\Core\Exceptions\ModuleException;
 
 class DependencyResolver
 {
@@ -16,35 +17,50 @@ class DependencyResolver
      *
      * @param ModuleManifest[] $modules
      * @return ModuleManifest[]
-     * @throws MissingDependencyException|CircularDependencyException
+     * @throws MissingDependencyException|CircularDependencyException|ModuleException
      */
     public function resolve(
         array $modules,
     ): array {
-        // Index ALL modules by name (including disabled) for validation
-        $allModulesByName = [];
-        foreach ($modules as $module) {
-            $allModulesByName[$module->name] = $module;
-        }
-
-        // Filter out disabled modules
-        $enabledModules = array_filter($modules, fn (ModuleManifest $m) => $m->enabled);
-
-        // Index enabled modules by name
+        // Index enabled modules by name; two of them with one name is a conflict
         $modulesByName = [];
-        foreach ($enabledModules as $module) {
+        foreach ($modules as $module) {
+            if (!$module->enabled) {
+                continue;
+            }
+
+            $namesake = $modulesByName[$module->name] ?? null;
+
+            // One directory found twice, as a path repository linked into vendor/ is, is one module
+            if (
+                $namesake !== null
+                && !$this->isSameDirectory($namesake->path, $module->path)
+            ) {
+                throw ModuleException::duplicateModuleName(
+                    $module->name,
+                    $namesake->path,
+                    $module->path,
+                );
+            }
+
             $modulesByName[$module->name] = $module;
         }
+
+        $enabledModules = array_values($modulesByName);
+        $disabledNames = array_map(
+            fn (ModuleManifest $m): string => $m->name,
+            array_filter($modules, fn (ModuleManifest $m): bool => !$m->enabled),
+        );
 
         // Validate that enabled modules don't require disabled modules
         // Note: We don't validate missing dependencies because they might be
         // regular Composer packages (like psr/container), not Marko modules
         foreach ($enabledModules as $module) {
             foreach (array_keys($module->require) as $dependency) {
-                // If the dependency exists as a module but is disabled, that's an error
+                // If the dependency exists only as a disabled module, that's an error
                 if (
-                    isset($allModulesByName[$dependency])
-                    && !$allModulesByName[$dependency]->enabled
+                    !isset($modulesByName[$dependency])
+                    && in_array($dependency, $disabledNames, true)
                 ) {
                     throw MissingDependencyException::dependencyDisabled($module->name, $dependency);
                 }
@@ -163,6 +179,17 @@ class DependencyResolver
         }
 
         return $sorted;
+    }
+
+    private function isSameDirectory(
+        string $first,
+        string $second,
+    ): bool {
+        $directory = realpath($first);
+
+        return $first !== ''
+            && $directory !== false
+            && $directory === realpath($second);
     }
 
     /**

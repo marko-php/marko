@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace Marko\Core\Exceptions;
 
+use Error;
+
 class PluginException extends MarkoException
 {
+    /** Ends a suggestion that only the author of the module can follow: whoever reads it may not be that */
+    private const string NOT_YOUR_MODULE = 'If this module is not yours, update it to a newer version, or '
+        . 'report the problem to its author.';
+
     public static function invalidConfiguration(
         string $pluginClass,
         string $reason,
@@ -17,6 +23,230 @@ class PluginException extends MarkoException
         );
     }
 
+    public static function invalidModuleEntry(
+        string $module,
+        string $moduleFile,
+        string $problem,
+        string $line,
+    ): self {
+        return new self(
+            message: "Module '$module' has an invalid plugin entry in module.php: $problem",
+            context: "While reading the plugin keys of module '$module' in $moduleFile",
+            suggestion: "Write it like this: $line. " . self::NOT_YOUR_MODULE,
+        );
+    }
+
+    public static function unknownTargetClass(
+        string $module,
+        string $moduleFile,
+        string $targetClass,
+    ): self {
+        return self::invalidModuleEntry(
+            $module,
+            $moduleFile,
+            "'plugins' names the target class '$targetClass', but no class or interface with this name exists",
+            "'plugins' => [TargetClass::class => [...]], with the full name of an existing class and its exact case. "
+                . "Remove the entry if it is not wanted, or list its package under 'suggest' in composer.json "
+                . 'if the package is optional',
+        );
+    }
+
+    public static function unknownTargetMethod(
+        string $module,
+        string $moduleFile,
+        string $targetClass,
+        string $method,
+    ): self {
+        return self::invalidModuleEntry(
+            $module,
+            $moduleFile,
+            "'plugins' names '$targetClass::$method()', but the class has no method $method()",
+            "'plugins' => [\\$targetClass::class => ['method' => [...]]], with the name of a method of "
+                . "'$targetClass' and its exact case",
+        );
+    }
+
+    /**
+     * @param string $subject The module.php key the entry is in, with the method it is for
+     */
+    public static function unknownPluginClass(
+        string $module,
+        string $moduleFile,
+        string $subject,
+        string $pluginClass,
+        string $line,
+    ): self {
+        return self::invalidModuleEntry(
+            $module,
+            $moduleFile,
+            "$subject names '$pluginClass', but no class with this name exists",
+            "$line, with the full name of an existing plugin class and its exact case. Remove the entry if it "
+                . "is not wanted, or list its package under 'suggest' in composer.json if the package is optional",
+        );
+    }
+
+    /**
+     * @param string $subject The module.php key the entry is in, with the method it is for
+     */
+    public static function entryIsNotAPlugin(
+        string $module,
+        string $moduleFile,
+        string $subject,
+        string $pluginClass,
+        string $line,
+    ): self {
+        return self::invalidModuleEntry(
+            $module,
+            $moduleFile,
+            "$subject names '$pluginClass', which is not a plugin: it has no #[Plugin] attribute",
+            "$line, with the name of a class that has #[Plugin], or remove the entry",
+        );
+    }
+
+    /**
+     * @param string $subject The module.php key the entry is in, with the method it is for
+     */
+    public static function entryOutsideSource(
+        string $module,
+        string $moduleFile,
+        string $subject,
+        string $pluginClass,
+        string $file,
+        string $line,
+    ): self {
+        return self::invalidModuleEntry(
+            $module,
+            $moduleFile,
+            "$subject names '$pluginClass', which discovery did not find in $file. It reads one class per file "
+                . 'in the src/ directory of a module',
+            "$line, after moving the class into a file of its own in the src/ directory of its module, "
+                . 'or remove the entry',
+        );
+    }
+
+    /**
+     * @param string $subject The module.php key the entry is in, with the method it is for
+     * @param 'before'|'after'|null $listTiming Set when the plugin acts on the method, but only at the other timing
+     */
+    public static function entryDoesNotAct(
+        string $module,
+        string $moduleFile,
+        string $subject,
+        string $pluginClass,
+        string $line,
+        ?string $listTiming = null,
+    ): self {
+        $otherTiming = $listTiming === 'before' ? 'after' : 'before';
+        $at = $listTiming === null ? '' : " in '$listTiming', only in '$otherTiming'";
+
+        return self::invalidModuleEntry(
+            $module,
+            $moduleFile,
+            "$subject names '$pluginClass', which does not act on that method$at",
+            "$line, with a plugin that has #[Before] or #[After] for this method of this target, "
+                . 'or remove the entry',
+        );
+    }
+
+    /**
+     * @param 'before'|'after' $timing
+     * @param array<int, string> $modules The module of each tied list
+     */
+    public static function conflictingLists(
+        string $targetClass,
+        string $method,
+        string $timing,
+        array $modules,
+    ): self {
+        $unique = array_unique($modules);
+        $moduleList = implode(', ', $unique);
+        $context = "While choosing the '$timing' list of '$targetClass::$method()'";
+
+        if (count($unique) === 1) {
+            return new self(
+                message: "Module '$moduleList' has two '$timing' lists for '$targetClass::$method()' in module.php",
+                context: $context,
+                suggestion: "Merge them into one list under '$targetClass'. A class that a Preference replaces and its replacement are the same target, so a list under each is two lists for one method",
+            );
+        }
+
+        return new self(
+            message: "Multiple modules list the '$timing' plugins of '$targetClass::$method()' at the same priority: $moduleList",
+            context: $context,
+            suggestion: "Write one '$timing' list for this method in a module of a higher tier (vendor, then modules, then app), which replaces them all, or keep only one of these lists",
+        );
+    }
+
+    /**
+     * @param array<int, string> $modules The modules of one tier that disagree, or the one that contradicts itself
+     * @param bool $wholePlugin Set when one module contradicts itself about the whole plugin, not one method
+     */
+    public static function conflictingSwitches(
+        string $pluginClass,
+        string $targetClass,
+        string $method,
+        array $modules,
+        bool $wholePlugin = false,
+    ): self {
+        $moduleList = implode(', ', $modules);
+        $context = "While deciding whether plugin '$pluginClass' is on for '$targetClass::$method()'";
+
+        if (count($modules) === 1) {
+            $remove = $wholePlugin
+                ? "from 'disabledPlugins' or from 'enabledPlugins'"
+                : "from 'disabled' or from 'enabled' under 'plugins' for this method. A class that a Preference replaces and its replacement are the same target";
+
+            return new self(
+                message: "Module '$moduleList' turns plugin '$pluginClass' both on and off for '$targetClass::$method()' in module.php",
+                context: $context,
+                suggestion: "Remove '$pluginClass' $remove",
+            );
+        }
+
+        return new self(
+            message: "Multiple modules disagree at the same priority on whether plugin '$pluginClass' is on for '$targetClass::$method()': $moduleList",
+            context: $context,
+            suggestion: "Turn '$pluginClass' on or off in a module of a higher tier (vendor, then modules, then app), which settles it, or remove one of these entries from module.php",
+        );
+    }
+
+    /**
+     * @param string $subject The list, with the method it is for
+     */
+    public static function listWithoutMarker(
+        string $module,
+        string $moduleFile,
+        string $subject,
+        string $line,
+    ): self {
+        return self::invalidModuleEntry(
+            $module,
+            $moduleFile,
+            "the $subject has no OtherPlugins::class marker",
+            "$line. OtherPlugins::class is where the plugins the list does not name run: put it first, "
+                . 'between two plugins, or last',
+        );
+    }
+
+    /**
+     * @param string $subject The list, with the method it is for
+     * @param string $entry The marker or plugin class the list names again
+     */
+    public static function duplicateListEntry(
+        string $module,
+        string $moduleFile,
+        string $subject,
+        string $entry,
+        string $line,
+    ): self {
+        return self::invalidModuleEntry(
+            $module,
+            $moduleFile,
+            "the $subject names $entry more than once",
+            "$line, with each entry once, at the place where it should run",
+        );
+    }
+
     public static function missingPluginAttribute(
         string $className,
     ): self {
@@ -24,6 +254,19 @@ class PluginException extends MarkoException
             message: "Class '$className' is not a valid plugin: missing #[Plugin] attribute",
             context: "While parsing plugin class '$className'",
             suggestion: 'Add the #[Plugin(target: TargetClass::class)] attribute to declare the class as a plugin',
+        );
+    }
+
+    public static function targetNameMismatch(
+        string $pluginClass,
+        string $writtenName,
+        string $declaredName,
+    ): self {
+        return new self(
+            message: "Plugin '$pluginClass' targets '$writtenName', but the name of that class or interface is "
+                . "'$declaredName', so the plugin would never run",
+            context: "While parsing plugin class '$pluginClass'",
+            suggestion: "Write #[Plugin(target: \\$declaredName::class)], with the exact case",
         );
     }
 
@@ -41,6 +284,53 @@ class PluginException extends MarkoException
             context: "While validating plugin methods in '$className'",
             suggestion: 'Add the #[Plugin(target: TargetClass::class)] attribute to the class, or remove the #[Before]/#[After] attributes from the methods',
         );
+    }
+
+    /**
+     * @param string $attribute The short name of the attribute, 'Before' or 'After'
+     */
+    public static function invalidAttributeArgument(
+        string $pluginClass,
+        string $pluginFile,
+        string $method,
+        string $attribute,
+        Error $error,
+    ): self {
+        return new self(
+            message: "Plugin method '$pluginClass::$method()' has an invalid #[$attribute] attribute: {$error->getMessage()}",
+            context: "While parsing plugin class '$pluginClass' in $pluginFile",
+            suggestion: self::attributeArgumentSuggestion($attribute),
+            previous: $error,
+        );
+    }
+
+    /**
+     * @param string $attribute The short name of the attribute, 'Before' or 'After'
+     */
+    public static function invalidTargetMethodName(
+        string $pluginClass,
+        string $pluginFile,
+        string $method,
+        string $attribute,
+        string $targetMethod,
+    ): self {
+        return new self(
+            message: "Plugin method '$pluginClass::$method()' has an invalid #[$attribute] attribute: "
+                . "'$targetMethod' is not a method name",
+            context: "While parsing plugin class '$pluginClass' in $pluginFile",
+            suggestion: self::attributeArgumentSuggestion($attribute),
+        );
+    }
+
+    /**
+     * What a #[Before] or #[After] attribute takes. A leftover sort order is what most often breaks it.
+     */
+    private static function attributeArgumentSuggestion(
+        string $attribute,
+    ): string {
+        return "#[$attribute] accepts only 'method', the name of the target method, as in "
+            . "#[$attribute(method: 'save')]. To set the order in which plugins run, add a list under "
+            . "'plugins' in module.php. " . self::NOT_YOUR_MODULE;
     }
 
     /**
@@ -326,21 +616,6 @@ class PluginException extends MarkoException
             message: "Cannot create interceptor for '$targetClass': its member '$member' has a name the interceptor uses itself",
             context: "While creating plugin interceptor for '$targetClass'",
             suggestion: "Rename '$member' in '$targetClass', or put the plugins on an interface of '$targetClass' that does not declare it",
-        );
-    }
-
-    public static function conflictingSortOrder(
-        string $targetClass,
-        string $targetMethod,
-        string $timing,
-        string $pluginClass1,
-        string $pluginClass2,
-        int $sortOrder,
-    ): self {
-        return new self(
-            message: "Two plugins have conflicting sort order ($sortOrder) for $timing hook on '$targetClass::$targetMethod()': $pluginClass1 and $pluginClass2",
-            context: "While registering plugin '$pluginClass2' for '$targetClass'",
-            suggestion: 'Change the sortOrder on one of the plugins to make execution order deterministic.',
         );
     }
 }

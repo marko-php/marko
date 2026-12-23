@@ -176,7 +176,7 @@ describe('cache:status', function (): void {
         $registry->register(new PluginDefinition(
             pluginClass: CacheStatusPlugin::class,
             targetClass: CacheInterface::class,
-            beforeMethods: ['get' => ['pluginMethod' => 'beforeGet', 'sortOrder' => 10]],
+            beforeMethods: ['get' => ['pluginMethod' => 'beforeGet']],
         ));
         $container->setPluginInterceptor(
             new PluginInterceptor($container, $registry, new InterceptorClassGenerator()),

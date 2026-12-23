@@ -325,6 +325,24 @@ it('skips a preference for a class of a suggested package that is not installed'
         ->and($skips[0]->missingPackage)->toBe('marko/nope');
 });
 
+it('skips a Preference on a missing class of a suggested third-party package', function (): void {
+    DiscoverySkips::clear();
+    $id = 'Run' . bin2hex(random_bytes(6));
+
+    $records = discoverPreferencesInSource(
+        'ReportReplacement.php',
+        preferenceReplacingSource($id, 'Initech\\Loyalty\\PointsReport'),
+        '{"name": "acme/spelling", "suggest": {"initech/loyalty": "Adds loyalty points"}}',
+    );
+    $skips = DiscoverySkips::all();
+    DiscoverySkips::clear();
+
+    expect($records)->toBeEmpty()
+        ->and($skips)->toHaveCount(1)
+        ->and($skips[0]->missingClass)->toBe('Initech\\Loyalty\\PointsReport')
+        ->and($skips[0]->missingPackage)->toBe('initech/loyalty');
+});
+
 it('throws when the suggested package is installed and the replaced class does not exist', function (): void {
     DiscoverySkips::clear();
     $caught = null;

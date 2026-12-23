@@ -8,8 +8,6 @@ use Marko\Core\Attributes\Before;
 use Marko\Core\Attributes\Observer;
 use Marko\Core\Attributes\Plugin;
 use Marko\Core\Container\Container;
-use Marko\Core\Plugin\PluginDiscovery;
-use Marko\Core\Plugin\PluginRegistry;
 use Marko\Core\RequestStateResetter;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Event\JobProcessedEvent;
@@ -20,6 +18,7 @@ use Marko\Queue\JobInterface;
 use Marko\Queue\Observer\ReleaseUniqueJobLockOnFailure;
 use Marko\Queue\Observer\ReleaseUniqueJobLockOnProcessed;
 use Marko\Queue\Observer\ReleaseUniqueJobLockOnProcessing;
+use Marko\Queue\Plugin\JobMethodsPlugin;
 use Marko\Queue\Plugin\RetryDeadlinePlugin;
 use Marko\Queue\Plugin\UniqueJobPushPlugin;
 use Marko\Queue\PushResult;
@@ -29,6 +28,7 @@ use Marko\Queue\RetryPolicy;
 use Marko\Queue\Tests\Command\Helpers;
 use Marko\Queue\Tests\Fixtures\FakeProcessControl;
 use Marko\Queue\Tests\Fixtures\InMemoryQueue;
+use Marko\Queue\Tests\Fixtures\ShippedPluginOrder;
 use Marko\Queue\Tests\Fixtures\UniqueJobStack;
 use Marko\Queue\Tests\Fixtures\UniqueTestJob;
 use Marko\Queue\UniqueJobInterface;
@@ -38,6 +38,32 @@ use Marko\Queue\WorkerOptions;
 use Marko\Testing\Fake\FakeConfigRepository;
 use Marko\Testing\Fake\FakeLogger;
 use Time\Duration;
+
+/**
+ * An app plugin on push() and later() that no list names.
+ */
+#[Plugin(target: QueueInterface::class)]
+class UniqueJobTestAppPushPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    #[Before(method: 'push')]
+    public function beforePush(
+        JobInterface $job,
+        ?string $queue = null,
+    ): null {
+        return null;
+    }
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    #[Before(method: 'later')]
+    public function beforeLater(
+        Duration $delay,
+        JobInterface $job,
+        ?string $queue = null,
+    ): null {
+        return null;
+    }
+}
 
 /**
  * A job that is not unique.
@@ -138,16 +164,18 @@ describe('UniqueJobInterface', function (): void {
             ->and($later->method)->toBe('later');
     });
 
-    it('runs after RetryDeadlinePlugin on push() and later() without a sort-order conflict', function (): void {
-        $registry = new PluginRegistry();
-        $discovery = new PluginDiscovery();
-        $registry->register($discovery->parsePluginClass(RetryDeadlinePlugin::class));
-        $registry->register($discovery->parsePluginClass(UniqueJobPushPlugin::class));
+    it('runs after RetryDeadlinePlugin and app plugins on push() and later()', function (): void {
+        $registry = ShippedPluginOrder::registry(appPlugins: [UniqueJobTestAppPushPlugin::class]);
 
         foreach (['push', 'later'] as $method) {
             $order = array_column($registry->getBeforeMethodsFor(QueueInterface::class, $method), 'pluginClass');
 
-            expect($order)->toBe([RetryDeadlinePlugin::class, UniqueJobPushPlugin::class]);
+            expect($order)->toBe([
+                JobMethodsPlugin::class,
+                RetryDeadlinePlugin::class,
+                UniqueJobTestAppPushPlugin::class,
+                UniqueJobPushPlugin::class,
+            ]);
         }
     });
 

@@ -63,7 +63,7 @@ it('runs plugins on an object a building attribute returned', function (): void 
     $registry->register(new PluginDefinition(
         pluginClass: AttributeBuiltPlugin::class,
         targetClass: AttributeBuilt::class,
-        afterMethods: ['getLabel' => ['pluginMethod' => 'afterGetLabel', 'sortOrder' => 10]],
+        afterMethods: ['getLabel' => ['pluginMethod' => 'afterGetLabel']],
     ));
 
     $instance = $container->get(AttributeBuilt::class);

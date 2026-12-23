@@ -17,16 +17,13 @@ use Marko\Mail\Message;
  * so every MailerInterface gets the default sender with no driver code.
  *
  * With no sender on the message and none configured it throws, instead of letting a driver fail on it.
+ *
+ * The list in marko/mail's module.php runs it after the other send() plugins, so an app plugin that
+ * sets a sender wins over the default.
  */
 #[Plugin(target: MailerInterface::class)]
 readonly class DefaultSenderPlugin
 {
-    /**
-     * Runs after MessageTemplatePlugin (0) and after the app's own plugins with a lower order,
-     * so an app plugin that sets a sender still wins over the default.
-     */
-    public const int SORT_ORDER = 100;
-
     public function __construct(
         private MailConfig $mailConfig,
     ) {}
@@ -36,7 +33,7 @@ readonly class DefaultSenderPlugin
      *
      * @throws MessageException|ConfigNotFoundException
      */
-    #[Before(sortOrder: self::SORT_ORDER, method: 'send')]
+    #[Before(method: 'send')]
     public function applyDefaultSender(
         Message $message,
     ): null {

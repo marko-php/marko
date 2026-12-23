@@ -11,9 +11,9 @@ use Marko\Core\Attributes\Plugin;
 #[Plugin(target: 'Fixture\AttributeFixtures\Services\PaymentService')]
 class PaymentPlugin
 {
-    #[Before(sortOrder: 10, method: 'process')]
+    #[Before(method: 'process')]
     public function beforeProcess(): void {}
 
-    #[After(sortOrder: 20, method: 'process')]
+    #[After(method: 'process')]
     public function afterProcess(): void {}
 }

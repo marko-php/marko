@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Discovery\DiscoverySkip;
 use Marko\Core\Discovery\DiscoverySkips;
 use Marko\Core\Exceptions\ModuleException;
 
@@ -97,10 +98,10 @@ it('finds php files recursively', function (): void {
     $parser = new ClassFileParser();
     $files = iterator_to_array($parser->findPhpFiles($tempDir));
 
-    expect($files)->toHaveCount(3);
+    $filenames = array_map(fn (SplFileInfo $file): string => $file->getFilename(), $files);
 
-    $filenames = array_map(fn ($f) => $f->getFilename(), $files);
-    expect($filenames)->toContain('Root.php')
+    expect($files)->toHaveCount(3)
+        ->and($filenames)->toContain('Root.php')
         ->toContain('Sub.php')
         ->toContain('Deep.php')
         ->not->toContain('readme.txt');
@@ -563,7 +564,7 @@ PHP;
         fn (string $path): array => new ClassFileParser()->extractClassNames($path),
     );
 
-    expect($classNames)->toBe([]);
+    expect($classNames)->toBeEmpty();
 });
 
 it('returns an unqualified name for a class in the global namespace block', function (): void {
@@ -741,6 +742,39 @@ describe('loadClass for a suggested package', function (): void {
             ->and(DiscoverySkips::all())->toHaveCount(1);
     });
 
+    it('still throws for a class file with a missing third-party parent class', function (): void {
+        $parser = new ClassFileParser();
+
+        expect(fn (): array => loadClassFromModuleSuggesting(
+            $parser,
+            'Initech\\Loyalty\\BasePlugin',
+            '{"name": "acme/module", "suggest": {"initech/loyalty": "Adds loyalty points"}}',
+        ))->toThrow(Error::class, 'Initech\\Loyalty\\BasePlugin')
+            ->and($parser->skippedFiles())->toBeEmpty()
+            ->and(DiscoverySkips::all())->toBeEmpty();
+    });
+
+    it('records every skipped class of one file', function (): void {
+        $parser = new ClassFileParser();
+
+        withClassFileParserSource(
+            '<?php return [];',
+            function (string $path) use ($parser): void {
+                $parser->skipForSuggestedPackage($path, 'Initech\\Loyalty\\A', 'Initech\\Loyalty\\A');
+                $parser->skipForSuggestedPackage($path, 'Initech\\Loyalty\\B', 'Initech\\Loyalty\\B');
+            },
+            '{"name": "acme/module", "suggest": {"initech/loyalty": "Adds loyalty points"}}',
+        );
+        $classNames = fn (array $skips): array => array_map(
+            fn (DiscoverySkip $skip): string => $skip->className,
+            $skips,
+        );
+        $expected = ['Initech\\Loyalty\\A', 'Initech\\Loyalty\\B'];
+
+        expect($classNames($parser->skippedFiles()))->toBe($expected)
+            ->and($classNames(DiscoverySkips::all()))->toBe($expected);
+    });
+
     it('throws when the suggested package is installed and the class name is wrong', function (): void {
         $parser = new ClassFileParser();
         $caught = null;
@@ -761,6 +795,17 @@ describe('loadClass for a suggested package', function (): void {
                 'The package marko/view is installed, so the class name is probably wrong: fix it. '
                 . 'If the class belongs to a driver package, install that package instead.',
             )
+            ->and($parser->skippedFiles())->toBeEmpty();
+    });
+
+    it('throws when an installed package is suggested in another case', function (): void {
+        $parser = new ClassFileParser();
+
+        expect(fn (): array => loadClassFromModuleSuggesting(
+            $parser,
+            'Marko\\View\\Nope',
+            '{"name": "acme/module", "suggest": {"Marko/View": "Renders templates"}}',
+        ))->toThrow(ModuleException::class)
             ->and($parser->skippedFiles())->toBeEmpty();
     });
 

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Marko\Cache\Contracts\LockFactoryInterface;
+use Marko\Core\Application;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 use Marko\Core\Container\Container;
@@ -9,6 +11,7 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Core\RequestStateResetter;
 use Marko\Queue\AsyncObserverJob;
 use Marko\Queue\Command\WorkCommand;
+use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\FailedJob;
 use Marko\Queue\FailedJobHandler;
 use Marko\Queue\FailedJobRepositoryInterface;
@@ -25,6 +28,9 @@ use Marko\Queue\Sync\SyncQueue;
 use Marko\Queue\Tests\Fixtures\EncryptionConfigs;
 use Marko\Queue\Tests\Fixtures\FakeProcessControl;
 use Marko\Queue\Tests\Fixtures\InMemoryRestartSignal;
+use Marko\Queue\UniqueJobInterface;
+use Marko\Queue\UniqueJobLocks;
+use Marko\Queue\UniqueUntil;
 use Marko\Queue\Worker;
 use Marko\Queue\WorkerInterface;
 use Marko\Testing\Fake\FakeClock;
@@ -257,8 +263,8 @@ describe('Integration Tests', function (): void {
         $job = new class ('Hello, World!', $capture) extends Job
         {
             public function __construct(
-                private string $message,
-                private object $capture,
+                private readonly string $message,
+                private readonly object $capture,
             ) {}
 
             public function handle(): void
@@ -321,7 +327,7 @@ describe('Integration Tests', function (): void {
         $capture = (object) ['called' => false, 'event' => null];
 
         // Create mock observer
-        $observer = new class ($capture)
+        $observer = new readonly class ($capture)
         {
             public function __construct(
                 private object $capture,
@@ -381,7 +387,7 @@ describe('Integration Tests', function (): void {
         function (): void {
             $capture = (object) ['callCount' => 0, 'event' => null];
 
-            $observer = new class ($capture)
+            $observer = new readonly class ($capture)
             {
                 public function __construct(
                     private object $capture,
@@ -445,7 +451,7 @@ describe('Integration Tests', function (): void {
         function (): void {
             $capture = (object) ['event' => null];
 
-            $observer = new class ($capture)
+            $observer = new readonly class ($capture)
             {
                 public function __construct(
                     private object $capture,
@@ -509,7 +515,7 @@ describe('Integration Tests', function (): void {
         $job = new class ($capture) extends Job
         {
             public function __construct(
-                private object $capture,
+                private readonly object $capture,
             ) {}
 
             public function handle(): void
@@ -648,7 +654,7 @@ describe('Integration Tests', function (): void {
         $job = new class ($capture) extends Job
         {
             public function __construct(
-                private object $capture,
+                private readonly object $capture,
             ) {}
 
             public function handle(): void
@@ -662,5 +668,255 @@ describe('Integration Tests', function (): void {
 
         expect($result->id)->toBeString()
             ->and($capture->handled)->toBeTrue(); // SyncQueue executes immediately
+    });
+});
+
+const ORDERED_QUEUE_PACKAGES = [
+    'core',
+    'config',
+    'clock',
+    'log',
+    'encryption',
+    'cache',
+    'cache-array',
+    'queue',
+];
+
+const ORDERED_QUEUE_ENV_KEYS = [
+    'APP_ENV',
+    'MARKO_ENV',
+    'DISCOVERY_CACHE_ENABLED',
+    'DISCOVERY_CACHE_PATH',
+];
+
+/**
+ * What the app's push plugin saw, and whether it throws.
+ */
+class OrderedQueueAppPluginLog
+{
+    /** @var list<array{job: class-string, lockOwner: ?string}> */
+    public static array $seen = [];
+
+    public static bool $throws = false;
+}
+
+class OrderedQueueUniqueJob extends Job implements UniqueJobInterface
+{
+    public function handle(): void {}
+
+    public function uniqueId(): string
+    {
+        return 'ordered';
+    }
+
+    public function uniqueFor(): Duration
+    {
+        return Duration::fromSeconds(60);
+    }
+
+    public function uniqueUntil(): UniqueUntil
+    {
+        return UniqueUntil::Processed;
+    }
+}
+
+class OrderedQueueNoHandleJob extends Job {}
+
+/**
+ * Boot a temporary project whose vendor/marko/* link to this monorepo. Its app module binds the in-memory
+ * queue and has a plugin, named by no list, on push().
+ */
+function orderedQueueBoot(
+    object $test,
+): QueueInterface {
+    $root = dirname(__DIR__, 4);
+    $id = bin2hex(random_bytes(6));
+    $base = sys_get_temp_dir() . "/marko-ordered-queue-$id";
+    $namespace = "OrderedQueue$id";
+
+    mkdir("$base/vendor/marko", 0755, true);
+    mkdir("$base/app/shop/src", 0755, true);
+
+    foreach (ORDERED_QUEUE_PACKAGES as $package) {
+        symlink("$root/packages/$package", "$base/vendor/marko/$package");
+    }
+
+    file_put_contents("$base/app/shop/composer.json", json_encode([
+        'name' => 'app/shop',
+        'autoload' => ['psr-4' => ["$namespace\\" => 'src/']],
+        'extra' => ['marko' => ['module' => true]],
+    ], JSON_THROW_ON_ERROR));
+    file_put_contents("$base/app/shop/module.php", <<<'MODULE'
+        <?php
+
+        declare(strict_types=1);
+
+        use Marko\Queue\QueueInterface;
+        use Marko\Queue\Tests\Fixtures\InMemoryQueue;
+
+        return ['bindings' => [QueueInterface::class => InMemoryQueue::class]];
+        MODULE);
+    file_put_contents("$base/app/shop/src/AuditPushPlugin.php", <<<CLASS
+        <?php
+
+        declare(strict_types=1);
+
+        namespace $namespace;
+
+        use Marko\Core\Attributes\Before;
+        use Marko\Core\Attributes\Plugin;
+        use Marko\Queue\JobInterface;
+        use Marko\Queue\QueueInterface;
+        use Marko\Queue\UniqueJobInterface;
+        use OrderedQueueAppPluginLog;
+        use RuntimeException;
+        use Time\Duration;
+
+        #[Plugin(target: QueueInterface::class)]
+        class AuditPushPlugin
+        {
+            #[Before(method: 'push')]
+            public function beforePush(
+                JobInterface \$job,
+                ?string \$queue = null,
+            ): null {
+                return \$this->audit(\$job);
+            }
+
+            #[Before(method: 'later')]
+            public function beforeLater(
+                Duration \$delay,
+                JobInterface \$job,
+                ?string \$queue = null,
+            ): null {
+                return \$this->audit(\$job);
+            }
+
+            private function audit(
+                JobInterface \$job,
+            ): null {
+                OrderedQueueAppPluginLog::\$seen[] = [
+                    'job' => \$job::class,
+                    'lockOwner' => \$job instanceof UniqueJobInterface ? \$job->uniqueLockOwner : null,
+                ];
+
+                if (OrderedQueueAppPluginLog::\$throws) {
+                    throw new RuntimeException('The app refuses this job');
+                }
+
+                return null;
+            }
+        }
+        CLASS);
+
+    $test->base = $base;
+    $test->app = Application::boot($base);
+
+    return $test->app->container->get(QueueInterface::class);
+}
+
+/**
+ * Delete a project built by orderedQueueBoot(). Symlinks are unlinked, never followed.
+ */
+function orderedQueueCleanup(
+    string $path,
+): void {
+    if (
+        is_link($path)
+        || is_file($path)
+    ) {
+        unlink($path);
+
+        return;
+    }
+
+    if (!is_dir($path)) {
+        return;
+    }
+
+    foreach (array_diff(scandir($path) ?: [], ['.', '..']) as $item) {
+        orderedQueueCleanup("$path/$item");
+    }
+
+    rmdir($path);
+}
+
+describe('Queue push plugin order on a booted app', function (): void {
+    beforeEach(function (): void {
+        $this->base = null;
+        $this->app = null;
+        $this->savedEnv = [];
+        OrderedQueueAppPluginLog::$seen = [];
+        OrderedQueueAppPluginLog::$throws = false;
+
+        foreach (ORDERED_QUEUE_ENV_KEYS as $key) {
+            $this->savedEnv[$key] = [array_key_exists($key, $_ENV) ? $_ENV[$key] : null, getenv($key)];
+            unset($_ENV[$key]);
+            putenv($key);
+        }
+    });
+
+    afterEach(function (): void {
+        $this->app?->shutdown();
+
+        if ($this->base !== null) {
+            orderedQueueCleanup($this->base);
+        }
+
+        foreach ($this->savedEnv as $key => [$env, $process]) {
+            unset($_ENV[$key]);
+            putenv($key);
+
+            if ($env !== null) {
+                $_ENV[$key] = $env;
+            }
+
+            if ($process !== false) {
+                putenv("$key=$process");
+            }
+        }
+    });
+
+    it('runs an app plugin on push after the job check and before the unique job lock', function (): void {
+        $queue = orderedQueueBoot($this);
+        $job = new OrderedQueueUniqueJob();
+
+        expect(fn () => $queue->push(new OrderedQueueNoHandleJob()))->toThrow(QueueException::class)
+            ->and(OrderedQueueAppPluginLog::$seen)->toBeEmpty()
+            ->and($queue->push($job)->pushed)->toBeTrue()
+            ->and(OrderedQueueAppPluginLog::$seen)->toBe([
+                ['job' => OrderedQueueUniqueJob::class, 'lockOwner' => null],
+            ])
+            ->and($job->uniqueLockOwner)->not->toBeNull();
+    });
+
+    it('does not take the unique job lock when an app plugin on push throws', function (): void {
+        $queue = orderedQueueBoot($this);
+        $job = new OrderedQueueUniqueJob();
+        OrderedQueueAppPluginLog::$throws = true;
+
+        expect(fn () => $queue->push($job))->toThrow(RuntimeException::class, 'The app refuses this job');
+
+        $lock = $this->app->container->get(LockFactoryInterface::class)->create(
+            new UniqueJobLocks($this->app->container)->lockName($job),
+            Duration::fromSeconds(1),
+        );
+
+        expect($lock->acquire())->toBeTrue()
+            ->and($queue->size())->toBe(0);
+    });
+
+    it('applies the same order to later', function (): void {
+        $queue = orderedQueueBoot($this);
+        $delay = Duration::fromSeconds(30);
+        $job = new OrderedQueueUniqueJob();
+
+        expect(fn () => $queue->later($delay, new OrderedQueueNoHandleJob()))->toThrow(QueueException::class)
+            ->and(OrderedQueueAppPluginLog::$seen)->toBeEmpty()
+            ->and($queue->later($delay, $job)->pushed)->toBeTrue()
+            ->and(OrderedQueueAppPluginLog::$seen)->toBe([
+                ['job' => OrderedQueueUniqueJob::class, 'lockOwner' => null],
+            ])
+            ->and($job->uniqueLockOwner)->not->toBeNull();
     });
 });

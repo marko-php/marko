@@ -85,8 +85,8 @@ it('offers event classes in Observer event parameter completion', function (): v
 it('offers class references in Plugin target parameter completion', function (): void {
     $index = makeAttributeIndex(
         plugins: [
-            new PluginEntry('App\Plugins\CartPlugin', 'App\Services\CartService', 'beforeAdd', 'before', 10),
-            new PluginEntry('App\Plugins\OrderPlugin', 'App\Services\OrderService', 'afterCreate', 'after', 10),
+            new PluginEntry('App\Plugins\CartPlugin', 'App\Services\CartService', 'beforeAdd', 'before'),
+            new PluginEntry('App\Plugins\OrderPlugin', 'App\Services\OrderService', 'afterCreate', 'after'),
         ],
     );
     $feature = new AttributeFeature($index);
@@ -252,9 +252,9 @@ it('offers event and target classes for a positional and a named argument', func
             new ObserverEntry('App\Observers\E', '', 'handle', 10),
         ],
         plugins: [
-            new PluginEntry('App\Plugins\P', 'App\Services\CartService', 'add', 'before', 10),
-            new PluginEntry('App\Plugins\Q', '\App\Services\Mailer', 'send', 'after', 10),
-            new PluginEntry('App\Plugins\R', 'not a class', 'send', 'after', 10),
+            new PluginEntry('App\Plugins\P', 'App\Services\CartService', 'add', 'before'),
+            new PluginEntry('App\Plugins\Q', '\App\Services\Mailer', 'send', 'after'),
+            new PluginEntry('App\Plugins\R', 'not a class', 'send', 'after'),
         ],
     ));
     $cases = [
@@ -341,7 +341,7 @@ it(
     function (): void {
         $feature = new AttributeFeature(makeAttributeIndex(
             observers: [new ObserverEntry('App\Observers\A', 'App\Events\OrderPlaced', 'handle', 10)],
-            plugins: [new PluginEntry('App\Plugins\P', 'App\Services\CartService', 'add', 'before', 10)],
+            plugins: [new PluginEntry('App\Plugins\P', 'App\Services\CartService', 'add', 'before')],
             routes: [new RouteEntry('GET', '/posts', 'App\Http\Controller', 'index')],
             middleware: [new MiddlewareEntry('App\Http\AuthMiddleware', 'app/web')],
         ));

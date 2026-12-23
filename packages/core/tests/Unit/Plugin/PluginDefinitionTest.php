@@ -8,28 +8,26 @@ it('creates PluginDefinition with target-method-keyed before methods', function 
     $definition = new PluginDefinition(
         pluginClass: 'Acme\Blog\Plugin\UserServicePlugin',
         targetClass: 'Acme\Blog\Services\UserService',
-        beforeMethods: ['save' => ['pluginMethod' => 'save', 'sortOrder' => 10]],
+        beforeMethods: ['save' => ['pluginMethod' => 'save']],
     );
 
     expect($definition->beforeMethods)
         ->toBeArray()
         ->toHaveKey('save')
-        ->and($definition->beforeMethods['save']['pluginMethod'])->toBe('save')
-        ->and($definition->beforeMethods['save']['sortOrder'])->toBe(10);
+        ->and($definition->beforeMethods['save']['pluginMethod'])->toBe('save');
 });
 
 it('creates PluginDefinition with target-method-keyed after methods', function (): void {
     $definition = new PluginDefinition(
         pluginClass: 'Acme\Blog\Plugin\UserServicePlugin',
         targetClass: 'Acme\Blog\Services\UserService',
-        afterMethods: ['save' => ['pluginMethod' => 'auditSave', 'sortOrder' => 5]],
+        afterMethods: ['save' => ['pluginMethod' => 'auditSave']],
     );
 
     expect($definition->afterMethods)
         ->toBeArray()
         ->toHaveKey('save')
-        ->and($definition->afterMethods['save']['pluginMethod'])->toBe('auditSave')
-        ->and($definition->afterMethods['save']['sortOrder'])->toBe(5);
+        ->and($definition->afterMethods['save']['pluginMethod'])->toBe('auditSave');
 });
 
 it('creates PluginDefinition with empty method arrays by default', function (): void {
@@ -50,7 +48,7 @@ it('stores plugin method name separately from target method name', function (): 
     $definition = new PluginDefinition(
         pluginClass: 'Acme\Blog\Plugin\UserServicePlugin',
         targetClass: 'Acme\Blog\Services\UserService',
-        beforeMethods: ['save' => ['pluginMethod' => 'validateBeforeSave', 'sortOrder' => 0]],
+        beforeMethods: ['save' => ['pluginMethod' => 'validateBeforeSave']],
     );
 
     $targetMethod = array_key_first($definition->beforeMethods);

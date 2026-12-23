@@ -15,14 +15,14 @@ These ten tools read from the `IndexCache`. The cache is loaded lazily on first 
 |---|---|
 | `check_config_key` | Check whether a given dot-notation config key exists in the project index |
 | `find_event_observers` | Return all observers registered for a given event class |
-| `find_plugins_targeting` | Return all plugins targeting a given class |
+| `find_plugins_targeting` | Return all plugins targeting a given class, listed by class name. The run order comes from `marko plugin:list` |
 | `get_config_schema` | List every indexed config key with its type, default value and source location |
 | `list_commands` | List all console commands registered across installed modules |
 | `list_modules` | List all installed Marko modules with their paths |
 | `list_routes` | List all routes registered across installed modules |
 | `resolve_preference` | Return the `#[Preference]` class that replaces a given class. It does not look up `module.php` bindings |
 | `resolve_template` | Return the resolved file path for a given template name |
-| `validate_module` | Run consistency checks on a module, given its Composer name (e.g. `app/blog`), such as preferences whose class does not exist, and plugins that hook the same method with the same timing (before or after) and sort order, even when the other plugin is in another module. A plugin whose sort order is written as a constant or expression, or whose target cannot be read, is not checked |
+| `validate_module` | Run consistency checks on a module, given its Composer name (e.g. `app/blog`), for a missing `composer.json` and preferences whose class does not exist. It does not check plugins |
 
 ### Runtime tools
 

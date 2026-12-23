@@ -107,7 +107,7 @@ describe('DriverInspector', function (): void {
             $registry->register(new PluginDefinition(
                 pluginClass: DriverInspectorFileStorePlugin::class,
                 targetClass: $targetClass,
-                beforeMethods: ['name' => ['pluginMethod' => 'beforeName', 'sortOrder' => 10]],
+                beforeMethods: ['name' => ['pluginMethod' => 'beforeName']],
             ));
         }
         $interceptor = new PluginInterceptor($container, $registry, new InterceptorClassGenerator());
@@ -135,7 +135,7 @@ describe('DriverInspector', function (): void {
         $registry->register(new PluginDefinition(
             pluginClass: DriverInspectorFileStorePlugin::class,
             targetClass: DriverInspectorFileStoreInterface::class,
-            beforeMethods: ['name' => ['pluginMethod' => 'beforeName', 'sortOrder' => 10]],
+            beforeMethods: ['name' => ['pluginMethod' => 'beforeName']],
         ));
         $container->setPluginInterceptor(
             new PluginInterceptor($container, $registry, new InterceptorClassGenerator()),

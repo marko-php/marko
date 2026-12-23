@@ -37,7 +37,7 @@ Index-backed tools (10):
 |------|---------|
 | `list_modules`, `list_commands`, `list_routes` | Enumerate the module graph |
 | `find_event_observers` | Observers listening to an event |
-| `find_plugins_targeting` | Plugins intercepting a class |
+| `find_plugins_targeting` | Plugins intercepting a class, listed by class name (`marko plugin:list` shows the run order) |
 | `resolve_preference` | Find the `#[Preference]` that replaces a class (`module.php` bindings are not looked up) |
 | `resolve_template` | Resolve a `module::template` to an absolute path, preferring the file of the engine the app renders |
 | `get_config_schema`, `check_config_key` | Inspect config keys |
@@ -65,7 +65,7 @@ Conditional tools (registered only when their dependency is present):
 
 An agent can be steered by content it reads, and it controls the command name and every argument, including `--force`. So the server operator, not the agent, decides what `run_console_command` may run:
 
-1. **Allowlist.** Only commands named in `mcp.console.allowed_commands` run (an alias of an allowed command also runs). Every other command is refused before it is dispatched. The default list is read-only: `list`, `module:list`, `route:list`, `db:status`, `db:diff`, `cache:status`, `page-cache:status`, `queue:status` and `queue:failed`.
+1. **Allowlist.** Only commands named in `mcp.console.allowed_commands` run (an alias of an allowed command also runs). Every other command is refused before it is dispatched. The default list is read-only: `list`, `module:list`, `plugin:list`, `route:list`, `db:status`, `db:diff`, `cache:status`, `page-cache:status`, `queue:status` and `queue:failed`.
 2. **Destructive commands.** A command marked `#[Command(destructive: true)]` is refused even when it is allowlisted, unless `mcp.console.allow_destructive` is `true` (`MCP_ALLOW_DESTRUCTIVE=true`). Passing `--force` cannot enable it. Every shipped command that changes or deletes stored state carries the marker: `db:migrate`, `db:reset`, `db:rollback`, `db:rebuild`, `db:seed`, `cache:clear`, `page-cache:clear`, `page-cache:purge`, `view:clear`, `queue:clear`, `log:clear`, `session:gc`, `auth:clear-tokens`, `auth:clear-reset-tokens`, `discovery:clear`, `indexer:rebuild`, `admin-auth:permissions:sync` and `devai:install`. The tool reads the marker from the command's definition; it does not guess from option names, so a destructive command without a `--force` flag (such as `cache:clear`) is refused too. Mark your own state-changing commands the same way (see [marko/cli](/docs/packages/cli/#destructive-commands)).
 
 To allow more commands, override the list in your app's `config/mcp.php`:

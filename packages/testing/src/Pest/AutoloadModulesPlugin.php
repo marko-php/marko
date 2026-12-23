@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Marko\Testing\Pest;
 
+use Marko\Core\Exceptions\ArgumentException;
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Exceptions\PluginException;
 use Marko\Testing\ModuleAutoloading;
 use Pest\Contracts\Plugins\Bootable;
 
@@ -19,7 +21,7 @@ use Pest\Contracts\Plugins\Bootable;
 class AutoloadModulesPlugin implements Bootable
 {
     /**
-     * @throws ModuleException
+     * @throws ModuleException|ArgumentException|PluginException
      */
     public function boot(): void
     {

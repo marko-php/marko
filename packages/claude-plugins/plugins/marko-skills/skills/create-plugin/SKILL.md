@@ -60,7 +60,7 @@ debuggable.
 After plugins receive `$result` (the return value of the original method or a
 prior After plugin) as their first parameter, or their second after a `#[Subject]`
 parameter, followed by the (possibly modified) original arguments. Each After
-plugin's return value feeds the next After plugin in sort order — always return
+plugin's return value feeds the next After plugin in run order — always return
 the (possibly modified) result.
 
 ### Getting the intercepted instance
@@ -80,15 +80,36 @@ The subject is the same object the container returned. Calls on it are
 intercepted again, so never call the hooked method itself on it: a plugin that
 calls `$subject->save()` from its `save` hook recurses without end.
 
-### sortOrder
+### Order
 
-`sortOrder` is defined on the method-level attribute, **not** the class. Lower
-numbers run first; negatives are valid; default is `0`.
+By default a plugin needs no list: plugins on the same method run `vendor`, then
+`modules`, then `app`, then by module load order, then by class name.
+
+Only when position matters, add a list to your module's `module.php`, keyed by the
+plugin's target, the method, and the timing (`before` or `after`):
 
 ```php
-#[Before(sortOrder: -10)]   // runs before plugins at default 0
-#[After(sortOrder: 100)]    // runs after lower-priority Afters
+use Marko\Core\Plugin\OtherPlugins;
+
+return [
+    'plugins' => [
+        OrderService::class => [
+            'place' => [
+                'before' => [
+                    FraudCheckPlugin::class,
+                    OtherPlugins::class,
+                    ReserveStockPlugin::class,
+                ],
+            ],
+        ],
+    ],
+];
 ```
+
+`OtherPlugins::class` is the marker: it stands for every plugin the list does not
+name, and each list has it exactly once. The list from the highest tier (`app` over
+`modules` over `vendor`) replaces the lower ones completely; lists are never
+combined.
 
 ## Runbook
 
@@ -144,7 +165,7 @@ argument modification, short-circuit, result enrichment).
 ### Step 5 — Verify placement
 
 - The plugin class lives anywhere under `src/` — `src/Plugins/` is conventional.
-- Do **not** register it in `module.php` — discovery is automatic.
+- Do **not** register it in `module.php` — discovery is automatic. An order list for it goes there, only when position matters.
 
 ### Step 6 — LSP and MCP verification gate
 

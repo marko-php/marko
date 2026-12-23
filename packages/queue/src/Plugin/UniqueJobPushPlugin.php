@@ -21,16 +21,13 @@ use Time\Duration;
  * It sits on QueueInterface, so every driver (and any QueueInterface the container builds)
  * gets uniqueness with no driver code. A skipped push returns PushResult::skipped() naming
  * the lock; the caller can always tell the job was not queued.
+ *
+ * The lists in marko/queue's module.php run it after the other push plugins: the lock is taken last,
+ * right before the driver stores the job, so an earlier plugin that throws never leaves it held.
  */
 #[Plugin(target: QueueInterface::class)]
 readonly class UniqueJobPushPlugin
 {
-    /**
-     * Runs after the other push plugins (RetryDeadlinePlugin is 0): the lock is taken last, right
-     * before the driver stores the job, so an earlier plugin that throws never leaves it held.
-     */
-    public const int SORT_ORDER = 100;
-
     public function __construct(
         private UniqueJobLocks $uniqueJobLocks,
     ) {}
@@ -38,7 +35,7 @@ readonly class UniqueJobPushPlugin
     /**
      * @throws QueueException|LockException
      */
-    #[Before(sortOrder: self::SORT_ORDER, method: 'push')]
+    #[Before(method: 'push')]
     public function beforePush(
         JobInterface $job,
         ?string $queue = null,
@@ -49,7 +46,7 @@ readonly class UniqueJobPushPlugin
     /**
      * @throws QueueException|LockException
      */
-    #[Before(sortOrder: self::SORT_ORDER, method: 'later')]
+    #[Before(method: 'later')]
     public function beforeLater(
         Duration $delay,
         JobInterface $job,

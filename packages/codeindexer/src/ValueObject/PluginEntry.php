@@ -11,7 +11,5 @@ readonly class PluginEntry
         public string $target,
         public string $method,
         public string $type,
-        public int $sortOrder,
-        public bool $sortOrderKnown = true,
     ) {}
 }

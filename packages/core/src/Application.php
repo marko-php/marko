@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Core;
 
 use Closure;
+use Error;
 use Marko\Core\Command\CommandDefinition;
 use Marko\Core\Command\CommandDiscovery;
 use Marko\Core\Command\CommandRegistry;
@@ -39,6 +40,7 @@ use Marko\Core\Exceptions\CircularDependencyException;
 use Marko\Core\Exceptions\CommandException;
 use Marko\Core\Exceptions\DiscoveryCacheException;
 use Marko\Core\Exceptions\EventException;
+use Marko\Core\Exceptions\MissingDependencyException;
 use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Exceptions\PreferenceConflictException;
@@ -56,6 +58,8 @@ use Marko\Core\Module\ModuleRepository;
 use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\Core\Path\ProjectPaths;
 use Marko\Core\Plugin\InterceptorClassGenerator;
+use Marko\Core\Plugin\PluginArrangement;
+use Marko\Core\Plugin\PluginArranger;
 use Marko\Core\Plugin\PluginDefinition;
 use Marko\Core\Plugin\PluginDiscovery;
 use Marko\Core\Plugin\PluginInterceptor;
@@ -123,7 +127,7 @@ class Application
     ) {}
 
     /**
-     * @throws ModuleException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|RuntimeException|DiscoveryCacheException|ArgumentException|ArgumentConflictException
+     * @throws Error|ModuleException|MissingDependencyException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|RuntimeException|DiscoveryCacheException|ArgumentException|ArgumentConflictException
      */
     public static function boot(
         string $basePath,
@@ -152,7 +156,7 @@ class Application
      *                                and ActiveRequest are not registered yet, so it must not resolve a
      *                                service that needs them.
      *
-     * @throws ModuleException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|DiscoveryCacheException|ArgumentException|ArgumentConflictException
+     * @throws Error|ModuleException|MissingDependencyException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|DiscoveryCacheException|ArgumentException|ArgumentConflictException
      */
     public function initialize(
         bool $useDiscoveryCache = true,
@@ -260,7 +264,7 @@ class Application
 
         // Fork 2 — plugins (MUST run after preferences: a plugin on a replaced class is also registered on its replacement)
         if ($cachePayload !== null) {
-            $this->registerPluginsFromCache($cachePayload['plugins']);
+            $this->registerPlugins($cachePayload['plugins'], $cachePayload['pluginArrangement']);
         } else {
             $this->discoverPlugins();
         }
@@ -352,7 +356,7 @@ class Application
      * Delegates to ModuleAutoloader so lightweight callers (e.g. TestCase)
      * can reuse the same logic without booting the full Application.
      *
-     * @throws ModuleException
+     * @throws ModuleException|ArgumentException|PluginException
      */
     private function registerAutoloaders(): void
     {
@@ -387,7 +391,7 @@ class Application
      * @param array<CachedModule> $cachedModules
      * @return array<ModuleManifest>
      *
-     * @throws ModuleException|DiscoveryCacheException
+     * @throws ModuleException|ArgumentException|DiscoveryCacheException|PluginException
      */
     private function modulesFromCache(
         array $cachedModules,
@@ -401,7 +405,8 @@ class Application
             if (!$cachedModule->matchesLiveManifest($manifest)) {
                 throw DiscoveryCacheException::stale(
                     $cachePath,
-                    "module.php of '$cachedModule->name' changed its enabled flag, sequence or globalMiddleware since it was compiled",
+                    "module.php of '$cachedModule->name' changed its enabled flag, sequence, globalMiddleware, plugins, "
+                        . 'disabledPlugins or enabledPlugins since it was compiled',
                 );
             }
 
@@ -423,7 +428,7 @@ class Application
     }
 
     /**
-     * @throws ModuleException|PreferenceConflictException
+     * @throws Error|ModuleException|PreferenceConflictException
      */
     private function discoverPreferences(): void
     {
@@ -444,19 +449,22 @@ class Application
     }
 
     /**
-     * @throws ModuleException|PluginException|PreferenceConflictException|ReflectionException
+     * Discover every plugin before registering any: order lists and switches are resolved across all of them.
+     *
+     * @throws Error|ModuleException|PluginException|PreferenceConflictException|ReflectionException
      */
     private function discoverPlugins(): void
     {
         $pluginDiscovery = new PluginDiscovery();
 
-        foreach ($this->modules as $module) {
-            $definitions = $pluginDiscovery->discoverInModule($module);
+        $definitionsByModule = [];
 
-            foreach ($definitions as $definition) {
-                $this->registerPlugin($definition);
-            }
+        foreach ($this->modules as $module) {
+            $definitionsByModule[$module->name] = $pluginDiscovery->discoverInModule($module);
         }
+
+        $arrangement = new PluginArranger()->arrange($this->modules, $definitionsByModule, $this->preferenceRegistry);
+        $this->registerPlugins($arrangement->definitions, $arrangement);
     }
 
     /**
@@ -511,49 +519,23 @@ class Application
     }
 
     /**
+     * Register the active definitions of an arrangement, live or from the cache. They already hold the copies
+     * on Preference replacements. The arrangement is bound in the container, so it can be shown.
+     *
      * @param PluginDefinition[] $definitions
      *
-     * @throws PluginException|PreferenceConflictException|ReflectionException
+     * @throws PluginException|ReflectionException
      */
-    private function registerPluginsFromCache(
+    private function registerPlugins(
         array $definitions,
+        PluginArrangement $arrangement,
     ): void {
+        $this->pluginRegistry->setArrangement($arrangement);
+        $this->container->instance(PluginArrangement::class, $arrangement);
+
         foreach ($definitions as $definition) {
-            $this->registerPlugin($definition);
+            $this->pluginRegistry->register($definition);
         }
-    }
-
-    /**
-     * Register a plugin as declared. When a Preference replaces its target class, register a copy
-     * on the final replacement too, so the plugin keeps running once the replacement is built.
-     *
-     * @throws PluginException|PreferenceConflictException|ReflectionException
-     */
-    private function registerPlugin(
-        PluginDefinition $definition,
-    ): void {
-        $this->pluginRegistry->register($definition);
-
-        $replacement = $this->preferenceRegistry->getPreference($definition->targetClass);
-
-        if ($replacement === null) {
-            return;
-        }
-
-        if (!is_a($replacement, $definition->targetClass, true)) {
-            throw PluginException::replacementNotSubtype(
-                pluginClass: $definition->pluginClass,
-                targetClass: $definition->targetClass,
-                replacement: $replacement,
-            );
-        }
-
-        $this->pluginRegistry->register(new PluginDefinition(
-            pluginClass: $definition->pluginClass,
-            targetClass: $replacement,
-            beforeMethods: $definition->beforeMethods,
-            afterMethods: $definition->afterMethods,
-        ));
     }
 
     /**

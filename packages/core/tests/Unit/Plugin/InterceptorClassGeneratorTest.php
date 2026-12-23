@@ -220,7 +220,7 @@ function wrapRegistryShortCircuiting(
     $registry->register(new PluginDefinition(
         pluginClass: WrapShortCircuitPlugin::class,
         targetClass: $targetClass,
-        beforeMethods: [$method => ['pluginMethod' => 'beforeShortCircuit', 'sortOrder' => 10]],
+        beforeMethods: [$method => ['pluginMethod' => 'beforeShortCircuit']],
     ));
 
     return $registry;
@@ -260,7 +260,7 @@ function makeRegistryWithPlugin(
     $registry->register(new PluginDefinition(
         pluginClass: 'FakePlugin',
         targetClass: $targetClass,
-        beforeMethods: [$targetMethod => ['pluginMethod' => 'before' . ucfirst($targetMethod), 'sortOrder' => 10]],
+        beforeMethods: [$targetMethod => ['pluginMethod' => 'before' . ucfirst($targetMethod)]],
     ));
 
     return $registry;
@@ -686,7 +686,7 @@ function makeDefaultValueInterceptor(
     $beforeMethods = [];
 
     foreach ($methods as $method) {
-        $beforeMethods[$method] = ['pluginMethod' => 'before' . ucfirst($method), 'sortOrder' => 10];
+        $beforeMethods[$method] = ['pluginMethod' => 'before' . ucfirst($method)];
     }
 
     $registry = new PluginRegistry();
