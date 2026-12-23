@@ -8,6 +8,10 @@ use Error;
 
 class PluginException extends MarkoException
 {
+    /** Ends a suggestion that only the author of the module can follow: whoever reads it may not be that */
+    private const string NOT_YOUR_MODULE = 'If this module is not yours, update it to a newer version, or '
+        . 'report the problem to its author.';
+
     public static function invalidConfiguration(
         string $pluginClass,
         string $reason,
@@ -21,22 +25,25 @@ class PluginException extends MarkoException
 
     public static function invalidModuleEntry(
         string $module,
+        string $moduleFile,
         string $problem,
         string $line,
     ): self {
         return new self(
             message: "Module '$module' has an invalid plugin entry in module.php: $problem",
-            context: "While reading the plugin keys of module '$module'",
-            suggestion: "Write it like this: $line",
+            context: "While reading the plugin keys of module '$module' in $moduleFile",
+            suggestion: "Write it like this: $line. " . self::NOT_YOUR_MODULE,
         );
     }
 
     public static function unknownTargetClass(
         string $module,
+        string $moduleFile,
         string $targetClass,
     ): self {
         return self::invalidModuleEntry(
             $module,
+            $moduleFile,
             "'plugins' names the target class '$targetClass', but no class or interface with this name exists",
             "'plugins' => [TargetClass::class => [...]], with the full name of an existing class and its exact case. "
                 . "Remove the entry if it is not wanted, or list its package under 'suggest' in composer.json "
@@ -46,11 +53,13 @@ class PluginException extends MarkoException
 
     public static function unknownTargetMethod(
         string $module,
+        string $moduleFile,
         string $targetClass,
         string $method,
     ): self {
         return self::invalidModuleEntry(
             $module,
+            $moduleFile,
             "'plugins' names '$targetClass::$method()', but the class has no method $method()",
             "'plugins' => [\\$targetClass::class => ['method' => [...]]], with the name of a method of "
                 . "'$targetClass' and its exact case",
@@ -62,12 +71,14 @@ class PluginException extends MarkoException
      */
     public static function unknownPluginClass(
         string $module,
+        string $moduleFile,
         string $subject,
         string $pluginClass,
         string $line,
     ): self {
         return self::invalidModuleEntry(
             $module,
+            $moduleFile,
             "$subject names '$pluginClass', but no class with this name exists",
             "$line, with the full name of an existing plugin class and its exact case. Remove the entry if it "
                 . "is not wanted, or list its package under 'suggest' in composer.json if the package is optional",
@@ -79,12 +90,14 @@ class PluginException extends MarkoException
      */
     public static function entryIsNotAPlugin(
         string $module,
+        string $moduleFile,
         string $subject,
         string $pluginClass,
         string $line,
     ): self {
         return self::invalidModuleEntry(
             $module,
+            $moduleFile,
             "$subject names '$pluginClass', which is not a plugin: it has no #[Plugin] attribute",
             "$line, with the name of a class that has #[Plugin], or remove the entry",
         );
@@ -95,6 +108,7 @@ class PluginException extends MarkoException
      */
     public static function entryOutsideSource(
         string $module,
+        string $moduleFile,
         string $subject,
         string $pluginClass,
         string $file,
@@ -102,6 +116,7 @@ class PluginException extends MarkoException
     ): self {
         return self::invalidModuleEntry(
             $module,
+            $moduleFile,
             "$subject names '$pluginClass', which discovery did not find in $file. It reads one class per file "
                 . 'in the src/ directory of a module',
             "$line, after moving the class into a file of its own in the src/ directory of its module, "
@@ -115,6 +130,7 @@ class PluginException extends MarkoException
      */
     public static function entryDoesNotAct(
         string $module,
+        string $moduleFile,
         string $subject,
         string $pluginClass,
         string $line,
@@ -125,6 +141,7 @@ class PluginException extends MarkoException
 
         return self::invalidModuleEntry(
             $module,
+            $moduleFile,
             "$subject names '$pluginClass', which does not act on that method$at",
             "$line, with a plugin that has #[Before] or #[After] for this method of this target, "
                 . 'or remove the entry',
@@ -198,11 +215,13 @@ class PluginException extends MarkoException
      */
     public static function listWithoutMarker(
         string $module,
+        string $moduleFile,
         string $subject,
         string $line,
     ): self {
         return self::invalidModuleEntry(
             $module,
+            $moduleFile,
             "the $subject has no OtherPlugins::class marker",
             "$line. OtherPlugins::class is where the plugins the list does not name run: put it first, "
                 . 'between two plugins, or last',
@@ -215,12 +234,14 @@ class PluginException extends MarkoException
      */
     public static function duplicateListEntry(
         string $module,
+        string $moduleFile,
         string $subject,
         string $entry,
         string $line,
     ): self {
         return self::invalidModuleEntry(
             $module,
+            $moduleFile,
             "the $subject names $entry more than once",
             "$line, with each entry once, at the place where it should run",
         );
@@ -270,13 +291,14 @@ class PluginException extends MarkoException
      */
     public static function invalidAttributeArgument(
         string $pluginClass,
+        string $pluginFile,
         string $method,
         string $attribute,
         Error $error,
     ): self {
         return new self(
             message: "Plugin method '$pluginClass::$method()' has an invalid #[$attribute] attribute: {$error->getMessage()}",
-            context: "While parsing plugin class '$pluginClass'",
+            context: "While parsing plugin class '$pluginClass' in $pluginFile",
             suggestion: self::attributeArgumentSuggestion($attribute),
             previous: $error,
         );
@@ -287,6 +309,7 @@ class PluginException extends MarkoException
      */
     public static function invalidTargetMethodName(
         string $pluginClass,
+        string $pluginFile,
         string $method,
         string $attribute,
         string $targetMethod,
@@ -294,7 +317,7 @@ class PluginException extends MarkoException
         return new self(
             message: "Plugin method '$pluginClass::$method()' has an invalid #[$attribute] attribute: "
                 . "'$targetMethod' is not a method name",
-            context: "While parsing plugin class '$pluginClass'",
+            context: "While parsing plugin class '$pluginClass' in $pluginFile",
             suggestion: self::attributeArgumentSuggestion($attribute),
         );
     }
@@ -307,7 +330,7 @@ class PluginException extends MarkoException
     ): string {
         return "#[$attribute] accepts only 'method', the name of the target method, as in "
             . "#[$attribute(method: 'save')]. To set the order in which plugins run, add a list under "
-            . "'plugins' in module.php";
+            . "'plugins' in module.php. " . self::NOT_YOUR_MODULE;
     }
 
     /**

@@ -233,6 +233,24 @@ describe('Plugin order on a live boot', function (): void {
             ->toThrow(PluginException::class, $message);
     });
 
+    it('rejects a plugin that an enabled module keeps outside src, naming module.php', function (): void {
+        $project = pluginOrderProject([
+            'vendor/acme/checkout' => ['classes' => ['OrderService' => pluginOrderService()]],
+            'app/store' => ['module' => "['disabledPlugins' => [\\{ns}\\LibPlugin::class]]"],
+        ]);
+        $this->base = $project['base'];
+        mkdir("{$project['base']}/app/store/lib");
+        $file = "{$project['base']}/app/store/lib/LibPlugin.php";
+        file_put_contents(
+            $file,
+            "<?php\n\nnamespace {$project['ns']};\n\n" . pluginOrderPlugin('LibPlugin', 'lib') . "\n",
+        );
+        require_once $file;
+
+        expect(pluginOrderBootError($project['base'])->getContext())
+            ->toEndWith(" in {$project['base']}/app/store/module.php");
+    });
+
     it('rejects a plugin that an enabled module keeps outside src', function (bool $symlinked): void {
         $project = pluginOrderProject([
             'vendor/acme/checkout' => ['classes' => ['OrderService' => pluginOrderService()]],
@@ -376,4 +394,111 @@ describe('Module names and plugin targets', function (): void {
 
         expect($app->container->get("{$project['ns']}\\OrderService")->place())->toBe('placed fraud');
     });
+});
+
+/**
+ * The error that stops the boot of the project.
+ */
+function pluginOrderBootError(
+    string $base,
+): PluginException {
+    try {
+        pluginOrderBoot($base);
+    } catch (PluginException $exception) {
+        return $exception;
+    }
+
+    throw new RuntimeException('The project booted');
+}
+
+describe('Plugin errors of a module that is not yours', function (): void {
+    beforeEach(function (): void {
+        $this->base = null;
+    });
+
+    afterEach(function (): void {
+        if ($this->base !== null) {
+            pluginOrderCleanup($this->base);
+        }
+    });
+
+    it('shows the path of module.php for a switch that names a missing plugin', function (): void {
+        $project = pluginOrderStore([
+            'vendor/acme/checkout' => "['disabledPlugins' => [\\{ns}\\OldLoyaltyPlugin::class]]",
+        ]);
+        $this->base = $project['base'];
+
+        $error = pluginOrderBootError($project['base']);
+
+        expect($error->getContext())->toBe(
+            "While reading the plugin keys of module 'acme/checkout' in {$project['base']}/vendor/acme/checkout/module.php",
+        );
+    });
+
+    it('shows the path of module.php for an entry with the wrong shape', function (): void {
+        $project = pluginOrderStore(['vendor/acme/checkout' => "['disabledPlugins' => 'OldLoyaltyPlugin']"]);
+        $this->base = $project['base'];
+
+        $error = pluginOrderBootError($project['base']);
+
+        expect($error->getContext())->toBe(
+            "While reading the plugin keys of module 'acme/checkout' in {$project['base']}/vendor/acme/checkout/module.php",
+        );
+    });
+
+    it('shows the path of the plugin file for a leftover sort order', function (string $attribute): void {
+        $project = pluginOrderLooseProject($attribute);
+        $this->base = $project['base'];
+        // PHP reports the file of a class with every symlink resolved
+        $file = realpath("{$project['base']}/app/store/src/ReserveStockPlugin.php");
+
+        $error = pluginOrderBootError($project['base']);
+
+        expect($error->getContext())->toBe(
+            "While parsing plugin class '{$project['ns']}\\ReserveStockPlugin' in $file",
+        );
+    })->with([
+        'named' => ['#[Before(sortOrder: 10)]'],
+        'positional' => ['#[Before(10)]'],
+    ]);
+
+    it('says what to do when the module belongs to someone else', function (): void {
+        $sentence = ' If this module is not yours, update it to a newer version, or report the problem to its author.';
+        $entry = pluginOrderStore([
+            'vendor/acme/checkout' => "['disabledPlugins' => [\\{ns}\\OldLoyaltyPlugin::class]]",
+        ]);
+        $attribute = pluginOrderLooseProject('#[Before(sortOrder: 10)]');
+        $this->base = $entry['base'];
+
+        try {
+            expect(pluginOrderBootError($entry['base'])->getSuggestion())->toEndWith(
+                'if the package is optional.' . $sentence,
+            )
+                ->and(pluginOrderBootError($attribute['base'])->getSuggestion())->toEndWith(
+                    "'plugins' in module.php." . $sentence,
+                );
+        } finally {
+            pluginOrderCleanup($attribute['base']);
+        }
+    });
+
+    it('shows that path for every other entry that stops the boot', function (string $module): void {
+        $project = pluginOrderStore(['vendor/acme/checkout' => $module]);
+        $this->base = $project['base'];
+
+        $error = pluginOrderBootError($project['base']);
+
+        expect($error->getContext())->toEndWith(" in {$project['base']}/vendor/acme/checkout/module.php");
+    })->with([
+        'a missing target class' => ["['plugins' => [\\{ns}\\NoService::class => []]]"],
+        'a missing target method' => ["['plugins' => [\\{ns}\\OrderService::class => ['ship' => []]]]"],
+        'a class that is not a plugin' => ["['disabledPlugins' => [\\{ns}\\OrderService::class]]"],
+        'a plugin that does not act there' => [
+            "['plugins' => [\\{ns}\\OrderService::class => ['place' => ['disabled' => [\\{ns}\\TaxStampPlugin::class]]]]]",
+        ],
+        'a list without the marker' => [pluginOrderList(['ReserveStockPlugin'])],
+        'a list naming a plugin twice' => [
+            pluginOrderList(['ReserveStockPlugin', 'OtherPlugins', 'ReserveStockPlugin']),
+        ],
+    ]);
 });

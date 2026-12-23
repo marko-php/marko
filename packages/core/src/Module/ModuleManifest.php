@@ -62,4 +62,12 @@ readonly class ModuleManifest
         public array $disabledPlugins = [],
         public array $enabledPlugins = [],
     ) {}
+
+    /**
+     * The module.php of the module, which it does not have to have.
+     */
+    public function modulePhpPath(): string
+    {
+        return $this->path . '/module.php';
+    }
 }

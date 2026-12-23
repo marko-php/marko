@@ -34,13 +34,14 @@ readonly class PluginListChecker
         array $definitions,
         PreferenceRegistry $preferenceRegistry,
     ): PluginListStatement {
-        $this->assertHasMarker($list);
-        $this->assertNamesEachOnce($list);
-
         $module = array_find(
             $modules,
             fn (ModuleManifest $module): bool => $module->name === $list->module,
         );
+
+        $moduleFile = $module->modulePhpPath();
+        $this->assertHasMarker($list, $moduleFile);
+        $this->assertNamesEachOnce($list, $moduleFile);
 
         $kept = array_filter(
             $list->plugins,
@@ -72,6 +73,7 @@ readonly class PluginListChecker
      */
     private function assertNamesEachOnce(
         PluginListStatement $list,
+        string $moduleFile,
     ): void {
         $twice = array_find(
             $list->plugins,
@@ -81,6 +83,7 @@ readonly class PluginListChecker
         if ($twice !== null) {
             throw PluginException::duplicateListEntry(
                 $list->module,
+                $moduleFile,
                 $this->subject($list),
                 $twice === OtherPlugins::class ? 'OtherPlugins::class' : "'$twice'",
                 $this->line($list, array_values(array_unique($list->plugins))),
@@ -93,10 +96,12 @@ readonly class PluginListChecker
      */
     private function assertHasMarker(
         PluginListStatement $list,
+        string $moduleFile,
     ): void {
         if (!in_array(OtherPlugins::class, $list->plugins, true)) {
             throw PluginException::listWithoutMarker(
                 $list->module,
+                $moduleFile,
                 $this->subject($list),
                 $this->line($list, [...$list->plugins, OtherPlugins::class]),
             );

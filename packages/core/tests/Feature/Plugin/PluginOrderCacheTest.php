@@ -52,6 +52,20 @@ describe('Plugin order from the discovery cache', function (): void {
         }
     });
 
+    it('shows the path of module.php for a wrong shape on a boot from the cache', function (): void {
+        $project = pluginOrderStore();
+        $this->base = $project['base'];
+        pluginOrderCompile(pluginOrderBoot($project['base']));
+        pluginOrderModulePhp($project, 'vendor/acme/checkout', "['disabledPlugins' => 'OldLoyaltyPlugin']");
+
+        expect(fn (): Application => pluginOrderCachedBoot($project['base']))->toThrow(
+            function (PluginException $exception) use ($project): void {
+                expect($exception->getContext())
+                    ->toEndWith(" in {$project['base']}/vendor/acme/checkout/module.php");
+            },
+        );
+    });
+
     it('runs plugins in the same order from the cache as on a live boot', function (): void {
         $project = pluginOrderStore([
             'app/store' => pluginOrderList(['FraudCheckPlugin', 'OtherPlugins', 'ReserveStockPlugin']),

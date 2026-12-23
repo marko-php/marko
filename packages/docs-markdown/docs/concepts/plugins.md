@@ -479,6 +479,14 @@ Plugin mistakes in `module.php` stop the boot and `marko discovery:cache` with a
 
 Switches are all checked, also one that a higher tier overrules.
 
+### When the Mistake Is in a Module You Did Not Write
+
+The error shows the module and the path of the file with the mistake. Don't edit a file in `vendor/`: the next `composer update` overwrites it. What you can do depends on the mistake:
+
+- **A mistake inside an order list** --- write your own list for that method in `app/`. It replaces the vendor's list, and only the winning list is checked.
+- **Two vendor modules that disagree**, on a list or on a switch --- write your own list or switch in `app/`. It settles the conflict.
+- **A switch that names a missing plugin, a missing target class or method, an entry with the wrong shape, or a plugin that still uses `sortOrder`** --- your app cannot overrule these. Update the module, or report the problem to its author. Until it is fixed, stay on the last version that worked, or remove the module.
+
 ## Listing Plugins
 
 `marko plugin:list` shows the plugins on each method in run order, and which module decided each position. It changes nothing. You can narrow it down by class, short or full, and by method:

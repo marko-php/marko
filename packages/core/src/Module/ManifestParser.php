@@ -63,6 +63,7 @@ class ManifestParser
             require: $this->extractMarkoRequirements($composerData['require'] ?? []),
             autoload: $composerData['autoload']['psr-4'] ?? [],
             extra: $composerData['extra'] ?? [],
+            modulePhpPath: $modulePath . '/module.php',
         );
     }
 
@@ -85,6 +86,7 @@ class ManifestParser
             require: $cachedModule->require,
             autoload: $cachedModule->autoload,
             extra: $cachedModule->extra,
+            modulePhpPath: $cachedModule->path . '/module.php',
             path: $cachedModule->path,
             source: $cachedModule->source,
         );
@@ -104,6 +106,7 @@ class ManifestParser
         array $require,
         array $autoload,
         array $extra,
+        string $modulePhpPath,
         string $path = '',
         string $source = '',
     ): ModuleManifest {
@@ -128,16 +131,18 @@ class ManifestParser
             shutdown: $moduleData['shutdown'] ?? null,
             arguments: $this->validatedArguments($moduleData['arguments'] ?? [], $name),
             fallbacks: $moduleData['fallbacks'] ?? [],
-            plugins: $this->validatedPlugins($moduleData['plugins'] ?? [], $name),
+            plugins: $this->validatedPlugins($moduleData['plugins'] ?? [], $name, $modulePhpPath),
             disabledPlugins: $this->validatedSwitchList(
                 $moduleData['disabledPlugins'] ?? [],
                 $name,
+                $modulePhpPath,
                 "'disabledPlugins'",
                 "'disabledPlugins' => [MyPlugin::class]",
             ),
             enabledPlugins: $this->validatedSwitchList(
                 $moduleData['enabledPlugins'] ?? [],
                 $name,
+                $modulePhpPath,
                 "'enabledPlugins'",
                 "'enabledPlugins' => [MyPlugin::class]",
             ),
@@ -199,10 +204,12 @@ class ManifestParser
     private function validatedPlugins(
         mixed $plugins,
         string $module,
+        string $moduleFile,
     ): array {
         if (!is_array($plugins)) {
             throw PluginException::invalidModuleEntry(
                 $module,
+                $moduleFile,
                 "'plugins' must be an array, " . get_debug_type($plugins) . ' given',
                 $this->pluginsLine(),
             );
@@ -216,6 +223,7 @@ class ManifestParser
             if ($targetClass === '') {
                 throw PluginException::invalidModuleEntry(
                     $module,
+                    $moduleFile,
                     "each key of 'plugins' must be a target class name",
                     $this->pluginsLine(),
                 );
@@ -224,12 +232,13 @@ class ManifestParser
             if (isset($validated[$targetClass])) {
                 throw PluginException::invalidModuleEntry(
                     $module,
+                    $moduleFile,
                     "'$targetClass' is a key of 'plugins' twice, with and without a leading backslash",
                     $this->pluginsLine("\\$targetClass::class"),
                 );
             }
 
-            $validated[$targetClass] = $this->validatedPluginMethods($methods, $module, $targetClass);
+            $validated[$targetClass] = $this->validatedPluginMethods($methods, $module, $moduleFile, $targetClass);
         }
 
         return $validated;
@@ -242,6 +251,7 @@ class ManifestParser
     private function validatedPluginMethods(
         mixed $methods,
         string $module,
+        string $moduleFile,
         string $targetClass,
     ): array {
         $targetLine = $this->pluginsLine("\\$targetClass::class");
@@ -249,6 +259,7 @@ class ManifestParser
         if (!is_array($methods)) {
             throw PluginException::invalidModuleEntry(
                 $module,
+                $moduleFile,
                 "the entry for '$targetClass' must be an array keyed by method name",
                 $targetLine,
             );
@@ -263,6 +274,7 @@ class ManifestParser
             ) {
                 throw PluginException::invalidModuleEntry(
                     $module,
+                    $moduleFile,
                     "the entry for '$targetClass' must be keyed by method name",
                     $targetLine,
                 );
@@ -271,6 +283,7 @@ class ManifestParser
             if (!is_array($lists)) {
                 throw PluginException::invalidModuleEntry(
                     $module,
+                    $moduleFile,
                     "the entry for '$targetClass::$method()' must be an array",
                     $this->pluginsLine("\\$targetClass::class", $method),
                 );
@@ -286,6 +299,7 @@ class ManifestParser
                 ) {
                     throw PluginException::invalidModuleEntry(
                         $module,
+                        $moduleFile,
                         "'$method' is written directly under '$targetClass': the method name is missing between "
                             . "the class and '$method'",
                         $this->pluginsLine("\\$targetClass::class", key: $method),
@@ -295,6 +309,7 @@ class ManifestParser
                 if (!in_array($key, self::PLUGIN_METHOD_KEYS, true)) {
                     throw PluginException::invalidModuleEntry(
                         $module,
+                        $moduleFile,
                         "unknown key '$key' for '$targetClass::$method()', valid keys are: "
                             . implode(', ', self::PLUGIN_METHOD_KEYS),
                         $this->pluginsLine("\\$targetClass::class", $method),
@@ -304,8 +319,8 @@ class ManifestParser
                 $subject = "'$key' for '$targetClass::$method()'";
                 $listLine = $this->pluginsLine("\\$targetClass::class", $method, $key);
                 $validated[$method][$key] = in_array($key, ['before', 'after'], true)
-                    ? $this->validatedClassList($classNames, $module, $subject, $listLine)
-                    : $this->validatedSwitchList($classNames, $module, $subject, $listLine);
+                    ? $this->validatedClassList($classNames, $module, $moduleFile, $subject, $listLine)
+                    : $this->validatedSwitchList($classNames, $module, $moduleFile, $subject, $listLine);
             }
         }
 
@@ -319,6 +334,7 @@ class ManifestParser
     private function validatedClassList(
         mixed $classNames,
         string $module,
+        string $moduleFile,
         string $subject,
         string $line,
     ): array {
@@ -329,6 +345,7 @@ class ManifestParser
         ) {
             throw PluginException::invalidModuleEntry(
                 $module,
+                $moduleFile,
                 "$subject must be a list of non-empty class name strings",
                 $line,
             );
@@ -353,14 +370,16 @@ class ManifestParser
     private function validatedSwitchList(
         mixed $classNames,
         string $module,
+        string $moduleFile,
         string $subject,
         string $line,
     ): array {
-        $validated = $this->validatedClassList($classNames, $module, $subject, $line);
+        $validated = $this->validatedClassList($classNames, $module, $moduleFile, $subject, $line);
 
         if (in_array(OtherPlugins::class, $validated, true)) {
             throw PluginException::invalidModuleEntry(
                 $module,
+                $moduleFile,
                 "$subject cannot contain OtherPlugins, the marker only belongs in 'before' and 'after'",
                 $line,
             );

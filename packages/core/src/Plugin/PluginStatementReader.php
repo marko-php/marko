@@ -42,8 +42,10 @@ readonly class PluginStatementReader
         $switches = [];
 
         foreach ($modules as $module) {
+            $moduleFile = $module->modulePhpPath();
+
             foreach ($module->plugins as $declaredTarget => $methods) {
-                $missing = PluginException::unknownTargetClass($module->name, $declaredTarget);
+                $missing = PluginException::unknownTargetClass($module->name, $moduleFile, $declaredTarget);
 
                 if (!$this->isAvailable($module, $modules, $declaredTarget, $missing)) {
                     continue;
@@ -56,7 +58,12 @@ readonly class PluginStatementReader
                         !$this->hasMethod($targetClass, $method)
                         && !$this->hasMethod($declaredTarget, $method)
                     ) {
-                        throw PluginException::unknownTargetMethod($module->name, $declaredTarget, $method);
+                        throw PluginException::unknownTargetMethod(
+                            $module->name,
+                            $moduleFile,
+                            $declaredTarget,
+                            $method,
+                        );
                     }
 
                     array_push($lists, ...$this->listStatements($module, $targetClass, $method, $entries));
@@ -113,7 +120,7 @@ readonly class PluginStatementReader
         string $className,
         PluginException $missing,
     ): bool {
-        $moduleFile = $module->path . '/module.php';
+        $moduleFile = $module->modulePhpPath();
         // A suggested package that is one of the modules is there, so a class of it cannot be optional
         $present = array_values(array_map(
             fn (ModuleManifest $enabled): string => strtolower($enabled->name),
@@ -309,14 +316,21 @@ readonly class PluginStatementReader
             $line = "'plugins' => [\\$targetClass::class => ['$method' => ['$key' => [$names]]]]";
         }
 
-        $missing = PluginException::unknownPluginClass($module->name, $subject, $pluginClass, $line);
+        $moduleFile = $module->modulePhpPath();
+        $missing = PluginException::unknownPluginClass(
+            $module->name,
+            $moduleFile,
+            $subject,
+            $pluginClass,
+            $line,
+        );
 
         if (!$this->isAvailable($module, $modules, $pluginClass, $missing)) {
             return false;
         }
 
         if (new ReflectionClass($pluginClass)->getAttributes(Plugin::class) === []) {
-            throw PluginException::entryIsNotAPlugin($module->name, $subject, $pluginClass, $line);
+            throw PluginException::entryIsNotAPlugin($module->name, $moduleFile, $subject, $pluginClass, $line);
         }
 
         $definition = array_find(
@@ -331,7 +345,14 @@ readonly class PluginStatementReader
                 $file !== false
                 && $this->isInEnabledModule($file, $modules)
             ) {
-                throw PluginException::entryOutsideSource($module->name, $subject, $pluginClass, $file, $line);
+                throw PluginException::entryOutsideSource(
+                    $module->name,
+                    $moduleFile,
+                    $subject,
+                    $pluginClass,
+                    $file,
+                    $line,
+                );
             }
 
             // Any other plugin that discovery did not return belongs to a disabled module
@@ -354,6 +375,7 @@ readonly class PluginStatementReader
         ) {
             throw PluginException::entryDoesNotAct(
                 $module->name,
+                $moduleFile,
                 $subject,
                 $pluginClass,
                 $line,

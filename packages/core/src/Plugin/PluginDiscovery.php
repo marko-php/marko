@@ -101,6 +101,9 @@ class PluginDiscovery
 
         $this->assertTargetWrittenAsDeclared($pluginClass, $targetClass);
 
+        // Named in the errors of an attribute. Never false: a plugin is a class of a file
+        $pluginFile = (string) $reflection->getFileName();
+
         $beforeMethods = [];
         $afterMethods = [];
         /** @var array<string, list<string>> $beforeTargets */
@@ -115,7 +118,12 @@ class PluginDiscovery
 
             $beforeAttributes = $method->getAttributes(Before::class);
             if (!empty($beforeAttributes)) {
-                $targetMethodName = $this->targetMethodName($beforeAttributes[0], $pluginClass, $pluginMethodName);
+                $targetMethodName = $this->targetMethodName(
+                    $beforeAttributes[0],
+                    $pluginClass,
+                    $pluginFile,
+                    $pluginMethodName,
+                );
                 $beforeTargets[$targetMethodName][] = $pluginMethodName;
                 $beforeMethods[$targetMethodName] = [
                     'pluginMethod' => $pluginMethodName,
@@ -125,7 +133,12 @@ class PluginDiscovery
 
             $afterAttributes = $method->getAttributes(After::class);
             if (!empty($afterAttributes)) {
-                $targetMethodName = $this->targetMethodName($afterAttributes[0], $pluginClass, $pluginMethodName);
+                $targetMethodName = $this->targetMethodName(
+                    $afterAttributes[0],
+                    $pluginClass,
+                    $pluginFile,
+                    $pluginMethodName,
+                );
                 $afterTargets[$targetMethodName][] = $pluginMethodName;
                 $afterMethods[$targetMethodName] = [
                     'pluginMethod' => $pluginMethodName,
@@ -185,6 +198,7 @@ class PluginDiscovery
     private function targetMethodName(
         ReflectionAttribute $attribute,
         string $pluginClass,
+        string $pluginFile,
         string $pluginMethod,
     ): string {
         $attributeName = new ReflectionClass($attribute->getName())->getShortName();
@@ -192,12 +206,24 @@ class PluginDiscovery
         try {
             $targetMethod = $attribute->newInstance()->method ?? $pluginMethod;
         } catch (Error $error) {
-            throw PluginException::invalidAttributeArgument($pluginClass, $pluginMethod, $attributeName, $error);
+            throw PluginException::invalidAttributeArgument(
+                $pluginClass,
+                $pluginFile,
+                $pluginMethod,
+                $attributeName,
+                $error,
+            );
         }
 
         // Without strict_types, PHP turns a leftover #[Before(10)] into the method '10' and says nothing
         if (preg_match(self::METHOD_NAME_PATTERN, $targetMethod) !== 1) {
-            throw PluginException::invalidTargetMethodName($pluginClass, $pluginMethod, $attributeName, $targetMethod);
+            throw PluginException::invalidTargetMethodName(
+                $pluginClass,
+                $pluginFile,
+                $pluginMethod,
+                $attributeName,
+                $targetMethod,
+            );
         }
 
         return $targetMethod;
