@@ -19,7 +19,7 @@ If your version is 0.18 or older, or your app does not have the tooling, paste t
 
 ```text
 Upgrade this Marko site to the latest version. Read this file first, and follow it step by step:
-https://raw.githubusercontent.com/marko-php/marko/main/packages/claude-plugins/plugins/marko-skills/skills/upgrade-marko/SKILL.md
+https://raw.githubusercontent.com/marko-php/marko/develop/packages/claude-plugins/plugins/marko-skills/skills/upgrade-marko/SKILL.md
 ```
 
 ## By Hand

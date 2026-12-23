@@ -119,7 +119,7 @@ Pre-flight (manual):
 - An intro and a "Change | Affects you if" table, before the first `##`
 - One `##` section for each change, with `###` below it
 
-The path of the skill `packages/claude-plugins/plugins/marko-skills/skills/upgrade-marko/SKILL.md` must stay as well: the prompt in `guides/upgrading.md` reads it from `main`.
+The path of the skill `packages/claude-plugins/plugins/marko-skills/skills/upgrade-marko/SKILL.md` must stay as well: the prompt in `guides/upgrading.md` reads it from `develop`, the branch that the docs site is built from.
 
 Then run the release script from `develop`:
 
