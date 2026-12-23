@@ -109,30 +109,20 @@ class AttributeParser
                 foreach ($class->getMethods() as $method) {
                     foreach ($this->methodAttributes($method) as $attr) {
                         $type = null;
-                        $sortOrder = null;
-                        $sortOrderKnown = true;
-                        $targetMethod = null;
 
                         if ($this->attrNameMatches($attr, 'Marko\Core\Attributes\Before')) {
                             $type = 'before';
-                            $sortOrder = $this->getArgValueAsInt($attr->args, 'sortOrder', 0);
-                            $sortOrderKnown = $this->sortOrderIsKnown($attr->args, $sortOrder);
-                            $targetMethod = $this->getArgValueAsString($attr->args, 'method', 1);
                         } elseif ($this->attrNameMatches($attr, 'Marko\Core\Attributes\After')) {
                             $type = 'after';
-                            $sortOrder = $this->getArgValueAsInt($attr->args, 'sortOrder', 0);
-                            $sortOrderKnown = $this->sortOrderIsKnown($attr->args, $sortOrder);
-                            $targetMethod = $this->getArgValueAsString($attr->args, 'method', 1);
                         }
 
                         if ($type !== null) {
+                            $targetMethod = $this->getArgValueAsString($attr->args, 'method', 0);
                             $entries[] = new PluginEntry(
                                 class: $className,
                                 target: $pluginTarget,
                                 method: $targetMethod ?? $method->name->toString(),
                                 type: $type,
-                                sortOrder: $sortOrder ?? 0,
-                                sortOrderKnown: $sortOrderKnown,
                             );
                         }
                     }
@@ -611,20 +601,6 @@ class AttributeParser
         }
 
         return $this->getArgValueAsString($args, 'target', 0) ?? '';
-    }
-
-    /**
-     * A sort order that is not written is 0, which is known. One that is written
-     * but is not a plain integer cannot be read.
-     *
-     * @param Arg[] $args
-     */
-    private function sortOrderIsKnown(
-        array $args,
-        ?int $sortOrder,
-    ): bool {
-        return $sortOrder !== null
-            || $this->getArgValue($args, 'sortOrder', 0) === null;
     }
 
     /**

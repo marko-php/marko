@@ -51,10 +51,10 @@ function samplePayload(): array
                 pluginClass: 'App\PricePlugin',
                 targetClass: 'App\Product',
                 beforeMethods: [
-                    'getPrice' => ['pluginMethod' => 'beforeGetPrice', 'sortOrder' => 10],
+                    'getPrice' => ['pluginMethod' => 'beforeGetPrice'],
                 ],
                 afterMethods: [
-                    'getPrice' => ['pluginMethod' => 'afterGetPrice', 'sortOrder' => 20],
+                    'getPrice' => ['pluginMethod' => 'afterGetPrice'],
                 ],
             ),
         ],
@@ -125,10 +125,8 @@ describe('DiscoveryCache', function (): void {
             $cache->write(emptyPayload());
 
             expect(file_exists($path))->toBeTrue()
-                ->and(is_dir($this->tmpDir))->toBeTrue();
-
-            $content = (string) file_get_contents($path);
-            expect($content)->toStartWith('<?php')
+                ->and(is_dir($this->tmpDir))->toBeTrue()
+                ->and((string) file_get_contents($path))->toStartWith('<?php')
                 ->toContain('return ');
         },
     );
@@ -204,16 +202,16 @@ describe('DiscoveryCache', function (): void {
     );
 
     it(
-        'round-trips PluginDefinition beforeMethods/afterMethods associative arrays preserving target-method keys and the pluginMethod/sortOrder shape',
+        'round-trips PluginDefinition beforeMethods/afterMethods associative arrays preserving target-method keys and the pluginMethod shape',
         function (): void {
             $setup = makeCacheSetup($this->tmpDir);
             $cache = $setup['cache'];
             $before = [
-                'getPrice' => ['pluginMethod' => 'beforeGetPrice', 'sortOrder' => 10],
-                'getTitle' => ['pluginMethod' => 'beforeGetTitle', 'sortOrder' => 5],
+                'getPrice' => ['pluginMethod' => 'beforeGetPrice'],
+                'getTitle' => ['pluginMethod' => 'beforeGetTitle'],
             ];
             $after = [
-                'getPrice' => ['pluginMethod' => 'afterGetPrice', 'sortOrder' => 20],
+                'getPrice' => ['pluginMethod' => 'afterGetPrice'],
             ];
             $payload = [
                 'preferences' => [],
@@ -875,4 +873,33 @@ describe('DiscoveryCache', function (): void {
         expect($exception)->toBeInstanceOf(DiscoveryCacheException::class)
             ->and($umaskAfterWrite)->toBe(0);
     });
+
+    it('throws for a malformed plugin arrangement in the cache file', function (
+        Closure $break,
+        string $message,
+    ): void {
+        $setup = makeCacheSetup($this->tmpDir);
+        $setup['cache']->write(emptyPayload());
+        $data = $break(include $setup['path']);
+        file_put_contents($setup['path'], '<?php return ' . var_export($data, true) . ';');
+
+        expect(fn (): array => $setup['cache']->load())->toThrow(DiscoveryCacheException::class, $message);
+    })->with([
+        'no arrangement' => [
+            fn (array $data): array => array_diff_key($data, ['pluginArrangement' => true]),
+            "missing required key 'pluginArrangement'",
+        ],
+        'a section that is not an array' => [
+            fn (array $data): array => array_replace($data, ['pluginArrangement' => ['chains' => 'nope']]),
+            "pluginArrangement['chains'] must be an array",
+        ],
+        'an entry that is not a chain entry' => [
+            fn (array $data): array => array_replace_recursive($data, [
+                'pluginArrangement' => [
+                    'chains' => ['App\\Product' => ['getPrice' => ['before' => [['pluginClass' => 'App\\P']]]]],
+                ],
+            ]),
+            'has an entry that is not a chain entry',
+        ],
+    ]);
 });

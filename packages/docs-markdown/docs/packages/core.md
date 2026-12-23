@@ -71,7 +71,61 @@ class PaymentAuditPlugin
 
 A plugin that needs to know which instance a call ran on marks the first parameter of its `#[Before]` or `#[After]` method with `#[Subject]` (`Marko\Core\Attributes\Subject`), for example `#[After] query(#[Subject] ConnectionInterface $connection, array $result, string $sql, array $bindings = [])`. The subject is the instance the application holds, so calls on it go back through the plugin chain, and a plugin must not call the method it is hooked on. See [Plugins](/docs/concepts/plugins/#receiving-the-intercepted-instance) for details and errors.
 
-Every hook must name a public, non-static method that the target declares, with the same case. Otherwise boot throws a `PluginException` instead of skipping the hook. See [Hooks That Can Never Run](/docs/concepts/plugins/#hooks-that-can-never-run).
+Every hook must name a public, non-static method that the target declares, with the same case. The target class is written with its declared case too. Otherwise boot throws a `PluginException` instead of skipping the hook. See [Hooks That Can Never Run](/docs/concepts/plugins/#hooks-that-can-never-run).
+
+#### Plugin order and switches
+
+Several plugins on one method need no configuration. They run by tier (`vendor`, `modules`, `app`), then by module load order, then by full class name. A module changes the order, or turns a plugin off, with three keys in `module.php`:
+
+```php title="app/store/module.php"
+<?php
+
+declare(strict_types=1);
+
+use Acme\GiftWrap\Plugin\GiftNotePlugin;
+use Acme\Inventory\Plugin\ReserveStockPlugin;
+use Acme\Loyalty\Plugin\LoyaltyPlugin;
+use Acme\Store\Service\OrderService;
+use App\Store\Plugin\FraudCheckPlugin;
+use Marko\Core\Plugin\OtherPlugins;
+
+return [
+    'plugins' => [
+        OrderService::class => [
+            'place' => [
+                // Run order. OtherPlugins::class is where unnamed plugins run
+                'before' => [
+                    FraudCheckPlugin::class,
+                    OtherPlugins::class,
+                    ReserveStockPlugin::class,
+                ],
+                // Off for this method only
+                'disabled' => [GiftNotePlugin::class],
+            ],
+        ],
+    ],
+    // Off on every method. 'enabledPlugins' turns a plugin back on
+    'disabledPlugins' => [LoyaltyPlugin::class],
+];
+```
+
+| Key | Holds |
+|---|---|
+| `plugins` | Target => method => `before`, `after`, `disabled`, and `enabled` lists |
+| `disabledPlugins` | Plugin classes to turn off everywhere |
+| `enabledPlugins` | Plugin classes to turn back on everywhere |
+
+A list from a higher tier replaces a lower one completely. See [Plugin Order](/docs/concepts/plugins/#plugin-order) for all the rules and errors.
+
+To see the plugins on each method, in run order, and which module decided each position:
+
+```bash
+marko plugin:list                      # everything
+marko plugin:list OrderService         # one class, short or full name
+marko plugin:list OrderService::place  # one method
+```
+
+See [Listing Plugins](/docs/concepts/plugins/#listing-plugins) for the output.
 
 ### Reacting to Events
 
@@ -107,7 +161,7 @@ Create a directory in `app/` with a `composer.json`:
 app/
   mymodule/
     composer.json    # Required: name, autoload, and extra.marko.module set to true
-    module.php       # Optional: enabled, sequence, bindings, fallbacks, arguments, singletons, boot, shutdown, globalMiddleware, discovery
+    module.php       # Optional: enabled, sequence, bindings, fallbacks, arguments, singletons, boot, shutdown, globalMiddleware, discovery, plugins, disabledPlugins, enabledPlugins
     src/
       MyService.php
 ```
@@ -133,6 +187,8 @@ Modules are discovered automatically. A directory is a module only when its `com
 A folder in `app/` that has a `src/` directory or a `module.php` but is not registered throws a `ModuleException` that names the folder, instead of being skipped. Either set `extra.marko.module` to `true`, or set it to `false` to say the folder is not a module. A folder with a `package.json` and no `composer.json` or `module.php` is treated as a JavaScript project and left alone. This check covers `app/` only, not `modules/` or `vendor/`, and it runs on live discovery, so a boot from the [discovery cache](#discovery-cache) does not repeat it.
 
 A `composer.json` under `app/` or `modules/` that holds invalid JSON, or JSON that is not an object, also throws a `ModuleException` naming the file and the problem. `vendor/` packages, and `vendor/` or `node_modules/` folders nested in `modules/`, still skip it silently.
+
+Two enabled modules with the same composer name throw a `ModuleException` that names both folders, on live discovery and in `discovery:cache`. A disabled namesake is no conflict, and one folder found twice through a symlink is one module.
 
 Use `module.php` for bindings:
 
@@ -180,7 +236,7 @@ return [
 ];
 ```
 
-`module.php` accepts only these keys: `enabled`, `sequence`, `bindings`, `fallbacks`, `singletons`, `boot`, `globalMiddleware`, `discovery`, `shutdown` and `arguments`. An unknown key, or a value without a key, throws a `ModuleException` that names the file and the key, lists the valid keys and, for a typo, suggests the closest match. A `preferences` key points you to `bindings` and to `#[Preference(replaces: ...)]`. `module.php` is always loaded live, so this also applies when booting from the discovery cache.
+`module.php` accepts only these keys: `enabled`, `sequence`, `bindings`, `fallbacks`, `singletons`, `boot`, `globalMiddleware`, `discovery`, `shutdown`, `arguments`, [`plugins`, `disabledPlugins`, and `enabledPlugins`](#plugin-order-and-switches). An unknown key, or a value without a key, throws a `ModuleException` that names the file and the key, lists the valid keys and, for a typo, suggests the closest match. A `preferences` key points you to `bindings` and to `#[Preference(replaces: ...)]`. `module.php` is always loaded live, so this also applies when booting from the discovery cache.
 
 Boot callbacks run in module load order. A callback can't see what a module that boots later sets up in its own `boot` callback. To check the finished setup, observe `Marko\Core\Event\ApplicationBooted`. `Application` dispatches it once per boot, on live and cached boots, after every `boot` callback has run:
 
@@ -509,6 +565,7 @@ The cache holds:
 
 - the resolved module list, in load order (the `composer.json` fields only --- each `module.php` is still loaded, so its bindings and `boot` closures stay live)
 - the winning Preference for each replaced class, plus plugins, observers and commands
+- the resolved plugin order, including which plugins are off and who decided it
 - the global middleware order
 - one section per [discovery contributor](#adding-a-section-to-the-discovery-cache): routes from [`marko/routing`](/docs/packages/routing/#route-cache), entities from [`marko/database`](/docs/packages/database/#entity-discovery-cache), the merged config from [`marko/config`](/docs/packages/config/#config-caching)
 - a fingerprint of the installed packages, module directories and root config files, so a stale cache fails loudly
@@ -537,6 +594,8 @@ skipped files: 1
   /var/www/html/app/blog/src/Plugin/SearchPlugin.php (App\Blog\Plugin\SearchPlugin): missing Marko\Search\Contracts\SearchInterface (marko/search)
 ```
 
+The `plugins:` count is the number of plugin registrations that are active. A plugin that is off on every method it acts on is not counted. A plugin on a class that a Preference replaces counts twice: once for the class, and once for the replacement.
+
 `discovery:cache` and `discovery:clear` always boot from live discovery, so they work even when the existing cache is stale, corrupt or from an older version.
 
 #### Skipped files
@@ -545,12 +604,14 @@ A class file that cannot be loaded because a parent class, interface or trait fr
 
 There is one exception. A module can ship an integration with an optional package. List that package under `suggest` in the module's `composer.json`. When the package is not installed, discovery skips the file and goes on. This is the only case where a file is skipped. A misspelled name, a package the module does not list under `suggest`, and a package that is installed but lacks the class all stop the boot.
 
+The same `suggest` rule covers a class that is only **named**: in the `replaces` of a `#[Preference]`, or as a target or entry in the [plugin keys](#plugin-order-and-switches) of `module.php`. A named class can come from any package whose namespace is its vendor and package name: `Acme\GiftWrap\...` is `acme/gift-wrap` (hyphens and case are ignored). A skipped `module.php` entry is listed with the path of the `module.php`. For the plugin keys, a suggested package that is an enabled module counts as installed.
+
 Every skip can be seen:
 
 - `discovery:cache` lists every skipped file, the class it declares, and the missing class and package.
 - `Marko\Core\Discovery\DiscoverySkips::all()` returns the skips recorded in the current process, and `ClassFileParser::skippedFiles()` returns the ones a single parser recorded.
 
-Skipped files are not written to the error log. Check the `discovery:cache` list when a Preference or Plugin seems to have no effect: a skipped class leaves the original implementation in place. A missing class outside the `Marko\` namespace is not skipped; it throws.
+Skipped files are not written to the error log. Check the `discovery:cache` list when a Preference or Plugin seems to have no effect: a skipped class leaves the original implementation in place. For a class file that cannot be loaded, a missing class outside the `Marko\` namespace is not skipped; it throws.
 
 A `#[Preference]` whose `replaces` names a class that does not exist stops the boot and `discovery:cache` with a `PreferenceConflictException`. The class must be autoloadable. The Preference is skipped, and listed by `discovery:cache`, in two cases: the module lists the package of that class under `suggest` and the package is not installed, or the file of the replaced class was skipped itself. A class of a disabled module is fine. A name with a leading backslash is the same class.
 
@@ -648,7 +709,7 @@ The cache stores a fingerprint of:
 - every directory holding a `composer.json` under `modules/` (recursively, stopping at a module) and `app/` (one level), with a hash of that `composer.json`
 - every `config/*.php` file in the project root, with a hash of its contents
 
-Each boot recomputes the fingerprint (file hashes plus a directory listing of `modules/`, `app/` and `config/`) and throws a stale `DiscoveryCacheException` when it differs. Each module's `module.php` is loaded on every boot anyway, so a module whose `module.php` now disables it, or changes its `sequence` or `globalMiddleware`, is also reported as stale. An unknown key in a `module.php` throws on a cached boot as well, but the check for an unregistered `app/` folder only runs on live discovery.
+Each boot recomputes the fingerprint (file hashes plus a directory listing of `modules/`, `app/` and `config/`) and throws a stale `DiscoveryCacheException` when it differs. Each module's `module.php` is loaded on every boot anyway, so a module whose `module.php` now disables it, or changes its `sequence`, `globalMiddleware`, `plugins`, `disabledPlugins`, or `enabledPlugins`, is also reported as stale. An unknown key in a `module.php` throws on a cached boot as well, but the check for an unregistered `app/` folder only runs on live discovery.
 
 The fingerprint does not cover the PHP files inside a module: a new route, plugin, observer, preference, command, entity or config file in an existing module under `modules/` or `app/` is only picked up by recompiling. Enabling a module that was disabled when the cache was compiled is not detected either.
 

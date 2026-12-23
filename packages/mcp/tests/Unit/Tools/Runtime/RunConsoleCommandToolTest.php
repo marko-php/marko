@@ -15,10 +15,12 @@ function makeDispatcher(
     array $result,
     array $definitions = [],
 ): MarkoConsoleDispatcher {
+    /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
     return new readonly class ($result, $definitions, new ArrayObject()) extends MarkoConsoleDispatcher
     {
         /**
          * @param list<CommandDefinition> $definitions
+         * @noinspection PhpMissingParentConstructorInspection
          */
         public function __construct(
             private array $result,
@@ -29,16 +31,11 @@ function makeDispatcher(
         public function find(
             string $command,
         ): ?CommandDefinition {
-            foreach ($this->definitions as $definition) {
-                if (
-                    $definition->name === $command
-                    || in_array($command, $definition->aliases, true)
-                ) {
-                    return $definition;
-                }
-            }
-
-            return null;
+            return array_find(
+                $this->definitions,
+                fn (CommandDefinition $definition): bool => $definition->name === $command
+                    || in_array($command, $definition->aliases, true),
+            );
         }
 
         public function dispatch(
@@ -86,7 +83,7 @@ it('refuses a command that is not in the allowlist without dispatching it', func
     expect($result['isError'] ?? false)->toBeTrue()
         ->and($result['content'][0]['text'])->toContain("Command 'cache:clear' is not allowed")
         ->and($result['content'][0]['text'])->toContain('mcp.console.allowed_commands')
-        ->and($dispatcher->dispatched->getArrayCopy())->toBe([]);
+        ->and($dispatcher->dispatched->getArrayCopy())->toBeEmpty();
 });
 
 it('refuses every command when the allowlist is empty', function (): void {
@@ -96,7 +93,7 @@ it('refuses every command when the allowlist is empty', function (): void {
 
     expect($result['isError'] ?? false)->toBeTrue()
         ->and($result['content'][0]['text'])->toContain('Allowed: (none)')
-        ->and($dispatcher->dispatched->getArrayCopy())->toBe([]);
+        ->and($dispatcher->dispatched->getArrayCopy())->toBeEmpty();
 });
 
 it('runs an alias of an allowlisted command', function (): void {
@@ -132,7 +129,7 @@ it('refuses an allowlisted destructive command even when the agent passes --forc
     expect($result['isError'] ?? false)->toBeTrue()
         ->and($result['content'][0]['text'])->toContain('destructive')
         ->and($result['content'][0]['text'])->toContain('mcp.console.allow_destructive')
-        ->and($dispatcher->dispatched->getArrayCopy())->toBe([]);
+        ->and($dispatcher->dispatched->getArrayCopy())->toBeEmpty();
 });
 
 it('refuses an allowlisted destructive command that has no force flag', function (): void {
@@ -146,7 +143,7 @@ it('refuses an allowlisted destructive command that has no force flag', function
     expect($result['isError'] ?? false)->toBeTrue()
         ->and($result['content'][0]['text'])->toContain("Command 'cache:clear' is destructive")
         ->and($result['content'][0]['text'])->toContain('mcp.console.allow_destructive')
-        ->and($dispatcher->dispatched->getArrayCopy())->toBe([]);
+        ->and($dispatcher->dispatched->getArrayCopy())->toBeEmpty();
 });
 
 it('refuses a destructive command reached through an allowlisted alias', function (): void {
@@ -159,7 +156,7 @@ it('refuses a destructive command reached through an allowlisted alias', functio
 
     expect($result['isError'] ?? false)->toBeTrue()
         ->and($result['content'][0]['text'])->toContain('destructive')
-        ->and($dispatcher->dispatched->getArrayCopy())->toBe([]);
+        ->and($dispatcher->dispatched->getArrayCopy())->toBeEmpty();
 });
 
 it('runs an allowlisted command that declares a force flag but is not marked destructive', function (): void {
@@ -201,7 +198,7 @@ it('does not run a destructive command just because allow_destructive is enabled
     )->handler->handle(['command' => 'db:reset', 'args' => ['--force']]);
 
     expect($result['isError'] ?? false)->toBeTrue()
-        ->and($dispatcher->dispatched->getArrayCopy())->toBe([]);
+        ->and($dispatcher->dispatched->getArrayCopy())->toBeEmpty();
 });
 
 it('lists the allowed commands in the tool description', function (): void {
@@ -211,4 +208,15 @@ it('lists the allowed commands in the tool description', function (): void {
     );
 
     expect($definition->description)->toContain('route:list, module:list');
+});
+
+it('allows plugin:list through the console command tool by default', function (): void {
+    $config = require dirname(__DIR__, 4) . '/config/mcp.php';
+    $dispatcher = makeDispatcher(okResult(), [new CommandDefinition('PluginListCommand', 'plugin:list')]);
+
+    $result = RunConsoleCommandTool::definition($dispatcher, allowedCommands: $config['console']['allowed_commands'])
+        ->handler->handle(['command' => 'plugin:list']);
+
+    expect($result['isError'] ?? false)->toBeFalse()
+        ->and($dispatcher->dispatched->getArrayCopy())->toBe(['plugin:list']);
 });

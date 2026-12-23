@@ -239,7 +239,7 @@ it('parses Plugin attributes and associates methods to target class', function (
     }
 });
 
-it('parses method-level After attributes with sortOrder', function () use ($fixtureModule): void {
+it('parses method-level After attributes', function () use ($fixtureModule): void {
     $parser = new AttributeParser();
     $plugins = $parser->plugins($fixtureModule);
 
@@ -251,11 +251,10 @@ it('parses method-level After attributes with sortOrder', function () use ($fixt
     expect($entry->class)->toEndWith('PaymentPlugin')
         ->and($entry->target)->toBe('Fixture\AttributeFixtures\Services\PaymentService')
         ->and($entry->method)->toBe('process')
-        ->and($entry->type)->toBe('after')
-        ->and($entry->sortOrder)->toBe(20);
+        ->and($entry->type)->toBe('after');
 });
 
-it('parses method-level Before attributes with sortOrder and target method', function () use ($fixtureModule): void {
+it('parses method-level Before attributes with a target method', function () use ($fixtureModule): void {
     $parser = new AttributeParser();
     $plugins = $parser->plugins($fixtureModule);
 
@@ -267,8 +266,7 @@ it('parses method-level Before attributes with sortOrder and target method', fun
     expect($entry->class)->toEndWith('PaymentPlugin')
         ->and($entry->target)->toBe('Fixture\AttributeFixtures\Services\PaymentService')
         ->and($entry->method)->toBe('process')
-        ->and($entry->type)->toBe('before')
-        ->and($entry->sortOrder)->toBe(10);
+        ->and($entry->type)->toBe('before');
 });
 
 it('records a diagnostic and continues when a source file cannot be read', function (): void {
@@ -317,24 +315,22 @@ it('records a diagnostic and continues when a source file cannot be read', funct
  */
 function attributeParserTestPlugins(
     string $attributes,
-    string $target = "'Sort\\\\Module\\\\Target'",
+    string $target = "'Plugin\\\\Module\\\\Target'",
 ): array {
-    $tmpDir = sys_get_temp_dir() . '/marko-plugin-sort-order-test-' . bin2hex(random_bytes(8));
+    $tmpDir = sys_get_temp_dir() . '/marko-plugin-attribute-test-' . bin2hex(random_bytes(8));
     mkdir($tmpDir . '/src', 0777, true);
-    $file = $tmpDir . '/src/SortOrderPlugin.php';
+    $file = $tmpDir . '/src/AttributePlugin.php';
 
     file_put_contents($file, <<<PHP
         <?php
         declare(strict_types=1);
-        namespace Sort\\Module;
+        namespace Plugin\\Module;
         use Marko\\Core\\Attributes\\After;
         use Marko\\Core\\Attributes\\Before;
         use Marko\\Core\\Attributes\\Plugin;
         #[Plugin(target: $target)]
-        class SortOrderPlugin
+        class AttributePlugin
         {
-            public const int SORT_ORDER = 100;
-
             $attributes
             public function hook(): void {}
         }
@@ -342,7 +338,7 @@ function attributeParserTestPlugins(
 
     try {
         return new AttributeParser()->plugins(
-            new ModuleInfo(name: 'sort/module', path: $tmpDir, namespace: 'Sort\Module'),
+            new ModuleInfo(name: 'plugin/module', path: $tmpDir, namespace: 'Plugin\Module'),
         );
     } finally {
         unlink($file);
@@ -351,38 +347,15 @@ function attributeParserTestPlugins(
     }
 }
 
-it('reads a negative sort order of a plugin', function (): void {
-    $plugins = attributeParserTestPlugins("#[Before(sortOrder: -10)]\n    #[After(sortOrder: -5)]");
+it('indexes a plugin without a sort order', function (): void {
+    $plugins = attributeParserTestPlugins("#[Before('save')]\n    #[After(method: 'load')]");
 
     expect($plugins)->toHaveCount(2)
         ->and($plugins[0]->type)->toBe('before')
-        ->and($plugins[0]->sortOrder)->toBe(-10)
-        ->and($plugins[0]->sortOrderKnown)->toBeTrue()
-        ->and($plugins[1]->type)->toBe('after')
-        ->and($plugins[1]->sortOrder)->toBe(-5)
-        ->and($plugins[1]->sortOrderKnown)->toBeTrue();
-});
-
-it('reads the method of a plugin attribute given as its second positional argument', function (): void {
-    $plugins = attributeParserTestPlugins("#[Before(10, 'save')]\n    #[After(20, 'load')]");
-
-    expect($plugins)->toHaveCount(2)
-        ->and($plugins[0]->sortOrder)->toBe(10)
         ->and($plugins[0]->method)->toBe('save')
-        ->and($plugins[1]->sortOrder)->toBe(20)
-        ->and($plugins[1]->method)->toBe('load');
-});
-
-it('marks a plugin sort order it cannot read as unknown', function (): void {
-    $plugins = attributeParserTestPlugins("#[Before(sortOrder: self::SORT_ORDER)]\n    #[After(sortOrder: 50 + 50)]");
-
-    expect($plugins)->toHaveCount(2)
-        ->and($plugins[0]->type)->toBe('before')
-        ->and($plugins[0]->sortOrder)->toBe(0)
-        ->and($plugins[0]->sortOrderKnown)->toBeFalse()
         ->and($plugins[1]->type)->toBe('after')
-        ->and($plugins[1]->sortOrder)->toBe(0)
-        ->and($plugins[1]->sortOrderKnown)->toBeFalse();
+        ->and($plugins[1]->method)->toBe('load')
+        ->and(get_object_vars($plugins[0]))->not->toHaveKeys(['sortOrder', 'sortOrderKnown']);
 });
 
 it('stores a plugin target written as a class constant as unreadable', function (string $target): void {
@@ -400,22 +373,12 @@ it('reads a plugin target written as ::class or as a string', function (string $
     $plugins = attributeParserTestPlugins('#[Before]', $target);
 
     expect($plugins)->toHaveCount(1)
-        ->and($plugins[0]->target)->toBe('Sort\\Module\\Target');
+        ->and($plugins[0]->target)->toBe('Plugin\\Module\\Target');
 })->with([
     'class constant' => ['Target::class'],
-    'fully qualified class constant' => ['\\Sort\\Module\\Target::class'],
-    'string' => ["'Sort\\\\Module\\\\Target'"],
+    'fully qualified class constant' => ['\\Plugin\\Module\\Target::class'],
+    'string' => ["'Plugin\\\\Module\\\\Target'"],
 ]);
-
-it('knows the sort order of a plugin that does not set one', function (): void {
-    $plugins = attributeParserTestPlugins("#[Before]\n    #[After]");
-
-    expect($plugins)->toHaveCount(2)
-        ->and($plugins[0]->sortOrder)->toBe(0)
-        ->and($plugins[0]->sortOrderKnown)->toBeTrue()
-        ->and($plugins[1]->sortOrder)->toBe(0)
-        ->and($plugins[1]->sortOrderKnown)->toBeTrue();
-});
 
 /**
  * Index the middleware of modules built from the given source files.

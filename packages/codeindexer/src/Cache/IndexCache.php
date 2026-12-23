@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\CodeIndexer\Cache;
 
+use Error;
 use Marko\CodeIndexer\Attributes\AttributeParser;
 use Marko\CodeIndexer\Config\ConfigScanner;
 use Marko\CodeIndexer\Contract\IndexCacheInterface;
@@ -53,7 +54,7 @@ class IndexCache implements IndexCacheInterface
      * or loses data, or when a scanner records more or less than before, so an
      * index written by older code is rebuilt, not read.
      */
-    private const int FORMAT = 6;
+    private const int FORMAT = 7;
 
     /** @var array<string, mixed>|null */
     private ?array $data = null;
@@ -606,25 +607,34 @@ class IndexCache implements IndexCacheInterface
      *
      * A corrupt payload makes unserialize() return false with a notice; the notice
      * is captured (not emitted) because a corrupt cache simply triggers a rebuild.
+     * A payload whose entries have properties the classes no longer have throws an
+     * Error, and is unreadable in the same way.
      */
     private function unserializeCache(
         string $raw,
     ): mixed {
-        return ErrorCapture::run($reason, fn (): mixed => unserialize($raw, [
-            'allowed_classes' => [
-                CommandEntry::class,
-                ConfigFileEntry::class,
-                ConfigKeyEntry::class,
-                MiddlewareEntry::class,
-                ModuleInfo::class,
-                ObserverEntry::class,
-                PluginEntry::class,
-                PreferenceEntry::class,
-                RouteEntry::class,
-                TemplateEntry::class,
-                TranslationEntry::class,
-            ],
-        ]));
+        return ErrorCapture::run($reason, function () use ($raw): mixed {
+            try {
+                return unserialize($raw, [
+                    'allowed_classes' => [
+                        CommandEntry::class,
+                        ConfigFileEntry::class,
+                        ConfigKeyEntry::class,
+                        MiddlewareEntry::class,
+                        ModuleInfo::class,
+                        ObserverEntry::class,
+                        PluginEntry::class,
+                        PreferenceEntry::class,
+                        RouteEntry::class,
+                        TemplateEntry::class,
+                        TranslationEntry::class,
+                    ],
+                ]);
+            } catch (Error) {
+                // An entry written with a property its readonly class no longer has.
+                return false;
+            }
+        });
     }
 
     /** @throws IndexCacheException */

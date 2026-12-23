@@ -110,7 +110,7 @@ function ropContainer(
         $registry->register(new PluginDefinition(
             pluginClass: ROP_Plugin::class,
             targetClass: $target,
-            afterMethods: ['first' => ['pluginMethod' => 'first', 'sortOrder' => 10]],
+            afterMethods: ['first' => ['pluginMethod' => 'first']],
         ));
     }
 

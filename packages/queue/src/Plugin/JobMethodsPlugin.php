@@ -18,20 +18,17 @@ use Time\Duration;
  *
  * JobInterface declares neither method, so PHP no longer checks them. A popped job is not checked here:
  * it is checked when it runs.
+ *
+ * The lists in marko/queue's module.php run it before the other push plugins, so no other plugin sees
+ * a refused job and it never holds a unique-job lock.
  */
 #[Plugin(target: QueueInterface::class)]
 class JobMethodsPlugin
 {
     /**
-     * Runs before the other push plugins (RetryDeadlinePlugin is 0, UniqueJobPushPlugin 100), so a refused job
-     * never holds a unique-job lock.
-     */
-    public const int SORT_ORDER = -100;
-
-    /**
      * @throws QueueException|ReflectionException
      */
-    #[Before(sortOrder: self::SORT_ORDER, method: 'push')]
+    #[Before(method: 'push')]
     public function beforePush(
         JobInterface $job,
         ?string $queue = null,
@@ -44,7 +41,7 @@ class JobMethodsPlugin
     /**
      * @throws QueueException|ReflectionException
      */
-    #[Before(sortOrder: self::SORT_ORDER, method: 'later')]
+    #[Before(method: 'later')]
     public function beforeLater(
         Duration $delay,
         JobInterface $job,

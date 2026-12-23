@@ -229,7 +229,7 @@ class PostSeoPlugin
 }
 ```
 
-In Marko, a `#[Plugin]` class names its target, and `#[Before]` / `#[After]` mark the methods. There is no registration; plugins are discovered from the attribute. Sort order goes on the method attribute:
+In Marko, a `#[Plugin]` class names its target, and `#[Before]` / `#[After]` mark the methods. There is no registration; plugins are discovered from the attribute:
 
 ```php title="app/seo/src/Plugin/PostSeoPlugin.php"
 <?php
@@ -246,13 +246,13 @@ use Marko\Core\Attributes\Plugin;
 #[Plugin(target: PostRepositoryInterface::class)]
 class PostSeoPlugin
 {
-    #[Before(sortOrder: 10)]
+    #[Before]
     public function find(int $id): null|array
     {
         return null;
     }
 
-    #[After(sortOrder: 10)]
+    #[After]
     public function save(
         object $result,
         object $post,
@@ -267,9 +267,38 @@ What differs from Magento:
 - **Methods are named after the target method.** The plugin method is `save`, not `afterSave`. Use `#[Before(method: 'save')]` to hook a method under a different name.
 - **`$subject` is opt-in.** By default a before plugin takes the target's arguments, and an after plugin takes `$result` first, then the arguments. To receive the intercepted instance, mark the first parameter `#[Subject]`; see [Receiving the Intercepted Instance](/docs/concepts/plugins/#receiving-the-intercepted-instance). For a singleton target you can instead inject the target's interface through the plugin's constructor.
 - **There are no around plugins.** A before plugin returns `null` to pass through, an `array` to replace the arguments, or any other non-null value to short-circuit the original method. That covers part of what around plugins were used for. To replace behavior outright, use a [Preference](#preferences).
-- **Equal sort orders are an error.** Two plugins on the same method and timing with the same `sortOrder` make boot fail with `PluginException`. Magento tolerates ties.
+- **Plugins have no order number.** By default they run by tier (`vendor`, `modules`, `app`), then module load order, then class name. To change that, you write an [order list](/docs/concepts/plugins/#order-lists) in `module.php`.
 - **Final classes cannot be targeted directly.** Target an interface they implement instead. Readonly classes can be targeted.
-- **You cannot disable another module's plugin.** There is no equivalent of `disabled="true"`.
+- **Disabling goes in `module.php`.** Where Magento uses `disabled="true"`, Marko uses `disabledPlugins`, or `disabled` for a single method. See [Turning Plugins Off and On](/docs/concepts/plugins/#turning-plugins-off-and-on).
+
+This `module.php` puts the plugin above first on `find()`, and turns off a vendor cache plugin everywhere:
+
+```php title="app/seo/module.php"
+<?php
+
+declare(strict_types=1);
+
+use Acme\PageSpeed\Plugin\PostCachePlugin;
+use App\Blog\Repository\PostRepositoryInterface;
+use App\Seo\Plugin\PostSeoPlugin;
+use Marko\Core\Plugin\OtherPlugins;
+
+return [
+    'plugins' => [
+        PostRepositoryInterface::class => [
+            'find' => [
+                'before' => [
+                    PostSeoPlugin::class,
+                    OtherPlugins::class, // every plugin the list does not name
+                ],
+            ],
+        ],
+    ],
+    'disabledPlugins' => [PostCachePlugin::class],
+];
+```
+
+`marko plugin:list` shows the resulting order on each method.
 
 See [Plugins](/docs/concepts/plugins/).
 
@@ -363,7 +392,7 @@ Any class that injects `Marko\Core\Event\EventDispatcherInterface` through its c
 $this->eventDispatcher->dispatch(new PostCreated($post));
 ```
 
-A higher `priority` runs first. Pass `async: true` to push the observer onto the queue instead of running it inline; that needs `marko/queue` and a running `marko queue:work`. As with plugins, you cannot disable another module's observer.
+A higher `priority` runs first. Pass `async: true` to push the observer onto the queue instead of running it inline; that needs `marko/queue` and a running `marko queue:work`. Unlike a plugin, another module's observer cannot be disabled.
 
 See [Events](/docs/concepts/events/).
 

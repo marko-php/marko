@@ -10,7 +10,6 @@ use Attribute;
 readonly class Before
 {
     public function __construct(
-        public int $sortOrder = 0,
         public ?string $method = null,
     ) {}
 }

@@ -271,7 +271,7 @@ describe('ability-scoped guards (API tokens)', function (): void {
         $registry->register(new PluginDefinition(
             pluginClass: GatePluggedGuardPlugin::class,
             targetClass: GuardInterface::class,
-            afterMethods: ['getName' => ['pluginMethod' => 'getName', 'sortOrder' => 10]],
+            afterMethods: ['getName' => ['pluginMethod' => 'getName']],
         ));
         $container = new Container();
         $pluggedGuard = new PluginInterceptor($container, $registry, new InterceptorClassGenerator())

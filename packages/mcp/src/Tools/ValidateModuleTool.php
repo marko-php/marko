@@ -6,6 +6,7 @@ namespace Marko\Mcp\Tools;
 
 use Marko\CodeIndexer\Cache\IndexCache;
 use Marko\CodeIndexer\Exceptions\IndexCacheException;
+use Marko\CodeIndexer\ValueObject\ModuleInfo;
 
 readonly class ValidateModuleTool implements ToolHandlerInterface
 {
@@ -31,14 +32,10 @@ readonly class ValidateModuleTool implements ToolHandlerInterface
         array $arguments,
     ): array {
         $moduleName = (string) $arguments['module'];
-        $module = null;
-
-        foreach ($this->index->getModules() as $m) {
-            if ($m->name === $moduleName) {
-                $module = $m;
-                break;
-            }
-        }
+        $module = array_find(
+            $this->index->getModules(),
+            fn (ModuleInfo $m): bool => $m->name === $moduleName,
+        );
 
         if ($module === null) {
             return [
@@ -57,40 +54,6 @@ readonly class ValidateModuleTool implements ToolHandlerInterface
                 'line' => 0,
                 'suggestion' => 'Add composer.json declaring marko-module type',
             ];
-        }
-
-        $namespacePrefix = rtrim($module->namespace, '\\') . '\\';
-        $groups = [];
-
-        foreach ($this->index->getPlugins() as $plugin) {
-            if (
-                !$plugin->sortOrderKnown
-                || $plugin->target === ''
-            ) {
-                continue;
-            }
-
-            $key = $plugin->type . '|' . $plugin->target . '|' . $plugin->method . '|' . $plugin->sortOrder;
-            $groups[$key][] = $plugin;
-        }
-
-        foreach ($groups as $group) {
-            $classes = array_values(array_unique(array_map(fn ($p) => $p->class, $group)));
-
-            if (
-                count($classes) > 1
-                && array_any($classes, fn ($class) => str_starts_with($class, $namespacePrefix))
-            ) {
-                $first = $group[0];
-                $classNames = implode(' and ', $classes);
-                $diagnostics[] = [
-                    'severity' => 'error',
-                    'message' => "Plugins have conflicting sort order ($first->sortOrder) for $first->type hook on '$first->target::$first->method()': " . $classNames,
-                    'file' => $module->path,
-                    'line' => 0,
-                    'suggestion' => 'Change the sortOrder on one of the plugins. The application does not boot while they are equal.',
-                ];
-            }
         }
 
         $modulePrefs = array_filter(

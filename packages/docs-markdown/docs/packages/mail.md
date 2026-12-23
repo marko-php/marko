@@ -67,7 +67,7 @@ An explicit `from()` always wins over the configured sender. A message with neit
 
 The package default for `from.address` is empty. An empty `MAIL_FROM_NAME=` gives the default name, "Marko Application". To send without a name, set `from.name` to `''` in `config/mail.php`.
 
-The default sender is applied by a `before` plugin on `MailerInterface::send()` at sort order 100. The template plugin runs at sort order 0, so an app's own `before` plugin on `send` needs another number.
+The default sender is applied by a `before` plugin on `MailerInterface::send()`, `DefaultSenderPlugin`, which runs after your own plugins. A plugin that sets a sender therefore wins over `mail.from`. See [Plugin Order](#plugin-order).
 
 The default sender is applied on mailers the container builds. A mailer made with `new`, or registered with `$container->instance()`, does not get it.
 
@@ -105,6 +105,81 @@ $message = Message::create()
 Without `marko/view`, sending throws `ViewNotInstalledException`. Without a view engine, it throws `Marko\View\Exceptions\NoDriverException`.
 
 Templates are rendered on mailers the container builds. A mailer made with `new`, or registered with `$container->instance()`, does not render them.
+
+### Plugin Order
+
+`marko/mail` has two `before` plugins on `MailerInterface::send()`. The order comes from a list in the package's `module.php`:
+
+```php
+'before' => [
+    OtherPlugins::class,
+    DefaultSenderPlugin::class,
+],
+```
+
+`OtherPlugins::class` is the marker: the plugins a list does not name run there.
+
+- `DefaultSenderPlugin` runs last, so a plugin that sets a sender wins over `mail.from`.
+- `MessageTemplatePlugin`, which renders the template, is not named, so it runs at the marker. Plugins at the marker run `vendor` first, then `modules`, then `app`.
+
+An app plugin therefore needs no list to set a sender. It does need one to set the view or its data, because at the marker it runs after the template is rendered. List it before `MessageTemplatePlugin`:
+
+```php title="app/mail/src/Plugin/BrandingPlugin.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Mail\Plugin;
+
+use Marko\Core\Attributes\Before;
+use Marko\Core\Attributes\Plugin;
+use Marko\Mail\Contracts\MailerInterface;
+use Marko\Mail\Message;
+
+#[Plugin(target: MailerInterface::class)]
+class BrandingPlugin
+{
+    #[Before(method: 'send')]
+    public function addBranding(
+        Message $message,
+    ): null {
+        $message->with('brand', 'Acme');
+
+        return null;
+    }
+}
+```
+
+```php title="app/mail/module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Mail\Plugin\BrandingPlugin;
+use Marko\Core\Plugin\OtherPlugins;
+use Marko\Mail\Contracts\MailerInterface;
+use Marko\Mail\Plugin\DefaultSenderPlugin;
+use Marko\Mail\Plugin\MessageTemplatePlugin;
+
+return [
+    'plugins' => [
+        MailerInterface::class => [
+            'send' => [
+                'before' => [
+                    BrandingPlugin::class,
+                    MessageTemplatePlugin::class,
+                    OtherPlugins::class,
+                    DefaultSenderPlugin::class,
+                ],
+            ],
+        ],
+    ],
+];
+```
+
+An app list for `send` replaces the package's list completely; the two are not combined. Keep `DefaultSenderPlugin` after the marker. If you leave it out, it runs at the marker, before the app plugins there, so `mail.from` is applied before such a plugin sets the sender. A plugin that only sets a missing sender then never does, and with no `mail.from` configured the send throws `MessageException`.
+
+Run `marko plugin:list MailerInterface::send` to see the resulting order. See [Plugins](/docs/concepts/plugins/) for the full rules.
 
 ### Configuration
 

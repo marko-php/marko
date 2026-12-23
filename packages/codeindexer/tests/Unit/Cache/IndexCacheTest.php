@@ -58,7 +58,6 @@ function makeIndexPlugin(): PluginEntry
         target: 'Test\\Module\\Services\\FooService',
         method: 'execute',
         type: 'before',
-        sortOrder: 5,
     );
 }
 
@@ -753,7 +752,6 @@ it(
             target: 'Test\\Module\\Services\\BarService',
             method: 'run',
             type: 'after',
-            sortOrder: 0,
         );
 
         $walker = new class ($module) extends ModuleWalker
@@ -2742,3 +2740,57 @@ it('rebuilds an index file written before middleware was recorded', function () 
 
     expect($cache->getMiddleware())->toEqual($middleware);
 });
+
+/** A PluginEntry as format 6 serialized it, when the class still had sortOrder and sortOrderKnown. */
+function serializedOldPluginEntry(): string
+{
+    $properties = [
+        'class' => 'Test\\Module\\Plugins\\FooPlugin',
+        'target' => 'Test\\Module\\Services\\FooService',
+        'method' => 'execute',
+        'type' => 'before',
+        'sortOrder' => 5,
+        'sortOrderKnown' => true,
+    ];
+    $body = '';
+
+    foreach ($properties as $name => $value) {
+        $body .= serialize($name) . serialize($value);
+    }
+
+    $class = PluginEntry::class;
+    $length = strlen($class);
+    $count = count($properties);
+
+    return "O:$length:\"$class\":$count:" . '{' . $body . '}';
+}
+
+it('rebuilds an index cache written with the old plugin entry shape', function (array $plugins) use (&$tmpDirs): void {
+    $rootPath = makeTempDir();
+    $tmpDirs[] = $rootPath;
+    $module = makeModule($rootPath . '/module');
+    mkdir($module->path, 0755, true);
+    $middleware = [new MiddlewareEntry(class: 'Test\Module\Throttle', module: 'test/module')];
+
+    expect(fn () => unserialize(serializedOldPluginEntry()))->toThrow(Error::class, 'Cannot create dynamic property');
+
+    makeMiddlewareIndexCache($rootPath, $module, $middleware)->build();
+
+    $cachePath = $rootPath . '/.marko/index.cache';
+    $payload = unserialize((string) file_get_contents($cachePath));
+    $payload['format'] = 6;
+    $payload['plugins'] = $plugins;
+    $payload['middleware'] = [];
+    file_put_contents(
+        $cachePath,
+        str_replace(serialize('old plugin entry'), serializedOldPluginEntry(), serialize($payload)),
+    );
+
+    $cache = makeMiddlewareIndexCache($rootPath, $module, $middleware);
+
+    expect($cache->getMiddleware())->toEqual($middleware)
+        ->and($cache->getPlugins())->toBeEmpty();
+})->with([
+    'with a plugin entry' => [['old plugin entry']],
+    'without plugins' => [[]],
+]);

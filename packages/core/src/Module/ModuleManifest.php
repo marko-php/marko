@@ -35,6 +35,9 @@ readonly class ModuleManifest
      * @param array<int, class-string> $discovery Discovery cache contributors declared by this module (from module.php); each must implement DiscoveryCacheContributorInterface
      * @param array<class-string, array<string, mixed>> $arguments Constructor argument values per concrete class, keyed by parameter name (from module.php)
      * @param array<string, string|Closure> $fallbacks Backup implementations (from module.php), used only when no module binds the interface
+     * @param array<class-string, array<string, array<string, array<int, class-string>>>> $plugins Plugin order lists and switches per target class and method, keyed 'before', 'after', 'disabled' and 'enabled' (from module.php)
+     * @param array<int, class-string> $disabledPlugins Plugins this module turns off everywhere (from module.php)
+     * @param array<int, class-string> $enabledPlugins Plugins this module turns on everywhere (from module.php)
      */
     public function __construct(
         public string $name,
@@ -55,5 +58,16 @@ readonly class ModuleManifest
         public ?Closure $shutdown = null,
         public array $arguments = [],
         public array $fallbacks = [],
+        public array $plugins = [],
+        public array $disabledPlugins = [],
+        public array $enabledPlugins = [],
     ) {}
+
+    /**
+     * The module.php of the module, which it does not have to have.
+     */
+    public function modulePhpPath(): string
+    {
+        return $this->path . '/module.php';
+    }
 }

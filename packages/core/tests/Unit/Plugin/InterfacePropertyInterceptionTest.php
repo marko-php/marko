@@ -21,7 +21,7 @@ function iptService(
     $registry->register(new PluginDefinition(
         pluginClass: IPT_DescribePlugin::class,
         targetClass: $interface,
-        afterMethods: ['describe' => ['pluginMethod' => 'describe', 'sortOrder' => 10]],
+        afterMethods: ['describe' => ['pluginMethod' => 'describe']],
     ));
     $container = new Container();
     $container->setPluginInterceptor(

@@ -314,15 +314,15 @@ it('initializes interception state via initInterception', function (): void {
     expect($interceptor->getPluginTarget())->toBe($target);
 });
 
-it('executes before plugins in sort order then calls target method via interceptCall', function (): void {
+it('executes before plugins in run order then calls target method via interceptCall', function (): void {
     $registry = makeRegistryWith([
         [
-            'pluginClass' => PI_SecondTrackingPlugin::class,
-            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash', 'sortOrder' => 20]],
+            'pluginClass' => PI_TrackingPlugin::class,
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
         ],
         [
-            'pluginClass' => PI_TrackingPlugin::class,
-            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash', 'sortOrder' => 10]],
+            'pluginClass' => PI_SecondTrackingPlugin::class,
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
         ],
     ]);
 
@@ -356,7 +356,7 @@ it('passes method arguments to before plugins', function (): void {
     $registry = makeRegistryWith([
         [
             'pluginClass' => $plugin::class,
-            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash', 'sortOrder' => 10]],
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
         ],
     ]);
 
@@ -372,7 +372,7 @@ it('short-circuits when before plugin returns non-null non-array value', functio
     $registry = makeRegistryWith([
         [
             'pluginClass' => PI_ShortCircuitPlugin::class,
-            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash', 'sortOrder' => 10]],
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
         ],
     ]);
 
@@ -385,11 +385,11 @@ it('skips remaining before plugins and target method on short-circuit', function
     $registry = makeRegistryWith([
         [
             'pluginClass' => PI_ShortCircuitPlugin::class,
-            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash', 'sortOrder' => 10]],
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
         ],
         [
             'pluginClass' => PI_SecondShortCircuitPlugin::class,
-            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash', 'sortOrder' => 20]],
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
         ],
     ]);
 
@@ -402,7 +402,7 @@ it('passes through to target method when before plugin returns null', function (
     $registry = makeRegistryWith([
         [
             'pluginClass' => PI_TrackingPlugin::class,
-            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash', 'sortOrder' => 10]],
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
         ],
     ]);
 
@@ -415,7 +415,7 @@ it('modifies arguments when before plugin returns an array', function (): void {
     $registry = makeRegistryWith([
         [
             'pluginClass' => PI_ArgModifyPlugin::class,
-            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash', 'sortOrder' => 10]],
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
         ],
     ]);
 
@@ -428,7 +428,7 @@ it('throws PluginArgumentCountException when before plugin returns array with wr
     $registry = makeRegistryWith([
         [
             'pluginClass' => PI_WrongArgCountPlugin::class,
-            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash', 'sortOrder' => 10]],
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
         ],
     ]);
 
@@ -440,11 +440,11 @@ it('chains argument modifications through multiple before plugins', function ():
     $registry = makeRegistryWith([
         [
             'pluginClass' => PI_ArgModifyPlugin::class,
-            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash', 'sortOrder' => 10]],
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
         ],
         [
             'pluginClass' => PI_SecondArgModifyPlugin::class,
-            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash', 'sortOrder' => 20]],
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
         ],
     ]);
 
@@ -454,11 +454,11 @@ it('chains argument modifications through multiple before plugins', function ():
     expect($result)->toBe(md5('HELLO_modified'));
 });
 
-it('executes after plugins in sort order after target method', function (): void {
+it('executes after plugins after the target method', function (): void {
     $registry = makeRegistryWith([
         [
             'pluginClass' => PI_TrackingPlugin::class,
-            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash', 'sortOrder' => 10]],
+            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash']],
         ],
     ]);
 
@@ -471,7 +471,7 @@ it('passes result and original arguments to after plugins', function (): void {
     $registry = makeRegistryWith([
         [
             'pluginClass' => PI_AfterWithArgsPlugin::class,
-            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash', 'sortOrder' => 10]],
+            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash']],
         ],
     ]);
 
@@ -485,11 +485,11 @@ it('chains modified results through multiple after plugins', function (): void {
     $registry = makeRegistryWith([
         [
             'pluginClass' => PI_ResultDoublePlugin::class,
-            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash', 'sortOrder' => 10]],
+            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash']],
         ],
         [
             'pluginClass' => PI_SecondResultPlugin::class,
-            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash', 'sortOrder' => 20]],
+            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash']],
         ],
     ]);
 
@@ -503,11 +503,11 @@ it('passes modified arguments from before plugins to after plugins', function ()
     $registry = makeRegistryWith([
         [
             'pluginClass' => PI_ArgModifyPlugin::class,
-            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash', 'sortOrder' => 10]],
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
         ],
         [
             'pluginClass' => PI_AfterWithArgsPlugin::class,
-            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash', 'sortOrder' => 10]],
+            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash']],
         ],
     ]);
 
@@ -553,11 +553,11 @@ it('executes complete flow of before plugins then target then after plugins', fu
     $registry = makeRegistryWith([
         [
             'pluginClass' => $beforePlugin::class,
-            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash', 'sortOrder' => 10]],
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
         ],
         [
             'pluginClass' => $afterPlugin::class,
-            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash', 'sortOrder' => 10]],
+            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash']],
         ],
     ]);
 
@@ -591,11 +591,11 @@ it('executes parent call via interceptParentCall for subclass strategy', functio
     $registry = makeRegistryWith([
         [
             'pluginClass' => PI_ArgModifyPlugin::class,
-            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash', 'sortOrder' => 10]],
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
         ],
         [
             'pluginClass' => PI_ResultDoublePlugin::class,
-            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash', 'sortOrder' => 10]],
+            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash']],
         ],
     ]);
 

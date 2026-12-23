@@ -113,7 +113,7 @@ function tpiRegistry(
         $registry->register(new PluginDefinition(
             pluginClass: TPI_Plugin::class,
             targetClass: $target,
-            afterMethods: [$method => ['pluginMethod' => $method, 'sortOrder' => 10]],
+            afterMethods: [$method => ['pluginMethod' => $method]],
         ));
     }
 
@@ -467,8 +467,8 @@ describe('An object that implements two interfaces with plugins', function (): v
             pluginClass: TPI_Plugin::class,
             targetClass: $impl,
             afterMethods: [
-                'first' => ['pluginMethod' => 'first', 'sortOrder' => 10],
-                'second' => ['pluginMethod' => 'second', 'sortOrder' => 10],
+                'first' => ['pluginMethod' => 'first'],
+                'second' => ['pluginMethod' => 'second'],
             ],
         ));
         $container = tpiContainer($registry);

@@ -24,7 +24,7 @@ class {{TargetClass}}Plugin
      * `#[Subject] {{TargetClass}} $subject` (use Marko\Core\Attributes\Subject). Never call this
      * hooked method on it.
      */
-    #[Before(sortOrder: 10)]
+    #[Before]
     public function methodName(/* same signature as target method */): null
     {
         // Observe, validate, or log without changing behavior — return null to pass through.
@@ -41,7 +41,7 @@ class {{TargetClass}}Plugin
      * Optional: to receive the intercepted instance, make the first parameter
      * `#[Subject] {{TargetClass}} $subject`, before $result. Never call this hooked method on it.
      */
-    #[After(sortOrder: 10)]
+    #[After]
     public function methodName(mixed $result /* , ...same args as target */): mixed
     {
         // Transform or enrich the result, then return it.

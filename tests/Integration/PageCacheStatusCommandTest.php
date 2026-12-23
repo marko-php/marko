@@ -49,7 +49,7 @@ function pageCacheStatusContainer(
         $registry->register(new PluginDefinition(
             pluginClass: PageCacheStatusLookupPlugin::class,
             targetClass: PageCacheInterface::class,
-            beforeMethods: ['lookup' => ['pluginMethod' => 'beforeLookup', 'sortOrder' => 10]],
+            beforeMethods: ['lookup' => ['pluginMethod' => 'beforeLookup']],
         ));
         $container->setPluginInterceptor(
             new PluginInterceptor($container, $registry, new InterceptorClassGenerator()),

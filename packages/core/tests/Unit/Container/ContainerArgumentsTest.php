@@ -82,7 +82,7 @@ it('still wraps the instance with the plugin interceptor', function (): void {
     $registry->register(new PluginDefinition(
         pluginClass: T016PluggablePlugin::class,
         targetClass: T016Pluggable::class,
-        beforeMethods: ['getLabel' => ['pluginMethod' => 'beforeGetLabel', 'sortOrder' => 10]],
+        beforeMethods: ['getLabel' => ['pluginMethod' => 'beforeGetLabel']],
     ));
     $container->setArguments(T016Pluggable::class, ['label' => 'plugged']);
 

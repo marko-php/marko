@@ -223,7 +223,7 @@ it('passes the subject first and the result second to an after plugin on an inte
     $registry->register(new PluginDefinition(
         pluginClass: PAS_QueryRecorderPlugin::class,
         targetClass: PAS_ConnectionInterface::class,
-        afterMethods: ['query' => ['pluginMethod' => 'afterQuery', 'sortOrder' => 10, 'subject' => true]],
+        afterMethods: ['query' => ['pluginMethod' => 'afterQuery', 'subject' => true]],
     ));
 
     $resolved = makePasInterceptor($registry)->createProxy(
@@ -247,7 +247,7 @@ it(
         $registry->register(new PluginDefinition(
             pluginClass: PAS_CountReaderPlugin::class,
             targetClass: PAS_Counter::class,
-            afterMethods: ['bump' => ['pluginMethod' => 'afterBump', 'sortOrder' => 10, 'subject' => true]],
+            afterMethods: ['bump' => ['pluginMethod' => 'afterBump', 'subject' => true]],
         ));
 
         $resolved = makePasInterceptor($registry)->createProxy(
@@ -268,17 +268,17 @@ it('chains results between after plugins that take the subject and ones that do 
     $registry->register(new PluginDefinition(
         pluginClass: PAS_FirstSubjectPlugin::class,
         targetClass: PAS_Joiner::class,
-        afterMethods: ['join' => ['pluginMethod' => 'afterJoin', 'sortOrder' => 10, 'subject' => true]],
+        afterMethods: ['join' => ['pluginMethod' => 'afterJoin', 'subject' => true]],
     ));
     $registry->register(new PluginDefinition(
         pluginClass: PAS_MiddlePlainPlugin::class,
         targetClass: PAS_Joiner::class,
-        afterMethods: ['join' => ['pluginMethod' => 'afterJoin', 'sortOrder' => 20]],
+        afterMethods: ['join' => ['pluginMethod' => 'afterJoin']],
     ));
     $registry->register(new PluginDefinition(
         pluginClass: PAS_LastSubjectPlugin::class,
         targetClass: PAS_Joiner::class,
-        afterMethods: ['join' => ['pluginMethod' => 'afterJoin', 'sortOrder' => 30, 'subject' => true]],
+        afterMethods: ['join' => ['pluginMethod' => 'afterJoin', 'subject' => true]],
     ));
 
     $resolved = makePasInterceptor($registry)->createProxy(
@@ -299,7 +299,7 @@ it('tells two non-shared instances of the same target apart in one plugin', func
     $registry->register(new PluginDefinition(
         pluginClass: PAS_ChannelPlugin::class,
         targetClass: PAS_Channel::class,
-        afterMethods: ['write' => ['pluginMethod' => 'afterWrite', 'sortOrder' => 10, 'subject' => true]],
+        afterMethods: ['write' => ['pluginMethod' => 'afterWrite', 'subject' => true]],
     ));
     $container = new Container();
     $container->setPluginInterceptor(new PluginInterceptor($container, $registry, new InterceptorClassGenerator()));

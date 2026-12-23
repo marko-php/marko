@@ -11,10 +11,12 @@ use Marko\Mcp\Tools\FindPluginsTargetingTool;
 function makeFakeIndexCacheForPlugins(
     array $plugins = [],
 ): IndexCache {
+    /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
     return new class ($plugins) extends IndexCache
     {
+        /** @noinspection PhpMissingParentConstructorInspection */
         public function __construct(
-            private array $plugs,
+            private readonly array $plugs,
         ) {
             // Skip parent constructor
         }
@@ -46,30 +48,25 @@ it('registers find_plugins_targeting tool', function (): void {
     expect($names)->toContain('find_plugins_targeting');
 });
 
-it(
-    'returns all plugin classes targeting a given class with their Before/After methods and sortOrders',
-    function (): void {
-        $plugin = new PluginEntry(
-            class: 'App\Plugins\OrderPlugin',
-            target: 'App\Services\OrderService',
-            method: 'beforePlace',
-            type: 'before',
-            sortOrder: 10,
-        );
-        $index = makeFakeIndexCacheForPlugins([$plugin]);
-        $tool = FindPluginsTargetingTool::definition($index);
+it('lists plugins targeting a class by name and points to plugin:list for the order', function (): void {
+    $index = makeFakeIndexCacheForPlugins([
+        new PluginEntry('App\Plugins\StockPlugin', 'App\Services\OrderService', 'place', 'after'),
+        new PluginEntry('App\Plugins\FraudPlugin', 'App\Services\OrderService', 'place', 'before'),
+    ]);
+    $tool = FindPluginsTargetingTool::definition($index);
 
-        $result = $tool->handler->handle(['target' => 'App\Services\OrderService']);
+    $result = $tool->handler->handle(['target' => 'App\Services\OrderService']);
 
-        expect($result['content'][0]['text'])->toContain('App\Plugins\OrderPlugin');
-        expect($result['content'][0]['text'])->toContain('beforePlace');
-        expect($result['content'][0]['text'])->toContain('before');
-        expect($result['content'][0]['text'])->toContain('10');
-    },
-);
+    expect($result['content'][0]['text'])->toBe(
+        "Plugins targeting App\\Services\\OrderService:\n"
+        . "App\\Plugins\\FraudPlugin::place [before]\n"
+        . "App\\Plugins\\StockPlugin::place [after]\n"
+        . 'Listed by class name. The run order comes from `marko plugin:list`.',
+    );
+});
 
 it('returns empty list for classes with no plugins', function (): void {
-    $index = makeFakeIndexCacheForPlugins([]);
+    $index = makeFakeIndexCacheForPlugins();
     $tool = FindPluginsTargetingTool::definition($index);
 
     $result = $tool->handler->handle(['target' => 'App\Services\NonExistentService']);

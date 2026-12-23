@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Core\Plugin;
 
+use Error;
 use Marko\Core\Attributes\After;
 use Marko\Core\Attributes\Before;
 use Marko\Core\Attributes\Plugin;
@@ -12,6 +13,7 @@ use Marko\Core\Discovery\ClassFileParser;
 use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Module\ModuleManifest;
+use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionIntersectionType;
@@ -23,6 +25,9 @@ use ReflectionUnionType;
 
 class PluginDiscovery
 {
+    /** A PHP method name, as the language reference defines it */
+    private const string METHOD_NAME_PATTERN = '/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/D';
+
     /**
      * Discover plugin definitions in a module's src directory.
      *
@@ -30,7 +35,7 @@ class PluginDiscovery
      * fully parsed PluginDefinition instances ready for registration.
      *
      * @return array<PluginDefinition>
-     * @throws ModuleException|PluginException|ReflectionException
+     * @throws Error|ModuleException|PluginException|ReflectionException
      */
     public function discoverInModule(
         ModuleManifest $manifest,
@@ -91,7 +96,13 @@ class PluginDiscovery
             throw PluginException::missingPluginAttribute($pluginClass);
         }
 
-        $pluginAttribute = $pluginAttributes[0]->newInstance();
+        // A name written with a leading backslash is the same class, but never matches a lookup
+        $targetClass = ltrim($pluginAttributes[0]->newInstance()->target, '\\');
+
+        $this->assertTargetWrittenAsDeclared($pluginClass, $targetClass);
+
+        // Named in the errors of an attribute. Never false: a plugin is a class of a file
+        $pluginFile = (string) $reflection->getFileName();
 
         $beforeMethods = [];
         $afterMethods = [];
@@ -103,28 +114,34 @@ class PluginDiscovery
         foreach ($reflection->getMethods() as $method) {
             $pluginMethodName = $method->getName();
 
-            $this->validateSubjectParameters($pluginClass, $method, $pluginAttribute->target);
+            $this->validateSubjectParameters($pluginClass, $method, $targetClass);
 
             $beforeAttributes = $method->getAttributes(Before::class);
             if (!empty($beforeAttributes)) {
-                $beforeAttribute = $beforeAttributes[0]->newInstance();
-                $targetMethodName = $beforeAttribute->method ?? $pluginMethodName;
+                $targetMethodName = $this->targetMethodName(
+                    $beforeAttributes[0],
+                    $pluginClass,
+                    $pluginFile,
+                    $pluginMethodName,
+                );
                 $beforeTargets[$targetMethodName][] = $pluginMethodName;
                 $beforeMethods[$targetMethodName] = [
                     'pluginMethod' => $pluginMethodName,
-                    'sortOrder' => $beforeAttribute->sortOrder,
                     'subject' => $this->takesSubject($method),
                 ];
             }
 
             $afterAttributes = $method->getAttributes(After::class);
             if (!empty($afterAttributes)) {
-                $afterAttribute = $afterAttributes[0]->newInstance();
-                $targetMethodName = $afterAttribute->method ?? $pluginMethodName;
+                $targetMethodName = $this->targetMethodName(
+                    $afterAttributes[0],
+                    $pluginClass,
+                    $pluginFile,
+                    $pluginMethodName,
+                );
                 $afterTargets[$targetMethodName][] = $pluginMethodName;
                 $afterMethods[$targetMethodName] = [
                     'pluginMethod' => $pluginMethodName,
-                    'sortOrder' => $afterAttribute->sortOrder,
                     'subject' => $this->takesSubject($method),
                 ];
             }
@@ -144,10 +161,72 @@ class PluginDiscovery
 
         return new PluginDefinition(
             pluginClass: $pluginClass,
-            targetClass: $pluginAttribute->target,
+            targetClass: $targetClass,
             beforeMethods: $beforeMethods,
             afterMethods: $afterMethods,
         );
+    }
+
+    /**
+     * PHP finds a class by any casing of its name, but plugins are looked up by the declared one, so a target
+     * written differently would never run. A target that does not exist is left to registration.
+     *
+     * @throws PluginException|ReflectionException
+     */
+    private function assertTargetWrittenAsDeclared(
+        string $pluginClass,
+        string $targetClass,
+    ): void {
+        if (!$this->targetExists($targetClass)) {
+            return;
+        }
+
+        $declaredName = new ReflectionClass($targetClass)->getName();
+
+        if ($declaredName !== $targetClass) {
+            throw PluginException::targetNameMismatch($pluginClass, $targetClass, $declaredName);
+        }
+    }
+
+    /**
+     * The target method a #[Before] or #[After] attribute names; without one, the plugin method's own name.
+     *
+     * @param ReflectionAttribute<Before>|ReflectionAttribute<After> $attribute
+     * @throws PluginException|ReflectionException when the arguments in the plugin file do not fit the attribute,
+     *         or `method` is not a method name
+     */
+    private function targetMethodName(
+        ReflectionAttribute $attribute,
+        string $pluginClass,
+        string $pluginFile,
+        string $pluginMethod,
+    ): string {
+        $attributeName = new ReflectionClass($attribute->getName())->getShortName();
+
+        try {
+            $targetMethod = $attribute->newInstance()->method ?? $pluginMethod;
+        } catch (Error $error) {
+            throw PluginException::invalidAttributeArgument(
+                $pluginClass,
+                $pluginFile,
+                $pluginMethod,
+                $attributeName,
+                $error,
+            );
+        }
+
+        // Without strict_types, PHP turns a leftover #[Before(10)] into the method '10' and says nothing
+        if (preg_match(self::METHOD_NAME_PATTERN, $targetMethod) !== 1) {
+            throw PluginException::invalidTargetMethodName(
+                $pluginClass,
+                $pluginFile,
+                $pluginMethod,
+                $attributeName,
+                $targetMethod,
+            );
+        }
+
+        return $targetMethod;
     }
 
     /**

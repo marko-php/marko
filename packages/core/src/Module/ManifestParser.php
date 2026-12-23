@@ -6,6 +6,8 @@ namespace Marko\Core\Module;
 
 use Marko\Core\Exceptions\ArgumentException;
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Exceptions\PluginException;
+use Marko\Core\Plugin\OtherPlugins;
 use Marko\Core\Support\StreamContext;
 use ParseError;
 use StreamException;
@@ -15,7 +17,7 @@ use StreamException;
  *
  * composer.json provides: name, version, require (standard Composer metadata)
  * module.php provides: enabled, sequence, bindings, fallbacks, singletons, boot, globalMiddleware, discovery,
- * shutdown, arguments (Marko-specific config)
+ * shutdown, arguments, plugins, disabledPlugins, enabledPlugins (Marko-specific config)
  */
 class ManifestParser
 {
@@ -30,13 +32,24 @@ class ManifestParser
         'discovery',
         'shutdown',
         'arguments',
+        'plugins',
+        'disabledPlugins',
+        'enabledPlugins',
+    ];
+
+    private const array PLUGIN_METHOD_KEYS = [
+        'before',
+        'after',
+        'disabled',
+        'enabled',
     ];
 
     /**
      * Parse a module directory containing composer.json and optionally module.php.
      *
      * @param string $modulePath Path to the module directory
-     * @throws ModuleException|ArgumentException If composer.json is missing or invalid, or arguments are malformed
+     * @throws ModuleException|ArgumentException|PluginException If composer.json is missing or invalid, or arguments
+     *     or plugin entries are malformed
      */
     public function parse(
         string $modulePath,
@@ -50,6 +63,7 @@ class ManifestParser
             require: $this->extractMarkoRequirements($composerData['require'] ?? []),
             autoload: $composerData['autoload']['psr-4'] ?? [],
             extra: $composerData['extra'] ?? [],
+            modulePhpPath: $modulePath . '/module.php',
         );
     }
 
@@ -59,7 +73,8 @@ class ManifestParser
      * Never reads composer.json. module.php is still required, so its closures
      * (bindings, boot and shutdown callbacks) stay live.
      *
-     * @throws ModuleException|ArgumentException If module.php is invalid or its arguments are malformed
+     * @throws ModuleException|ArgumentException|PluginException If module.php is invalid, or its arguments or
+     *     plugin entries are malformed
      */
     public function parseCached(
         CachedModule $cachedModule,
@@ -71,6 +86,7 @@ class ManifestParser
             require: $cachedModule->require,
             autoload: $cachedModule->autoload,
             extra: $cachedModule->extra,
+            modulePhpPath: $cachedModule->path . '/module.php',
             path: $cachedModule->path,
             source: $cachedModule->source,
         );
@@ -81,7 +97,7 @@ class ManifestParser
      * @param array<string, string> $require
      * @param array<string, string> $autoload
      * @param array<string, mixed> $extra
-     * @throws ArgumentException If the arguments are not shaped as class => [parameter => value]
+     * @throws ArgumentException|PluginException If the arguments or plugin entries are not shaped correctly
      */
     private function build(
         array $moduleData,
@@ -90,6 +106,7 @@ class ManifestParser
         array $require,
         array $autoload,
         array $extra,
+        string $modulePhpPath,
         string $path = '',
         string $source = '',
     ): ModuleManifest {
@@ -114,6 +131,21 @@ class ManifestParser
             shutdown: $moduleData['shutdown'] ?? null,
             arguments: $this->validatedArguments($moduleData['arguments'] ?? [], $name),
             fallbacks: $moduleData['fallbacks'] ?? [],
+            plugins: $this->validatedPlugins($moduleData['plugins'] ?? [], $name, $modulePhpPath),
+            disabledPlugins: $this->validatedSwitchList(
+                $moduleData['disabledPlugins'] ?? [],
+                $name,
+                $modulePhpPath,
+                "'disabledPlugins'",
+                "'disabledPlugins' => [MyPlugin::class]",
+            ),
+            enabledPlugins: $this->validatedSwitchList(
+                $moduleData['enabledPlugins'] ?? [],
+                $name,
+                $modulePhpPath,
+                "'enabledPlugins'",
+                "'enabledPlugins' => [MyPlugin::class]",
+            ),
         );
     }
 
@@ -161,6 +193,214 @@ class ManifestParser
         }
 
         return $arguments;
+    }
+
+    /**
+     * Check the shape of the 'plugins' key and strip leading backslashes from its class names.
+     *
+     * @return array<class-string, array<string, array<string, array<int, class-string>>>>
+     * @throws PluginException If the entries are not shaped as class => [method => [key => [class, ...]]]
+     */
+    private function validatedPlugins(
+        mixed $plugins,
+        string $module,
+        string $moduleFile,
+    ): array {
+        if (!is_array($plugins)) {
+            throw PluginException::invalidModuleEntry(
+                $module,
+                $moduleFile,
+                "'plugins' must be an array, " . get_debug_type($plugins) . ' given',
+                $this->pluginsLine(),
+            );
+        }
+
+        $validated = [];
+
+        foreach ($plugins as $target => $methods) {
+            $targetClass = is_string($target) ? ltrim($target, '\\') : '';
+
+            if ($targetClass === '') {
+                throw PluginException::invalidModuleEntry(
+                    $module,
+                    $moduleFile,
+                    "each key of 'plugins' must be a target class name",
+                    $this->pluginsLine(),
+                );
+            }
+
+            if (isset($validated[$targetClass])) {
+                throw PluginException::invalidModuleEntry(
+                    $module,
+                    $moduleFile,
+                    "'$targetClass' is a key of 'plugins' twice, with and without a leading backslash",
+                    $this->pluginsLine("\\$targetClass::class"),
+                );
+            }
+
+            $validated[$targetClass] = $this->validatedPluginMethods($methods, $module, $moduleFile, $targetClass);
+        }
+
+        return $validated;
+    }
+
+    /**
+     * @return array<string, array<string, array<int, class-string>>>
+     * @throws PluginException If the entry is not shaped as method => [key => [class, ...]]
+     */
+    private function validatedPluginMethods(
+        mixed $methods,
+        string $module,
+        string $moduleFile,
+        string $targetClass,
+    ): array {
+        $targetLine = $this->pluginsLine("\\$targetClass::class");
+
+        if (!is_array($methods)) {
+            throw PluginException::invalidModuleEntry(
+                $module,
+                $moduleFile,
+                "the entry for '$targetClass' must be an array keyed by method name",
+                $targetLine,
+            );
+        }
+
+        $validated = [];
+
+        foreach ($methods as $method => $lists) {
+            if (
+                !is_string($method)
+                || $method === ''
+            ) {
+                throw PluginException::invalidModuleEntry(
+                    $module,
+                    $moduleFile,
+                    "the entry for '$targetClass' must be keyed by method name",
+                    $targetLine,
+                );
+            }
+
+            if (!is_array($lists)) {
+                throw PluginException::invalidModuleEntry(
+                    $module,
+                    $moduleFile,
+                    "the entry for '$targetClass::$method()' must be an array",
+                    $this->pluginsLine("\\$targetClass::class", $method),
+                );
+            }
+
+            $validated[$method] = [];
+
+            foreach ($lists as $key => $classNames) {
+                // A class list where the timing keys should be: the method level was left out
+                if (
+                    is_int($key)
+                    && in_array($method, self::PLUGIN_METHOD_KEYS, true)
+                ) {
+                    throw PluginException::invalidModuleEntry(
+                        $module,
+                        $moduleFile,
+                        "'$method' is written directly under '$targetClass': the method name is missing between "
+                            . "the class and '$method'",
+                        $this->pluginsLine("\\$targetClass::class", key: $method),
+                    );
+                }
+
+                if (!in_array($key, self::PLUGIN_METHOD_KEYS, true)) {
+                    throw PluginException::invalidModuleEntry(
+                        $module,
+                        $moduleFile,
+                        "unknown key '$key' for '$targetClass::$method()', valid keys are: "
+                            . implode(', ', self::PLUGIN_METHOD_KEYS),
+                        $this->pluginsLine("\\$targetClass::class", $method),
+                    );
+                }
+
+                $subject = "'$key' for '$targetClass::$method()'";
+                $listLine = $this->pluginsLine("\\$targetClass::class", $method, $key);
+                $validated[$method][$key] = in_array($key, ['before', 'after'], true)
+                    ? $this->validatedClassList($classNames, $module, $moduleFile, $subject, $listLine)
+                    : $this->validatedSwitchList($classNames, $module, $moduleFile, $subject, $listLine);
+            }
+        }
+
+        return $validated;
+    }
+
+    /**
+     * @return array<int, class-string>
+     * @throws PluginException If the value is not a list of non-empty class name strings
+     */
+    private function validatedClassList(
+        mixed $classNames,
+        string $module,
+        string $moduleFile,
+        string $subject,
+        string $line,
+    ): array {
+        if (
+            !is_array($classNames)
+            || !array_is_list($classNames)
+            || !array_all($classNames, $this->isClassName(?))
+        ) {
+            throw PluginException::invalidModuleEntry(
+                $module,
+                $moduleFile,
+                "$subject must be a list of non-empty class name strings",
+                $line,
+            );
+        }
+
+        return array_map(ltrim(?, '\\'), $classNames);
+    }
+
+    private function isClassName(
+        mixed $className,
+    ): bool {
+        return is_string($className)
+            && ltrim($className, '\\') !== '';
+    }
+
+    /**
+     * A list of plugins to turn off or on: a class list without the order marker.
+     *
+     * @return array<int, class-string>
+     * @throws PluginException If the value is not a list of class names, or holds the OtherPlugins marker
+     */
+    private function validatedSwitchList(
+        mixed $classNames,
+        string $module,
+        string $moduleFile,
+        string $subject,
+        string $line,
+    ): array {
+        $validated = $this->validatedClassList($classNames, $module, $moduleFile, $subject, $line);
+
+        if (in_array(OtherPlugins::class, $validated, true)) {
+            throw PluginException::invalidModuleEntry(
+                $module,
+                $moduleFile,
+                "$subject cannot contain OtherPlugins, the marker only belongs in 'before' and 'after'",
+                $line,
+            );
+        }
+
+        return $validated;
+    }
+
+    /**
+     * The line to write in module.php, as shown in shape errors.
+     */
+    private function pluginsLine(
+        string $target = 'TargetClass::class',
+        string $method = 'method',
+        string $key = 'before',
+    ): string {
+        $classNames = in_array($key, ['before', 'after'], true)
+            ? 'MyPlugin::class, OtherPlugins::class'
+            : 'MyPlugin::class';
+
+        return "'plugins' => [$target => ['$method' => ['$key' => [$classNames]]]]";
     }
 
     /**

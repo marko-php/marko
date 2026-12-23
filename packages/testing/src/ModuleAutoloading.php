@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Marko\Testing;
 
+use Marko\Core\Exceptions\ArgumentException;
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Module\ManifestParser;
 use Marko\Core\Module\ModuleAutoloader;
 
@@ -27,7 +29,7 @@ class ModuleAutoloading
      * Register the autoloaders once per project root and process.
      *
      * @param ?string $projectRoot Null finds it, see projectRoot()
-     * @throws ModuleException
+     * @throws ModuleException|ArgumentException|PluginException
      */
     public static function register(
         ?string $projectRoot = null,

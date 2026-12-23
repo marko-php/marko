@@ -28,7 +28,7 @@ function fitService(
 }
 
 /**
- * @param array<string, array{pluginMethod: string, sortOrder: int, subject?: bool}> $afterMethods
+ * @param array<string, array{pluginMethod: string, subject?: bool}> $afterMethods
  */
 function fitRegistry(
     string $interface,
@@ -117,7 +117,7 @@ it('returns the same interceptor when a method of the plugged interface returns 
         FIT_FluentInterface::class,
         FIT_Fluent::class,
         fitRegistry(FIT_FluentInterface::class, FIT_LabelPlugin::class, [
-            'label' => ['pluginMethod' => 'label', 'sortOrder' => 10],
+            'label' => ['pluginMethod' => 'label'],
         ]),
     );
 
@@ -130,7 +130,7 @@ it('runs a plugin on a call chained after a fluent method', function (): void {
         FIT_FluentInterface::class,
         FIT_Fluent::class,
         fitRegistry(FIT_FluentInterface::class, FIT_LabelPlugin::class, [
-            'label' => ['pluginMethod' => 'label', 'sortOrder' => 10],
+            'label' => ['pluginMethod' => 'label'],
         ]),
     );
 
@@ -171,7 +171,7 @@ it('wraps a copy that a static-returning method returns', function (): void {
         FIT_ImmutableInterface::class,
         FIT_Immutable::class,
         fitRegistry(FIT_ImmutableInterface::class, FIT_DoublePlugin::class, [
-            'value' => ['pluginMethod' => 'value', 'sortOrder' => 10],
+            'value' => ['pluginMethod' => 'value'],
         ]),
     );
 
@@ -214,7 +214,7 @@ it('passes on null from a method that returns a nullable static', function (): v
         FIT_OptionalInterface::class,
         FIT_Optional::class,
         fitRegistry(FIT_OptionalInterface::class, FIT_LabelPlugin::class, [
-            'label' => ['pluginMethod' => 'label', 'sortOrder' => 10],
+            'label' => ['pluginMethod' => 'label'],
         ]),
     );
 
@@ -230,7 +230,7 @@ it('gives an after plugin the interceptor as the result of a fluent method', fun
         FIT_FluentInterface::class,
         FIT_Fluent::class,
         fitRegistry(FIT_FluentInterface::class, FIT_RecordPlugin::class, [
-            'name' => ['pluginMethod' => 'record', 'sortOrder' => 10, 'subject' => true],
+            'name' => ['pluginMethod' => 'record', 'subject' => true],
         ]),
     );
     $fluent->name('recorded');
@@ -242,7 +242,7 @@ it('gives an after plugin the interceptor as the result of a fluent method', fun
         FIT_ImmutableInterface::class,
         FIT_Immutable::class,
         fitRegistry(FIT_ImmutableInterface::class, FIT_RecordPlugin::class, [
-            'withValue' => ['pluginMethod' => 'record', 'sortOrder' => 10, 'subject' => true],
+            'withValue' => ['pluginMethod' => 'record', 'subject' => true],
         ]),
     );
     $copy = $immutable->withValue(3);
@@ -297,7 +297,7 @@ it('returns the interceptor from a by-reference method that returns static', fun
         FIT_ReferenceInterface::class,
         FIT_Reference::class,
         fitRegistry(FIT_ReferenceInterface::class, FIT_LabelPlugin::class, [
-            'label' => ['pluginMethod' => 'label', 'sortOrder' => 10],
+            'label' => ['pluginMethod' => 'label'],
         ]),
     );
     $items = [];
