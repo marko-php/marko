@@ -353,7 +353,7 @@ The three durations are whole seconds in effect: a sub-second `Duration` rounds 
 
 `SseConnectionLimiter` takes `retryAfter` as a `Duration`, and so does `acquire()` for its argument. `SSE_RETRY_AFTER`, `sse.retry_after` and the `Retry-After` header are whole seconds.
 
-Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide.
+Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/0-17/#time-values-are-durations) in the upgrade guide.
 
 ### StreamingResponse
 

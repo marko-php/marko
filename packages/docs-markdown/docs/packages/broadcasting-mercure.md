@@ -249,7 +249,7 @@ $config = new MercureConfig(
 );
 ```
 
-A negative `Duration` throws `InvalidDurationException` when the config is used. Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide.
+A negative `Duration` throws `InvalidDurationException` when the config is used. Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/0-17/#time-values-are-durations) in the upgrade guide.
 
 ### Exceptions
 

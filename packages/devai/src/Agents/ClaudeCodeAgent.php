@@ -330,7 +330,7 @@ class ClaudeCodeAgent implements AgentInterface, ReportsInstallNoticesInterface
 
 Marko ships task-oriented capabilities through three Claude Code plugins (installed by `marko devai:install`; teammates who clone the repo get them at the folder-trust prompt, or by running `claude plugin install <name>@marko --scope project`):
 
-- `marko-skills@marko` — scaffolding skills (e.g. `/marko-skills:create-module`, `/marko-skills:create-plugin`)
+- `marko-skills@marko` — scaffolding and upgrade skills (e.g. `/marko-skills:create-module`, `/marko-skills:create-plugin`, `/marko-skills:upgrade-marko`)
 - `marko-lsp@marko` — Marko-aware language server providing real-time diagnostics
 - `marko-mcp@marko` — MCP server exposing codebase introspection (`search_docs`, `find_event_observers`, `validate_module`, etc.)
 
@@ -348,6 +348,7 @@ When the user asks about Marko framework concepts, package APIs, configuration o
 
 Other `marko-mcp` tools to use proactively:
 
+- `upgrade_guide` — before upgrading Marko: read the notes for every release before Composer runs
 - `list_modules` — when you need to know what packages/modules are installed in this project
 - `validate_module` — after creating or editing a module, before declaring it done
 - `find_event_observers` — when tracing event flow for a given event class

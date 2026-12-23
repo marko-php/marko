@@ -92,7 +92,7 @@ After a signal, the listener has `shutdown_timeout` seconds to finish the messag
 
 When using [marko/devserver](/docs/packages/devserver/), `marko up` starts the listener on its own once it is configured: a pub/sub driver, a bound `MessageHandlerInterface` and at least one channel.
 
-Do not add `pubsub:listen` to `dev.processes` as well, because two listeners would handle each message twice. Coming from 0.16? See [Development Tools](/docs/guides/upgrading/#development-tools) in the upgrade guide.
+Do not add `pubsub:listen` to `dev.processes` as well, because two listeners would handle each message twice. Coming from 0.16? See [Development Tools](/docs/guides/upgrading/0-17/#development-tools) in the upgrade guide.
 
 ### When you need this package directly
 

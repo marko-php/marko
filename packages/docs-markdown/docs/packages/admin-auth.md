@@ -33,7 +33,7 @@ The package ships no migration files. Its tables come from its entities, which `
 
 Both pivots cascade: deleting a role, permission or admin user deletes its assignment rows.
 
-`marko/authentication-database` also keeps password reset tokens in the database. The reset links of an admin app live in `password_reset_tokens`, not in the cache. Schedule `marko auth:clear-reset-tokens` to delete expired rows. See [marko/authentication-database](/docs/packages/authentication-database/#clearing-expired-tokens). Coming from 0.16? See [Login, Sessions and the Admin Area](/docs/guides/upgrading/#login-sessions-and-the-admin-area) in the upgrade guide.
+`marko/authentication-database` also keeps password reset tokens in the database. The reset links of an admin app live in `password_reset_tokens`, not in the cache. Schedule `marko auth:clear-reset-tokens` to delete expired rows. See [marko/authentication-database](/docs/packages/authentication-database/#clearing-expired-tokens). Coming from 0.16? See [Login, Sessions and the Admin Area](/docs/guides/upgrading/0-17/#login-sessions-and-the-admin-area) in the upgrade guide.
 
 ### Remember-Me Tokens
 

@@ -352,7 +352,7 @@ public function stop(?Duration $timeout = null): void;
 
 `stop()` takes a `Duration`. With `null` it waits up to 30 seconds. A negative `Duration` throws `InvalidDurationException`. Subclasses that override the protected hooks `idleConnectionTimeout()` and `streamTimeout()` now return a `Duration` instead of an `int`.
 
-Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide.
+Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/0-17/#time-values-are-durations) in the upgrade guide.
 
 ### Exceptions
 

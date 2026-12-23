@@ -22,7 +22,7 @@ describe('marko-skills plugin', function (): void {
 
             expect($manifest)->toHaveKey('description')
                 ->and($manifest['description'])->toBe(
-                    'Marko-specific skills (create-module, create-plugin) for Claude Code.',
+                    'Marko-specific skills (create-module, create-plugin, upgrade-marko) for Claude Code.',
                 );
         },
     );

@@ -192,6 +192,13 @@ bug being fixed makes a released version unusable — that is the difference bet
 releasing now" and "wait for more to accumulate", and the user should hear which one this
 is.
 
+### A minor needs a page of upgrade notes
+
+For a minor or major release, check that `packages/docs-markdown/docs/guides/upgrading/X-Y.md` exists on
+`develop` and is listed in `guides/upgrading.md`. If not, write it from the "Breaking changes" sections of the
+merged PRs and merge it before the release. Installed apps read this page when they upgrade, and fail without
+it. See `.claude/release-process.md` for its form.
+
 ## Step 5 — Present the recommendation, then stop
 
 Show, concisely:

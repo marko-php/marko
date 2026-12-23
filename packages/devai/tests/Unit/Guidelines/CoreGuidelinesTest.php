@@ -48,6 +48,14 @@ it('notes that the LSP enforces the lintable formatting rules', function () use 
     expect($coreGuidelines)->toContain('LSP');
 });
 
+it(
+    'points to the upgrade-marko skill and the upgrade_guide tool in the core guidelines',
+    function () use ($coreGuidelines): void {
+        expect($coreGuidelines)->toContain('`upgrade-marko`')
+            ->and($coreGuidelines)->toContain('`upgrade_guide`');
+    },
+);
+
 it('stays under a terse line budget (no wholesale code-standards copy)', function () use ($coreGuidelines): void {
     $lineCount = substr_count($coreGuidelines, "\n") + 1;
     expect($lineCount)->toBeLessThanOrEqual(60);

@@ -111,6 +111,15 @@ Pre-flight (manual):
 
 1. Make sure `develop` is up to date and pushed.
 2. Audit labels on every PR merged since the last tag. The `.github/release.yml` config buckets PRs into release-notes sections by label (`breaking`, `enhancement`, `bug`, `documentation`, `refactor`, `testing`, `ci`, `maintenance`). Anything unlabeled lands in a generic "Other Changes" bucket — fix that before tagging.
+3. For every **minor** or major release, write the page of upgrade notes, `packages/docs-markdown/docs/guides/upgrading/X-Y.md` (for `0.19.0`: `0-19.md`), and add it to the table in `guides/upgrading.md`. It must be on `develop` before the tag. Do this also when nothing breaks: a short page that says so.
+
+**The upgrade pages are read by programs.** Installed copies of the MCP tool `upgrade_guide` download `guides/upgrading/X-Y.md` for every minor release they pass, at the tag of the target version, and stop with an error when one is missing. `release-announce.py` reads the page of the release too. So never move, rename, or delete these pages, and keep their form:
+
+- Frontmatter with `title: Upgrading from X.Y to X.Z` and `sidebar: hidden: true`
+- An intro and a "Change | Affects you if" table, before the first `##`
+- One `##` section for each change, with `###` below it
+
+The path of the skill `packages/claude-plugins/plugins/marko-skills/skills/upgrade-marko/SKILL.md` must stay as well: the prompt in `guides/upgrading.md` reads it from `main`.
 
 Then run the release script from `develop`:
 

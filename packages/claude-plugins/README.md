@@ -19,7 +19,7 @@ For manual installation inside Claude Code:
 
 | Plugin | Description |
 |---|---|
-| `marko-skills` | Scaffolding skills for creating Marko modules (`create-module`) and plugins (`create-plugin`) |
+| `marko-skills` | Skills for creating Marko modules (`create-module`) and plugins (`create-plugin`), and for upgrading an app (`upgrade-marko`) |
 | `marko-lsp` | Marko-aware language server providing completions, diagnostics, and hover docs in editors |
 | `marko-mcp` | Codebase introspection MCP server exposing module graph, routes, and config to AI agents |
 

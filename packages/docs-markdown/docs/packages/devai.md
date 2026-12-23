@@ -166,7 +166,7 @@ devai ships no static reference docs. Depth in the generated guidelines comes fr
 - **[`marko/mcp`](/docs/packages/mcp/)** — the MCP server it registers with each agent, so agents can introspect the codebase (`search_docs`, `validate_module`, `find_event_observers`, …).
 - **[`marko/lsp`](/docs/packages/lsp/)** — the language server it wires up for real-time, Marko-aware editor diagnostics.
 - **[`marko/docs`](/docs/packages/docs/)** — the docs-search *contract*. devai depends on the interface, not a specific driver; install [`marko/docs-fts`](/docs/packages/docs-fts/) (SQLite FTS5 lexical search) to bind it and enable `search_docs`.
-- **`marko/claude-plugins`** — the skills/plugins marketplace devai distributes into each agent (e.g. `/marko-skills:create-module`).
+- **`marko/claude-plugins`** — the skills/plugins marketplace devai distributes into each agent (e.g. `/marko-skills:create-module` and [`/marko-skills:upgrade-marko`](/docs/ai-assisted-development/upgrading/)).
 
 `marko/config` supplies the [configuration](#configuration) above. `marko/cli` and `marko/core` are pulled in transitively as the command/runtime foundation.
 

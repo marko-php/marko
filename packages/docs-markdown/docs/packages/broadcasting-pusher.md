@@ -265,7 +265,7 @@ $config = new PusherConfig(
 );
 ```
 
-A negative `Duration` throws `InvalidDurationException` when a publish request is built. Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide.
+A negative `Duration` throws `InvalidDurationException` when a publish request is built. Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/0-17/#time-values-are-durations) in the upgrade guide.
 
 ### Exceptions
 

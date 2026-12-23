@@ -286,56 +286,62 @@ class MessageTest(unittest.TestCase):
         self.assertIs(False, payload["unfurl_media"])
 
 
-GUIDE = """# Upgrading
-
-## From 0.16 to 0.17
+GUIDES = "packages/docs-markdown/docs/guides"
+RELEASE_PAGE = """---
+title: Upgrading to 0.19
+sidebar:
+  hidden: true
+---
 
 Move to PHP 8.6.
+
+---
 
 ### Database
 
 Run marko db:migrate.
-
-## From 0.15 to 0.16
-
-Older notes.
 """
 
 
-def git_show(output: str | None) -> tuple[Callable[..., types.SimpleNamespace], list]:
-    """Stand in for `git show`: the file text, or a missing file when output is None."""
+def git_show(files: dict[str, str]) -> tuple[Callable[..., types.SimpleNamespace], list]:
+    """Stand in for `git show`: the text of a file in `files` ("tag:path"), else a missing file."""
     calls = []
 
     def run(command: list[str], **_: object) -> types.SimpleNamespace:
         calls.append(command)
-        if output is None:
+        text = files.get(command[-1].removeprefix("refs/tags/"))
+        if text is None:
             return types.SimpleNamespace(returncode=128, stdout="", stderr="fatal: path does not exist")
-        return types.SimpleNamespace(returncode=0, stdout=output, stderr="")
+        return types.SimpleNamespace(returncode=0, stdout=text, stderr="")
 
     return run, calls
 
 
 class UpgradeGuideSectionTest(unittest.TestCase):
-    def section(self, version: str, guide: str | None = GUIDE) -> tuple[str | None, list]:
-        run, calls = git_show(guide)
+    def section(self, version: str, files: dict[str, str]) -> tuple[str | None, list]:
+        run, calls = git_show(files)
         with mock.patch.object(release_announce.subprocess, "run", run):
             return release_announce.upgrade_guide_section(version), calls
 
-    def test_upgrade_guide_section_is_read_for_the_released_version_only(self) -> None:
-        section, calls = self.section("0.17.0")
+    def test_upgrade_guide_is_the_page_of_the_release_without_its_frontmatter(self) -> None:
+        section, calls = self.section("0.19.0", {f"0.19.0:{GUIDES}/upgrading/0-19.md": RELEASE_PAGE})
 
-        self.assertEqual(
-            "## From 0.16 to 0.17\n\nMove to PHP 8.6.\n\n### Database\n\nRun marko db:migrate.", section
-        )
-        self.assertEqual(
-            ["git", "show", "refs/tags/0.17.0:packages/docs-markdown/docs/guides/upgrading.md"], calls[0]
-        )
-        self.assertIsNone(self.section("0.17.1")[0])
-        self.assertIsNone(self.section("0.18.0")[0])
-        self.assertEqual("## From 0.15 to 0.16\n\nOlder notes.", self.section("0.16.0")[0])
+        self.assertEqual("Move to PHP 8.6.\n\n---\n\n### Database\n\nRun marko db:migrate.", section)
+        self.assertEqual(["git", "show", f"refs/tags/0.19.0:{GUIDES}/upgrading/0-19.md"], calls[0])
 
-    def test_upgrade_guide_section_is_none_when_the_tag_has_no_guide(self) -> None:
-        self.assertIsNone(self.section("0.17.0", None)[0])
+    def test_upgrade_guide_link_goes_to_the_page_of_the_release(self) -> None:
+        self.assertEqual(
+            "https://marko.build/docs/guides/upgrading/0-19/", release_announce.upgrade_guide_url("0.19.0")
+        )
+
+    def test_upgrade_guide_is_none_when_the_release_has_no_page(self) -> None:
+        only_one_page_guide = {
+            f"0.19.0:{GUIDES}/upgrading.md": "# Upgrading\n\n## From 0.18 to 0.19\n\nMove.\n"
+        }
+        page_of_the_minor_at_a_patch_tag = {f"0.19.1:{GUIDES}/upgrading/0-19.md": RELEASE_PAGE}
+
+        self.assertIsNone(self.section("0.19.0", only_one_page_guide)[0])
+        self.assertIsNone(self.section("0.19.1", page_of_the_minor_at_a_patch_tag)[0])
 
 
 class SystemPromptTest(unittest.TestCase):
@@ -695,7 +701,7 @@ class MainTest(unittest.TestCase):
 
 class MainLinksTest(unittest.TestCase):
     NOTES = "https://github.com/marko-php/marko/releases/tag/0.17.0"
-    GUIDE_URL = "https://marko.build/docs/guides/upgrading/#from-016-to-017"
+    GUIDE_URL = "https://marko.build/docs/guides/upgrading/0-17/"
 
     def preview(
         self,
@@ -732,10 +738,10 @@ class MainLinksTest(unittest.TestCase):
             module.main()
         return output.getvalue()
 
-    def test_links_to_the_upgrade_guide_anchor_for_a_breaking_release(self) -> None:
+    def test_links_to_the_upgrade_guide_page_for_a_breaking_release(self) -> None:
         section = "## [0.17.0]\n### Breaking Changes\n* a change\n### Fixed\n* a fix"
 
-        output = self.preview(section, "## From 0.16 to 0.17\n\nMove to PHP 8.6.")
+        output = self.preview(section, "Move to PHP 8.6.")
 
         self.assertIn(f"Upgrade guide: {self.GUIDE_URL}", output)
         self.assertIn(f"Release notes: {self.NOTES}", output)
@@ -744,7 +750,7 @@ class MainLinksTest(unittest.TestCase):
     def test_leaves_the_upgrade_guide_link_out_without_breaking_changes(self) -> None:
         section = "## [0.17.0]\n### Fixed\n* a fix mentioning ### Breaking Changes in passing"
 
-        output = self.preview(section, "## From 0.16 to 0.17\n\nMove to PHP 8.6.")
+        output = self.preview(section, "Move to PHP 8.6.")
 
         self.assertNotIn("Upgrade guide", output)
         self.assertNotIn("::warning::", output)
@@ -759,7 +765,7 @@ class MainLinksTest(unittest.TestCase):
 
         output = self.preview(
             section,
-            "## From 0.16 to 0.17\n\nMove to PHP 8.6.",
+            "Move to PHP 8.6.",
             create=lambda **kwargs: attempts.append(kwargs) or response,
         )
 
@@ -778,7 +784,7 @@ class MainLinksTest(unittest.TestCase):
         summary = "x" * (release_announce.MAX_SUMMARY - len(tail)) + tail
         self.assertEqual(release_announce.MAX_SUMMARY, len(summary))
 
-        output = self.preview(section, "## From 0.16 to 0.17\n\nMove to PHP 8.6.", text=summary, target="both")
+        output = self.preview(section, "Move to PHP 8.6.", text=summary, target="both")
 
         payloads = [json.loads(part) for part in re.split(r"--- #\w+ payload ---\n", output)[1:]]
         self.assertEqual(2, len(payloads))
@@ -794,7 +800,7 @@ class MainLinksTest(unittest.TestCase):
         def create(**_: object) -> NoReturn:
             raise release_announce.anthropic.AnthropicError("overloaded")
 
-        output = self.preview(section, "## From 0.16 to 0.17\n\nMove to PHP 8.6.", create=create)
+        output = self.preview(section, "Move to PHP 8.6.", create=create)
 
         self.assertIn("::warning::", output)
         self.assertIn("overloaded", output)
@@ -802,7 +808,7 @@ class MainLinksTest(unittest.TestCase):
         self.assertIn("Marko 0.17.0 release", payload)
         self.assertIn(f"Release notes: {self.NOTES}", payload)
 
-    def test_warns_when_a_breaking_release_has_no_upgrade_guide_section(self) -> None:
+    def test_warns_when_a_breaking_release_has_no_upgrade_guide_page(self) -> None:
         section = "## [0.17.0]\n### Breaking Changes\n* a change"
 
         output = self.preview(section, None)

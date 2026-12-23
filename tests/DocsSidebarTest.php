@@ -31,7 +31,7 @@ it('fails and names every docs page that has no sidebar entry', function () use 
         '--pages=' . $fixtureRoot . '/unlisted/docs',
     );
 
-    expect($result['exitCode'])->toBe(1)
+    expect($result['exitCode'])->toBe(1, $result['output'])
         ->and($result['output'])
         ->toContain('guides/unlisted.md has no sidebar entry')
         ->toContain('concepts/also-unlisted.mdx has no sidebar entry')
@@ -61,8 +61,28 @@ it('passes when every docs page has a sidebar entry', function () use ($fixtureR
         '--pages=' . $fixtureRoot . '/complete/docs',
     );
 
-    expect($result['exitCode'])->toBe(0)
+    expect($result['exitCode'])->toBe(0, $result['output'])
         ->and($result['output'])->toContain('every docs page has a sidebar entry');
+});
+
+it('accepts a page that its frontmatter hides from the sidebar', function () use ($fixtureRoot): void {
+    $result = runDocsSidebarLint(
+        '--config=' . $fixtureRoot . '/hidden/astro.config.mjs',
+        '--pages=' . $fixtureRoot . '/hidden/docs',
+    );
+
+    expect($result['exitCode'])->toBe(0, $result['output'])
+        ->and($result['output'])->toContain('every docs page has a sidebar entry');
+});
+
+it('does not accept a page that only mentions the setting in its text', function () use ($fixtureRoot): void {
+    $result = runDocsSidebarLint(
+        '--config=' . $fixtureRoot . '/hidden-in-text/astro.config.mjs',
+        '--pages=' . $fixtureRoot . '/hidden-in-text/docs',
+    );
+
+    expect($result['exitCode'])->toBe(1, $result['output'])
+        ->and($result['output'])->toContain('guides/mentions.md has no sidebar entry');
 });
 
 it('fails loudly when the sidebar config does not exist', function () use ($fixtureRoot): void {
@@ -71,7 +91,7 @@ it('fails loudly when the sidebar config does not exist', function () use ($fixt
         '--pages=' . $fixtureRoot . '/complete/docs',
     );
 
-    expect($result['exitCode'])->toBe(1)
+    expect($result['exitCode'])->toBe(1, $result['output'])
         ->and($result['output'])->toContain('sidebar config not found');
 });
 
@@ -91,7 +111,7 @@ it('fails loudly when the sidebar config lists no entries', function (): void {
         rmdir($base);
     }
 
-    expect($result['exitCode'])->toBe(1)
+    expect($result['exitCode'])->toBe(1, $result['output'])
         ->and($result['output'])->toContain('found no sidebar entries');
 });
 
@@ -108,6 +128,6 @@ it('fails loudly when it finds no docs pages', function (): void {
         rmdir($base);
     }
 
-    expect($result['exitCode'])->toBe(1)
+    expect($result['exitCode'])->toBe(1, $result['output'])
         ->and($result['output'])->toContain('found no docs pages');
 });

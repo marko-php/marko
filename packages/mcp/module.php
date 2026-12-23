@@ -29,7 +29,10 @@ use Marko\Mcp\Tools\Runtime\QueryDatabaseTool;
 use Marko\Mcp\Tools\Runtime\ReadLogEntriesTool;
 use Marko\Mcp\Tools\Runtime\RunConsoleCommandTool;
 use Marko\Mcp\Tools\SearchDocsTool;
+use Marko\Mcp\Tools\UpgradeGuideTool;
 use Marko\Mcp\Tools\ValidateModuleTool;
+use Marko\Mcp\Upgrade\InstalledMarko;
+use Marko\Mcp\Upgrade\ReleaseSource;
 
 return [
     'bindings' => [
@@ -59,10 +62,11 @@ return [
                 $server->registerTool($tool::definition($index));
             }
 
-            $server->registerTool(AppInfoTool::definition(
-                composerJsonPath: $paths->base . '/composer.json',
-                installedJsonPath: $paths->vendor . '/composer/installed.json',
-            ));
+            $installedMarko = new InstalledMarko($paths->vendor . '/composer/installed.json');
+            $server->registerTool(AppInfoTool::definition($installedMarko));
+
+            // Only a call of the tool uses the network, never the start of the server
+            $server->registerTool(UpgradeGuideTool::definition($installedMarko, $c->get(ReleaseSource::class)));
 
             // "Most recent error" is served by read_log_entries(level: error);
             // there is no separate last_error tool (and no global error-capture
