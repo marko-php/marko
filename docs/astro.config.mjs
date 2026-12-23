@@ -178,6 +178,7 @@ export default defineConfig({
 								{ label: 'Junie', slug: 'ai-assisted-development/agents/junie' },
 							],
 						},
+						{ label: 'Upgrading with an Agent', slug: 'ai-assisted-development/upgrading' },
 						{ label: 'MCP Reference', slug: 'ai-assisted-development/mcp' },
 						{ label: 'LSP Reference', slug: 'ai-assisted-development/lsp' },
 						{ label: 'Verification Checklist', slug: 'ai-assisted-development/verification-checklist' },

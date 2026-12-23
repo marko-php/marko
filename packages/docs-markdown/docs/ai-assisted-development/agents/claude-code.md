@@ -73,7 +73,7 @@ The three Claude Code plugins ship from `packages/claude-plugins/plugins/` in th
 
 | Plugin | What it provides |
 |---|---|
-| `marko-skills@marko` | Scaffolding skills invokable as `/marko-skills:create-module` and `/marko-skills:create-plugin` |
+| `marko-skills@marko` | Skills invokable as `/marko-skills:create-module`, `/marko-skills:create-plugin`, and `/marko-skills:upgrade-marko` |
 | `marko-lsp@marko` | Marko-aware language server — diagnostics, go-to-definition, and hover for config keys, templates, and translations in PHP files. Claude Code does not request completions, so these are for editors |
 | `marko-mcp@marko` | MCP server exposing codebase introspection tools (`search_docs`, `find_event_observers`, `validate_module`, etc.) |
 
@@ -83,6 +83,7 @@ Skills live under `marko-skills/skills/{skill-name}/SKILL.md` inside the plugin.
 
 - `/marko-skills:create-module` — scaffold a new Marko module
 - `/marko-skills:create-plugin` — scaffold a new Marko plugin
+- `/marko-skills:upgrade-marko` — [upgrade the app](/docs/ai-assisted-development/upgrading/) to a newer Marko version
 
 Skills also load automatically when Claude judges the user's request matches the skill's `description` frontmatter. The skill file is the canonical specification — do not infer module/plugin structure from sibling code in the project.
 

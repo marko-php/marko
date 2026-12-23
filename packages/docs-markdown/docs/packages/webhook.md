@@ -314,7 +314,7 @@ The receiver then records every accepted `X-Webhook-Id` through `WebhookReplayGu
 
 `marko/cache` is optional: with `replay_protection` on and no `marko/cache` installed, resolving the receiver throws a `ConfigException` that says so. `replay_protection` applies to every receiver the container builds, including one resolved through `WebhookReceiverInterface`. To store seen IDs elsewhere, bind your own `WebhookReplayGuardInterface`. A sender that retries a delivery you already accepted gets a `401` for the retry, which Marko senders record as a final rejection.
 
-Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) and [Queues, Webhooks and Scheduled Tasks](/docs/guides/upgrading/#queues-webhooks-and-scheduled-tasks) in the upgrade guide.
+Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/0-17/#time-values-are-durations) and [Queues, Webhooks and Scheduled Tasks](/docs/guides/upgrading/0-17/#queues-webhooks-and-scheduled-tasks) in the upgrade guide.
 
 ### Delivery Tracking
 

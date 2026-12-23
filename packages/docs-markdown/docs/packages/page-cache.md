@@ -66,7 +66,7 @@ The config key and `PAGE_CACHE_TTL` stay whole seconds. The middleware turns the
 
 Custom `PageCacheInterface` drivers read `CachePolicy::$ttl` as a `Duration`. Use `Marko\Core\Time\Durations::toSeconds()` to get whole seconds (a sub-second value rounds up; a negative one throws `InvalidDurationException`). `Duration::fromSeconds(0)` means "use the default".
 
-Coming from 0.16? See [Cacheable Takes ttlSeconds](/docs/guides/upgrading/#cacheable-takes-ttlseconds) in the upgrade guide.
+Coming from 0.16? See [Cacheable Takes ttlSeconds](/docs/guides/upgrading/0-17/#cacheable-takes-ttlseconds) in the upgrade guide.
 
 ### Cookies Are Never Cached
 

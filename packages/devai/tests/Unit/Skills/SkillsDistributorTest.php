@@ -6,6 +6,11 @@ use Marko\CodeIndexer\Module\ModuleWalker;
 use Marko\CodeIndexer\ValueObject\ModuleInfo;
 use Marko\DevAi\Skills\SkillsDistributor;
 use Marko\DevAi\ValueObject\SkillBundle;
+use Marko\Mcp\Tools\Runtime\AppInfoTool;
+use Marko\Mcp\Tools\UpgradeGuideTool;
+use Marko\Mcp\Upgrade\InstalledMarko;
+use Marko\Mcp\Upgrade\ReleaseSource;
+use Marko\Mcp\Upgrade\RemoteFile;
 use Marko\Testing\Fake\FakeConfigRepository;
 
 function removeDirRecursive(
@@ -182,20 +187,20 @@ it('handles skill name conflicts with first-wins plus warning', function (): voi
     }
 
     $matchingKeys = array_filter($allSkillKeys, fn (string $k) => $k === 'shared-skill/SKILL.md');
-    expect(count($matchingKeys))->toBe(1);
 
-    // First wins: content from A
     $sharedContent = null;
     foreach ($bundles as $bundle) {
         if (isset($bundle->skills['shared-skill/SKILL.md'])) {
             $sharedContent = $bundle->skills['shared-skill/SKILL.md'];
         }
     }
-    expect($sharedContent)->toContain('description: Shared from A');
-
-    // Warning recorded
     $warnings = $distributor->warnings();
-    expect(count($warnings))->toBe(1)
+
+    expect(count($matchingKeys))->toBe(1)
+        // First wins: content from A
+        ->and($sharedContent)->toContain('description: Shared from A')
+        // Warning recorded
+        ->and(count($warnings))->toBe(1)
         ->and($warnings[0])->toContain('shared-skill')
         ->and($warnings[0])->toContain('vendor/module-conflict-b')
         ->and($warnings[0])->toContain('vendor/module-conflict-a');
@@ -266,6 +271,49 @@ it('ships a core skill set from packages/claude-plugins/plugins/marko-skills/ski
 
     expect($allSkillKeys)->toContain('create-module/SKILL.md')
         ->and($allSkillKeys)->toContain('create-plugin/SKILL.md');
+});
+
+it('is collected for agents other than Claude Code', function (): void {
+    $projectRoot = dirname(dirname(__DIR__, 3), 2);
+
+    $bundles = new SkillsDistributor(makeWalker([]), $projectRoot)->collect();
+    $files = array_merge(...array_map(fn (SkillBundle $bundle): array => $bundle->skills, $bundles));
+
+    expect($files)->toHaveKey('upgrade-marko/SKILL.md');
+});
+
+it('names only Marko commands and MCP tools that exist', function (): void {
+    $packages = dirname(__DIR__, 4);
+    $skill = (string) file_get_contents(
+        $packages . '/claude-plugins/plugins/marko-skills/skills/upgrade-marko/SKILL.md',
+    );
+    $installedMarko = new InstalledMarko('');
+    $tools = [
+        AppInfoTool::definition($installedMarko)->name,
+        UpgradeGuideTool::definition($installedMarko, new ReleaseSource(new RemoteFile()))->name,
+    ];
+
+    $commands = [];
+    foreach (glob($packages . '/*/src', GLOB_ONLYDIR) ?: [] as $source) {
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($source, RecursiveDirectoryIterator::SKIP_DOTS),
+        );
+        foreach ($files as $file) {
+            preg_match_all(
+                "/#\[Command\(\s*name:\s*'([^']+)'/",
+                (string) file_get_contents($file->getPathname()),
+                $matches,
+            );
+            array_push($commands, ...$matches[1]);
+        }
+    }
+
+    preg_match_all('#vendor/bin/marko ([a-z][a-z:-]*)#', $skill, $named);
+
+    expect($named[1])->not->toBeEmpty()
+        ->and(array_values(array_diff($named[1], $commands)))->toBeEmpty()
+        ->and($skill)->toContain("`$tools[0]`")
+        ->and($skill)->toContain("`$tools[1]`");
 });
 
 it(

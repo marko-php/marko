@@ -1,11 +1,12 @@
 # marko-skills
 
-Claude Code plugin providing scaffolding skills for Marko modules and plugins.
+Claude Code plugin providing skills to scaffold Marko modules and plugins, and to upgrade an app.
 
 ## Skills
 
 - `create-module` — scaffold a new Marko module
-- `create-plugin` — scaffold a new Marko Claude Code plugin
+- `create-plugin` — scaffold a new Marko plugin, a class that intercepts methods of another class
+- `upgrade-marko` — upgrade an app to a newer Marko version
 
 ## Usage
 
@@ -14,6 +15,7 @@ Skills are invoked with the plugin namespace prefix:
 ```
 /marko-skills:create-module
 /marko-skills:create-plugin
+/marko-skills:upgrade-marko
 ```
 
 ## Install

@@ -179,7 +179,7 @@ class CustomNotificationRepository extends DatabaseNotificationRepository
 
 A class that implements `NotificationRepositoryInterface` itself must implement `paginate()`, `latest()` and `unreadCount()` with the signatures below. A subclass with its own constructor must pass the `PaginationConfig` on to the parent, which takes it as its fourth argument.
 
-Coming from 0.16? See [Mail and Notifications](/docs/guides/upgrading/#mail-and-notifications) in the upgrade guide for the removed methods, and [Before You Deploy](/docs/guides/upgrading/#before-you-deploy) for the migration.
+Coming from 0.16? See [Mail and Notifications](/docs/guides/upgrading/0-17/#mail-and-notifications) in the upgrade guide for the removed methods, and [Before You Deploy](/docs/guides/upgrading/0-17/#before-you-deploy) for the migration.
 
 ## API Reference
 

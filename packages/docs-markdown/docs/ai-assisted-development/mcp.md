@@ -3,7 +3,7 @@ title: MCP Tools Reference
 description: Complete reference for all tools exposed by marko/mcp — what each tool does, what it returns, and when it is available.
 ---
 
-`marko/mcp` exposes tools to AI agents via the [Model Context Protocol](https://modelcontextprotocol.io/). Thirteen tools are always registered when the MCP server starts. Two additional tools are registered conditionally depending on which packages are installed.
+`marko/mcp` exposes tools to AI agents via the [Model Context Protocol](https://modelcontextprotocol.io/). Fourteen tools are always registered when the MCP server starts. Two additional tools are registered conditionally depending on which packages are installed.
 
 ## Always-registered tools
 
@@ -26,13 +26,31 @@ These ten tools read from the `IndexCache`. The cache is loaded lazily on first 
 
 ### Runtime tools
 
-These three tools are always registered and do not depend on the index.
+These four tools are always registered and do not depend on the index.
 
 | Tool | Description |
 |---|---|
-| `app_info` | Return the PHP version, the available PDO drivers and the versions of all installed Marko packages (reads `composer.json` and `vendor/composer/installed.json`) |
+| `app_info` | Return the PHP version, the available PDO drivers, and the versions of Marko and of all installed Marko packages (reads `vendor/composer/installed.json`) |
 | `read_log_entries` | Return the last `count` lines (default 50, at most 500) of the most recent log file in `storage/logs/` |
 | `run_console_command` | Run an allowlisted Marko console command and return its output as a string (see [`run_console_command` Safety](/docs/packages/mcp/#run_console_command-safety)) |
+| `upgrade_guide` | Return the official upgrade notes for every release between two versions, see [below](#upgrade_guide) |
+
+### upgrade_guide
+
+Reads the [upgrade notes](/docs/guides/upgrading/) of every release that an upgrade passes, oldest first. All arguments are optional:
+
+| Argument | Description |
+|---|---|
+| `from` | Version to upgrade from, such as `0.18` or `0.18.0`. Default: the installed version |
+| `to` | Version to upgrade to, such as `0.19` or `0.19.0`. Two numbers mean the latest patch of that release. Default: the latest stable release |
+| `release` | Read the full notes of this one release, such as `0.19`. Default: an overview of all releases |
+| `page` | Page of that release, for long notes. Needs `release`. Default: 1 |
+
+The overview lists the installed and target versions, and each release with its number of pages and the arguments to read it. It also gives the introduction and section headings of each release. Between two patches of the same release, there are no notes to read, and the tool says so.
+
+If the installed version is unknown, or a development version such as `dev-develop`, pass `from`.
+
+The tool asks Packagist for the released versions, and reads the notes from Marko's repository on GitHub, at the tag of the target version. Your installed copy of the docs cannot have notes for a newer release. Nothing about your app is sent: the addresses hold only the target version and release numbers. PHP needs the `openssl` extension and `allow_url_fopen`. When the notes of a release are missing or the network fails, the tool returns an error instead of an incomplete answer.
 
 ## Conditional tools
 

@@ -67,7 +67,7 @@ The drivers store whole seconds, so a fraction rounds up: a TTL of 1.2 seconds l
 
 The `cache.default_ttl` config key stays an integer number of seconds. `CacheConfig::defaultTtl()` converts it to a `Duration`.
 
-A `Duration` cannot be used in a constant expression, so it cannot be an attribute argument, a parameter default or a property default. Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide.
+A `Duration` cannot be used in a constant expression, so it cannot be an attribute argument, a parameter default or a property default. Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/0-17/#time-values-are-durations) in the upgrade guide.
 
 ### Remember, Add, Pull and Forever
 

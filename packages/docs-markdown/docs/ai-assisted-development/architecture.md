@@ -62,13 +62,13 @@ See [`marko/codeindexer`](/docs/packages/codeindexer/) for the query API and wha
 
 The MCP server exposes codeindex data to AI agents through the [Model Context Protocol](https://modelcontextprotocol.io/). It runs as a long-lived process communicating over stdio.
 
-**How it reads the index:** Every MCP tool call reads from the `IndexCache`. The cache is loaded lazily on first access and rebuilt automatically if stale. No writes happen through MCP.
+**How it reads the index:** The tools about your code read from the `IndexCache`. The cache is loaded lazily on first access and rebuilt automatically if stale. No writes happen through MCP.
 
-**Always-registered tools (13):**
+**Always-registered tools (14):**
 
 Ten tools are backed by `IndexCache`: `check_config_key`, `find_event_observers`, `find_plugins_targeting`, `get_config_schema`, `list_commands`, `list_modules`, `list_routes`, `resolve_preference`, `resolve_template`, and `validate_module`.
 
-Three runtime tools are always registered: `app_info`, `read_log_entries`, and `run_console_command`.
+Four runtime tools are always registered: `app_info`, `read_log_entries`, `run_console_command`, and `upgrade_guide`. `upgrade_guide` is the only one that uses the network.
 
 **Conditional tools:**
 

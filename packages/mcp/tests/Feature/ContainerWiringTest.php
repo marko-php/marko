@@ -29,13 +29,12 @@ it('resolves McpServer with all autowireable tools registered', function (): voi
 
     $server = $container->get(McpServer::class);
 
-    expect($server)->toBeInstanceOf(McpServer::class);
-
     $reflection = new ReflectionClass($server);
     $toolsProp = $reflection->getProperty('tools');
     $tools = $toolsProp->getValue($server);
 
-    expect($tools)->toBeArray()
+    expect($server)->toBeInstanceOf(McpServer::class)
+        ->and($tools)->toBeArray()
         ->and(array_keys($tools))->toContain(
             'check_config_key',
             'find_event_observers',
@@ -48,6 +47,7 @@ it('resolves McpServer with all autowireable tools registered', function (): voi
             'resolve_template',
             'validate_module',
             'app_info',
+            'upgrade_guide',
             'read_log_entries',
             'run_console_command',
         );
@@ -84,7 +84,7 @@ it('registers query_database with writes disabled when mcp.database.allow_writes
 
     expect($result['isError'] ?? false)->toBeTrue()
         ->and($result['content'][0]['text'])->toContain('Write operations are disabled')
-        ->and($connection->statements)->toBe([]);
+        ->and($connection->statements)->toBeEmpty();
 });
 
 it('registers query_database with writes enabled when mcp.database.allow_writes is true', function (): void {

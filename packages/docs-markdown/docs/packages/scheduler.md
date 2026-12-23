@@ -217,7 +217,7 @@ use Time\Duration;
 $schedule->call($callback)->hourly()->description('Rebuild search index')->withoutOverlapping(Duration::fromMinutes(90));
 ```
 
-Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/#time-values-are-durations) in the upgrade guide.
+Coming from 0.16? See [Time Values Are Durations](/docs/guides/upgrading/0-17/#time-values-are-durations) in the upgrade guide.
 
 The mutex is keyed on the task's expression and description, because closures have no stable identity. A command task's description defaults to its command name and arguments. A closure task that uses `withoutOverlapping()` without a `description()` makes `schedule:run` and `schedule:work` throw `SchedulerException` before any task runs, whether or not that task is due. An expiry below 1 minute also throws `SchedulerException`.
 The default `FileTaskMutex` holds an exclusive `flock()` on `storage/framework/schedule-{hash}` under the project root while the task runs, and records the expiry time in that file. If the process crashes, the operating system releases the lock. A lock that is still held past its expiry is reclaimed by the next run. If the lock directory cannot be created or the lock file cannot be opened, `FileTaskMutex` throws a `SchedulerException` that names the operating system's reason. File locks only protect processes on the same server --- see [Running on Several Servers](#running-on-several-servers) for multi-server setups.

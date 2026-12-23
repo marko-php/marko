@@ -64,7 +64,9 @@ SLACK_LINK = re.compile(r"<((?:https?://|mailto:)[^|>\s]+)(?:\|([^>]*))?>", re.I
 # Slack mention syntax (<!channel>, <@U1>, <#C1>) and the broadcast words; plain "@username" is fine.
 SLACK_MENTION = re.compile(r"<[!@#]|(?<![\w.])@(?:channel|here|everyone)\b", re.IGNORECASE)
 UPGRADE_LIST_HEADING = "What to change when you upgrade:"
-UPGRADE_GUIDE_PATH = "packages/docs-markdown/docs/guides/upgrading.md"
+# One page per minor release, such as upgrading/0-19.md.
+UPGRADE_GUIDE_PATH = "packages/docs-markdown/docs/guides/upgrading/{page}.md"
+FRONTMATTER = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
 MAX_PROMPT_LINE = 300
 MAX_MESSAGE = 3000
 MAX_SUMMARY = MAX_MESSAGE - 300  # leaves room for the headline and links
@@ -253,26 +255,24 @@ def changelog_section(version: str) -> str:
     return section
 
 
+def upgrade_guide_page(version: str) -> str:
+    major, minor, _ = version.split(".")
+    return f"{major}-{minor}"
+
+
 def upgrade_guide_section(version: str) -> str | None:
-    shown = subprocess.run(
-        ["git", "show", f"refs/tags/{version}:{UPGRADE_GUIDE_PATH}"], capture_output=True, text=True
-    )
+    """The guide page of a minor release at its tag; a patch release has none of its own."""
+    if not version.endswith(".0"):
+        return None
+    path = UPGRADE_GUIDE_PATH.format(page=upgrade_guide_page(version))
+    shown = subprocess.run(["git", "show", f"refs/tags/{version}:{path}"], capture_output=True, text=True)
     if shown.returncode != 0:
         return None
-    major, minor, patch = version.split(".")
-    target = f"{major}.{minor}" if patch == "0" else version
-    heading = re.compile(rf"^## From \S+ to {re.escape(target)}\s*$")
-    lines = shown.stdout.splitlines()
-    start = next((i for i, line in enumerate(lines) if heading.match(line)), None)
-    if start is None:
-        return None
-    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
-    return "\n".join(lines[start:end]).strip()
+    return FRONTMATTER.sub("", shown.stdout).strip()
 
 
-def upgrade_guide_url(guide: str) -> str:
-    slug = re.sub(r"[^a-z0-9 -]", "", guide.splitlines()[0].removeprefix("## ").lower()).replace(" ", "-")
-    return f"https://marko.build/docs/guides/upgrading/#{slug}"
+def upgrade_guide_url(version: str) -> str:
+    return f"https://marko.build/docs/guides/upgrading/{upgrade_guide_page(version)}/"
 
 
 def clean_for_prompt(section: str, max_line: int = MAX_PROMPT_LINE) -> str:
@@ -685,9 +685,9 @@ def main() -> None:
     links: list[tuple[str, str]] = []
     if breaking:
         if guide:
-            links.append(("Upgrade guide", upgrade_guide_url(guide)))
+            links.append(("Upgrade guide", upgrade_guide_url(version)))
         else:
-            print(f"::warning::{version} has breaking changes but no upgrade guide section; posting without the guide link")
+            print(f"::warning::{version} has breaking changes but no upgrade guide page; posting without the guide link")
     links.append(("Release notes", f"https://github.com/marko-php/marko/releases/tag/{version}"))
     print("Summary:")
     log_untrusted(str(summary))

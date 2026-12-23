@@ -10,7 +10,7 @@ Marko ships first-class AI agent support out of the box. The `marko/devai` insta
 Three packages work together to give every supported agent a complete picture of your Marko project:
 
 - **`marko/devai`** — Installer and orchestrator. Run `marko devai:install` once to detect every agent you have configured and write the correct integration files automatically.
-- **`marko/mcp`** — An MCP (Model Context Protocol) server providing 13 always-registered tools plus conditional `query_database` and `search_docs` tools. Started via `marko mcp:serve`.
+- **`marko/mcp`** — An MCP (Model Context Protocol) server providing 14 always-registered tools plus conditional `query_database` and `search_docs` tools. Started via `marko mcp:serve`.
 - **`marko/lsp`** — A Language Server Protocol implementation providing completions, hover, go-to-definition, diagnostics, and code lens for Marko-specific symbols. Started via `marko lsp:serve`.
 
 Together, these three packages give agents accurate, project-specific context without requiring any manual prompt engineering.
@@ -51,7 +51,7 @@ This behaves identically for every agent. (`.cursor/rules/marko.mdc` keeps its Y
 
 ### marko/mcp
 
-Provides callable tools over the Model Context Protocol so agents can query your project at runtime. Thirteen tools are always available, with two registered conditionally:
+Provides callable tools over the Model Context Protocol so agents can query your project at runtime. Fourteen tools are always available, with two registered conditionally:
 
 | Tool | Notes |
 |---|---|
@@ -65,7 +65,8 @@ Provides callable tools over the Model Context Protocol so agents can query your
 | `resolve_preference` | Find the `#[Preference]` that replaces a class |
 | `resolve_template` | Resolve the file path for a template name |
 | `validate_module` | Check a module for structural errors |
-| `app_info` | Return the PHP version, available PDO drivers and installed Marko package versions |
+| `app_info` | Return the PHP version, available PDO drivers, the Marko version, and installed Marko package versions |
+| `upgrade_guide` | Return the official upgrade notes for every release between two versions. Downloads them: see [`upgrade_guide`](/docs/ai-assisted-development/mcp/#upgrade_guide) |
 | `read_log_entries` | Read the last `count` lines (default 50) of the most recent log file |
 | `run_console_command` | Run an allowlisted console command and return its output |
 | `query_database` | Conditional — requires a `marko/database` driver |
@@ -119,6 +120,7 @@ Skill descriptions matter: Claude (and other agents that auto-load skills) decid
 
 - [Installation guide](/docs/ai-assisted-development/installation/) — detailed setup steps
 - [Per-agent setup](/docs/ai-assisted-development/agents/claude-code/) — Claude Code, Codex, Cursor, Copilot, Gemini CLI, Junie
+- [Upgrading with an Agent](/docs/ai-assisted-development/upgrading/) — move your app to a newer Marko release
 - [MCP tools](/docs/ai-assisted-development/mcp/) — including `search_docs`, enabled by installing the `marko/docs-fts` docs search driver
 - [Verification checklist](/docs/ai-assisted-development/verification-checklist/) — confirm everything works end-to-end
 - [Contributing](/docs/ai-assisted-development/contributing/) — package authors: add your own skills and guidelines

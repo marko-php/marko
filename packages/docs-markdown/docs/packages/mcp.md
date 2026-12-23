@@ -29,7 +29,7 @@ claude mcp add marko-mcp -- marko mcp:serve
 
 ## Tools
 
-Always available (13 total):
+Always available (14 total):
 
 Index-backed tools (10):
 
@@ -43,11 +43,12 @@ Index-backed tools (10):
 | `get_config_schema`, `check_config_key` | Inspect config keys |
 | `validate_module` | Validate a module's structure |
 
-Runtime tools (3):
+Runtime tools (4):
 
 | Tool | Notes |
 |------|-------|
-| `app_info` | PHP version, available PDO drivers and installed `marko/*` package versions |
+| `app_info` | PHP version, available PDO drivers, the Marko version, and installed `marko/*` package versions |
+| `upgrade_guide` | The official [upgrade notes](/docs/ai-assisted-development/mcp/#upgrade_guide) between two versions. Reads the released versions from Packagist and the notes from GitHub |
 | `read_log_entries` | Returns the last `count` lines (default 50, clamped to 1–500) of the most recent log in `storage/logs`. The file is read backwards from the end, so a large log is never loaded into memory |
 | `run_console_command` | Runs an allowlisted `marko` CLI command and captures output (see below) |
 

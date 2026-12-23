@@ -51,3 +51,6 @@ The LSP and formatter enforce import ordering, PSR-12, multiline signatures, and
 
 ## Deeper Documentation
 For "how X works" depth (DI resolution, plugin sortOrder, route rules, scoped-config cascade), call the `search_docs` MCP tool — it indexes the full framework docs.
+
+## Upgrading Marko
+To upgrade Marko, use the `upgrade-marko` skill, and read the notes with the `upgrade_guide` MCP tool before Composer runs.

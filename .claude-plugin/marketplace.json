@@ -10,7 +10,7 @@
     {
       "name": "marko-skills",
       "source": "./packages/claude-plugins/plugins/marko-skills",
-      "description": "Marko-specific skills (create-module, create-plugin) for Claude Code.",
+      "description": "Marko-specific skills (create-module, create-plugin, upgrade-marko) for Claude Code.",
       "author": {
         "name": "Mark Shust",
         "email": "mark@shust.com"

@@ -21,7 +21,7 @@ it('reports name as claude-code', function (): void {
 
 it('detects installation when claude binary is on PATH', function (): void {
     expect((new ClaudeCodeAgent(devaiRunner(onPath: true)))->isInstalled())->toBeTrue()
-        ->and((new ClaudeCodeAgent(devaiRunner(onPath: false)))->isInstalled())->toBeFalse();
+        ->and((new ClaudeCodeAgent(devaiRunner()))->isInstalled())->toBeFalse();
 });
 
 it('implements AgentInterface', function (): void {
@@ -185,6 +185,14 @@ describe('guidelines', function (): void {
         },
     );
 
+    it('writes CLAUDE.md pointing to the upgrade-marko skill and the upgrade_guide tool', function (): void {
+        $this->agent->install(devaiContext('body'), $this->root);
+
+        $claudeMd = (string) file_get_contents($this->root . '/CLAUDE.md');
+        expect($claudeMd)->toContain('/marko-skills:upgrade-marko')
+            ->and($claudeMd)->toContain('`upgrade_guide`');
+    });
+
     it(
         'writes CLAUDE.md instructing the agent to trust its own writes rather than using introspection tools to confirm scaffolding',
         function (): void {
@@ -335,7 +343,7 @@ describe('settings', function (): void {
             ),
         );
 
-        expect(fn () => $this->agent->install(devaiContext(force: false), $this->root))
+        expect(fn () => $this->agent->install(devaiContext(), $this->root))
             ->toThrow(DevAiInstallException::class);
     });
 
@@ -418,7 +426,10 @@ describe('monorepo detection', function (): void {
                 true,
             )['extraKnownMarketplaces']['marko']['source']['ref'];
 
-            (new ClaudeCodeAgent(devaiRunner(), null, 'deadbeef'))->install(devaiContext(force: true), $root);
+            (new ClaudeCodeAgent(devaiRunner(), marketplaceRef: 'deadbeef'))->install(
+                devaiContext(force: true),
+                $root,
+            );
             $customRef = json_decode(
                 (string) file_get_contents($root . '/.claude/settings.json'),
                 true,
@@ -490,7 +501,7 @@ describe('legacy artifact cleanup', function (): void {
         $root = devaiTempDir();
 
         try {
-            $runner = devaiRunner(listOutput: '');
+            $runner = devaiRunner();
             (new ClaudeCodeAgent($runner))->install(devaiContext(), $root);
 
             $removeCall = null;
@@ -541,7 +552,7 @@ describe('lsp deps', function (): void {
             }
         };
 
-        (new ClaudeCodeAgent(devaiRunner(), $ensurer))->install(devaiContext(skipLspDeps: false), $this->root);
+        (new ClaudeCodeAgent(devaiRunner(), $ensurer))->install(devaiContext(), $this->root);
 
         expect($log)->toBe([false]);
     });
