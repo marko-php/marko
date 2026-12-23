@@ -456,7 +456,7 @@ it('rebuilds an index file in an older format before it answers', function (): v
     $index = lspAttrReadIndex($this->lspProject);
 
     expect($built['exitCode'])->toBe(0)
-        ->and($index['format'])->toBe(6)
+        ->and($index['format'])->toBe(7)
         ->and($index['middleware'])->not->toBeEmpty();
 
     $index['format'] = 5;
@@ -470,5 +470,5 @@ it('rebuilds an index file in an older format before it answers', function (): v
     $items = lspAttrComplete($this->lspServer, 2, LSP_ATTR_MIDDLEWARE_DOCUMENT, 'Middleware(Audit');
 
     expect(array_column($items, 'label'))->toContain('AuditMiddleware', 'StrictAuditMiddleware')
-        ->and(lspAttrReadIndex($this->lspProject)['format'])->toBe(6);
+        ->and(lspAttrReadIndex($this->lspProject)['format'])->toBe(7);
 });

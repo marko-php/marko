@@ -91,40 +91,25 @@ it('flags missing composer.json in target module', function (): void {
 });
 
 // ──────────────────────────────────────────────────────────────────────────────
-// Requirement 3: flags duplicate Before plugin sortOrders targeting same method
+// Requirement 3: two plugins on one method are fine
 // ──────────────────────────────────────────────────────────────────────────────
 
-it('flags duplicate Before plugin sortOrders targeting the same method', function (): void {
+it('does not report two plugins on the same method as a problem', function (): void {
     $tmpDir = sys_get_temp_dir() . '/validate_module_test_' . bin2hex(random_bytes(6));
     mkdir($tmpDir, 0755, true);
     file_put_contents($tmpDir . '/composer.json', '{}');
 
     $module = new ModuleInfo(name: 'marko/my-module', path: $tmpDir, namespace: 'Marko\\MyModule');
-
-    $plugin1 = new PluginEntry(
-        class: 'Marko\\MyModule\\Plugin\\FooPlugin',
-        target: 'Marko\\Core\\Service\\FooService',
-        method: 'execute',
-        type: 'before',
-        sortOrder: 10,
-    );
-    $plugin2 = new PluginEntry(
-        class: 'Marko\\MyModule\\Plugin\\BarPlugin',
-        target: 'Marko\\Core\\Service\\FooService',
-        method: 'execute',
-        type: 'before',
-        sortOrder: 10,
-    );
-
-    $index = makeValidateIndexCache(modules: [$module], plugins: [$plugin1, $plugin2]);
+    $target = 'Marko\\Core\\Service\\FooService';
+    $index = makeValidateIndexCache(modules: [$module], plugins: [
+        new PluginEntry('Marko\\MyModule\\Plugin\\FooPlugin', $target, 'execute', 'before'),
+        new PluginEntry('Marko\\MyModule\\Plugin\\BarPlugin', $target, 'execute', 'before'),
+    ]);
     $tool = ValidateModuleTool::definition($index);
 
     $result = $tool->handler->handle(['module' => 'marko/my-module']);
-    $text = $result['content'][0]['text'];
 
-    expect($text)->toContain(
-        "Plugins have conflicting sort order (10) for before hook on 'Marko\\Core\\Service\\FooService::execute()': Marko\\MyModule\\Plugin\\FooPlugin and Marko\\MyModule\\Plugin\\BarPlugin",
-    );
+    expect($result['content'][0]['text'])->toBe('Module marko/my-module: no issues found.');
 
     unlink($tmpDir . '/composer.json');
     rmdir($tmpDir);

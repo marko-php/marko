@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Marko\Testing;
 
+use Marko\Core\Exceptions\ArgumentException;
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Exceptions\PluginException;
 use PHPUnit\Framework\TestCase as PhpUnitTestCase;
 use Throwable;
 
@@ -21,7 +23,7 @@ class TestCase extends PhpUnitTestCase
     /**
      * Set up autoloaders before each test.
      *
-     * @throws ModuleException
+     * @throws ModuleException|ArgumentException|PluginException
      */
     protected function setUp(): void
     {
@@ -49,7 +51,7 @@ class TestCase extends PhpUnitTestCase
      * Safe to call multiple times; registration is skipped for roots that were
      * already registered in this PHP process.
      *
-     * @throws ModuleException
+     * @throws ModuleException|ArgumentException|PluginException
      */
     protected function registerModuleAutoloaders(): void
     {

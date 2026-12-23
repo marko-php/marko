@@ -529,6 +529,8 @@ Module configuration is split between two files with clear responsibilities:
 - `shutdown` - Closure that runs in `Application::shutdown()`, in reverse load order, to undo what `boot` set up (its parameters are injected)
 - `globalMiddleware` - Global HTTP middleware classes
 - `discovery` - Discovery cache contributors (`DiscoveryCacheContributorInterface`) that store this package's own discovery results in the discovery cache
+- `plugins` - Plugin order lists and per-method on/off switches, by target class and method (see Plugin System)
+- `disabledPlugins` / `enabledPlugins` - Plugin classes to turn off or on everywhere
 
 This split keeps standard PHP metadata in the standard location (composer.json) while Marko-specific config lives in module.php. A minimal module only needs a composer.json with a `name` field and `extra.marko.module: true`. An unknown key in module.php throws a `ModuleException`.
 
@@ -863,7 +865,7 @@ Current implementors: `UploadedPathRegistry` and `LoggedExceptions` (`marko/core
 
 Preferences replace one concrete class with another globally. Unlike bindings (interface → implementation), preferences swap class → class. Bind interfaces, prefer classes.
 
-Use the `#[Preference]` attribute on the replacement class to declare what it replaces. A `#[Preference]` whose `replaces` is an interface throws a `PreferenceConflictException` at discovery, live and in `discovery:cache`. The message shows the `bindings` line to write instead. A `replaces` that names a class that does not exist throws the same exception, unless the module lists that class's package under `suggest` and the package is not installed: then the Preference is skipped and `discovery:cache` lists it.
+Use the `#[Preference]` attribute on the replacement class to declare what it replaces. A `#[Preference]` whose `replaces` is an interface throws a `PreferenceConflictException` at discovery, live and in `discovery:cache`. The message shows the `bindings` line to write instead. A `replaces` that names a class that does not exist throws the same exception, unless the module lists that class's package under `suggest` and the package is not installed: then the Preference is skipped and `discovery:cache` lists it. The same `suggest` rule covers the classes that `module.php` plugin lists and switches name. `SuggestedPackageMatcher` matches a `Marko\` class by its package name, and any other class by its first two namespace segments (`Acme\GiftWrap\...` is `acme/gift-wrap`).
 
 ### Resolution Order
 
@@ -967,20 +969,39 @@ Plugins modify the behavior of any public method without touching source code. T
 Marko supports only two plugin types:
 
 1. **Before**: Runs before the original method. Return `null` to pass through, return an `array` to modify the arguments passed to the original method, or return any other non-null value to short-circuit (skip the original method entirely).
-2. **After**: Runs after the original method. Can modify the return value. When multiple after plugins target the same method, each after plugin's return value is passed as `$result` to the next after plugin in sort order (chaining).
+2. **After**: Runs after the original method. Can modify the return value. When multiple after plugins target the same method, each after plugin's return value is passed as `$result` to the next after plugin in run order (chaining).
 
 ### No Around Plugins
 
 Marko intentionally does not support around plugins. If you need to completely replace a method's behavior, use a Preference on the class instead. This keeps the call stack clean and makes the intent explicit.
 
-### Sort Order
+### Plugin Order and On/Off
 
-Sort order determines execution sequence when multiple plugins target the same method. Sort order is defined on the attribute at the method level only, not the class level: `#[Before(sortOrder: 10)]`.
+`#[Before]` and `#[After]` take only `method`. Order and on/off are set in `module.php`. `PluginArranger` (`Marko\Core\Plugin`) resolves both, for live boot and for the cache compiler.
 
-- Lower numbers run first (includes negative numbers)
-- Default is 0
-- Only matters when multiple plugins hook the same method with the same timing (before or after)
-- Two plugins that hook the same method of the same target with the same timing need different sort orders; equal ones throw a `PluginException` at boot
+```php
+'plugins' => [
+    OrderService::class => [            // the plugin's target
+        'place' => [
+            'before' => [FraudCheckPlugin::class, OtherPlugins::class, ReserveStockPlugin::class],
+            'after' => [OtherPlugins::class, ReceiptPlugin::class],
+            'disabled' => [GiftNotePlugin::class],
+            'enabled' => [LoyaltyPlugin::class],
+        ],
+    ],
+],
+'disabledPlugins' => [TrackingPlugin::class],
+'enabledPlugins' => [PointsPlugin::class],
+```
+
+- Plugins no list names run at the `OtherPlugins::class` marker, ordered `vendor`, `modules`, `app`, then module load order, then class name. Two plugins on one method are never an error
+- Per method and timing, the list of the highest tier wins and replaces the others; lists are never combined, and only the winner is checked. Two lists in the winning tier stop the boot
+- On/off: per plugin and method, only the highest tier with a statement counts. Within a module a per-method statement beats a whole-plugin one. Modules of that tier that disagree stop the boot, as does one module saying both at one level
+- Off beats a place in a list. A plugin that is off is not registered
+- A winning list needs exactly one marker. An entry that is missing, is not a plugin, or does not act there throws a `PluginException`. Entries are dropped without an error for a missing class of a suggested package that is not installed, a skipped plugin file, or a plugin of a disabled module
+- On a target a Preference replaces, lists under the old and new class name are lists for the same method
+- A framework package ships a list only when the wrong order breaks something (`marko/queue`, `marko/mail`)
+- `marko plugin:list [Class|Class::method]` shows each method's plugins in run order, who placed or disabled them, and the replaced lists
 
 ### Plugin Discovery
 
@@ -1369,6 +1390,7 @@ Commands are namespaced by convention:
 `marko/core` provides basic commands:
 - `module:list` - Show all modules and their status
 - `list` - Show all available commands
+- `plugin:list` - Show the plugins on each method, in run order
 - `discovery:cache`, `discovery:clear` - Compile and remove the discovery cache
 
 Other modules provide their own:
@@ -1432,7 +1454,7 @@ Every Marko application starts with `Marko\Core\Application::boot($basePath)`. `
 7. **Boot**: Bindings, then fallbacks, Preferences, plugins, observers, commands and routes are registered, then the modules' `boot` callbacks run in load order
 8. **Ready**: Container is ready, application can handle requests
 
-Outside development, `marko discovery:cache` compiles steps 3-6 plus attribute, route, global middleware and entity discovery into `storage/cache/discovery.php`. A boot from that cache scans nothing: it requires each cached module's `module.php` (closures stay live) and hydrates everything else. Packages add their own sections through `DiscoveryCacheContributorInterface` (declared under `discovery` in `module.php`). A fingerprint of `vendor/composer/installed.json` and the `modules/`/`app/` module directories makes a stale cache fail loudly; it is never rebuilt silently.
+Outside development, `marko discovery:cache` compiles steps 3-6 plus attribute, route, global middleware and entity discovery into `storage/cache/discovery.php`. A boot from that cache scans nothing: it requires each cached module's `module.php` (closures stay live) and hydrates everything else. Packages add their own sections through `DiscoveryCacheContributorInterface` (declared under `discovery` in `module.php`). A fingerprint of `vendor/composer/installed.json` and the `modules/`/`app/` module directories makes a stale cache fail loudly; it is never rebuilt silently. So does a `module.php` that now disables its cached module, or whose `sequence`, `globalMiddleware`, `plugins`, `disabledPlugins`, or `enabledPlugins` changed since the compile.
 
 ### Web Entry Point
 

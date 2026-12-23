@@ -209,11 +209,11 @@ use Marko\Core\Attributes\Plugin;
 class ServicePlugin
 {
     /** @noinspection PhpUnused - Invoked via reflection */
-    #[Before(sortOrder: 10)]
+    #[Before]
     public function beforeProcess(): void {}
 
     /** @noinspection PhpUnused - Invoked via reflection */
-    #[After(sortOrder: 20)]
+    #[After]
     public function afterProcess(): void {}
 }
 PHP;
@@ -344,10 +344,9 @@ PHP;
             expect($loaded['preferences'])->toHaveCount(count($directPreferences))
                 ->and($loaded['plugins'])->toHaveCount(count($directPlugins))
                 ->and($loaded['observers'])->toHaveCount(count($directObservers))
-                ->and($loaded['commands'])->toHaveCount(count($directCommands));
-
-            // Verify preference round-trips correctly
-            expect($loaded['preferences'][0]->replacement)->toBe($directPreferences[0]->replacement)
+                ->and($loaded['commands'])->toHaveCount(count($directCommands))
+                // Verify preference round-trips correctly
+                ->and($loaded['preferences'][0]->replacement)->toBe($directPreferences[0]->replacement)
                 ->and($loaded['preferences'][0]->replaces)->toBe($directPreferences[0]->replaces);
 
             compilerTestCleanup($module['dir']);

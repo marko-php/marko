@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Module\ManifestParser;
 use Marko\Core\Module\ModuleManifest;
+use Marko\Core\Plugin\OtherPlugins;
 
 /**
  * Creates a temp module directory with composer.json and returns the path.
@@ -39,6 +41,38 @@ function parseModuleRequire(
     removeTempModuleDir($tmpDir);
 
     return $manifest;
+}
+
+/**
+ * Parses a module whose module.php holds the given body, and returns its manifest.
+ */
+function parseModulePhpManifest(
+    string $body,
+): ModuleManifest {
+    $tmpDir = createTempModuleDir([]);
+    file_put_contents($tmpDir . '/module.php', $body);
+
+    try {
+        return (new ManifestParser())->parse($tmpDir);
+    } finally {
+        unlink($tmpDir . '/module.php');
+        removeTempModuleDir($tmpDir);
+    }
+}
+
+/**
+ * Parses a module whose module.php returns the given array, and returns the plugin exception it throws.
+ */
+function parseModulePluginError(
+    string $entries,
+): ?PluginException {
+    try {
+        parseModulePhpManifest("<?php return [$entries];");
+    } catch (PluginException $e) {
+        return $e;
+    }
+
+    return null;
 }
 
 /**
@@ -82,7 +116,8 @@ describe('ManifestParser unknown module.php keys', function (): void {
         ['exception' => $misspelled] = parseModulePhpBody("<?php return ['fallback' => []];");
 
         expect($exception->getSuggestion())->toContain(
-            'enabled, sequence, bindings, fallbacks, singletons, boot, globalMiddleware, discovery, shutdown, arguments',
+            'enabled, sequence, bindings, fallbacks, singletons, boot, globalMiddleware, discovery, shutdown, arguments, '
+            . 'plugins, disabledPlugins, enabledPlugins',
         )
             ->and($misspelled->getMessage())->toContain("did you mean 'fallbacks'?");
     });
@@ -115,8 +150,7 @@ describe('ManifestParser unknown module.php keys', function (): void {
     });
 
     it('accepts a module.php that uses every known key', function (): void {
-        $tmpDir = createTempModuleDir([]);
-        file_put_contents($tmpDir . '/module.php', <<<'PHP'
+        $manifest = parseModulePhpManifest(<<<'PHP'
             <?php return [
                 'enabled' => true,
                 'sequence' => ['after' => ['acme/core']],
@@ -128,12 +162,11 @@ describe('ManifestParser unknown module.php keys', function (): void {
                 'discovery' => [],
                 'shutdown' => fn (): null => null,
                 'arguments' => [],
+                'plugins' => [],
+                'disabledPlugins' => [],
+                'enabledPlugins' => [],
             ];
             PHP);
-
-        $manifest = (new ManifestParser())->parse($tmpDir);
-        unlink($tmpDir . '/module.php');
-        removeTempModuleDir($tmpDir);
 
         expect($manifest->enabled)->toBeTrue()
             ->and($manifest->after)->toBe(['acme/core']);
@@ -142,27 +175,14 @@ describe('ManifestParser unknown module.php keys', function (): void {
 
 describe('ManifestParser fallbacks', function (): void {
     it('reads fallbacks from module.php', function (): void {
-        $tmpDir = createTempModuleDir([]);
-        file_put_contents(
-            $tmpDir . '/module.php',
-            "<?php return ['fallbacks' => ['A' => 'B', 'C' => fn (): string => 'd']];",
-        );
-
-        $manifest = (new ManifestParser())->parse($tmpDir);
-        unlink($tmpDir . '/module.php');
-        removeTempModuleDir($tmpDir);
+        $manifest = parseModulePhpManifest("<?php return ['fallbacks' => ['A' => 'B', 'C' => fn (): string => 'd']];");
 
         expect($manifest->fallbacks['A'])->toBe('B')
             ->and($manifest->fallbacks['C'])->toBeInstanceOf(Closure::class);
     });
 
     it('has no fallbacks when module.php does not declare any', function (): void {
-        $tmpDir = createTempModuleDir([]);
-        file_put_contents($tmpDir . '/module.php', "<?php return ['bindings' => []];");
-
-        $manifest = (new ManifestParser())->parse($tmpDir);
-        unlink($tmpDir . '/module.php');
-        removeTempModuleDir($tmpDir);
+        $manifest = parseModulePhpManifest("<?php return ['bindings' => []];");
 
         expect($manifest->fallbacks)->toBeEmpty();
     });
@@ -260,3 +280,204 @@ it(
     },
 )->skip(fn () => function_exists('posix_geteuid')
     && posix_geteuid() === 0, 'root can read any file');
+
+describe('ManifestParser plugin keys', function (): void {
+    it('reads plugins, disabledPlugins and enabledPlugins from module.php', function (): void {
+        $manifest = parseModulePhpManifest(<<<'PHP'
+            <?php return [
+                'plugins' => [
+                    'Acme\OrderService' => [
+                        'place' => [
+                            'before' => ['Acme\FraudCheck', Marko\Core\Plugin\OtherPlugins::class],
+                            'after' => [Marko\Core\Plugin\OtherPlugins::class, 'Acme\Receipt'],
+                            'disabled' => ['Acme\GiftNote'],
+                            'enabled' => ['Acme\Loyalty'],
+                        ],
+                    ],
+                ],
+                'disabledPlugins' => ['Acme\Tracking'],
+                'enabledPlugins' => ['Acme\Points'],
+            ];
+            PHP);
+        $empty = parseModulePhpManifest('<?php return [];');
+        $emptyMethod = parseModulePhpManifest("<?php return ['plugins' => ['Acme\\Service' => ['ship' => []]]];");
+
+        expect($manifest->plugins)->toBe([
+            'Acme\OrderService' => [
+                'place' => [
+                    'before' => ['Acme\FraudCheck', OtherPlugins::class],
+                    'after' => [OtherPlugins::class, 'Acme\Receipt'],
+                    'disabled' => ['Acme\GiftNote'],
+                    'enabled' => ['Acme\Loyalty'],
+                ],
+            ],
+        ])
+            ->and($manifest->disabledPlugins)->toBe(['Acme\Tracking'])
+            ->and($manifest->enabledPlugins)->toBe(['Acme\Points'])
+            ->and($emptyMethod->plugins)->toBe(['Acme\\Service' => ['ship' => []]])
+            ->and($empty->plugins)->toBeEmpty()
+            ->and($empty->disabledPlugins)->toBeEmpty()
+            ->and($empty->enabledPlugins)->toBeEmpty();
+    });
+
+    it('strips a leading backslash from class names in the plugin keys', function (): void {
+        $manifest = parseModulePhpManifest(<<<'PHP'
+            <?php return [
+                'plugins' => [
+                    '\Acme\OrderService' => [
+                        'place' => [
+                            'before' => ['\Acme\FraudCheck', '\Marko\Core\Plugin\OtherPlugins'],
+                            'after' => ['\Acme\Receipt'],
+                            'disabled' => ['\Acme\GiftNote'],
+                            'enabled' => ['\Acme\Loyalty'],
+                        ],
+                    ],
+                ],
+                'disabledPlugins' => ['\Acme\Tracking'],
+                'enabledPlugins' => ['\Acme\Points'],
+            ];
+            PHP);
+
+        expect($manifest->plugins)->toBe([
+            'Acme\\OrderService' => [
+                'place' => [
+                    'before' => ['Acme\\FraudCheck', OtherPlugins::class],
+                    'after' => ['Acme\\Receipt'],
+                    'disabled' => ['Acme\\GiftNote'],
+                    'enabled' => ['Acme\\Loyalty'],
+                ],
+            ],
+        ])
+            ->and($manifest->disabledPlugins)->toBe(['Acme\\Tracking'])
+            ->and($manifest->enabledPlugins)->toBe(['Acme\\Points']);
+    });
+
+    it('throws when a plugins entry is not shaped as class, method, then lists', function (): void {
+        $service = "'Acme\\Service'";
+        $place = "$service => ['place' => ";
+        $cases = [
+            // module.php entry, expected in the message, expected in the line to write
+            ["'plugins' => 'x'", "'plugins' must be an array, string given", "'plugins' => ["],
+            ["'plugins' => ['Acme\\Service']", "each key of 'plugins' must be a target class name", "'plugins' => ["],
+            ["'plugins' => ['' => []]", "each key of 'plugins' must be a target class name", "'plugins' => ["],
+            ["'plugins' => ['\\\\' => []]", "each key of 'plugins' must be a target class name", "'plugins' => ["],
+            ["'plugins' => [$service => 'x']", "'Acme\\Service' must be an array keyed by method name", '\\Acme\\Service::class => ['],
+            ["'plugins' => [$service => ['Acme\\FraudCheck']]", "'Acme\\Service' must be keyed by method name", '\\Acme\\Service::class => ['],
+            ["'plugins' => [$service => ['' => []]]", "'Acme\\Service' must be keyed by method name", '\\Acme\\Service::class => ['],
+            ["'plugins' => [$place 'x']]", "'Acme\\Service::place()' must be an array", "['place' => ['before' => ["],
+            ["'plugins' => [$place ['before' => 'x']]]", "'before' for 'Acme\\Service::place()'", "'before' => ["],
+            ["'plugins' => [$place ['after' => ['a' => 'x']]]]", "'after' for 'Acme\\Service::place()'", "'after' => ["],
+            ["'plugins' => [$place ['disabled' => [fn () => 1]]]]", "'disabled' for 'Acme\\Service::place()'", "'disabled' => ["],
+            ["'plugins' => [$place ['enabled' => ['']]]]", "'enabled' for 'Acme\\Service::place()'", "'enabled' => ["],
+            ["'disabledPlugins' => 'x'", "'disabledPlugins' must be a list", "'disabledPlugins' => ["],
+            ["'enabledPlugins' => [1]", "'enabledPlugins' must be a list", "'enabledPlugins' => ["],
+            ["'plugins' => ['\\Acme\\Service' => [], $service => []]", "'Acme\\Service' is a key of 'plugins' twice", '\\Acme\\Service::class => ['],
+        ];
+
+        foreach ($cases as [$entry, $problem, $line]) {
+            $exception = parseModulePluginError($entry);
+
+            expect($exception)->toBeInstanceOf(PluginException::class, $entry)
+                ->and($exception->getMessage())->toContain('vendor/test-module')
+                ->and($exception->getMessage())->toContain($problem)
+                ->and($exception->getSuggestion())->toContain($line);
+        }
+    });
+
+    it('throws for an unknown key under a method and names the valid ones', function (): void {
+        $unknown = parseModulePluginError("'plugins' => ['Acme\\Service' => ['place' => ['befor' => []]]]");
+        $withoutKey = parseModulePluginError("'plugins' => ['Acme\\Service' => ['place' => ['Acme\\Fraud']]]");
+
+        expect($unknown)->toBeInstanceOf(PluginException::class)
+            ->and($unknown->getMessage())->toContain('vendor/test-module')
+            ->and($unknown->getMessage())->toContain("unknown key 'befor' for 'Acme\\Service::place()'")
+            ->and($unknown->getMessage())->toContain('valid keys are: before, after, disabled, enabled')
+            ->and($unknown->getSuggestion())->toContain("['place' => ['before' => [")
+            ->and($withoutKey)->toBeInstanceOf(PluginException::class)
+            ->and($withoutKey->getMessage())->toContain("unknown key '0' for 'Acme\\Service::place()'")
+            ->and($withoutKey->getMessage())->toContain('valid keys are: before, after, disabled, enabled');
+    });
+
+    it('accepts a list without the marker because only the winning list is checked', function (): void {
+        $manifest = parseModulePhpManifest(<<<'PHP'
+            <?php return [
+                'plugins' => [
+                    'Acme\\OrderService' => [
+                        'place' => [
+                            'before' => ['Acme\\FraudCheck'],
+                            'after' => [
+                                Marko\Core\Plugin\OtherPlugins::class,
+                                'Acme\\Receipt',
+                                Marko\Core\Plugin\OtherPlugins::class,
+                                'Acme\\Receipt',
+                            ],
+                        ],
+                    ],
+                ],
+            ];
+            PHP);
+
+        expect($manifest->plugins['Acme\\OrderService']['place']['before'])->toBe(['Acme\\FraudCheck'])
+            ->and($manifest->plugins['Acme\\OrderService']['place']['after'])->toHaveCount(4);
+    });
+
+    it('throws when the marker is in a disabled or enabled list', function (): void {
+        $marker = "'\\\\Marko\\\\Core\\\\Plugin\\\\OtherPlugins'";
+        $place = "'plugins' => ['Acme\\Service' => ['place' => ";
+        $cases = [
+            // module.php entry, expected in the message, expected in the line to write
+            ["$place ['disabled' => [$marker]]]]", "'disabled' for 'Acme\\Service::place()'", "'disabled' => [MyPlugin::class]"],
+            ["$place ['enabled' => [$marker]]]]", "'enabled' for 'Acme\\Service::place()'", "'enabled' => [MyPlugin::class]"],
+            ["'disabledPlugins' => [$marker]", "'disabledPlugins'", "'disabledPlugins' => [MyPlugin::class]"],
+            ["'enabledPlugins' => [$marker]", "'enabledPlugins'", "'enabledPlugins' => [MyPlugin::class]"],
+        ];
+
+        foreach ($cases as [$entry, $subject, $line]) {
+            $exception = parseModulePluginError($entry);
+
+            expect($exception)->toBeInstanceOf(PluginException::class, $entry)
+                ->and($exception->getMessage())->toContain('vendor/test-module')
+                ->and($exception->getMessage())->toContain($subject)
+                ->and($exception->getMessage())->toContain('cannot contain OtherPlugins')
+                ->and($exception->getSuggestion())->toContain($line);
+        }
+    });
+});
+
+it('shows the general example for an entry without a method name after a valid entry', function (): void {
+    $exception = parseModulePluginError(
+        "'plugins' => ['Acme\\Service' => ['cancel' => ['disabled' => ['Acme\\Fraud']], 'Acme\\Receipt']]",
+    );
+
+    expect($exception)->toBeInstanceOf(PluginException::class)
+        ->and($exception->getMessage())->toContain("'Acme\\Service' must be keyed by method name")
+        ->and($exception->getSuggestion())->toContain(
+            "'plugins' => [\\Acme\\Service::class => ['method' => ['before' => [MyPlugin::class, OtherPlugins::class]]]]",
+        );
+});
+
+it('says the method name is missing when a timing is written directly under the class', function (): void {
+    foreach (['before', 'after', 'disabled', 'enabled'] as $timing) {
+        $exception = parseModulePluginError("'plugins' => ['Acme\\Service' => ['$timing' => ['Acme\\Fraud']]]");
+        $classNames = in_array($timing, ['before', 'after'], true)
+            ? 'MyPlugin::class, OtherPlugins::class'
+            : 'MyPlugin::class';
+
+        expect($exception)->toBeInstanceOf(PluginException::class, $timing)
+            ->and($exception->getMessage())->toContain(
+                "'$timing' is written directly under 'Acme\\Service': the method name is missing between the class "
+                    . "and '$timing'",
+            )
+            ->and($exception->getSuggestion())->toContain(
+                "'plugins' => [\\Acme\\Service::class => ['method' => ['$timing' => [$classNames]]]]",
+            );
+    }
+});
+
+it('accepts a target method that is named like a timing', function (): void {
+    $manifest = parseModulePhpManifest(
+        "<?php return ['plugins' => ['Acme\\Service' => ['before' => ['before' => ['Acme\\Fraud']]]]];",
+    );
+
+    expect($manifest->plugins['Acme\\Service']['before']['before'])->toBe(['Acme\\Fraud']);
+});

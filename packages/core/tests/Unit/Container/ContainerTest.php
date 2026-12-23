@@ -738,7 +738,7 @@ describe('plugin interception', function (): void {
         $registry->register(new PluginDefinition(
             pluginClass: PluggableServicePlugin::class,
             targetClass: PluggableService::class,
-            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue', 'sortOrder' => 10]],
+            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue']],
         ));
 
         $instance = $container->get(PluggableService::class);
@@ -768,7 +768,7 @@ describe('plugin interception', function (): void {
         $registry->register(new PluginDefinition(
             pluginClass: PluggableServicePlugin::class,
             targetClass: PluggableService::class,
-            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue', 'sortOrder' => 10]],
+            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue']],
         ));
 
         $instance1 = $container->get(PluggableService::class);
@@ -789,7 +789,7 @@ describe('plugin interception', function (): void {
         $registry->register(new PluginDefinition(
             pluginClass: PluggableServicePlugin::class,
             targetClass: PluggableService::class,
-            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue', 'sortOrder' => 10]],
+            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue']],
         ));
 
         $instance = $container->get(PluggableService::class);
@@ -806,7 +806,7 @@ describe('plugin interception', function (): void {
         $registry->register(new PluginDefinition(
             pluginClass: PluggableServicePlugin::class,
             targetClass: PluggableService::class,
-            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue', 'sortOrder' => 10]],
+            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue']],
         ));
 
         $rawInstance = new PluggableService();
@@ -833,7 +833,7 @@ describe('plugin interception', function (): void {
         $registry->register(new PluginDefinition(
             pluginClass: PluggableServicePlugin::class,
             targetClass: PluginPreferredService::class,
-            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue', 'sortOrder' => 10]],
+            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue']],
         ));
 
         $instance = $container->get(PluggableService::class);
@@ -929,7 +929,7 @@ describe('plugin interception - end to end', function (): void {
         $registry->register(new PluginDefinition(
             pluginClass: E2eTrackingPlugin::class,
             targetClass: E2eService::class,
-            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue', 'sortOrder' => 10]],
+            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue']],
         ));
 
         $instance = $container->get(E2eService::class);
@@ -947,7 +947,7 @@ describe('plugin interception - end to end', function (): void {
         $registry->register(new PluginDefinition(
             pluginClass: E2eAfterPlugin::class,
             targetClass: E2eService::class,
-            afterMethods: ['getValue' => ['pluginMethod' => 'afterGetValue', 'sortOrder' => 10]],
+            afterMethods: ['getValue' => ['pluginMethod' => 'afterGetValue']],
         ));
 
         $instance = $container->get(E2eService::class);
@@ -965,7 +965,7 @@ describe('plugin interception - end to end', function (): void {
         $registry->register(new PluginDefinition(
             pluginClass: E2eBeforePlugin::class,
             targetClass: E2eService::class,
-            beforeMethods: ['greet' => ['pluginMethod' => 'beforeGreet', 'sortOrder' => 10]],
+            beforeMethods: ['greet' => ['pluginMethod' => 'beforeGreet']],
         ));
 
         $instance = $container->get(E2eService::class);
@@ -983,7 +983,7 @@ describe('plugin interception - end to end', function (): void {
         $registry->register(new PluginDefinition(
             pluginClass: E2eAfterPlugin::class,
             targetClass: E2eService::class,
-            afterMethods: ['getValue' => ['pluginMethod' => 'afterGetValue', 'sortOrder' => 10]],
+            afterMethods: ['getValue' => ['pluginMethod' => 'afterGetValue']],
         ));
 
         $instance = $container->get(E2eService::class);
@@ -1007,7 +1007,7 @@ describe('plugin interception - end to end', function (): void {
         $registry->register(new PluginDefinition(
             pluginClass: E2eConcretePlugin::class,
             targetClass: E2eReplacementService::class,
-            afterMethods: ['compute' => ['pluginMethod' => 'afterCompute', 'sortOrder' => 10]],
+            afterMethods: ['compute' => ['pluginMethod' => 'afterCompute']],
         ));
 
         $instance = $container->get(E2eConcreteService::class);
@@ -1026,7 +1026,7 @@ describe('plugin interception - end to end', function (): void {
         $registry->register(new PluginDefinition(
             pluginClass: E2eAfterPlugin::class,
             targetClass: E2eService::class,
-            afterMethods: ['getValue' => ['pluginMethod' => 'afterGetValue', 'sortOrder' => 10]],
+            afterMethods: ['getValue' => ['pluginMethod' => 'afterGetValue']],
         ));
 
         $proxy1 = $container->get(E2eService::class);

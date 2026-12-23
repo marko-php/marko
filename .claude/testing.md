@@ -809,7 +809,7 @@ When test fixtures contain methods that are invoked via reflection (e.g., plugin
 class TargetServicePlugin
 {
     /** @noinspection PhpUnused - Invoked via reflection */
-    #[Before(sortOrder: 10)]
+    #[Before]
     public function doSomething(): void {}
 }
 ```
@@ -1000,7 +1000,7 @@ Test the discovery class that reads the attribute, on a small class that carries
 class PriceModifierPlugin
 {
     /** @noinspection PhpUnused - Invoked via reflection */
-    #[Before(sortOrder: 10)]
+    #[Before]
     public function calculate(): void {}
 }
 

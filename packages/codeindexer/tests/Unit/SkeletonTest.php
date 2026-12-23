@@ -82,7 +82,7 @@ it(
 );
 
 it(
-    'defines readonly value object types: ModuleInfo, ObserverEntry, PluginEntry, PreferenceEntry, CommandEntry, RouteEntry, ConfigKeyEntry, TemplateEntry, TranslationEntry, MiddlewareEntry',
+    'defines readonly value object types',
     function (): void {
         $valueObjects = [
             ModuleInfo::class,
@@ -113,12 +113,11 @@ it(
             ->and($observerEntry->method)->toBe('mth')
             ->and($observerEntry->sortOrder)->toBe(10);
 
-        $pluginEntry = new PluginEntry('Cls', 'tgt', 'mth', 'before', 5);
+        $pluginEntry = new PluginEntry('Cls', 'tgt', 'mth', 'before');
         expect($pluginEntry->class)->toBe('Cls')
             ->and($pluginEntry->target)->toBe('tgt')
             ->and($pluginEntry->method)->toBe('mth')
-            ->and($pluginEntry->type)->toBe('before')
-            ->and($pluginEntry->sortOrder)->toBe(5);
+            ->and($pluginEntry->type)->toBe('before');
 
         $preferenceEntry = new PreferenceEntry('Iface', 'Impl', 'mod');
         expect($preferenceEntry->interface)->toBe('Iface')

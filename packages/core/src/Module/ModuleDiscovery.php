@@ -6,6 +6,7 @@ namespace Marko\Core\Module;
 
 use Marko\Core\Exceptions\ArgumentException;
 use Marko\Core\Exceptions\ModuleException;
+use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Support\StreamContext;
 use StreamException;
 
@@ -31,7 +32,7 @@ readonly class ModuleDiscovery
      * Discover modules in vendor directory (two levels deep: vendor/vendor-name/package-name/)
      *
      * @return array<ModuleManifest>
-     * @throws ModuleException|ArgumentException
+     * @throws ModuleException|ArgumentException|PluginException
      */
     public function discoverInVendor(
         string $vendorDir,
@@ -72,7 +73,7 @@ readonly class ModuleDiscovery
      * Discover modules in modules directory (recursive, any depth)
      *
      * @return array<ModuleManifest>
-     * @throws ModuleException|ArgumentException
+     * @throws ModuleException|ArgumentException|PluginException
      */
     public function discoverInModules(
         string $modulesDir,
@@ -92,7 +93,7 @@ readonly class ModuleDiscovery
      * Discover modules in app directory (one level deep: app/module-name/)
      *
      * @return array<ModuleManifest>
-     * @throws ModuleException|ArgumentException
+     * @throws ModuleException|ArgumentException|PluginException
      */
     public function discoverInApp(
         string $appDir,
@@ -301,12 +302,15 @@ readonly class ModuleDiscovery
             shutdown: $manifest->shutdown,
             arguments: $manifest->arguments,
             fallbacks: $manifest->fallbacks,
+            plugins: $manifest->plugins,
+            disabledPlugins: $manifest->disabledPlugins,
+            enabledPlugins: $manifest->enabledPlugins,
         );
     }
 
     /**
      * @param array<ModuleManifest> $modules
-     * @throws ModuleException|ArgumentException
+     * @throws ModuleException|ArgumentException|PluginException
      */
     private function discoverRecursively(
         string $dir,

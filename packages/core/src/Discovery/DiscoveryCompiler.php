@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Core\Discovery;
 
+use Error;
 use Marko\Core\Command\CommandDefinition;
 use Marko\Core\Command\CommandDiscovery;
 use Marko\Core\Container\ContainerInterface;
@@ -21,6 +22,8 @@ use Marko\Core\Exceptions\PreferenceConflictException;
 use Marko\Core\Module\GlobalMiddlewareResolver;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModulePriority;
+use Marko\Core\Plugin\PluginArrangement;
+use Marko\Core\Plugin\PluginArranger;
 use Marko\Core\Plugin\PluginDefinition;
 use Marko\Core\Plugin\PluginDiscovery;
 use Marko\Core\Plugin\PluginRegistry;
@@ -50,18 +53,23 @@ readonly class DiscoveryCompiler
      * Compile a cache payload by running every discovery pass over the given modules.
      *
      * @param array<ModuleManifest> $modules Enabled modules in load order
-     * @return array{version: int, modules: array<ModuleManifest>, preferences: PreferenceRecord[], plugins: PluginDefinition[], observers: ObserverDefinition[], commands: CommandDefinition[], globalMiddleware: array<int, string>, sections: array<string, array<mixed>>}
+     * @return array{version: int, modules: array<ModuleManifest>, preferences: PreferenceRecord[], plugins: PluginDefinition[], observers: ObserverDefinition[], commands: CommandDefinition[], globalMiddleware: array<int, string>, sections: array<string, array<mixed>>, pluginArrangement: PluginArrangement}
      *
-     * @throws CommandException|DiscoveryCacheException|EventException|ModuleException|PluginException|PreferenceConflictException|ContainerExceptionInterface|ReflectionException
+     * @throws Error|CommandException|DiscoveryCacheException|EventException|ModuleException|PluginException|PreferenceConflictException|ContainerExceptionInterface|ReflectionException
      */
     public function compile(
         array $modules,
     ): array {
+        $preferenceRegistry = new PreferenceRegistry();
+        $preferences = $this->runPreferenceDiscovery($modules, $preferenceRegistry);
+        $pluginArrangement = $this->runPluginDiscovery($modules, $preferenceRegistry);
+
         return [
             'version' => DiscoveryCache::CACHE_VERSION,
             'modules' => array_values($modules),
-            'preferences' => $this->runPreferenceDiscovery($modules),
-            'plugins' => $this->runPluginDiscovery($modules),
+            'preferences' => $preferences,
+            'plugins' => $pluginArrangement->definitions,
+            'pluginArrangement' => $pluginArrangement,
             'observers' => $this->runObserverDiscovery($modules),
             'commands' => $this->runCommandDiscovery($modules),
             'globalMiddleware' => $this->resolveGlobalMiddleware($modules),
@@ -77,13 +85,13 @@ readonly class DiscoveryCompiler
      * @param array<ModuleManifest> $modules
      * @return PreferenceRecord[]
      *
-     * @throws ModuleException|PreferenceConflictException
+     * @throws Error|ModuleException|PreferenceConflictException
      */
     private function runPreferenceDiscovery(
         array $modules,
+        PreferenceRegistry $registry,
     ): array {
         $discovery = new PreferenceDiscovery();
-        $registry = new PreferenceRegistry();
         $winners = [];
 
         foreach (new ModulePriority()->highestFirst($modules) as $module) {
@@ -97,28 +105,32 @@ readonly class DiscoveryCompiler
     }
 
     /**
-     * Every definition still goes through a registry, which rejects a hook that a boot would refuse.
+     * Arranged as on a live boot, so the cache holds the active definitions and their order. Every active
+     * definition still goes through a registry, which rejects a plugin that a boot would refuse.
      *
      * @param array<ModuleManifest> $modules
-     * @return PluginDefinition[]
      *
-     * @throws ModuleException|PluginException|ReflectionException
+     * @throws Error|ModuleException|PluginException|PreferenceConflictException|ReflectionException
      */
     private function runPluginDiscovery(
         array $modules,
-    ): array {
+        PreferenceRegistry $preferenceRegistry,
+    ): PluginArrangement {
         $discovery = new PluginDiscovery();
-        $registry = new PluginRegistry();
-        $definitions = [];
+        $definitionsByModule = [];
 
         foreach ($modules as $module) {
-            foreach ($discovery->discoverInModule($module) as $definition) {
-                $registry->register($definition);
-                $definitions[] = $definition;
-            }
+            $definitionsByModule[$module->name] = $discovery->discoverInModule($module);
         }
 
-        return $definitions;
+        $arrangement = new PluginArranger()->arrange($modules, $definitionsByModule, $preferenceRegistry);
+        $registry = new PluginRegistry();
+
+        foreach ($arrangement->definitions as $definition) {
+            $registry->register($definition);
+        }
+
+        return $arrangement;
     }
 
     /**

@@ -33,7 +33,7 @@ function briLabelRegistry(
     $registry->register(new PluginDefinition(
         pluginClass: BRI_LabelPlugin::class,
         targetClass: $interface,
-        afterMethods: ['label' => ['pluginMethod' => 'label', 'sortOrder' => 10]],
+        afterMethods: ['label' => ['pluginMethod' => 'label']],
     ));
 
     return $registry;

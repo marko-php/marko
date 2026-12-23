@@ -41,6 +41,8 @@ vendor/     → Composer packages (base defaults)
 
 Discovery is automatic. Drop a module in `app/` or `modules/`, and Marko picks it up on the next request.
 
+Module names are unique. Two enabled modules with the same composer name stop the boot with a `ModuleException` that names both folders. The priority above decides between bindings, templates, and other values. It never replaces a whole module, so to change a `vendor/` module, override the parts you need from a module with its own name. A disabled namesake is no conflict, and one folder found twice, such as a symlinked path repository, is one module.
+
 In development, no rebuild step is needed for the **application** to see a new module --- discovery runs live on every request. In production, run `marko discovery:cache` on each deploy if you use the [discovery cache](/docs/packages/core/#discovery-cache). The [code index](/docs/packages/codeindexer/) used by AI tooling (the [MCP](/docs/packages/mcp/) or [LSP](/docs/packages/lsp/) server) is equally hands-free for `app/` and `modules/`: the running server re-checks staleness on every read, so a freshly created module appears in tooling on the very next tool call with no `indexer:rebuild` required. The only case still needing an explicit `marko indexer:rebuild` is a vendor change — a new or removed package installed via `composer require` or `composer update`.
 
 ## The `module.php` File
@@ -82,6 +84,9 @@ return [
 | `shutdown` | Closure run when the application shuts down, with its parameters injected |
 | `globalMiddleware` | Middleware classes that run on every route |
 | `discovery` | Classes that add their own section to the discovery cache |
+| `plugins` | Order lists for plugins, and switches for one method (see [Plugin Order](/docs/concepts/plugins/#plugin-order)) |
+| `disabledPlugins` | Plugins to turn off on every method they act on (see [Turning Plugins Off and On](/docs/concepts/plugins/#turning-plugins-off-and-on)) |
+| `enabledPlugins` | Plugins to turn back on after another module turned them off |
 
 These are the only valid keys. An unknown key, such as `preferences`, throws an error that lists the valid keys and, for a typo, suggests the closest one.
 

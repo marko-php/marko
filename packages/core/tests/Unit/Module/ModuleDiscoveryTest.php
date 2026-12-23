@@ -133,9 +133,9 @@ it('works without module.php file using sensible defaults', function (): void {
     expect($manifest->name)->toBe('acme/minimal')
         ->and($manifest->version)->toBe('1.0.0')
         ->and($manifest->enabled)->toBeTrue()
-        ->and($manifest->after)->toBe([])
-        ->and($manifest->before)->toBe([])
-        ->and($manifest->bindings)->toBe([]);
+        ->and($manifest->after)->toBeEmpty()
+        ->and($manifest->before)->toBeEmpty()
+        ->and($manifest->bindings)->toBeEmpty();
 
     cleanupDirectory($tempDir);
 });
@@ -155,7 +155,7 @@ it('extracts enabled state from module.php defaulting to true', function (): voi
 
     // Test explicit false
     $tempDir2 = sys_get_temp_dir() . '/marko-test-' . bin2hex(random_bytes(8));
-    createTestModule($tempDir2, 'acme/disabled', '1.0.0', [], ['enabled' => false]);
+    createTestModule($tempDir2, 'acme/disabled', modulePhp: ['enabled' => false]);
 
     $manifest = $parser->parse($tempDir2);
 
@@ -166,7 +166,7 @@ it('extracts enabled state from module.php defaulting to true', function (): voi
 
 it('extracts require dependencies from composer.json', function (): void {
     $tempDir = sys_get_temp_dir() . '/marko-test-' . bin2hex(random_bytes(8));
-    createTestModule($tempDir, 'acme/blog', '1.0.0', [
+    createTestModule($tempDir, 'acme/blog', require: [
         'php' => '^8.5',
         'marko/core' => '^1.0',
         'marko/database' => '^1.0',
@@ -187,7 +187,7 @@ it('extracts require dependencies from composer.json', function (): void {
 
 it('extracts sequence hints (after/before) from module.php', function (): void {
     $tempDir = sys_get_temp_dir() . '/marko-test-' . bin2hex(random_bytes(8));
-    createTestModule($tempDir, 'acme/blog', '1.0.0', [], [
+    createTestModule($tempDir, 'acme/blog', modulePhp: [
         'sequence' => [
             'after' => ['marko/core', 'marko/database'],
             'before' => ['acme/admin'],
@@ -210,7 +210,7 @@ it('extracts sequence hints (after/before) from module.php', function (): void {
 
 it('extracts bindings from module.php', function (): void {
     $tempDir = sys_get_temp_dir() . '/marko-test-' . bin2hex(random_bytes(8));
-    createTestModule($tempDir, 'acme/blog', '1.0.0', [], [
+    createTestModule($tempDir, 'acme/blog', modulePhp: [
         'bindings' => [
             'Acme\Blog\Contracts\PostRepositoryInterface' => 'Acme\Blog\Repositories\PostRepository',
         ],
@@ -516,7 +516,7 @@ it('returns discovered modules with their source directory (vendor/modules/app)'
 
 it('filters out php and extension requirements from dependencies', function (): void {
     $tempDir = sys_get_temp_dir() . '/marko-test-' . bin2hex(random_bytes(8));
-    createTestModule($tempDir, 'acme/blog', '1.0.0', [
+    createTestModule($tempDir, 'acme/blog', require: [
         'php' => '^8.5',
         'ext-json' => '*',
         'ext-pdo' => '*',
@@ -1113,4 +1113,24 @@ it('skips an app folder that has neither a src directory nor a module.php', func
     }
 
     expect($modules)->toBeEmpty();
+});
+
+it('keeps the plugin keys of module.php on a discovered module', function (): void {
+    $appDir = sys_get_temp_dir() . '/marko-discovery-plugins-' . bin2hex(random_bytes(8));
+    $keys = [
+        'plugins' => ['Acme\\Service' => ['place' => ['before' => ['Acme\\FirstPlugin']]]],
+        'disabledPlugins' => ['Acme\\OffPlugin'],
+        'enabledPlugins' => ['Acme\\OnPlugin'],
+    ];
+    createTestModule($appDir . '/store', 'app/store', modulePhp: $keys);
+
+    try {
+        $modules = (new ModuleDiscovery(new ManifestParser()))->discoverInApp($appDir);
+    } finally {
+        cleanupDirectory($appDir);
+    }
+
+    expect($modules[0]->plugins)->toBe($keys['plugins'])
+        ->and($modules[0]->disabledPlugins)->toBe($keys['disabledPlugins'])
+        ->and($modules[0]->enabledPlugins)->toBe($keys['enabledPlugins']);
 });

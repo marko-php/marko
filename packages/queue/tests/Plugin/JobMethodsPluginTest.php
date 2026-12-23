@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Marko\Cache\Contracts\LockFactoryInterface;
+use Marko\Core\Attributes\Before;
+use Marko\Core\Attributes\Plugin;
 use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Plugin\InterceptorClassGenerator;
@@ -12,10 +14,11 @@ use Marko\Core\Plugin\PluginRegistry;
 use Marko\Queue\Exceptions\QueueException;
 use Marko\Queue\FailableJobInterface;
 use Marko\Queue\Job;
+use Marko\Queue\JobInterface;
 use Marko\Queue\Plugin\JobMethodsPlugin;
-use Marko\Queue\Plugin\UniqueJobPushPlugin;
 use Marko\Queue\QueueInterface;
 use Marko\Queue\Tests\Fixtures\InMemoryQueue;
+use Marko\Queue\Tests\Fixtures\ShippedPluginOrder;
 use Marko\Queue\UniqueJobInterface;
 use Marko\Queue\UniqueJobLocks;
 use Marko\Queue\UniqueUntil;
@@ -52,19 +55,50 @@ class JobMethodsPluginUniqueNoHandleJob extends Job implements UniqueJobInterfac
 }
 
 /**
- * A QueueInterface resolved from a container with the given plugins registered, as an app resolves it. The
- * driver is InMemoryQueue, which has no checks of its own, so only the plugins can refuse a job.
- *
- * @param list<class-string> $plugins
+ * A plugin of a vendor module that loads before marko/queue: without a list it runs before every queue
+ * plugin.
+ */
+#[Plugin(target: QueueInterface::class)]
+class JobMethodsPluginEarlyVendorPlugin
+{
+    /** @var list<class-string<JobInterface>> */
+    public array $seen = [];
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    #[Before(method: 'push')]
+    public function beforePush(
+        JobInterface $job,
+        ?string $queue = null,
+    ): null {
+        $this->seen[] = $job::class;
+
+        return null;
+    }
+
+    /** @noinspection PhpUnused - Invoked via reflection */
+    #[Before(method: 'later')]
+    public function beforeLater(
+        Duration $delay,
+        JobInterface $job,
+        ?string $queue = null,
+    ): null {
+        $this->seen[] = $job::class;
+
+        return null;
+    }
+}
+
+/**
+ * A QueueInterface resolved from a container with the given plugins, as an app resolves it. The driver is
+ * InMemoryQueue, which has no checks of its own, so only the plugins can refuse a job.
  */
 function createJobMethodsInterceptedQueue(
     Container $container,
-    array $plugins = [JobMethodsPlugin::class],
+    ?PluginRegistry $registry = null,
 ): QueueInterface {
-    $registry = new PluginRegistry();
-
-    foreach ($plugins as $plugin) {
-        $registry->register(new PluginDiscovery()->parsePluginClass($plugin));
+    if ($registry === null) {
+        $registry = new PluginRegistry();
+        $registry->register(new PluginDiscovery()->parsePluginClass(JobMethodsPlugin::class));
     }
 
     $container->setPluginInterceptor(new PluginInterceptor($container, $registry, new InterceptorClassGenerator()));
@@ -103,13 +137,17 @@ describe('JobMethodsPlugin', function (): void {
             LockFactoryInterface::class,
             new FakeLockFactory(),
         );
+        $earlyPlugin = new JobMethodsPluginEarlyVendorPlugin();
+        $container->instance(JobMethodsPluginEarlyVendorPlugin::class, $earlyPlugin);
         $queue = createJobMethodsInterceptedQueue(
             $container,
-            [UniqueJobPushPlugin::class, JobMethodsPlugin::class],
+            ShippedPluginOrder::registry(earlyVendorPlugins: [JobMethodsPluginEarlyVendorPlugin::class]),
         );
         $job = new JobMethodsPluginUniqueNoHandleJob();
 
-        expect(fn () => $queue->push($job))->toThrow(QueueException::class);
+        expect(fn () => $queue->push($job))->toThrow(QueueException::class)
+            ->and(fn () => $queue->later(Duration::fromSeconds(60), $job))->toThrow(QueueException::class)
+            ->and($earlyPlugin->seen)->toBeEmpty();
 
         $lock = $container->get(LockFactoryInterface::class)
             ->create(new UniqueJobLocks($container)->lockName($job), Duration::fromSeconds(1));

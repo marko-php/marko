@@ -11,11 +11,13 @@ function makeCodeLensIndex(
     array $observers = [],
     array $plugins = [],
 ): IndexCache {
+    /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
     return new class ($observers, $plugins) extends IndexCache
     {
+        /** @noinspection PhpMissingParentConstructorInspection */
         public function __construct(
-            private array $observers,
-            private array $plugins,
+            private readonly array $observers,
+            private readonly array $plugins,
         ) {
             // Skip parent constructor
         }
@@ -68,7 +70,7 @@ it('publishes a code lens above every event class indicating observer count', fu
 it('publishes a code lens above every target class indicating plugin count', function () {
     $index = makeCodeLensIndex(
         plugins: [
-            new PluginEntry('App\Plugins\LogPlugin', 'App\Services\OrderService', 'beforeCreate', 'before', 10),
+            new PluginEntry('App\Plugins\LogPlugin', 'App\Services\OrderService', 'beforeCreate', 'before'),
         ],
     );
     $feature = new CodeLensFeature($index);
@@ -104,7 +106,7 @@ it('resolves lens click to a list of observer or plugin locations', function () 
             new ObserverEntry('App\Observers\SendWelcomeEmail', 'App\Events\UserCreated', 'handle', 10),
         ],
         plugins: [
-            new PluginEntry('App\Plugins\LogPlugin', 'App\Services\OrderService', 'beforeCreate', 'before', 5),
+            new PluginEntry('App\Plugins\LogPlugin', 'App\Services\OrderService', 'beforeCreate', 'before'),
         ],
     );
     $feature = new CodeLensFeature($index);
@@ -115,12 +117,23 @@ it('resolves lens click to a list of observer or plugin locations', function () 
     expect($observerLocations)->toHaveCount(1)
         ->and($observerLocations[0]['uri'])->toBe('class://App\Observers\SendWelcomeEmail')
         ->and($observerLocations[0]['label'])->toBe('App\Observers\SendWelcomeEmail::handle (sortOrder: 10)')
-        ->and($observerLocations[0]['range']['start']['line'])->toBe(0);
-
-    expect($pluginLocations)->toHaveCount(1)
+        ->and($observerLocations[0]['range']['start']['line'])->toBe(0)
+        ->and($pluginLocations)->toHaveCount(1)
         ->and($pluginLocations[0]['uri'])->toBe('class://App\Plugins\LogPlugin')
-        ->and($pluginLocations[0]['label'])->toBe('App\Plugins\LogPlugin::beforeCreate [before, sortOrder: 5]')
         ->and($pluginLocations[0]['range']['start']['line'])->toBe(0);
+});
+
+it('labels a plugin lens without a sort order', function () {
+    $index = makeCodeLensIndex(
+        plugins: [
+            new PluginEntry('App\Plugins\LogPlugin', 'App\Services\OrderService', 'beforeCreate', 'before'),
+        ],
+    );
+    $feature = new CodeLensFeature($index);
+
+    $locations = $feature->resolvePlugins('App\Services\OrderService');
+
+    expect($locations[0]['label'])->toBe('App\Plugins\LogPlugin::beforeCreate [before]');
 });
 
 it('refreshes lenses when the workspace re-indexes', function () {
@@ -128,8 +141,10 @@ it('refreshes lenses when the workspace re-indexes', function () {
         new ObserverEntry('App\Observers\SendWelcomeEmail', 'App\Events\UserCreated', 'handle', 10),
     ];
 
+    /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
     $index = new class ($observers) extends IndexCache
     {
+        /** @noinspection PhpMissingParentConstructorInspection */
         public function __construct(
             private array $currentObservers,
         ) {}

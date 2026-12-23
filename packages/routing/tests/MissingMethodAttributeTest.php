@@ -489,3 +489,17 @@ it('ignores a method attribute whose file is skipped for a suggested package', f
     'the controller is read first' => [false],
     'the attribute is read first' => [true],
 ]);
+
+it('ignores a method attribute whose file is skipped for a suggested third-party package', function (): void {
+    DiscoverySkips::clear();
+    $broken = methodAttributeBrokenModules(
+        'Acme\GiftWrap\BaseRoute',
+        ['suggest' => ['acme/gift-wrap' => 'Adds routes']],
+    );
+
+    $routes = methodAttributeCollect([$broken['controllers'], $broken['attributes']]);
+
+    expect($routes->all())->toBeEmpty()
+        ->and(array_map(fn (DiscoverySkip $skip): string => $skip->className, DiscoverySkips::all()))
+        ->toBe([$broken['attribute']]);
+});

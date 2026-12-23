@@ -12,16 +12,16 @@ it('creates Plugin attribute with target class parameter', function (): void {
     expect($attribute->target)->toBe('App\Services\UserService');
 });
 
-it('creates Before attribute with optional sortOrder parameter', function (): void {
-    $attribute = new Before(sortOrder: 10);
+it('creates the Before and After attributes with only a method', function (): void {
+    $parameters = fn (string $attribute): array => array_map(
+        fn (ReflectionParameter $parameter): string => $parameter->getName(),
+        new ReflectionClass($attribute)->getConstructor()->getParameters(),
+    );
 
-    expect($attribute->sortOrder)->toBe(10);
-});
-
-it('creates After attribute with optional sortOrder parameter', function (): void {
-    $attribute = new After(sortOrder: 20);
-
-    expect($attribute->sortOrder)->toBe(20);
+    expect($parameters(Before::class))->toBe(['method'])
+        ->and($parameters(After::class))->toBe(['method'])
+        ->and(new Before('save')->method)->toBe('save')
+        ->and(new After('delete')->method)->toBe('delete');
 });
 
 it('creates Before attribute with optional method parameter', function (): void {
@@ -46,26 +46,4 @@ it('defaults method to null when not specified on After', function (): void {
     $attribute = new After();
 
     expect($attribute->method)->toBeNull();
-});
-
-it('creates Before attribute with both method and sortOrder parameters', function (): void {
-    $attribute = new Before(sortOrder: 5, method: 'beforeSave');
-
-    expect($attribute->sortOrder)->toBe(5)
-        ->and($attribute->method)->toBe('beforeSave');
-});
-
-it('creates After attribute with both method and sortOrder parameters', function (): void {
-    $attribute = new After(sortOrder: 15, method: 'afterSave');
-
-    expect($attribute->sortOrder)->toBe(15)
-        ->and($attribute->method)->toBe('afterSave');
-});
-
-it('defaults sortOrder to 0 when not specified', function (): void {
-    $beforeAttribute = new Before();
-    $afterAttribute = new After();
-
-    expect($beforeAttribute->sortOrder)->toBe(0)
-        ->and($afterAttribute->sortOrder)->toBe(0);
 });

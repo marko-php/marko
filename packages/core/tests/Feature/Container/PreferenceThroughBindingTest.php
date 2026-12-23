@@ -433,7 +433,7 @@ describe('Preference through a binding', function (): void {
     );
 
     it(
-        'throws when a plugin on the replaced class and one on the replacement hook the same method with the same sort order',
+        'runs both a plugin on the replaced class and one on the replacement for the same method',
         function (): void {
             $project = preferenceThroughBindingPluginProject(
                 "['bindings' => [\\{ns}\\I::class => \\{ns}\\O::class]]",
@@ -441,12 +441,10 @@ describe('Preference through a binding', function (): void {
             );
             $this->base = $project['base'];
 
-            $failure = preferenceThroughBindingBootFailure($project['base']);
+            $app = Application::boot($project['base']);
 
-            expect($failure)->toBeInstanceOf(PluginException::class)
-                ->and($failure->getMessage())
-                ->toContain('conflicting sort order')
-                ->toContain($project['ns'] . '\\M::name()');
+            // Both are in one module, so they run in the order of their class names
+            expect($app->container->get($project['ns'] . '\\I')->name())->toBe('M+m+o');
         },
     );
 

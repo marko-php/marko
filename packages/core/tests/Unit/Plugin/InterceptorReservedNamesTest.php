@@ -66,7 +66,7 @@ function irnContainer(
     $registry->register(new PluginDefinition(
         pluginClass: IRN_Plugin::class,
         targetClass: "IRN_{$key}_Service",
-        afterMethods: ['describe' => ['pluginMethod' => 'describe', 'sortOrder' => 10]],
+        afterMethods: ['describe' => ['pluginMethod' => 'describe']],
     ));
     $container = new Container();
     $container->setPluginInterceptor(
@@ -221,7 +221,7 @@ function irnThrownForClass(
     $registry->register(new PluginDefinition(
         pluginClass: IRN_Plugin::class,
         targetClass: "IRN_{$key}_Subject",
-        afterMethods: ['describe' => ['pluginMethod' => 'describe', 'sortOrder' => 10]],
+        afterMethods: ['describe' => ['pluginMethod' => 'describe']],
     ));
     $container = new Container();
     $container->setPluginInterceptor(

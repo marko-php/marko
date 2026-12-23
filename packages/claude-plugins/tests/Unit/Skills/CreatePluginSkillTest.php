@@ -56,19 +56,51 @@ describe('create-plugin skill', function (): void {
         },
     );
 
-    it(
-        'PluginClass.php.tmpl uses #[Plugin] attribute on the class and #[Before] or #[After] on methods, with sortOrder argument shown',
-        function (): void {
-            $tmplPath = $this->skillRoot . '/assets/PluginClass.php.tmpl';
-            $content = file_exists($tmplPath) ? file_get_contents($tmplPath) : '';
+    it('ships a plugin template with plain Before and After attributes', function (): void {
+        $tmplPath = $this->skillRoot . '/assets/PluginClass.php.tmpl';
+        $content = file_exists($tmplPath) ? file_get_contents($tmplPath) : '';
 
-            expect(file_exists($tmplPath))->toBeTrue()
-                ->and($content)->toContain('#[Plugin')
-                ->and($content)->toContain('#[Before')
-                ->and($content)->toContain('#[After')
-                ->and($content)->toContain('sortOrder');
-        },
-    );
+        expect(file_exists($tmplPath))->toBeTrue()
+            ->and($content)->toContain('#[Plugin')
+            ->toContain('#[Before]')
+            ->toContain('#[After]')
+            ->not->toContain('#[Before(')
+            ->not->toContain('#[After(');
+    });
+
+    it('ships no plugin template or skill that uses sortOrder', function (): void {
+        $skillsRoot = dirname($this->skillRoot);
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($skillsRoot, FilesystemIterator::SKIP_DOTS),
+        );
+        $scanned = [];
+        $offenders = [];
+
+        foreach ($files as $file) {
+            $path = substr($file->getPathname(), strlen($skillsRoot) + 1);
+            $scanned[] = $path;
+
+            if (preg_match('/sort[\s_-]*order/i', file_get_contents($file->getPathname())) === 1) {
+                $offenders[] = $path;
+            }
+        }
+
+        sort($offenders);
+
+        expect($scanned)->toContain('create-plugin/SKILL.md', 'create-plugin/assets/PluginClass.php.tmpl')
+            ->and($offenders)->toBeEmpty();
+    });
+
+    it('shows an order list with the OtherPlugins marker in the create-plugin skill', function (): void {
+        expect($this->skillContent)->toContain('### Order')
+            ->toContain('use Marko\Core\Plugin\OtherPlugins;')
+            ->toContain("'plugins' => [")
+            ->toContain("'before' => [")
+            ->toContain('OtherPlugins::class,')
+            ->toContain('exactly once')
+            ->toContain('module.php')
+            ->toContain('An order list for it goes there');
+    });
 
     it('PluginClass.php.tmpl includes strict_types=1 declaration', function (): void {
         $tmplPath = $this->skillRoot . '/assets/PluginClass.php.tmpl';

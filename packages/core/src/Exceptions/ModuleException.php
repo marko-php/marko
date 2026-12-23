@@ -100,6 +100,19 @@ class ModuleException extends MarkoException
         );
     }
 
+    public static function duplicateModuleName(
+        string $moduleName,
+        string $firstPath,
+        string $secondPath,
+    ): self {
+        return new self(
+            message: "Two enabled modules are named '$moduleName': $firstPath and $secondPath",
+            context: 'While resolving the module load order',
+            suggestion: "Give one of them another 'name' in its composer.json, remove it, or disable it with "
+                . "'enabled' => false in its module.php",
+        );
+    }
+
     public static function invalidComposerJson(
         string $composerPath,
         string $reason,

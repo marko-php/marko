@@ -199,7 +199,7 @@ describe('DiscoveryCache modules, middleware, sections and staleness', function 
         $path = $this->cache->path();
         mkdir(dirname($path), 0755, true);
         $version = DiscoveryCache::CACHE_VERSION;
-        $base = "'version' => $version, 'fingerprint' => 'x', 'preferences' => [], 'plugins' => [], 'observers' => [], 'commands' => []";
+        $base = "'version' => $version, 'fingerprint' => 'x', 'preferences' => [], 'plugins' => [], 'observers' => [], 'commands' => [], 'pluginArrangement' => []";
 
         file_put_contents(
             $path,

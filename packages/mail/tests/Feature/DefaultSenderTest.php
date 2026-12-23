@@ -107,6 +107,59 @@ function defaultSenderLogs(
 }
 
 /**
+ * Add an app module whose SupportSenderPlugin gives a message with no sender the support address.
+ *
+ * @return string The namespace of the module
+ */
+function defaultSenderSupportModule(
+    string $base,
+): string {
+    $namespace = 'DefaultSender' . bin2hex(random_bytes(6));
+
+    mkdir("$base/app/shop/src", 0755, true);
+    file_put_contents(
+        "$base/app/shop/composer.json",
+        json_encode([
+            'name' => 'app/shop',
+            'autoload' => ['psr-4' => ["$namespace\\" => 'src/']],
+            'extra' => ['marko' => ['module' => true]],
+        ], JSON_THROW_ON_ERROR),
+    );
+    file_put_contents(
+        "$base/app/shop/src/SupportSenderPlugin.php",
+        <<<CLASS
+            <?php
+
+            declare(strict_types=1);
+
+            namespace $namespace;
+
+            use Marko\Core\Attributes\Before;
+            use Marko\Core\Attributes\Plugin;
+            use Marko\Mail\Contracts\MailerInterface;
+            use Marko\Mail\Message;
+
+            #[Plugin(target: MailerInterface::class)]
+            class SupportSenderPlugin
+            {
+                #[Before(method: 'send')]
+                public function chooseSender(
+                    Message \$message,
+                ): null {
+                    if (\$message->from === null) {
+                        \$message->from('support@example.com', 'Support');
+                    }
+
+                    return null;
+                }
+            }
+            CLASS,
+    );
+
+    return $namespace;
+}
+
+/**
  * Boot the project and return the mailer the container builds, with its plugins.
  *
  * @param array<string, mixed>|null $from
@@ -284,52 +337,11 @@ it('fails mail:test with a MessageException when no sender is configured', funct
         ->and(defaultSenderLogs($this->base))->not->toContain('Email sent');
 });
 
-it('lets an app plugin with a lower sort order choose the sender', function (): void {
-    $namespace = 'DefaultSender' . bin2hex(random_bytes(6));
+it('lets an app plugin with no list choose the sender before the default applies', function (): void {
     $mailer = defaultSenderBoot(
         $this,
         ['address' => 'shop@example.com', 'name' => 'The Shop'],
-        function (string $base) use ($namespace): void {
-            mkdir("$base/app/shop/src", 0755, true);
-            file_put_contents(
-                "$base/app/shop/composer.json",
-                json_encode([
-                    'name' => 'app/shop',
-                    'autoload' => ['psr-4' => ["$namespace\\" => 'src/']],
-                    'extra' => ['marko' => ['module' => true]],
-                ], JSON_THROW_ON_ERROR),
-            );
-            file_put_contents(
-                "$base/app/shop/src/SupportSenderPlugin.php",
-                <<<CLASS
-                    <?php
-
-                    declare(strict_types=1);
-
-                    namespace $namespace;
-
-                    use Marko\Core\Attributes\Before;
-                    use Marko\Core\Attributes\Plugin;
-                    use Marko\Mail\Contracts\MailerInterface;
-                    use Marko\Mail\Message;
-
-                    #[Plugin(target: MailerInterface::class)]
-                    class SupportSenderPlugin
-                    {
-                        #[Before(sortOrder: 10, method: 'send')]
-                        public function chooseSender(
-                            Message \$message,
-                        ): null {
-                            if (\$message->from === null) {
-                                \$message->from('support@example.com', 'Support');
-                            }
-
-                            return null;
-                        }
-                    }
-                    CLASS,
-            );
-        },
+        defaultSenderSupportModule(?),
     );
     $message = Message::create()
         ->to('alice@example.com')
@@ -341,4 +353,34 @@ it('lets an app plugin with a lower sort order choose the sender', function (): 
     expect(defaultSenderLogs($this->base))->toContain('"from":"support@example.com"')
         ->not->toContain('shop@example.com')
         ->and($message->from?->name)->toBe('Support');
+});
+
+it('runs DefaultSenderPlugin at the marker when an app list on send does not name it', function (): void {
+    $mailer = defaultSenderBoot(
+        $this,
+        ['address' => 'shop@example.com', 'name' => 'The Shop'],
+        function (string $base): void {
+            $namespace = defaultSenderSupportModule($base);
+            file_put_contents("$base/app/shop/module.php", <<<MODULE
+                <?php
+
+                declare(strict_types=1);
+
+                return ['plugins' => [\\Marko\\Mail\\Contracts\\MailerInterface::class => ['send' => ['before' => [
+                    \\Marko\\Core\\Plugin\\OtherPlugins::class,
+                    \\$namespace\\SupportSenderPlugin::class,
+                ]]]]];
+                MODULE);
+        },
+    );
+    $message = Message::create()
+        ->to('alice@example.com')
+        ->subject('Hello')
+        ->text('Body');
+
+    $mailer->send($message);
+
+    // The default is applied first, so the app plugin finds a sender and leaves it
+    expect(defaultSenderLogs($this->base))->toContain('"from":"shop@example.com"')
+        ->not->toContain('support@example.com');
 });
