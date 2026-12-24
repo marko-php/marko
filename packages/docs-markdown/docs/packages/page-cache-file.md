@@ -19,10 +19,11 @@ This automatically installs `marko/page-cache`.
 
 ```php title="config/page-cache.php"
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'path' => Env::string('PAGE_CACHE_PATH', 'storage/page-cache'),
-    'default_ttl' => Env::int('PAGE_CACHE_TTL', 3600, 0),
+    'default_ttl' => Env::int('PAGE_CACHE_TTL', 3600, Range::atLeast(0)),
     'cacheable_status_codes' => [200, 301],
     'cacheable_methods' => ['GET', 'HEAD'],
 ];

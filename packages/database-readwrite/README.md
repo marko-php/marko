@@ -18,6 +18,7 @@ Use `marko/database-mysql` instead for MySQL or MariaDB.
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'driver' => 'readwrite',
@@ -25,7 +26,7 @@ return [
         'write' => [
             'driver'   => 'pgsql',
             'host'     => Env::string('DB_WRITE_HOST', 'localhost'),
-            'port'     => Env::int('DB_WRITE_PORT', 5432, 1, 65535),
+            'port'     => Env::int('DB_WRITE_PORT', 5432, Range::between(1, 65535)),
             'database' => Env::string('DB_DATABASE', 'marko'),
             'username' => Env::string('DB_USERNAME', 'postgres'),
             'password' => Env::string('DB_PASSWORD', ''),
@@ -34,7 +35,7 @@ return [
             [
                 'driver'   => 'pgsql',
                 'host'     => Env::string('DB_READ_HOST', 'replica-1'),
-                'port'     => Env::int('DB_READ_PORT', 5432, 1, 65535),
+                'port'     => Env::int('DB_READ_PORT', 5432, Range::between(1, 65535)),
                 'database' => Env::string('DB_DATABASE', 'marko'),
                 'username' => Env::string('DB_USERNAME', 'postgres'),
                 'password' => Env::string('DB_PASSWORD', ''),

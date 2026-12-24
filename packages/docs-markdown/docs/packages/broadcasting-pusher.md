@@ -17,6 +17,7 @@ This installs `marko/broadcasting` and `marko/http`. You also need an HTTP clien
 
 ```php title="config/broadcasting-pusher.php"
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'app_id' => Env::string('PUSHER_APP_ID', ''),
@@ -24,7 +25,7 @@ return [
     'secret' => Env::string('PUSHER_APP_SECRET', ''),
     'cluster' => Env::string('PUSHER_APP_CLUSTER', 'mt1'),
     'host' => Env::string('PUSHER_HOST', ''),
-    'port' => Env::int('PUSHER_PORT', 443, 1, 65535),
+    'port' => Env::int('PUSHER_PORT', 443, Range::between(1, 65535)),
     'scheme' => Env::string('PUSHER_SCHEME', 'https'),
     'timeout' => 5,
 ];

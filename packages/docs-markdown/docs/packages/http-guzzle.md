@@ -19,10 +19,11 @@ Every request gets a timeout by default, so a slow or unresponsive upstream can'
 
 ```php title="config/http-guzzle.php"
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
-    'timeout' => Env::float('GUZZLE_TIMEOUT', 30.0, 0.0),
-    'connect_timeout' => Env::float('GUZZLE_CONNECT_TIMEOUT', 10.0, 0.0),
+    'timeout' => Env::float('GUZZLE_TIMEOUT', 30.0, Range::atLeast(0.0)),
+    'connect_timeout' => Env::float('GUZZLE_CONNECT_TIMEOUT', 10.0, Range::atLeast(0.0)),
 ];
 ```
 

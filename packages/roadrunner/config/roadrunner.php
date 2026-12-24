@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     /*
@@ -34,5 +35,5 @@ return [
     | `max_request_size: <MB>` under `http:` by hand.
     |
     */
-    'max_request_size' => Env::int('ROADRUNNER_MAX_REQUEST_SIZE', 16, 1),
+    'max_request_size' => Env::int('ROADRUNNER_MAX_REQUEST_SIZE', 16, Range::atLeast(1)),
 ];

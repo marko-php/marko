@@ -615,7 +615,7 @@ In config files, read environment variables through `Marko\Config\Env`, never wi
 
 ```php
 // CORRECT
-'default_ttl' => Env::int('PAGE_CACHE_TTL', 3600, 0),
+'default_ttl' => Env::int('PAGE_CACHE_TTL', 3600, Range::atLeast(0)),
 'cookie_secure' => Env::bool('MERCURE_COOKIE_SECURE', true),
 
 // WRONG - 'abc' becomes 0, 'ture' becomes false, silently
