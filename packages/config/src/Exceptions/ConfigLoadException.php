@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Config\Exceptions;
 
-use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Throwable;
 
 class ConfigLoadException extends ConfigException
@@ -43,12 +43,12 @@ class ConfigLoadException extends ConfigException
     }
 
     /**
-     * Name the config file that was running when a Marko exception was thrown,
+     * Name the config file that was running when a detailed exception was thrown,
      * keeping the original message, context and suggestion.
      */
     public static function fromFileFailure(
         string $filePath,
-        MarkoException $previous,
+        DetailedExceptionInterface $previous,
     ): self {
         return new self(
             filePath: $filePath,
