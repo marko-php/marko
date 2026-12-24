@@ -10,6 +10,7 @@ use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Module\ManifestParser;
 use Marko\Core\Module\ModuleDiscovery;
 use Marko\Core\Plugin\PluginArrangement;
+use PHPUnit\Framework\Assert;
 
 require_once __DIR__ . '/PluginOrderProject.php';
 
@@ -62,6 +63,235 @@ describe('Plugin order on a live boot', function (): void {
             pluginOrderCleanup($this->base);
         }
     });
+
+    it('runs the plugins of two interfaces in the order of a list on the class', function (): void {
+        $project = pluginOrderCatalog([
+            'app/store' => pluginOrderList(
+                ['LogSavePlugin', 'CleanNamePlugin', 'OtherPlugins'],
+                'ProductRepository',
+                'save',
+            ),
+        ]);
+        $this->base = $project['base'];
+
+        $app = pluginOrderBoot($project['base']);
+
+        expect($app->container->get($project['ns'] . '\\ProductRepository')->save())
+            ->toBe('saved log clean audit stamp');
+    });
+
+    it('runs a class plugin before an interface plugin when a list on the class says so', function (): void {
+        $project = pluginOrderCatalog([
+            'app/store' => pluginOrderList(['StampPlugin', 'OtherPlugins'], 'ProductRepository', 'save'),
+        ]);
+        $this->base = $project['base'];
+
+        $app = pluginOrderBoot($project['base']);
+
+        expect($app->container->get($project['ns'] . '\\ProductRepository')->save())
+            ->toBe('saved stamp audit log clean');
+    });
+
+    it('runs plugins the list does not name at the marker, in the default order', function (): void {
+        $project = pluginOrderCatalog([
+            'app/store' => pluginOrderList(
+                ['CleanNamePlugin', 'OtherPlugins', 'AuditSavePlugin'],
+                'ProductRepository',
+                'save',
+            ),
+        ]);
+        $this->base = $project['base'];
+
+        $app = pluginOrderBoot($project['base']);
+
+        expect($app->container->get($project['ns'] . '\\ProductRepository')->save())
+            ->toBe('saved clean log stamp audit');
+    });
+
+    it('uses the list of the interface for a class without a list', function (): void {
+        $project = pluginOrderCatalog([
+            'app/store' => pluginOrderList(['LogSavePlugin', 'OtherPlugins'], 'ProductStorage', 'save'),
+        ]);
+        $this->base = $project['base'];
+
+        $app = pluginOrderBoot($project['base']);
+
+        expect($app->container->get($project['ns'] . '\\ProductRepository')->save())
+            ->toBe('saved log audit clean stamp');
+    });
+
+    it('uses the list on the class instead of the list on its interface', function (): void {
+        $project = pluginOrderCatalog([
+            'vendor/acme/catalog' => pluginOrderList(['LogSavePlugin', 'OtherPlugins'], 'ProductStorage', 'save'),
+            'app/store' => pluginOrderList(
+                ['CleanNamePlugin', 'AuditSavePlugin', 'LogSavePlugin', 'OtherPlugins'],
+                'ProductRepository',
+                'save',
+            ),
+        ]);
+        $this->base = $project['base'];
+
+        $app = pluginOrderBoot($project['base']);
+
+        expect($app->container->get($project['ns'] . '\\ProductRepository')->save())
+            ->toBe('saved clean audit log stamp');
+    });
+
+    it('orders the plugins of a final class that has a list and only interface plugins', function (): void {
+        $interface = "interface Storage\n{\n    public function save(string \$trail = ''): string;\n}";
+        $project = pluginOrderProject([
+            'vendor/acme/catalog' => ['classes' => [
+                'Storage' => $interface,
+                'FinalRepository' => "final class FinalRepository implements Storage\n{\n"
+                    . "    public function save(string \$trail = ''): string\n    {\n"
+                    . "        return 'saved' . \$trail;\n    }\n}",
+                'AuditPlugin' => pluginOrderPlugin('AuditPlugin', 'audit', 'Storage', 'save'),
+                'LogPlugin' => pluginOrderPlugin('LogPlugin', 'log', 'Storage', 'save'),
+            ]],
+            'app/store' => [
+                'module' => pluginOrderList(['LogPlugin', 'OtherPlugins'], 'FinalRepository', 'save'),
+            ],
+        ]);
+        $this->base = $project['base'];
+
+        $app = pluginOrderBoot($project['base']);
+        $app->container->bind($project['ns'] . '\\Storage', $project['ns'] . '\\FinalRepository');
+
+        expect($app->container->get($project['ns'] . '\\Storage')->save())->toBe('saved log audit');
+    });
+
+    it('runs the plugins of the returned object at the marker of a list on the bound class', function (): void {
+        $project = pluginOrderFamily(
+            pluginOrderList(['SecondBasePlugin', 'OtherPlugins', 'FirstBasePlugin'], 'BaseRepository', 'save'),
+        );
+        $this->base = $project['base'];
+        $child = $project['ns'] . '\\ChildRepository';
+
+        $app = pluginOrderBoot($project['base']);
+        $app->container->bind($project['ns'] . '\\BaseRepository', fn (): object => new $child());
+
+        expect($app->container->get($project['ns'] . '\\BaseRepository')->save())
+            ->toBe('saved second child first');
+    });
+
+    it('takes the list of the real class when the bound class has a list too', function (): void {
+        $project = pluginOrderFamily(
+            "['plugins' => ["
+            . "\\{ns}\\BaseRepository::class => ['save' => ['before' => ["
+            . '\\{ns}\\SecondBasePlugin::class, \\Marko\\Core\\Plugin\\OtherPlugins::class]]], '
+            . "\\{ns}\\ChildRepository::class => ['save' => ['before' => ["
+            . '\\{ns}\\ChildPlugin::class, \\Marko\\Core\\Plugin\\OtherPlugins::class]]]]]',
+        );
+        $this->base = $project['base'];
+        $child = $project['ns'] . '\\ChildRepository';
+
+        $app = pluginOrderBoot($project['base']);
+        $app->container->bind($project['ns'] . '\\BaseRepository', fn (): object => new $child());
+
+        // The plugins of the bound class that the list on the real class does not name run at its marker, in
+        // the order their own list gives them
+        expect($app->container->get($project['ns'] . '\\BaseRepository')->save())
+            ->toBe('saved child second first');
+    });
+
+    it('matches the method of a class list and of an interface plugin without case', function (): void {
+        $project = pluginOrderProject([
+            'vendor/acme/catalog' => ['classes' => [
+                'Storage' => "interface Storage\n{\n    public function Save(string \$trail = ''): string;\n}",
+                'Repository' => "class Repository implements Storage\n{\n"
+                    . "    public function save(string \$trail = ''): string\n    {\n"
+                    . "        return 'saved' . \$trail;\n    }\n}",
+                'AuditPlugin' => pluginOrderPlugin('AuditPlugin', 'audit', 'Storage', 'Save'),
+                'LogPlugin' => pluginOrderPlugin('LogPlugin', 'log', 'Storage', 'Save'),
+            ]],
+            'app/store' => ['module' => pluginOrderList(['LogPlugin', 'OtherPlugins'], 'Repository', 'save')],
+        ]);
+        $this->base = $project['base'];
+
+        $app = pluginOrderBoot($project['base']);
+        $app->container->bind($project['ns'] . '\\Storage', $project['ns'] . '\\Repository');
+
+        // The wrapper calls the method as the interface spells it, the subclass as the class does
+        expect($app->container->get($project['ns'] . '\\Storage')->Save())->toBe('saved log audit')
+            ->and($app->container->get($project['ns'] . '\\Repository')->save())->toBe('saved log audit');
+    });
+
+    it('uses the list of a replaced class that has no plugin for an object of that class', function (
+        string $listed,
+    ): void {
+        $project = pluginOrderCatalog([
+            'app/store' => pluginOrderList(['LogSavePlugin', 'OtherPlugins'], $listed, 'save'),
+        ]);
+        $this->base = $project['base'];
+        file_put_contents(
+            "{$project['base']}/app/store/src/OwnRepository.php",
+            "<?php\n\nnamespace {$project['ns']};\n\nuse Marko\\Core\\Attributes\\Preference;\n\n"
+            . "#[Preference(replaces: ProductRepository::class)]\nclass OwnRepository extends ProductRepository {}\n",
+        );
+        // StampPlugin is the only plugin of the class itself, so without it the class has only the list
+        pluginOrderModulePhp(
+            $project,
+            'vendor/acme/catalog',
+            "['disabledPlugins' => [\\{ns}\\StampPlugin::class]]",
+        );
+        $base = $project['ns'] . '\\ProductRepository';
+
+        $app = pluginOrderBoot($project['base']);
+        $app->container->bind($project['ns'] . '\\SearchIndex', fn (): object => new $base());
+
+        expect($app->container->get($project['ns'] . '\\SearchIndex')->save())->toBe('saved log audit clean');
+    })->with([
+        'a list under the replaced class' => 'ProductRepository',
+        'a list under the replacement' => 'OwnRepository',
+    ]);
+
+    it('keeps a plugin off that a class list names when it is off for its interface', function (): void {
+        $project = pluginOrderCatalog([
+            'vendor/acme/catalog' => "['disabledPlugins' => [\\{ns}\\LogSavePlugin::class]]",
+            'app/store' => pluginOrderList(['LogSavePlugin', 'OtherPlugins'], 'ProductRepository', 'save'),
+        ]);
+        $this->base = $project['base'];
+
+        $app = pluginOrderBoot($project['base']);
+
+        expect($app->container->get($project['ns'] . '\\ProductRepository')->save())->toBe('saved audit clean stamp');
+    });
+
+    it('orders the after plugins of two interfaces by default and by a list on the class', function (
+        string $moduleSource,
+        string $expected,
+    ): void {
+        $plugin = fn (string $class, string $token, string $target): string => "use Marko\\Core\\Attributes\\After;\n"
+            . "use Marko\\Core\\Attributes\\Plugin;\n\n#[Plugin(target: $target::class)]\nclass $class\n{\n"
+            . "    #[After]\n    public function save(string \$result): string\n    {\n"
+            . "        return \$result . ' $token';\n    }\n}";
+        $interface = fn (string $name): string => "interface $name\n{\n    public function save(): string;\n}";
+        $project = pluginOrderProject([
+            'vendor/acme/catalog' => ['classes' => [
+                'Storage' => $interface('Storage'),
+                'Index' => $interface('Index'),
+                'Repository' => "class Repository implements Storage, Index\n{\n"
+                    . "    public function save(): string\n    {\n        return 'saved';\n    }\n}",
+                'AuditPlugin' => $plugin('AuditPlugin', 'audit', 'Storage'),
+                'CleanPlugin' => $plugin('CleanPlugin', 'clean', 'Index'),
+                'LogPlugin' => $plugin('LogPlugin', 'log', 'Storage'),
+            ]],
+            'app/store' => ['module' => $moduleSource],
+        ]);
+        $this->base = $project['base'];
+
+        $app = pluginOrderBoot($project['base']);
+
+        expect($app->container->get($project['ns'] . '\\Repository')->save())->toBe($expected);
+    })->with([
+        'without a list' => ['[]', 'saved audit log clean'],
+        'with a list on the class' => [
+            "['plugins' => [\\{ns}\\Repository::class => ['save' => ['after' => ["
+            . '\\{ns}\\CleanPlugin::class, \\Marko\\Core\\Plugin\\OtherPlugins::class, \\{ns}\\AuditPlugin::class'
+            . ']]]]]',
+            'saved clean log audit',
+        ],
+    ]);
 
     it('boots with two default plugins on one method and runs vendor before app', function (): void {
         $project = pluginOrderProject([
@@ -408,7 +638,7 @@ function pluginOrderBootError(
         return $exception;
     }
 
-    throw new RuntimeException('The project booted');
+    Assert::fail('The project booted');
 }
 
 describe('Plugin errors of a module that is not yours', function (): void {

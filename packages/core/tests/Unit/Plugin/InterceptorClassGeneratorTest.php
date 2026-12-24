@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Container\Container;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Exceptions\PluginException;
 use Marko\Core\Plugin\AbstractInterfaceInterceptor;
@@ -201,7 +202,7 @@ function wrapInstance(
     $instance = new $wrapperClass();
     $instance->initInterception(
         pluginTarget: $target,
-        pluginTargetClass: WrapPluggedInterface::class,
+        pluginTargetClasses: [WrapPluggedInterface::class],
         pluginContainer: $container,
         pluginRegistry: $registry,
     );
@@ -442,10 +443,9 @@ it('only overrides methods that have registered plugins', function (): void {
 
     $reflection = new ReflectionClass($className);
     // pluggedMethod should be overridden (declared in the generated class)
-    expect($reflection->getMethod('pluggedMethod')->getDeclaringClass()->getName())->toBe($className);
-
-    // unpluggedMethod should NOT be overridden (inherited from parent)
-    expect($reflection->getMethod('unpluggedMethod')->getDeclaringClass()->getName())
+    expect($reflection->getMethod('pluggedMethod')->getDeclaringClass()->getName())->toBe($className)
+        // unpluggedMethod should NOT be overridden (inherited from parent)
+        ->and($reflection->getMethod('unpluggedMethod')->getDeclaringClass()->getName())
         ->toBe(ConcreteSampleClass::class);
 });
 
@@ -702,7 +702,7 @@ function makeDefaultValueInterceptor(
     $instance = new $className();
     $instance->initInterception(
         pluginTarget: $instance,
-        pluginTargetClass: DefaultValueSampleClass::class,
+        pluginTargetClasses: [DefaultValueSampleClass::class],
         pluginContainer: $container,
         // Empty registry at call time: no plugins run, so the parent receives exactly what the generated method forwards
         pluginRegistry: new PluginRegistry(),
@@ -1808,4 +1808,387 @@ it('lists the kept interfaces by name, whether or not they declare a property', 
         WrapOtherInterface::class,
         PluginInterceptedInterface::class,
     ]);
+});
+
+// ---------------------------------------------------------------------------
+// Several plugged targets
+// ---------------------------------------------------------------------------
+
+class MultiTargetPlugin {}
+
+class MultiTargetSecondPlugin {}
+
+/**
+ * A registry with one before hook per target, each with its own plugin class.
+ *
+ * @param array<class-string, string> $hooks Target => hooked method
+ */
+function multiTargetRegistry(
+    array $hooks,
+): PluginRegistry {
+    $registry = new PluginRegistry();
+    $pluginClasses = [MultiTargetPlugin::class, MultiTargetSecondPlugin::class];
+
+    foreach (array_keys($hooks) as $index => $targetClass) {
+        $registry->register(new PluginDefinition(
+            pluginClass: $pluginClasses[$index],
+            targetClass: $targetClass,
+            beforeMethods: [$hooks[$targetClass] => ['pluginMethod' => 'before']],
+        ));
+    }
+
+    return $registry;
+}
+
+interface MultiMainInterface
+{
+    public function main(): string;
+}
+
+interface MultiSecondInterface
+{
+    public function second(): string;
+}
+
+class MultiBothConcrete implements MultiMainInterface, MultiSecondInterface
+{
+    public function main(): string
+    {
+        return 'main';
+    }
+
+    public function second(): string
+    {
+        return 'second';
+    }
+}
+
+it('generates a wrapper that implements and intercepts every plugged interface it is given', function (): void {
+    $registry = multiTargetRegistry([
+        MultiMainInterface::class => 'main',
+        MultiSecondInterface::class => 'second',
+    ]);
+    $targets = [MultiMainInterface::class, MultiSecondInterface::class];
+    $generator = new InterceptorClassGenerator();
+
+    $code = $generator->generateInterfaceWrapperCode(
+        MultiMainInterface::class,
+        $registry,
+        MultiBothConcrete::class,
+        $targets,
+    );
+    $className = $generator->generateInterfaceWrapper(
+        MultiMainInterface::class,
+        $registry,
+        MultiBothConcrete::class,
+        $targets,
+    );
+
+    expect(class_implements($className))->toHaveKey(MultiSecondInterface::class)
+        ->and($code)->toContain("interceptCall('main'")
+        ->toContain("interceptCall('second'");
+});
+
+interface MultiAlphaSharedInterface
+{
+    public function total(): int;
+}
+
+interface MultiPluggedSharedInterface
+{
+    public function total(): int;
+}
+
+interface MultiSharedMainInterface
+{
+    public function main(): string;
+}
+
+class MultiSharedConcrete implements MultiSharedMainInterface, MultiAlphaSharedInterface, MultiPluggedSharedInterface
+{
+    public function main(): string
+    {
+        return 'main';
+    }
+
+    public function total(): int
+    {
+        return 1;
+    }
+}
+
+it('intercepts a method that a kept interface without plugins shares with a plugged one', function (): void {
+    // The registry spells nothing differently here: MultiAlphaSharedInterface has no plugins and sorts first
+    $registry = multiTargetRegistry([
+        MultiSharedMainInterface::class => 'main',
+        MultiPluggedSharedInterface::class => 'total',
+    ]);
+
+    $code = new InterceptorClassGenerator()->generateInterfaceWrapperCode(
+        MultiSharedMainInterface::class,
+        $registry,
+        MultiSharedConcrete::class,
+        [MultiSharedMainInterface::class, MultiPluggedSharedInterface::class],
+    );
+
+    expect($code)->toContain("interceptCall('total'")
+        ->not->toContain('getPluginTarget()->total(');
+});
+
+interface MultiNamedMainInterface
+{
+    public function main(): string;
+}
+
+interface MultiNamedOtherInterface
+{
+    public function first(): string;
+
+    public function second(): string;
+}
+
+class MultiNamedConcrete implements MultiNamedMainInterface, MultiNamedOtherInterface
+{
+    public function main(): string
+    {
+        return 'main';
+    }
+
+    public function first(): string
+    {
+        return 'first';
+    }
+
+    public function second(): string
+    {
+        return 'second';
+    }
+}
+
+it('gives wrappers that intercept different methods different names', function (): void {
+    $targets = [MultiNamedMainInterface::class, MultiNamedOtherInterface::class];
+    $first = multiTargetRegistry([
+        MultiNamedMainInterface::class => 'main',
+        MultiNamedOtherInterface::class => 'first',
+    ]);
+    $second = multiTargetRegistry([
+        MultiNamedMainInterface::class => 'main',
+        MultiNamedOtherInterface::class => 'second',
+    ]);
+    $generator = new InterceptorClassGenerator();
+    $wrapper = fn (InterceptorClassGenerator $generator, PluginRegistry $registry, array $targets): string =>
+        $generator->generateInterfaceWrapper(
+            MultiNamedMainInterface::class,
+            $registry,
+            MultiNamedConcrete::class,
+            $targets,
+        );
+
+    $firstClass = $wrapper($generator, $first, $targets);
+    // The same generator has the first class in its cache, a new one finds it declared
+    $secondClass = $wrapper($generator, $second, $targets);
+    $fromNewGenerator = $wrapper(new InterceptorClassGenerator(), $second, $targets);
+    // With one target, the other interface is plugged and no target: it is left out
+    $oneTarget = $wrapper($generator, $first, [MultiNamedMainInterface::class]);
+
+    expect($secondClass)->not->toBe($firstClass)
+        ->and($fromNewGenerator)->toBe($secondClass)
+        ->and($oneTarget)->not->toBe($firstClass);
+});
+
+interface MultiNeverMainInterface
+{
+    public function main(): string;
+}
+
+interface MultiNeverInterface
+{
+    public function abort(): never;
+}
+
+class MultiNeverConcrete implements MultiNeverMainInterface, MultiNeverInterface
+{
+    public function main(): string
+    {
+        return 'main';
+    }
+
+    public function abort(): never
+    {
+        throw new RuntimeException('aborted');
+    }
+}
+
+it('generates a wrapper for a hooked method of a kept interface that returns never', function (): void {
+    $registry = multiTargetRegistry([
+        MultiNeverMainInterface::class => 'main',
+        MultiNeverInterface::class => 'abort',
+    ]);
+    $targets = [MultiNeverMainInterface::class, MultiNeverInterface::class];
+    $generator = new InterceptorClassGenerator();
+
+    // Checked before the class is loaded: a `return` in a never method is a fatal error that no test catches
+    expect($generator->generateInterfaceWrapperCode(
+        MultiNeverMainInterface::class,
+        $registry,
+        MultiNeverConcrete::class,
+        $targets,
+    ))->not->toContain("return \$this->interceptCall('abort'");
+
+    $className = $generator->generateInterfaceWrapper(
+        MultiNeverMainInterface::class,
+        $registry,
+        MultiNeverConcrete::class,
+        $targets,
+    );
+
+    expect(class_implements($className))->toHaveKey(MultiNeverInterface::class);
+});
+
+interface MultiSubclassInterface
+{
+    public function load(): string;
+}
+
+class MultiSubclassTarget implements MultiSubclassInterface
+{
+    // PHP compares method names without case: this is the method of the interface
+    public function Load(): string
+    {
+        return 'loaded';
+    }
+
+    public function save(): string
+    {
+        return 'saved';
+    }
+
+    public function other(): string
+    {
+        return 'other';
+    }
+}
+
+interface MultiCopyMainInterface
+{
+    public function with(): static;
+
+    public function main(): string;
+}
+
+interface MultiCopySecondInterface
+{
+    public function second(): string;
+}
+
+class MultiCopyConcrete implements MultiCopyMainInterface, MultiCopySecondInterface
+{
+    public function with(): static
+    {
+        return clone $this;
+    }
+
+    public function main(): string
+    {
+        return 'main';
+    }
+
+    public function second(): string
+    {
+        return 'second';
+    }
+}
+
+class MultiCopyMainPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function main(
+        string $result,
+    ): string {
+        return $result . '+first';
+    }
+}
+
+class MultiCopySecondPlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function second(
+        string $result,
+    ): string {
+        return $result . '+second';
+    }
+}
+
+it('keeps all targets on a copy that a static-returning method returns', function (): void {
+    $registry = new PluginRegistry();
+    $registry->register(new PluginDefinition(
+        pluginClass: MultiCopyMainPlugin::class,
+        targetClass: MultiCopyMainInterface::class,
+        afterMethods: ['main' => ['pluginMethod' => 'main']],
+    ));
+    $registry->register(new PluginDefinition(
+        pluginClass: MultiCopySecondPlugin::class,
+        targetClass: MultiCopySecondInterface::class,
+        afterMethods: ['second' => ['pluginMethod' => 'second']],
+    ));
+    $targets = [MultiCopyMainInterface::class, MultiCopySecondInterface::class];
+    $className = new InterceptorClassGenerator()->generateInterfaceWrapper(
+        MultiCopyMainInterface::class,
+        $registry,
+        MultiCopyConcrete::class,
+        $targets,
+    );
+    $wrapper = new $className();
+    $wrapper->initInterception(new MultiCopyConcrete(), $targets, new Container(), $registry);
+
+    $copy = $wrapper->with();
+
+    expect($copy)->not->toBe($wrapper)
+        ->toBeInstanceOf($className)
+        ->and($copy->main())->toBe('main+first')
+        ->and($copy->second())->toBe('second+second');
+});
+
+class MultiSubclassFinalTarget implements MultiSubclassInterface
+{
+    final public function Load(): string
+    {
+        return 'loaded';
+    }
+}
+
+it('overrides the methods that any of the targets hooks in a subclass', function (): void {
+    $registry = multiTargetRegistry([
+        MultiSubclassInterface::class => 'load',
+        MultiSubclassTarget::class => 'save',
+    ]);
+    $targets = [MultiSubclassInterface::class, MultiSubclassTarget::class];
+    $generator = new InterceptorClassGenerator();
+
+    $className = $generator->generateConcreteSubclass(MultiSubclassTarget::class, $registry, $targets);
+    $overridden = array_map(
+        fn (ReflectionMethod $method): string => $method->getName(),
+        array_filter(
+            new ReflectionClass($className)->getMethods(),
+            fn (ReflectionMethod $method): bool => $method->getDeclaringClass()->getName() === $className
+                && in_array($method->getName(), ['Load', 'save', 'other'], true),
+        ),
+    );
+
+    expect(array_values($overridden))->toEqualCanonicalizing(['Load', 'save'])
+        ->and($generator->canExtend(MultiSubclassTarget::class, $targets, $registry))->toBeTrue();
+
+    // A final method that only the interface hooks, spelled in another case
+    $finalRegistry = multiTargetRegistry([MultiSubclassInterface::class => 'load']);
+
+    expect($generator->canExtend(
+        MultiSubclassFinalTarget::class,
+        [MultiSubclassInterface::class, MultiSubclassFinalTarget::class],
+        $finalRegistry,
+    ))->toBeFalse()
+        ->and($generator->canExtend(
+            MultiSubclassFinalTarget::class,
+            [MultiSubclassFinalTarget::class],
+            $finalRegistry,
+        ))->toBeTrue();
 });

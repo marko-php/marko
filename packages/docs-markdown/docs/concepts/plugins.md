@@ -278,6 +278,20 @@ Plugins with no list run in this order:
 
 Two plugins never conflict here. In the store, the three vendor plugins run first, and `FraudCheckPlugin` runs last because it is in `app/`.
 
+### Plugins on a Class and Its Interfaces
+
+A class can have plugins on itself and on several of its interfaces. All of them run, once each, whether code asks for an interface or for the class.
+
+Say `ProductRepository` implements `ProductStorage` and `SearchIndex`, and both declare `save()`. `LogSavePlugin` targets `ProductStorage`, and `CleanNamePlugin` targets `SearchIndex`. A call to `save()` runs both.
+
+The plugins of one target run together, in the order above. The targets run in this order:
+
+1. A parent interface, then the interface that extends it
+2. Interfaces, then the class
+3. Unrelated interfaces by their first plugin on the method: tier, then module load order, then class name
+
+So an `app/` plugin on an interface runs before a `vendor/` plugin on the class. An [order list on the class](#a-list-on-a-class) changes that.
+
 ### Order Lists
 
 The store wants the fraud check first and the stock reservation last. An order list in `module.php` says so:
@@ -309,7 +323,7 @@ return [
 
 The list is in run order. The keys are:
 
-- the plugin's **target**, written as in `#[Plugin(target: ...)]`, class or interface
+- the plugin's **target**, written as in `#[Plugin(target: ...)]`, class or interface (a [list on a class](#a-list-on-a-class) also orders the plugins of its interfaces)
 - the **method** on that target
 - `before` or `after`
 
@@ -356,6 +370,39 @@ Mistakes inside a replaced list are ignored too: a missing marker, a plugin name
 
 Two lists for the same method and timing in the **same** winning tier stop the boot, because neither one is more important. To settle it, write one list in a higher tier. Two tied lists in a lower tier are no problem once a higher list replaces them both.
 
+### A List on a Class
+
+A list on a class is optional. It orders **all** plugins that run on that method of the class, also those of its interfaces. `OtherPlugins::class` stands for the rest, which keep the order they would have without this list.
+
+In the `ProductRepository` [example](#plugins-on-a-class-and-its-interfaces), say `AuditSavePlugin` also targets `ProductStorage`, and all three plugins are in `acme/catalog`. Without a list, they run as `AuditSavePlugin`, `LogSavePlugin`, and `CleanNamePlugin`: `AuditSavePlugin` is first by class name, so `ProductStorage` goes first. This list runs `CleanNamePlugin` first:
+
+```php title="app/store/module.php"
+<?php
+
+declare(strict_types=1);
+
+use Acme\Catalog\CleanNamePlugin;
+use Acme\Catalog\ProductRepository;
+use Marko\Core\Plugin\OtherPlugins;
+
+return [
+    'plugins' => [
+        ProductRepository::class => [
+            'save' => [
+                'before' => [
+                    CleanNamePlugin::class,
+                    OtherPlugins::class,
+                ],
+            ],
+        ],
+    ],
+];
+```
+
+A list on a class beats a list on its interface for that class, whatever tier each is from. A vendor's list on the class beats the app's list on the interface. To have the last word, write your list on the class.
+
+The list belongs to that class. Another class bound to the interface uses the interface's list or the default order. A [Preference](/docs/concepts/preferences/) on the class keeps the list.
+
 ## Turning Plugins Off and On
 
 Any module can turn off a plugin, including a plugin from another module. You don't edit vendor code.
@@ -398,6 +445,8 @@ return [
 `enabled` and `enabledPlugins` turn a plugin back on after another module turned it off. A plugin is on unless something says otherwise.
 
 A switch covers both the `before` and the `after` of the plugin on that method. A plugin that is off does not run, even when a list names it. That is not an error.
+
+Under `plugins`, name the target the plugin was written for. To turn off `LogSavePlugin` on `ProductRepository`, put `disabled` under `ProductStorage`, which turns it off for every class that implements it. `disabled` or `enabled` under the class is an error that names the interface.
 
 ### Which Statement Wins
 
@@ -471,7 +520,8 @@ Plugin mistakes in `module.php` stop the boot and `marko discovery:cache` with a
 - A winning list without `OtherPlugins::class`, with it twice, or with a plugin twice
 - `OtherPlugins::class` in `disabled`, `enabled`, `disabledPlugins`, or `enabledPlugins`
 - A target class that does not exist, or a method that neither that class nor its Preference replacement has (a target class from a [suggested package](#optional-plugins) is skipped instead)
-- An entry in a winning list, or in any switch, that is not an existing class, is not a plugin, or does not act on that target, method, and timing (see [Optional Plugins](#optional-plugins) for the exception)
+- An entry in a winning list, or in any switch, that is not an existing class, is not a plugin, or does not act on that target, method, and timing (see [Optional Plugins](#optional-plugins) for the exception). A list on a class can also name the plugins of its interfaces
+- A `disabled` or `enabled` entry under a class that names a plugin of one of its interfaces
 - An entry in a winning list, or in any switch, that names a plugin discovery cannot find in its enabled module: it is outside `src/`, or is not the first class in its file
 - Two lists for one method and timing in the winning tier
 - Two modules in the deciding tier that disagree on a switch, or one module that contradicts itself
@@ -489,7 +539,7 @@ The error shows the module and the path of the file with the mistake. Don't edit
 
 ## Listing Plugins
 
-`marko plugin:list` shows the plugins on each method in run order, and which module decided each position. It changes nothing. You can narrow it down by class, short or full, and by method:
+`marko plugin:list` shows the plugins on each method in run order, and which module decided each position. Under a class, it shows all plugins that run on it, also those of its interfaces. It changes nothing. You can narrow it down by class, short or full, and by method:
 
 ```bash
 marko plugin:list
@@ -526,6 +576,23 @@ Acme\Store\Service\OrderService::place()
 ```
 
 A plugin that a module turned back on shows `enabled by` and the module name after its position.
+
+A plugin of an interface shows `from` and the interface name. In this output, `app/store` lists `StampPlugin`, a plugin on the class itself, first on `ProductRepository`, and disables `LogSavePlugin` under `ProductStorage`:
+
+```text
+Acme\Catalog\ProductRepository::save()
+  before (order set by app/store)
+    1. Acme\Catalog\StampPlugin       acme/catalog   placed by app/store
+    2. Acme\Catalog\AuditSavePlugin   acme/catalog   at the marker, from Acme\Catalog\ProductStorage
+    -  Acme\Catalog\LogSavePlugin     acme/catalog   disabled by app/store, from Acme\Catalog\ProductStorage
+    3. Acme\Catalog\CleanNamePlugin   acme/catalog   at the marker, from Acme\Catalog\SearchIndex
+```
+
+A class that only has plugins on its interfaces must be asked for by its full name, in quotes:
+
+```bash
+marko plugin:list 'Acme\Catalog\ProductRepository'
+```
 
 ## Receiving the Intercepted Instance
 
@@ -634,9 +701,9 @@ Plugins on the replaced class and on the replacement run as one group on the rep
 
 ### Other interfaces of the target
 
-The object the container returns for an interface plugin also implements the other interfaces of the concrete class behind it. Say a plugin targets `ConnectionInterface` (as `marko/debugbar` does) and the real connection also implements `TransactionInterface`. Code that checks `$connection instanceof TransactionInterface`, or injects `TransactionInterface`, still works.
+The wrapper the container returns for an interface plugin also implements the other interfaces of the concrete class behind it. Say a plugin targets `ConnectionInterface` (as `marko/debugbar` does) and the real connection also implements `TransactionInterface`. Code that checks `$connection instanceof TransactionInterface`, or injects `TransactionInterface`, still works.
 
-Only methods of the plugged interface go through the plugin chain. Methods of the other interfaces are passed straight to the real object. So are reads and writes of their properties, and plugins do not run for properties.
+Only methods with plugins go through the plugin chain, including those of the other plugged interfaces. Other methods of those interfaces are passed straight to the real object. So are reads and writes of their properties, and plugins do not run for properties.
 
 An interface is left out, and the wrapper then does not implement it, when any of these hold:
 
@@ -645,7 +712,7 @@ An interface is left out, and the wrapper then does not implement it, when any o
 - it declares a constructor, a static method, a method that returns by reference, a method that returns `static`, a method whose name the interceptor reserves for itself, or a parameter whose default is an object
 - its methods or constants clash with those of another interface the wrapper implements
 
-An interface that is left out can still be injected. Asking for it, or for the concrete class by name, gets a subclass of the real object's class instead of the wrapper. If the class is `final`, asking for an interface that is left out throws a `PluginException` that says to remove `final`. Asking for the plugged interface, or for the final class by name, still gives the wrapper. See [What gets generated](#what-gets-generated).
+An interface that is left out can still be injected. Asking for it, or for the concrete class by name, gets a subclass of the real object's class instead of the wrapper, and the subclass runs all plugins. If the class is `final`, asking for an interface that is left out throws a `PluginException` that says to remove `final`. Asking for a plugged interface the wrapper implements, or for the final class by name, still gives the wrapper. See [What gets generated](#what-gets-generated).
 
 ### Constraints
 
@@ -656,9 +723,9 @@ An interface that is left out can still be injected. Asking for it, or for the c
     - a class that uses a method or property name the interceptor reserves
 
   For a final class, remove `final`, or ask for the interface. For the other classes, ask for the interface. A final class also throws a `PluginException` that says to remove `final` when code asks for an interface the wrapper leaves out.
-- **Some method names cannot be used.** A plugged interface cannot declare a static method, a constructor or a method whose name the interceptor uses itself, such as `getPluginTarget()`. A plugged class cannot have a non-private method or property with such a name. Marko throws a `PluginException` that names the method or property when it builds the interceptor, at the first request for the service. Rename it, or put the plugins on another interface that does not declare it.
+- **A class with plugins of its own is always handed out as a subclass**, also when an interface is asked for. So it must be a class that can be extended (see the list above). A `final` class cannot have plugins of its own.
+- **Some method names cannot be used.** A plugged interface cannot be wrapped when it declares a static method, a constructor, or a method whose name the interceptor uses itself, such as `getPluginTarget()`. A class that needs a subclass cannot have a non-private method or property with such a name. Marko throws a `PluginException` that names the method or property when it builds the interceptor, at the first request for the service. Rename it, or put the plugins on another interface that does not declare it.
 - **Methods with by-reference parameters or a by-reference return cannot be hooked.** Plugins get arguments by value, so the caller's variable would silently not change. Marko refuses the plugin when it registers it, at boot, with a `PluginException`. Other methods of the same class or interface can be hooked, and the by-reference method still works. Hook another method, or replace the class with a [Preference](/docs/concepts/preferences/).
-- **Plugins on one interface only.** If the object behind a plugged interface implements another interface that also has plugins, requesting the interface throws a `PluginException`. This holds when one interface extends the other, and when a closure binding returns the object, also when the binding is under another class name or under an interface without plugins. It does not throw when the plugins of a class already apply: the bound class, the object's own class, or the class an interceptor returned by the closure has its plugins on. Put the plugins on one of the interfaces. Targeting the class works for a class binding and for a closure binding, as long as the class is not final. Plugins on an interface and on the class behind it are still allowed.
 - **Intercepted methods cannot use object defaults.** The interceptor re-declares each intercepted method with the same default values, so a caller who omits an argument gets exactly the default you wrote. Scalars, arrays, enum cases and constants are all supported. A `new Foo()` default cannot be reproduced, so Marko throws a `PluginException` when it generates the interceptor. Use a nullable parameter instead: `?Foo $foo = null`, then `$foo ??= new Foo()` in the method body.
 
 ## How Plugins Work
@@ -670,7 +737,7 @@ When the container resolves a class or interface that has plugins registered, it
 ```
 Container resolves HasherInterface
     → Finds BcryptHasher (via binding, fallback or Preference)
-    → Checks: any plugins registered for HasherInterface?
+    → Checks: any plugins for BcryptHasher or its interfaces?
     → Yes → Generates an interceptor class that implements HasherInterface
             (and the other interfaces of BcryptHasher)
     → Returns the interceptor (which wraps BcryptHasher internally)
@@ -701,8 +768,8 @@ The strategy depends on the target:
 
 An interface plugin gives one of two objects, depending on what is requested:
 
-- **A wrapper**, when the requested type is the plugged interface, or another interface the wrapper implements. The wrapper holds the real object and is not an instance of its class.
-- **A subclass of the real object's class**, when the requested type is the class itself, or an interface the wrapper leaves out. The subclass is an instance of the class, so it can be injected where the class is type-hinted.
+- **A wrapper**, when the requested type is a plugged interface, or another interface the wrapper implements. The wrapper holds the real object and is not an instance of its class.
+- **A subclass of the real object's class**, when the requested type is the class itself, or an interface the wrapper leaves out, and always when the class has plugins of its own. The subclass is an instance of the class, so it can be injected where the class is type-hinted.
 
 A method of the plugged interface that returns `static` gives back an interceptor, so plugins keep running in a fluent chain. If the target returns a copy of itself, the copy is wrapped too.
 
@@ -710,19 +777,19 @@ The wrapper declares the properties of the plugged interface and of the other in
 
 A subclass also intercepts the calls the object makes to its own hooked methods, as a plugin on the class does. A wrapper does not, because the real object calls itself. A plugin runs once per service in both cases. Where a class cannot be extended, it gets a wrapper (see Constraints).
 
-In all cases, the generated class implements `PluginInterceptedInterface`, which provides `getPluginTarget()` for code that needs access to the underlying real instance, and `getPluginTargetClass()`, which returns the class or interface the plugins are registered under. You rarely need either, because `instanceof` works on the returned object. For a subclass, whether the plugin targets the class or its interface, the returned object is not the instance the interceptor was created from: the interceptor itself holds the state, and `getPluginTarget()` returns the original it was copied from. Do not read state from the original.
+In all cases, the generated class implements `PluginInterceptedInterface`, which provides `getPluginTarget()` for code that needs access to the underlying real instance, and `getPluginTargetClasses()`, which returns the classes and interfaces whose plugins it runs. You rarely need either, because `instanceof` works on the returned object. For a subclass, whether the plugin targets the class or its interface, the returned object is not the instance the interceptor was created from: the interceptor itself holds the state, and `getPluginTarget()` returns the original it was copied from. Do not read state from the original.
 
 ### Closure bindings
 
-Plugins run on the object a closure binding returns, also when the closure is bound under another class, an interface without plugins or a plain name. The plugins used are those of the object's own class, or else of its one plugged interface. If the bound class or interface has plugins itself, those run instead. An interceptor that the closure returns is handed back as it is, so no plugin runs twice.
+Plugins run on the object a closure binding returns, also when the closure is bound under another class, an interface without plugins or a plain name. All plugins of the object's class and interfaces run, and those of the class the closure is bound under. An interceptor that the closure returns is handed back as it is when it already runs them all, and is replaced otherwise, so no plugin runs twice.
 
-If the object was usable as what was asked for, the interceptor would not be, and the class cannot be extended (a final class, for example), Marko throws a `PluginException`. It does the same when the class has plugins of its own and cannot be extended. Remove `final`, or ask for the plugged interface.
+If the object was usable as what was asked for, the interceptor would not be, and the class cannot be extended (a final class, for example), Marko throws a `PluginException`. It does the same when the closure is bound under another name, and returns a class that cannot be extended (final or anonymous, for example) for a class with plugins. Remove `final`, or ask for the plugged interface.
 
 A closure should build the object rather than return one that is shared elsewhere, because a subclass interceptor holds a copy of its state.
 
 ### Zero overhead for non-plugged classes
 
-If no plugins are registered for a class, the container returns the real instance directly — no interceptor, no wrapping, no overhead.
+If no plugins are registered for a class or its interfaces, the container returns the real instance directly — no interceptor, no wrapping, no overhead.
 
 ## When to Use Plugins
 

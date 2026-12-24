@@ -30,12 +30,13 @@ class ROP_CountingRegistry extends PluginRegistry
 {
     public int $lookups = 0;
 
-    public function getEffectiveTargetClass(
-        string $class,
-    ): ?string {
+    public function getPluginTargets(
+        string $realClass,
+        array $boundClasses = [],
+    ): array {
         $this->lookups++;
 
-        return parent::getEffectiveTargetClass($class);
+        return parent::getPluginTargets($realClass, $boundClasses);
     }
 }
 

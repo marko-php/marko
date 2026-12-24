@@ -15,11 +15,12 @@ interface PluginInterceptedInterface
      *
      * Implemented by the PluginInterception trait, which every interceptor uses.
      *
-     * @param class-string $pluginTargetClass
+     * @param list<class-string> $pluginTargetClasses The targets whose plugins the interceptor runs,
+     *     as PluginRegistry::getPluginTargets() orders them
      */
     public function initInterception(
         object $pluginTarget,
-        string $pluginTargetClass,
+        array $pluginTargetClasses,
         ContainerInterface $pluginContainer,
         PluginRegistry $pluginRegistry,
     ): void;
@@ -30,9 +31,9 @@ interface PluginInterceptedInterface
     public function getPluginTarget(): object;
 
     /**
-     * Get the class or interface the plugins of this interceptor are registered under.
+     * Get the classes and interfaces whose plugins this interceptor runs.
      *
-     * @return class-string
+     * @return list<class-string>
      */
-    public function getPluginTargetClass(): string;
+    public function getPluginTargetClasses(): array;
 }

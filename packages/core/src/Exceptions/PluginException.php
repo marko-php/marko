@@ -127,6 +127,7 @@ class PluginException extends MarkoException
     /**
      * @param string $subject The module.php key the entry is in, with the method it is for
      * @param 'before'|'after'|null $listTiming Set when the plugin acts on the method, but only at the other timing
+     * @param list<class-string> $interfaces The interfaces of the target whose plugins the entry could name too
      */
     public static function entryDoesNotAct(
         string $module,
@@ -135,16 +136,45 @@ class PluginException extends MarkoException
         string $pluginClass,
         string $line,
         ?string $listTiming = null,
+        ?string $targetClass = null,
+        array $interfaces = [],
     ): self {
         $otherTiming = $listTiming === 'before' ? 'after' : 'before';
         $at = $listTiming === null ? '' : " in '$listTiming', only in '$otherTiming'";
+        // A list on a class can also name the plugins of its interfaces
+        $of = $interfaces === []
+            ? 'this target'
+            : "'$targetClass' or of an interface it implements ('" . implode("', '", $interfaces) . "')";
 
         return self::invalidModuleEntry(
             $module,
             $moduleFile,
             "$subject names '$pluginClass', which does not act on that method$at",
-            "$line, with a plugin that has #[Before] or #[After] for this method of this target, "
-                . 'or remove the entry',
+            "$line, with a plugin that has #[Before] or #[After] for this method of $of, or remove the entry",
+        );
+    }
+
+    /**
+     * A switch names the target its plugin is registered under, also when the plugin runs on a class of it.
+     *
+     * @param string $subject The module.php key the entry is in, with the method it is for
+     * @param 'disabled'|'enabled' $key
+     */
+    public static function switchOfInterfacePlugin(
+        string $module,
+        string $moduleFile,
+        string $subject,
+        string $pluginClass,
+        string $interface,
+        string $method,
+        string $key,
+    ): self {
+        return self::invalidModuleEntry(
+            $module,
+            $moduleFile,
+            "$subject names '$pluginClass', which targets the interface '$interface'",
+            "'plugins' => [\\$interface::class => ['$method' => ['$key' => [\\$pluginClass::class]]]], "
+                . 'under the interface, which switches it for every class that implements it',
         );
     }
 
@@ -323,7 +353,7 @@ class PluginException extends MarkoException
     }
 
     /**
-     * What a #[Before] or #[After] attribute takes. A leftover sort order is what most often breaks it.
+     * What a #[Before] or #[After] attribute takes, and where the order of plugins is set instead.
      */
     private static function attributeArgumentSuggestion(
         string $attribute,
@@ -427,22 +457,6 @@ class PluginException extends MarkoException
         );
     }
 
-    /**
-     * @param array<string> $interfaces
-     */
-    public static function ambiguousInterfacePlugins(
-        string $concreteClass,
-        array $interfaces,
-    ): self {
-        $interfaceList = implode(', ', $interfaces);
-
-        return new self(
-            message: "Cannot determine which interface to intercept for '$concreteClass': multiple interfaces have plugins registered ($interfaceList)",
-            context: "While resolving plugin interceptor for '$concreteClass'",
-            suggestion: "Put all the plugins on one of these interfaces, the one that declares the methods they hook. Or target the class with #[Plugin(target: $concreteClass::class)]: that works for a class binding and for a closure binding that returns it, as long as the class is not final",
-        );
-    }
-
     public static function cannotInterceptFinal(
         string $targetClass,
     ): self {
@@ -450,6 +464,18 @@ class PluginException extends MarkoException
             message: "Cannot create interceptor for '$targetClass': final classes cannot be extended",
             context: "While creating plugin interceptor for '$targetClass'",
             suggestion: "Target an interface instead of the final class. Use #[Plugin(target: InterfaceName::class)] where InterfaceName is an interface that '$targetClass' implements, or bind a non-final replacement with a Preference",
+        );
+    }
+
+    public static function cannotOverrideHookedMethod(
+        string $targetClass,
+        string $method,
+        string $reason,
+    ): self {
+        return new self(
+            message: "Cannot create interceptor for '$targetClass': a plugin hooks '$targetClass::$method()', but the method $reason, so it cannot be overridden",
+            context: "While creating plugin interceptor for '$targetClass'",
+            suggestion: "Change the declaration of $method() in '$targetClass', or remove the plugin hook on $method()",
         );
     }
 

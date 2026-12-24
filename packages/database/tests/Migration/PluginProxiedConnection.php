@@ -31,7 +31,7 @@ class PluginProxiedConnection implements ConnectionInterface, PluginInterceptedI
 
     public function initInterception(
         object $pluginTarget,
-        string $pluginTargetClass,
+        array $pluginTargetClasses,
         ContainerInterface $pluginContainer,
         PluginRegistry $pluginRegistry,
     ): void {}
@@ -41,9 +41,9 @@ class PluginProxiedConnection implements ConnectionInterface, PluginInterceptedI
         return $this->target;
     }
 
-    public function getPluginTargetClass(): string
+    public function getPluginTargetClasses(): array
     {
-        return ConnectionInterface::class;
+        return [ConnectionInterface::class];
     }
 
     public function execute(

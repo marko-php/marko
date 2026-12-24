@@ -208,7 +208,7 @@ return [
 ];
 ```
 
-Use a closure binding only when the construction has real branching. A closure binding that calls `new` bypasses Preferences and plugins on that class.
+Use a closure binding only when the construction has real branching. A closure binding that calls `new` bypasses Preferences on that class. Plugins still run on the object it returns.
 
 For values known only at runtime, inject `Marko\Core\Container\ObjectFactoryInterface` and call `make(FileStore::class, ['path' => $path])`. Use `new` for values (entities, messages, records), never for services.
 

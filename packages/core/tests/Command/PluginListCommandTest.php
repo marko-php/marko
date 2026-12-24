@@ -65,6 +65,39 @@ function pluginListLines(
     );
 }
 
+/**
+ * The output lines of one target method, from its title to the next empty line, without the column padding.
+ *
+ * @return list<string>
+ */
+function pluginListBlock(
+    string $output,
+    string $title,
+): array {
+    $blocks = array_map(pluginListLines(...), explode("\n\n", $output));
+
+    return array_find($blocks, fn (array $lines): bool => $lines[0] === "$title()") ?? [];
+}
+
+/**
+ * What save() of the catalog returns when the plugins run in the order of the numbered lines.
+ *
+ * @param list<string> $lines
+ */
+function pluginListTrail(
+    array $lines,
+): string {
+    $tokens = [
+        'AuditSavePlugin' => 'audit',
+        'CleanNamePlugin' => 'clean',
+        'LogSavePlugin' => 'log',
+        'StampPlugin' => 'stamp',
+    ];
+    preg_match_all('/^ +\d+\. \S+\\\\(\w+) /m', implode("\n", $lines), $matches);
+
+    return implode(' ', ['saved', ...array_map(fn (string $plugin): string => $tokens[$plugin], $matches[1])]);
+}
+
 afterEach(function (): void {
     if (isset($this->base)) {
         pluginOrderCleanup($this->base);
@@ -352,4 +385,223 @@ it('is the plugin:list command, which changes nothing', function (): void {
     expect($command->name)->toBe('plugin:list')
         ->and($command->description)->toBe('Show the plugins on each method, in run order')
         ->and($command->destructive)->toBeFalse();
+});
+
+it('shows the plugins of its interfaces under a class, in run order', function (): void {
+    $interface = fn (string $name): string => "interface $name\n{\n"
+        . "    public function save(string \$trail = ''): string;\n}";
+    // SearchIndex is implemented first, but ProductStorage has the plugin that was registered first
+    $project = pluginOrderProject(['vendor/acme/catalog' => ['classes' => [
+        'ProductStorage' => $interface('ProductStorage'),
+        'SearchIndex' => $interface('SearchIndex'),
+        'ProductRepository' => "class ProductRepository implements SearchIndex, ProductStorage\n{\n"
+            . "    public function save(string \$trail = ''): string\n    {\n"
+            . "        return 'saved' . \$trail;\n    }\n}",
+        'AuditSavePlugin' => pluginOrderPlugin('AuditSavePlugin', 'audit', 'ProductStorage', 'save'),
+        'CleanNamePlugin' => pluginOrderPlugin('CleanNamePlugin', 'clean', 'SearchIndex', 'save'),
+        'LogSavePlugin' => pluginOrderPlugin('LogSavePlugin', 'log', 'ProductStorage', 'save'),
+        'StampPlugin' => pluginOrderPlugin('StampPlugin', 'stamp', 'ProductRepository', 'save'),
+    ]]]);
+    $this->base = $project['base'];
+    $ns = $project['ns'];
+    $app = pluginOrderBoot($project['base']);
+
+    $block = pluginListBlock(pluginListOutput($app), "$ns\\ProductRepository::save");
+
+    expect(pluginListTrail($block))->toBe('saved audit log clean stamp')
+        ->and($app->container->get("$ns\\ProductRepository")->save())->toBe(pluginListTrail($block));
+});
+
+it('says which interface a plugin comes from', function (): void {
+    $project = pluginOrderCatalog();
+    $this->base = $project['base'];
+    $ns = $project['ns'];
+
+    $block = pluginListBlock(pluginListOutput(pluginOrderBoot($project['base'])), "$ns\\ProductRepository::save");
+
+    expect($block)->toBe([
+        "$ns\\ProductRepository::save()",
+        '  before',
+        "    1. $ns\\AuditSavePlugin acme/catalog at the marker, from $ns\\ProductStorage",
+        "    2. $ns\\LogSavePlugin acme/catalog at the marker, from $ns\\ProductStorage",
+        "    3. $ns\\CleanNamePlugin acme/catalog at the marker, from $ns\\SearchIndex",
+        "    4. $ns\\StampPlugin acme/catalog at the marker",
+    ]);
+});
+
+it('shows the order of a class that has only interface plugins when asked for it', function (
+    string $argument,
+): void {
+    $project = pluginOrderCatalog();
+    $this->base = $project['base'];
+    $ns = $project['ns'];
+    // Discovery reads the files, so the class has no plugin of its own now
+    unlink("{$project['base']}/vendor/acme/catalog/src/StampPlugin.php");
+    $app = pluginOrderBoot($project['base']);
+    $title = "$ns\\ProductRepository::save";
+
+    $output = pluginListOutput($app, [str_replace('{ns}', $ns, $argument)]);
+
+    expect(pluginListTrail(pluginListBlock($output, $title)))->toBe('saved audit log clean')
+        ->and($app->container->get("$ns\\ProductRepository")->save())->toBe('saved audit log clean')
+        // Without an argument, the class is not a target of its own
+        ->and(pluginListBlock(pluginListOutput($app), $title))->toBeEmpty();
+})->with([
+    'the class' => ['{ns}\\ProductRepository'],
+    'the class with a leading backslash and a method' => ['\\{ns}\\ProductRepository::save'],
+]);
+
+it('shows the order that a list on the class sets', function (): void {
+    $project = pluginOrderCatalog([
+        'vendor/acme/catalog' => pluginOrderList(['LogSavePlugin', 'OtherPlugins'], 'ProductStorage', 'save'),
+        'app/store' => pluginOrderList(
+            ['StampPlugin', 'CleanNamePlugin', 'OtherPlugins'],
+            'ProductRepository',
+            'save',
+        ),
+    ]);
+    $this->base = $project['base'];
+    $ns = $project['ns'];
+    $app = pluginOrderBoot($project['base']);
+
+    $block = pluginListBlock(pluginListOutput($app), "$ns\\ProductRepository::save");
+
+    // The interface's own list still orders its plugins at the marker, but did not place them here
+    expect($block)->toBe([
+        "$ns\\ProductRepository::save()",
+        '  before (order set by app/store)',
+        "    1. $ns\\StampPlugin acme/catalog placed by app/store",
+        "    2. $ns\\CleanNamePlugin acme/catalog placed by app/store, from $ns\\SearchIndex",
+        "    3. $ns\\LogSavePlugin acme/catalog at the marker, from $ns\\ProductStorage",
+        "    4. $ns\\AuditSavePlugin acme/catalog at the marker, from $ns\\ProductStorage",
+    ])->and($app->container->get("$ns\\ProductRepository")->save())->toBe(pluginListTrail($block));
+});
+
+it('lists a class that has a list of its own and only interface plugins', function (): void {
+    $project = pluginOrderCatalog([
+        'app/store' => pluginOrderList(['CleanNamePlugin', 'OtherPlugins'], 'ProductRepository', 'save'),
+    ]);
+    $this->base = $project['base'];
+    $ns = $project['ns'];
+    unlink("{$project['base']}/vendor/acme/catalog/src/StampPlugin.php");
+
+    $block = pluginListBlock(pluginListOutput(pluginOrderBoot($project['base'])), "$ns\\ProductRepository::save");
+
+    expect(pluginListTrail($block))->toBe('saved clean audit log');
+});
+
+it('shows a plugin that is off for its interface as off under the class', function (): void {
+    // Every plugin of ProductStorage is off, so the interface comes after the other one
+    $project = pluginOrderCatalog([
+        'app/store' => "['disabledPlugins' => [\\{ns}\\AuditSavePlugin::class, \\{ns}\\LogSavePlugin::class]]",
+    ]);
+    $this->base = $project['base'];
+    $ns = $project['ns'];
+    $app = pluginOrderBoot($project['base']);
+
+    $block = pluginListBlock(pluginListOutput($app), "$ns\\ProductRepository::save");
+
+    expect(array_slice($block, 2))->toBe([
+        "    1. $ns\\CleanNamePlugin acme/catalog at the marker, from $ns\\SearchIndex",
+        "    - $ns\\AuditSavePlugin acme/catalog disabled by app/store, from $ns\\ProductStorage",
+        "    - $ns\\LogSavePlugin acme/catalog disabled by app/store, from $ns\\ProductStorage",
+        "    2. $ns\\StampPlugin acme/catalog at the marker",
+    ])->and($app->container->get("$ns\\ProductRepository")->save())->toBe(pluginListTrail($block));
+});
+
+it('shows only its own plugins under an interface', function (): void {
+    $interface = fn (string $name): string => "interface $name\n{\n"
+        . "    public function save(string \$trail = ''): string;\n}";
+    $project = pluginOrderProject(['vendor/acme/catalog' => ['classes' => [
+        'BaseStorage' => $interface('BaseStorage'),
+        'ProductStorage' => 'interface ProductStorage extends BaseStorage {}',
+        'AuditSavePlugin' => pluginOrderPlugin('AuditSavePlugin', 'audit', 'BaseStorage', 'save'),
+        'LogSavePlugin' => pluginOrderPlugin('LogSavePlugin', 'log', 'ProductStorage', 'save'),
+    ]]]);
+    $this->base = $project['base'];
+    $ns = $project['ns'];
+    $app = pluginOrderBoot($project['base']);
+
+    expect(pluginListLines(pluginListOutput($app, ["$ns\\ProductStorage"])))->toBe([
+        "$ns\\ProductStorage::save()",
+        '  before',
+        "    1. $ns\\LogSavePlugin acme/catalog at the marker",
+    ]);
+});
+
+it('shows a replaced class with only interface plugins under its replacement', function (string $argument): void {
+    $project = pluginOrderCatalog();
+    $this->base = $project['base'];
+    $ns = $project['ns'];
+    unlink("{$project['base']}/vendor/acme/catalog/src/StampPlugin.php");
+    file_put_contents(
+        "{$project['base']}/app/store/src/StoreProductRepository.php",
+        "<?php\n\nnamespace $ns;\n\nuse Marko\\Core\\Attributes\\Preference;\n\n"
+            . "#[Preference(replaces: ProductRepository::class)]\n"
+            . "class StoreProductRepository extends ProductRepository {}\n",
+    );
+
+    $output = pluginListOutput(pluginOrderBoot($project['base']), ["$ns\\$argument"]);
+
+    expect(pluginListTrail(pluginListBlock($output, "$ns\\StoreProductRepository::save")))->toBe(
+        'saved audit log clean',
+    );
+})->with([
+    'the old name' => ['ProductRepository'],
+    'the new name' => ['StoreProductRepository'],
+]);
+
+it('shows a method once when a class and its interface spell it differently', function (): void {
+    $project = pluginOrderProject(['vendor/acme/catalog' => ['classes' => [
+        // PHP compares method names without case, so both are the same method
+        'ProductStorage' => "interface ProductStorage\n{\n    public function Save(string \$trail = ''): string;\n}",
+        'ProductRepository' => "class ProductRepository implements ProductStorage\n{\n"
+            . "    public function save(string \$trail = ''): string\n    {\n"
+            . "        return 'saved' . \$trail;\n    }\n}",
+        'AuditSavePlugin' => pluginOrderPlugin('AuditSavePlugin', 'audit', 'ProductStorage', 'Save'),
+        'StampPlugin' => pluginOrderPlugin('StampPlugin', 'stamp', 'ProductRepository', 'save'),
+    ]]]);
+    $this->base = $project['base'];
+    $ns = $project['ns'];
+    $app = pluginOrderBoot($project['base']);
+
+    $lines = pluginListLines(pluginListOutput($app, ["$ns\\ProductRepository::save"]));
+
+    expect($lines)->toBe([
+        "$ns\\ProductRepository::save()",
+        '  before',
+        "    1. $ns\\AuditSavePlugin acme/catalog at the marker, from $ns\\ProductStorage",
+        "    2. $ns\\StampPlugin acme/catalog at the marker",
+    ])->and($app->container->get("$ns\\ProductRepository")->save())->toBe(pluginListTrail($lines));
+});
+
+it('keeps the run order when every plugin of a parent interface is off', function (): void {
+    $interface = fn (string $name): string => "interface $name\n{\n"
+        . "    public function save(string \$trail = ''): string;\n}";
+    $project = pluginOrderProject([
+        'vendor/acme/catalog' => ['classes' => [
+            'BaseStorage' => $interface('BaseStorage'),
+            'ProductStorage' => 'interface ProductStorage extends BaseStorage {}',
+            'SearchIndex' => $interface('SearchIndex'),
+            'ProductRepository' => "class ProductRepository implements ProductStorage, SearchIndex\n{\n"
+                . "    public function save(string \$trail = ''): string\n    {\n"
+                . "        return 'saved' . \$trail;\n    }\n}",
+            // ProductStorage was registered before SearchIndex, so it runs first
+            'AuditSavePlugin' => pluginOrderPlugin('AuditSavePlugin', 'audit', 'ProductStorage', 'save'),
+            'CleanNamePlugin' => pluginOrderPlugin('CleanNamePlugin', 'clean', 'SearchIndex', 'save'),
+            'LogSavePlugin' => pluginOrderPlugin('LogSavePlugin', 'log', 'BaseStorage', 'save'),
+        ]],
+        'app/store' => ['module' => "['disabledPlugins' => [\\{ns}\\LogSavePlugin::class]]"],
+    ]);
+    $this->base = $project['base'];
+    $ns = $project['ns'];
+    $app = pluginOrderBoot($project['base']);
+
+    $block = pluginListBlock(pluginListOutput($app, ["$ns\\ProductRepository"]), "$ns\\ProductRepository::save");
+
+    expect(array_slice($block, 2))->toBe([
+        "    - $ns\\LogSavePlugin acme/catalog disabled by app/store, from $ns\\BaseStorage",
+        "    1. $ns\\AuditSavePlugin acme/catalog at the marker, from $ns\\ProductStorage",
+        "    2. $ns\\CleanNamePlugin acme/catalog at the marker, from $ns\\SearchIndex",
+    ])->and($app->container->get("$ns\\ProductRepository")->save())->toBe(pluginListTrail($block));
 });

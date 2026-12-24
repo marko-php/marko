@@ -96,7 +96,44 @@ readonly class PluginArranger
             [...$chains, ...$this->replacedTargetChains($chains, $ofReplaced)],
             $orderSetBy,
             $replacedLists,
+            $this->classLists($lists, $preferenceRegistry),
         );
+    }
+
+    /**
+     * The winning lists of classes, which order every plugin of an object of the class, not only its own.
+     *
+     * @param array<class-string, array<string, array<string, PluginListStatement>>> $lists Keyed by
+     *        canonical target
+     * @return array<class-string, array<string, array<string, list<class-string>>>> Also keyed by each replaced
+     *        class, since an object of it, such as one a closure builds, uses the list too
+     * @throws PreferenceConflictException
+     */
+    private function classLists(
+        array $lists,
+        PreferenceRegistry $preferenceRegistry,
+    ): array {
+        $classLists = [];
+
+        foreach ($lists as $targetClass => $methods) {
+            if (interface_exists($targetClass)) {
+                continue;
+            }
+
+            $ofClass = array_map(
+                fn (array $timings): array => array_map(
+                    fn (PluginListStatement $list): array => array_values($list->plugins),
+                    $timings,
+                ),
+                $methods,
+            );
+
+            foreach ([$targetClass, ...$preferenceRegistry->replacedClasses($targetClass)] as $class) {
+                $classLists[$class] = $ofClass;
+            }
+        }
+
+        return $classLists;
     }
 
     /**

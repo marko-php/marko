@@ -116,7 +116,7 @@ it('collects all plugins for a given target class with new definition format', f
 
     $orderPlugins = $registry->getPluginsFor(OrderService::class);
 
-    $pluginClasses = array_map(fn (PluginDefinition $p) => $p->pluginClass, $orderPlugins);
+    $pluginClasses = array_map(fn (PluginDefinition $p): string => $p->pluginClass, $orderPlugins);
 
     expect($orderPlugins)
         ->toBeArray()
@@ -152,7 +152,7 @@ it('collects all plugins for a given target class', function (): void {
     // Get plugins for OrderService
     $orderPlugins = $registry->getPluginsFor(OrderService::class);
 
-    $pluginClasses = array_map(fn (PluginDefinition $p) => $p->pluginClass, $orderPlugins);
+    $pluginClasses = array_map(fn (PluginDefinition $p): string => $p->pluginClass, $orderPlugins);
 
     expect($orderPlugins)
         ->toBeArray()
@@ -593,167 +593,6 @@ it('allows registering plugins that target non-plugin classes', function (): voi
     ));
 
     expect($registry->getPluginsFor(TargetBusinessService::class))->toHaveCount(1);
-});
-
-// New test fixtures for interface-aware lookup tests
-interface RegistryLookupInterfaceA
-{
-    public function doSomething(): void;
-}
-
-interface RegistryLookupInterfaceB
-{
-    public function doSomething(): void;
-}
-
-class RegistryLookupClassDirect
-{
-    /** @noinspection PhpUnused - Test fixture */
-    public function doSomething(): void {}
-}
-
-class RegistryLookupClassViaInterface implements RegistryLookupInterfaceA
-{
-    public function doSomething(): void {}
-}
-
-class RegistryLookupClassTwoInterfaces implements RegistryLookupInterfaceA, RegistryLookupInterfaceB
-{
-    public function doSomething(): void {}
-}
-
-class RegistryLookupClassNoPlugins {}
-
-#[Plugin(target: RegistryLookupClassDirect::class)]
-class RegistryLookupDirectPlugin
-{
-    /** @noinspection PhpUnused - Invoked via reflection */
-    #[Before]
-    public function doSomething(): void {}
-}
-
-#[Plugin(target: RegistryLookupInterfaceA::class)]
-class RegistryLookupInterfaceAPlugin
-{
-    /** @noinspection PhpUnused - Invoked via reflection */
-    #[Before]
-    public function doSomething(): void {}
-}
-
-#[Plugin(target: RegistryLookupInterfaceB::class)]
-class RegistryLookupInterfaceBPlugin
-{
-    /** @noinspection PhpUnused - Invoked via reflection */
-    #[Before]
-    public function doSomething(): void {}
-}
-
-#[Plugin(target: RegistryLookupClassViaInterface::class)]
-class RegistryLookupViaInterfaceClassPlugin
-{
-    /** @noinspection PhpUnused - Invoked via reflection */
-    #[Before]
-    public function doSomething(): void {}
-}
-
-it('finds plugins when checking class that directly has plugins registered', function (): void {
-    $registry = new PluginRegistry();
-    $registry->register(new PluginDefinition(
-        pluginClass: RegistryLookupDirectPlugin::class,
-        targetClass: RegistryLookupClassDirect::class,
-        beforeMethods: ['doSomething' => ['pluginMethod' => 'doSomething']],
-    ));
-
-    expect($registry->hasPluginsForClassOrInterfaces(RegistryLookupClassDirect::class))->toBeTrue();
-});
-
-it('finds plugins when checking class whose interface has plugins registered', function (): void {
-    $registry = new PluginRegistry();
-    $registry->register(new PluginDefinition(
-        pluginClass: RegistryLookupInterfaceAPlugin::class,
-        targetClass: RegistryLookupInterfaceA::class,
-        beforeMethods: ['doSomething' => ['pluginMethod' => 'doSomething']],
-    ));
-
-    expect($registry->hasPluginsForClassOrInterfaces(RegistryLookupClassViaInterface::class))->toBeTrue();
-});
-
-it('returns false when class and none of its interfaces have plugins', function (): void {
-    $registry = new PluginRegistry();
-
-    expect($registry->hasPluginsForClassOrInterfaces(RegistryLookupClassNoPlugins::class))->toBeFalse();
-});
-
-it('returns the direct class as effective target when class itself has plugins', function (): void {
-    $registry = new PluginRegistry();
-    $registry->register(new PluginDefinition(
-        pluginClass: RegistryLookupDirectPlugin::class,
-        targetClass: RegistryLookupClassDirect::class,
-        beforeMethods: ['doSomething' => ['pluginMethod' => 'doSomething']],
-    ));
-
-    expect($registry->getEffectiveTargetClass(RegistryLookupClassDirect::class))
-        ->toBe(RegistryLookupClassDirect::class);
-});
-
-it('returns the interface as effective target when only the interface has plugins', function (): void {
-    $registry = new PluginRegistry();
-    $registry->register(new PluginDefinition(
-        pluginClass: RegistryLookupInterfaceAPlugin::class,
-        targetClass: RegistryLookupInterfaceA::class,
-        beforeMethods: ['doSomething' => ['pluginMethod' => 'doSomething']],
-    ));
-
-    expect($registry->getEffectiveTargetClass(RegistryLookupClassViaInterface::class))
-        ->toBe(RegistryLookupInterfaceA::class);
-});
-
-it('prefers class-level plugins over interface-level plugins when both exist', function (): void {
-    $registry = new PluginRegistry();
-    $registry->register(new PluginDefinition(
-        pluginClass: RegistryLookupInterfaceAPlugin::class,
-        targetClass: RegistryLookupInterfaceA::class,
-        beforeMethods: ['doSomething' => ['pluginMethod' => 'doSomething']],
-    ));
-    $registry->register(new PluginDefinition(
-        pluginClass: RegistryLookupViaInterfaceClassPlugin::class,
-        targetClass: RegistryLookupClassViaInterface::class,
-        beforeMethods: ['doSomething' => ['pluginMethod' => 'doSomething']],
-    ));
-
-    expect($registry->getEffectiveTargetClass(RegistryLookupClassViaInterface::class))
-        ->toBe(RegistryLookupClassViaInterface::class);
-});
-
-it('checks all implemented interfaces not just the first one', function (): void {
-    $registry = new PluginRegistry();
-    $registry->register(new PluginDefinition(
-        pluginClass: RegistryLookupInterfaceBPlugin::class,
-        targetClass: RegistryLookupInterfaceB::class,
-        beforeMethods: ['doSomething' => ['pluginMethod' => 'doSomething']],
-    ));
-
-    // RegistryLookupClassTwoInterfaces implements both A and B, but only B has a plugin
-    expect($registry->getEffectiveTargetClass(RegistryLookupClassTwoInterfaces::class))
-        ->toBe(RegistryLookupInterfaceB::class);
-});
-
-it('throws PluginException when multiple interfaces of a class have plugins registered', function (): void {
-    $registry = new PluginRegistry();
-    $registry->register(new PluginDefinition(
-        pluginClass: RegistryLookupInterfaceAPlugin::class,
-        targetClass: RegistryLookupInterfaceA::class,
-        beforeMethods: ['doSomething' => ['pluginMethod' => 'doSomething']],
-    ));
-    $registry->register(new PluginDefinition(
-        pluginClass: RegistryLookupInterfaceBPlugin::class,
-        targetClass: RegistryLookupInterfaceB::class,
-        beforeMethods: ['doSomething' => ['pluginMethod' => 'doSomething']],
-    ));
-
-    // RegistryLookupClassTwoInterfaces implements both A and B, both have plugins
-    expect(fn () => $registry->getEffectiveTargetClass(RegistryLookupClassTwoInterfaces::class))
-        ->toThrow(PluginException::class);
 });
 
 it('refuses a plugin that targets a final class', function (): void {
@@ -1362,3 +1201,328 @@ it('accepts a hook on an inherited public method and on a method of a parent int
     'an abstract method of the parent class' => ['declaredAbstract'],
     'a method of a parent interface' => ['parentOperation'],
 ]);
+
+// Fixtures for the targets of an object
+interface TargetsStorageInterface
+{
+    public function save(): void;
+
+    public function find(): void;
+}
+
+interface TargetsCachedStorageInterface extends TargetsStorageInterface {}
+
+interface TargetsIndexInterface
+{
+    // Spelled unlike save() on purpose: PHP compares method names without case
+    public function Save(): void;
+}
+
+class TargetsBaseRepository
+{
+    public function save(): void {}
+}
+
+class TargetsRepository extends TargetsBaseRepository implements TargetsCachedStorageInterface, TargetsIndexInterface
+{
+    /** @noinspection PhpUnused - Test fixture */
+    public function find(): void {}
+}
+
+class TargetsUnpluggedRepository extends TargetsRepository {}
+
+class TargetsStoragePlugin {}
+
+class TargetsCachedStoragePlugin {}
+
+class TargetsIndexPlugin {}
+
+class TargetsBasePlugin {}
+
+class TargetsRepositoryPlugin {}
+
+/**
+ * A plugin of one target, with its method run() before each given method.
+ *
+ * @param class-string $pluginClass
+ * @param class-string $targetClass
+ */
+function targetsPlugin(
+    string $pluginClass,
+    string $targetClass,
+    string ...$methods,
+): PluginDefinition {
+    return new PluginDefinition(
+        pluginClass: $pluginClass,
+        targetClass: $targetClass,
+        beforeMethods: array_fill_keys($methods, ['pluginMethod' => 'run']),
+    );
+}
+
+function targetsRegistry(
+    PluginDefinition ...$plugins,
+): PluginRegistry {
+    $registry = new PluginRegistry();
+
+    foreach ($plugins as $plugin) {
+        $registry->register($plugin);
+    }
+
+    return $registry;
+}
+
+it('lists every plugged interface and class of an object, interfaces first', function (): void {
+    $registry = targetsRegistry(
+        targetsPlugin(TargetsRepositoryPlugin::class, TargetsRepository::class, 'save'),
+        targetsPlugin(TargetsStoragePlugin::class, TargetsStorageInterface::class, 'save'),
+        targetsPlugin(TargetsIndexPlugin::class, TargetsIndexInterface::class, 'Save'),
+    );
+
+    expect($registry->getPluginTargets(TargetsRepository::class))->toBe([
+        TargetsStorageInterface::class,
+        TargetsIndexInterface::class,
+        TargetsRepository::class,
+    ]);
+});
+
+it('puts a parent interface before an interface that extends it', function (): void {
+    $registry = targetsRegistry(
+        targetsPlugin(TargetsCachedStoragePlugin::class, TargetsCachedStorageInterface::class, 'save'),
+        targetsPlugin(TargetsStoragePlugin::class, TargetsStorageInterface::class, 'save'),
+    );
+
+    expect($registry->getPluginTargets(TargetsRepository::class))->toBe([
+        TargetsStorageInterface::class,
+        TargetsCachedStorageInterface::class,
+    ]);
+});
+
+it('puts the bound class before the real class of the object', function (): void {
+    $registry = targetsRegistry(
+        targetsPlugin(TargetsRepositoryPlugin::class, TargetsRepository::class, 'save'),
+        targetsPlugin(TargetsBasePlugin::class, TargetsBaseRepository::class, 'save'),
+        targetsPlugin(TargetsStoragePlugin::class, TargetsStorageInterface::class, 'save'),
+    );
+
+    expect($registry->getPluginTargets(TargetsRepository::class, [TargetsBaseRepository::class]))->toBe([
+        TargetsStorageInterface::class,
+        TargetsBaseRepository::class,
+        TargetsRepository::class,
+    ])
+        ->and($registry->getPluginTargets(TargetsRepository::class, [TargetsRepository::class]))->toBe([
+            TargetsStorageInterface::class,
+            TargetsRepository::class,
+        ])
+        // The real class is last, also when it is named before another bound class
+        ->and($registry->getPluginTargets(
+            TargetsRepository::class,
+            [TargetsRepository::class, TargetsBaseRepository::class],
+        ))->toBe([
+            TargetsStorageInterface::class,
+            TargetsBaseRepository::class,
+            TargetsRepository::class,
+        ]);
+});
+
+interface TargetsUnrelatedInterface
+{
+    public function save(): void;
+}
+
+class TargetsUnrelatedPlugin {}
+
+it('lists no target for a bound name that is an interface or no class', function (): void {
+    $registry = targetsRegistry(
+        targetsPlugin(TargetsUnrelatedPlugin::class, TargetsUnrelatedInterface::class, 'save'),
+        targetsPlugin(TargetsStoragePlugin::class, TargetsStorageInterface::class, 'save'),
+    );
+
+    expect($registry->getPluginTargets(
+        TargetsRepository::class,
+        [TargetsUnrelatedInterface::class, 'prices', TargetsBaseRepository::class],
+    ))->toBe([TargetsStorageInterface::class])
+        // A plugin on a parent class gives no target, unless the object is bound under that class
+        ->and(targetsRegistry(
+            targetsPlugin(TargetsRepositoryPlugin::class, TargetsRepository::class, 'save'),
+        )->getPluginTargets(TargetsUnpluggedRepository::class))->toBeEmpty();
+});
+
+it('gives the methods of all targets for one hooked method, each target in its own order', function (): void {
+    $registry = targetsRegistry(
+        targetsPlugin(TargetsRepositoryPlugin::class, TargetsRepository::class, 'save'),
+        targetsPlugin(TargetsStoragePlugin::class, TargetsStorageInterface::class, 'save'),
+        targetsPlugin(TargetsBasePlugin::class, TargetsStorageInterface::class, 'save'),
+    );
+    // The list of the interface puts the plugin registered last first
+    $registry->setArrangement(new PluginArrangement(chains: [
+        TargetsStorageInterface::class => ['save' => ['before' => [
+            new PluginChainEntry(TargetsBasePlugin::class, 'acme/shop', true, 'acme/shop'),
+            new PluginChainEntry(TargetsStoragePlugin::class, 'acme/shop', true),
+        ]]],
+    ]));
+    $entry = fn (string $pluginClass, string $targetClass): array => [
+        'pluginClass' => $pluginClass,
+        'method' => 'run',
+        'subject' => false,
+        'targetClass' => $targetClass,
+    ];
+    $targets = $registry->getPluginTargets(TargetsRepository::class);
+
+    expect($registry->getMethodsForTargets($targets, 'save', 'before'))->toBe([
+        $entry(TargetsBasePlugin::class, TargetsStorageInterface::class),
+        $entry(TargetsStoragePlugin::class, TargetsStorageInterface::class),
+        $entry(TargetsRepositoryPlugin::class, TargetsRepository::class),
+    ])
+        ->and($registry->getMethodsForTargets($targets, 'save', 'after'))->toBeEmpty()
+        ->and($registry->getMethodsForTargets($targets, 'find', 'before'))->toBeEmpty();
+});
+
+it('finds the hooks of targets that spell a method in another case', function (): void {
+    $registry = targetsRegistry(
+        targetsPlugin(TargetsStoragePlugin::class, TargetsStorageInterface::class, 'save'),
+        targetsPlugin(TargetsIndexPlugin::class, TargetsIndexInterface::class, 'Save'),
+    );
+    $targets = $registry->getPluginTargets(TargetsRepository::class);
+
+    foreach (['save', 'Save'] as $spelling) {
+        expect(array_column($registry->getMethodsForTargets($targets, $spelling, 'before'), 'pluginClass'))
+            ->toBe([TargetsStoragePlugin::class, TargetsIndexPlugin::class]);
+    }
+});
+
+it('gives a plugin method once when it is reached through two targets', function (): void {
+    // A plugin of a replaced class is registered on the replacement too
+    $registry = targetsRegistry(
+        targetsPlugin(TargetsBasePlugin::class, TargetsBaseRepository::class, 'save'),
+        targetsPlugin(TargetsBasePlugin::class, TargetsRepository::class, 'save'),
+    );
+    $targets = $registry->getPluginTargets(TargetsRepository::class, [TargetsBaseRepository::class]);
+
+    expect($registry->getMethodsForTargets($targets, 'save', 'before'))->toBe([[
+        'pluginClass' => TargetsBasePlugin::class,
+        'method' => 'run',
+        'subject' => false,
+        'targetClass' => TargetsBaseRepository::class,
+    ]]);
+});
+
+it('orders two unrelated interfaces that hook the same method by the first registered plugin', function (): void {
+    // The first plugin of the storage interface is registered first, but it is on another method
+    $registry = targetsRegistry(
+        targetsPlugin(TargetsCachedStoragePlugin::class, TargetsStorageInterface::class, 'find'),
+        targetsPlugin(TargetsIndexPlugin::class, TargetsIndexInterface::class, 'Save'),
+        targetsPlugin(TargetsStoragePlugin::class, TargetsStorageInterface::class, 'save'),
+    );
+    $targets = $registry->getPluginTargets(TargetsRepository::class);
+
+    expect($targets)->toBe([TargetsStorageInterface::class, TargetsIndexInterface::class])
+        ->and(array_column($registry->getMethodsForTargets($targets, 'save', 'before'), 'pluginClass'))
+        ->toBe([TargetsIndexPlugin::class, TargetsStoragePlugin::class]);
+
+    // Before and after hooks each have their own order
+    $after = ['save' => ['pluginMethod' => 'run']];
+    $registry = targetsRegistry(
+        targetsPlugin(TargetsStoragePlugin::class, TargetsStorageInterface::class, 'save'),
+        targetsPlugin(TargetsIndexPlugin::class, TargetsIndexInterface::class, 'Save'),
+        new PluginDefinition(
+            pluginClass: TargetsBasePlugin::class,
+            targetClass: TargetsIndexInterface::class,
+            afterMethods: ['Save' => ['pluginMethod' => 'run']],
+        ),
+        new PluginDefinition(
+            pluginClass: TargetsCachedStoragePlugin::class,
+            targetClass: TargetsStorageInterface::class,
+            afterMethods: $after,
+        ),
+    );
+
+    expect(array_column($registry->getMethodsForTargets($targets, 'save', 'before'), 'pluginClass'))
+        ->toBe([TargetsStoragePlugin::class, TargetsIndexPlugin::class])
+        ->and(array_column($registry->getMethodsForTargets($targets, 'save', 'after'), 'pluginClass'))
+        ->toBe([TargetsBasePlugin::class, TargetsCachedStoragePlugin::class]);
+});
+
+it('puts a parent interface first also when its plugin was registered last', function (): void {
+    $registry = targetsRegistry(
+        targetsPlugin(TargetsCachedStoragePlugin::class, TargetsCachedStorageInterface::class, 'save'),
+        targetsPlugin(TargetsIndexPlugin::class, TargetsIndexInterface::class, 'Save'),
+        targetsPlugin(TargetsStoragePlugin::class, TargetsStorageInterface::class, 'save'),
+    );
+    $targets = $registry->getPluginTargets(TargetsRepository::class);
+
+    // The unrelated interface keeps its place: interfaces are not ordered by how many parents they have
+    expect(array_column($registry->getMethodsForTargets($targets, 'save', 'before'), 'pluginClass'))
+        ->toBe([TargetsIndexPlugin::class, TargetsStoragePlugin::class, TargetsCachedStoragePlugin::class]);
+
+    // Parent, child, unrelated: an order by depth would move the unrelated one before the child
+    $registry = targetsRegistry(
+        targetsPlugin(TargetsStoragePlugin::class, TargetsStorageInterface::class, 'save'),
+        targetsPlugin(TargetsCachedStoragePlugin::class, TargetsCachedStorageInterface::class, 'save'),
+        targetsPlugin(TargetsIndexPlugin::class, TargetsIndexInterface::class, 'Save'),
+    );
+
+    expect(array_column($registry->getMethodsForTargets($targets, 'save', 'before'), 'pluginClass'))
+        ->toBe([TargetsStoragePlugin::class, TargetsCachedStoragePlugin::class, TargetsIndexPlugin::class]);
+});
+
+it('lists a class that has only an order list, when an interface of it has plugins', function (): void {
+    $lists = new PluginArrangement(classLists: [
+        TargetsBaseRepository::class => ['save' => ['before' => [OtherPlugins::class]]],
+        TargetsRepository::class => ['save' => ['before' => [OtherPlugins::class]]],
+    ]);
+    $registry = targetsRegistry(
+        targetsPlugin(TargetsStoragePlugin::class, TargetsStorageInterface::class, 'save'),
+    );
+    $registry->setArrangement($lists);
+    $withoutPlugins = new PluginRegistry();
+    $withoutPlugins->setArrangement($lists);
+
+    expect($registry->getPluginTargets(TargetsRepository::class, [TargetsBaseRepository::class]))->toBe([
+        TargetsStorageInterface::class,
+        TargetsBaseRepository::class,
+        TargetsRepository::class,
+    ])
+        ->and($withoutPlugins->getPluginTargets(TargetsRepository::class, [TargetsBaseRepository::class]))
+        ->toBeEmpty();
+});
+
+it('sees a plugin that is registered after the first lookup', function (): void {
+    $registry = targetsRegistry(
+        targetsPlugin(TargetsStoragePlugin::class, TargetsStorageInterface::class, 'save'),
+    );
+    $plugins = fn (): array => array_column(
+        $registry->getMethodsForTargets(
+            [TargetsStorageInterface::class],
+            'save',
+            'before',
+        ),
+        'pluginClass',
+    );
+    $targets = fn (): array => $registry->getPluginTargets(TargetsRepository::class);
+
+    expect($targets())->toBe([TargetsStorageInterface::class])
+        ->and($plugins())->toBe([TargetsStoragePlugin::class]);
+
+    $registry->register(
+        targetsPlugin(TargetsBasePlugin::class, TargetsStorageInterface::class, 'save'),
+    );
+    $registry->register(targetsPlugin(TargetsRepositoryPlugin::class, TargetsRepository::class, 'save'));
+
+    expect($targets())->toBe([TargetsStorageInterface::class, TargetsRepository::class])
+        ->and($plugins())->toBe([TargetsStoragePlugin::class, TargetsBasePlugin::class]);
+
+    // An order list, given after a lookup, counts too: for the order and for the targets
+    $registry->setArrangement(new PluginArrangement(
+        chains: [
+            TargetsStorageInterface::class => ['save' => ['before' => [
+                new PluginChainEntry(TargetsBasePlugin::class, 'acme/shop', true, 'acme/shop'),
+                new PluginChainEntry(TargetsStoragePlugin::class, 'acme/shop', true),
+            ]]],
+        ],
+        classLists: [TargetsBaseRepository::class => ['save' => ['before' => [OtherPlugins::class]]]],
+    ));
+
+    expect($plugins())->toBe([TargetsBasePlugin::class, TargetsStoragePlugin::class])
+        ->and($registry->getPluginTargets(TargetsRepository::class, [TargetsBaseRepository::class]))
+        ->toBe([TargetsStorageInterface::class, TargetsBaseRepository::class, TargetsRepository::class]);
+});

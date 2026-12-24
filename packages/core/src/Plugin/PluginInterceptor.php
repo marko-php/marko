@@ -20,7 +20,8 @@ readonly class PluginInterceptor
     /**
      * Create a proxy for a target that intercepts method calls via plugins.
      *
-     * Returns the original $target unchanged when no plugins are applicable.
+     * Returns the original $target unchanged when no plugins are applicable, or when it already
+     * runs all of them.
      *
      * @param string $originalId  The interface or class originally requested
      *                            (e.g. HasherInterface::class).
@@ -35,143 +36,136 @@ readonly class PluginInterceptor
         string $resolvedId,
         object $target,
     ): object {
-        $this->assertNoAmbiguousObject($originalId, $resolvedId, $target);
+        // The object that holds the state. A wrapper is followed to its target. A subclass interceptor
+        // holds the state itself: its getPluginTarget() is the object it was copied from, which is outdated
+        $object = $target;
+        $boundClasses = [$resolvedId];
 
-        // --- 1. Determine whether any plugins apply --------------------------
-
-        $originalSameAsResolved = $originalId === $resolvedId;
-
-        if ($originalSameAsResolved) {
-            if (!$this->registry->hasPluginsForClassOrInterfaces($resolvedId)) {
-                return $this->interceptReturnedObject($originalId, $resolvedId, $target);
-            }
-        } else {
-            $hasOriginal = $this->registry->hasPluginsFor($originalId);
-            $hasResolved = $this->registry->hasPluginsForClassOrInterfaces($resolvedId);
-
-            if (
-                !$hasOriginal
-                && !$hasResolved
-            ) {
-                return $this->interceptReturnedObject($originalId, $resolvedId, $target);
-            }
+        while ($object instanceof AbstractInterfaceInterceptor) {
+            array_push($boundClasses, ...$this->classTargets($object));
+            $object = $object->getPluginTarget();
         }
 
-        // --- 2. Leave an interceptor for the same plugins alone --------------
+        $isSubclass = in_array(PluginInterception::class, class_uses($object), true);
+        $realClass = $object::class;
 
-        $originalIsPlugged = interface_exists($originalId)
-            && $this->registry->hasPluginsFor($originalId);
-        $pluginKey = $originalIsPlugged
-            ? $originalId
-            : ($this->registry->getEffectiveTargetClass($resolvedId) ?? $resolvedId);
+        if ($isSubclass) {
+            array_push($boundClasses, ...$this->classTargets($object));
+            $realClass = get_parent_class($object);
+        }
+
+        // The classes a returned interceptor runs plugins of count as bound classes, so none gets lost
+        $targets = $this->registry->getPluginTargets($realClass, $boundClasses);
+
+        if ($targets === []) {
+            return $target;
+        }
 
         if (
             $target instanceof PluginInterceptedInterface
-            && $target->getPluginTargetClass() === $pluginKey
-            && $target instanceof $originalId
+            && array_diff($targets, $target->getPluginTargetClasses()) === []
         ) {
             return $target;
         }
 
-        // --- 3. Choose strategy and generate interceptor class ---------------
+        // A class with plugins is always handed out as a subclass: a wrapper is not an instance of it
+        $classWithPlugins = array_find(
+            $targets,
+            fn (string $name): bool => class_exists($name)
+                && $this->registry->hasPluginsFor($name),
+        );
 
-        // Interface wrapper: $originalId is an interface with plugins.
-        if ($originalIsPlugged) {
-            $this->assertNoOtherPluggedInterface($originalId, $target);
+        // A subclass interceptor can only be replaced: a wrapper around it would run its plugins twice
+        if (
+            $classWithPlugins !== null
+            || $isSubclass
+        ) {
+            // There is no wrapper for the plugins of a class: only a subclass can run them. For the
+            // bound class itself, the generator says what stops it
+            if (
+                $realClass !== $resolvedId
+                && !$this->generator->canExtend($realClass, $targets, $this->registry)
+            ) {
+                throw PluginException::cannotInterceptReturnedObject(
+                    $realClass,
+                    $originalId,
+                    $classWithPlugins ?? $targets[0],
+                );
+            }
 
-            $className = $this->generator->generateInterfaceWrapper(
-                $originalId,
-                $this->registry,
-                $target::class,
+            return $this->createSubclass(
+                $realClass,
+                $targets,
+                $object,
+                $isSubclass ? $object->getPluginTarget() : $object,
             );
-
-            /** @var PluginInterceptedInterface&object $instance */
-            $instance = new $className();
-            $instance->initInterception($target, $originalId, $this->container, $this->registry);
-
-            return $instance;
         }
-
-        // Fall back: check the concrete class and its interfaces.
-        $effectiveTarget = $this->registry->getEffectiveTargetClass($resolvedId);
 
         if (
-            $effectiveTarget !== null
-            && interface_exists($effectiveTarget)
+            interface_exists($originalId)
+            && in_array($originalId, $targets, true)
         ) {
-            // Effective target is an interface → interface wrapper strategy.
-            return $this->wrapForInterface($originalId, $effectiveTarget, $target);
+            return $this->createWrapper(
+                $this->generateWrapper($originalId, $object, $targets),
+                $object,
+                $targets,
+            );
         }
 
-        // Concrete subclass strategy.
-        return $this->createSubclass($resolvedId, $resolvedId, $target);
+        return $this->wrapForInterface(
+            $originalId,
+            $resolvedId,
+            $this->interfaceToWrap($targets),
+            $object,
+            $targets,
+        );
     }
 
     /**
-     * Run the plugins of the object itself when a closure binding returned an object of another
-     * class than the name it is bound under, and that name has no plugins.
+     * The classes among the targets of an interceptor.
      *
-     * @throws PluginException|ReflectionException
+     * @return list<class-string>
      */
-    private function interceptReturnedObject(
-        string $originalId,
-        string $resolvedId,
-        object $target,
-    ): object {
-        $real = $target;
-
-        while ($real instanceof PluginInterceptedInterface) {
-            // Its plugins are chosen already, and none may run twice
-            if ($this->registry->hasPluginsFor($real->getPluginTargetClass())) {
-                return $target;
-            }
-
-            $real = $real->getPluginTarget();
-        }
-
-        // The normal autowired case: its plugins were looked up for this very class already
-        if ($real::class === $resolvedId) {
-            return $target;
-        }
-
-        $effectiveTarget = $this->registry->getEffectiveTargetClass($real::class);
-
-        if ($effectiveTarget === null) {
-            return $target;
-        }
-
-        if (!interface_exists($effectiveTarget)) {
-            // There is no wrapper for the plugins of a class: only a subclass can run them
-            if (!$this->generator->canExtend($target::class, $effectiveTarget, $this->registry)) {
-                throw PluginException::cannotInterceptReturnedObject($target::class, $originalId, $effectiveTarget);
-            }
-
-            return $this->createSubclass($target::class, $effectiveTarget, $target);
-        }
-
-        return $this->wrapForInterface($originalId, $effectiveTarget, $target, true);
+    private function classTargets(
+        object $interceptor,
+    ): array {
+        /** @var PluginInterceptedInterface $interceptor */
+        return array_values(array_filter($interceptor->getPluginTargetClasses(), class_exists(?)));
     }
 
     /**
-     * Wrap $target for the plugged $effectiveTarget interface, or hand out a subclass of its own
-     * class when the wrapper is not what was requested.
+     * The first target interface a wrapper can be built for. When there is none, the first target
+     * interface, so that building its wrapper says why.
      *
-     * @param class-string $effectiveTarget
-     * @param bool $refuseUnusableWrapper Throw instead of returning a wrapper that is not what
-     *     was requested, when $target was usable as that and cannot be extended instead
+     * @param non-empty-list<class-string> $targets Interfaces come first. A class among them is
+     *     there for its order list only, and is never wrapped
+     * @return class-string
+     * @throws ReflectionException
+     */
+    private function interfaceToWrap(
+        array $targets,
+    ): string {
+        $interfaces = array_values(array_filter($targets, interface_exists(?)));
+
+        return array_find($interfaces, $this->generator->canWrap(?)) ?? $interfaces[0];
+    }
+
+    /**
+     * Wrap $target for the plugged $interface, or hand out a subclass of its own class when the
+     * wrapper is not what was requested.
+     *
+     * @param class-string $interface
+     * @param list<class-string> $targets
      * @throws PluginException|ReflectionException
      */
     private function wrapForInterface(
         string $originalId,
-        string $effectiveTarget,
+        string $resolvedId,
+        string $interface,
         object $target,
-        bool $refuseUnusableWrapper = false,
+        array $targets,
     ): object {
-        $className = $this->generator->generateInterfaceWrapper(
-            $effectiveTarget,
-            $this->registry,
-            $target::class,
-        );
+        $className = $this->generateWrapper($interface, $target, $targets);
 
         // A wrapper that is not what was requested cannot be injected where the class is
         // asked for by name: hand out a subclass of the object's own class instead.
@@ -179,8 +173,8 @@ readonly class PluginInterceptor
             !is_a($className, $originalId, true)
             && $target instanceof $originalId
         ) {
-            if ($this->generator->canExtend($target::class, $effectiveTarget, $this->registry)) {
-                return $this->createSubclass($target::class, $effectiveTarget, $target);
+            if ($this->generator->canExtend($target::class, $targets, $this->registry)) {
+                return $this->createSubclass($target::class, $targets, $target, $target);
             }
 
             // An interface that the wrapper cannot implement, on a class that cannot be extended
@@ -189,127 +183,114 @@ readonly class PluginInterceptor
                 interface_exists($originalId)
                 && new ReflectionClass($target)->isFinal()
             ) {
-                throw PluginException::finalClassLosesInterface($target::class, $originalId, $effectiveTarget);
+                throw PluginException::finalClassLosesInterface($target::class, $originalId, $interface);
             }
 
-            if ($refuseUnusableWrapper) {
-                throw PluginException::cannotInterceptReturnedObject($target::class, $originalId, $effectiveTarget);
+            // The plugins came with the returned object, not with the name it is bound under
+            if (!$this->hasPlugins($originalId, $resolvedId)) {
+                throw PluginException::cannotInterceptReturnedObject($target::class, $originalId, $interface);
             }
         }
 
+        return $this->createWrapper($className, $target, $targets);
+    }
+
+    /**
+     * Whether the names an object is asked for and bound under have plugins of their own.
+     */
+    private function hasPlugins(
+        string $originalId,
+        string $resolvedId,
+    ): bool {
+        if ($this->registry->hasPluginsFor($originalId)) {
+            return true;
+        }
+
+        // A closure binding can be put under a name that is no class or interface, such as 'prices'
+        if (
+            !class_exists($resolvedId)
+            && !interface_exists($resolvedId)
+        ) {
+            return false;
+        }
+
+        return $this->registry->getPluginTargets($resolvedId) !== [];
+    }
+
+    /**
+     * @param class-string $interface
+     * @param list<class-string> $targets
+     * @throws PluginException|ReflectionException
+     */
+    private function generateWrapper(
+        string $interface,
+        object $target,
+        array $targets,
+    ): string {
+        return $this->generator->generateInterfaceWrapper($interface, $this->registry, $target::class, $targets);
+    }
+
+    /**
+     * @param list<class-string> $targets
+     */
+    private function createWrapper(
+        string $className,
+        object $target,
+        array $targets,
+    ): object {
         /** @var PluginInterceptedInterface&object $instance */
         $instance = new $className();
-        $instance->initInterception($target, $effectiveTarget, $this->container, $this->registry);
+        $instance->initInterception($target, $targets, $this->container, $this->registry);
 
         return $instance;
     }
 
     /**
-     * Refuse an object that a closure binding returns under a name that is not its class, when
-     * its class implements two interfaces with plugins: no plugins would run, or only some. The
-     * object then gets no interceptor, so the plugins of its interfaces could not all run.
+     * Build a subclass of $classToExtend that holds a copy of $source's state, with the plugins
+     * of the targets.
      *
-     * The object is the real one: an interceptor is followed to its target. An interceptor that
-     * has its plugins on a class already runs the plugins of that class, so the object behind it
-     * is not ambiguous.
-     *
-     * @throws PluginException
-     */
-    private function assertNoAmbiguousObject(
-        string $originalId,
-        string $resolvedId,
-        object $target,
-    ): void {
-        if (
-            (
-                interface_exists($originalId)
-                && $this->registry->hasPluginsFor($originalId)
-            )
-            || $this->registry->hasPluginsFor($resolvedId)
-        ) {
-            return;
-        }
-
-        while ($target instanceof PluginInterceptedInterface) {
-            if (class_exists($target->getPluginTargetClass())) {
-                return;
-            }
-
-            $target = $target->getPluginTarget();
-        }
-
-        if ($target::class !== $resolvedId) {
-            $this->registry->getEffectiveTargetClass($target::class);
-        }
-    }
-
-    /**
-     * Refuse a wrapper for $pluggedInterface when the object behind it implements another
-     * interface that has plugins: the wrapper would leave that interface out, and its plugins
-     * would not run. The object is the real one: an interceptor is followed to its target.
-     *
-     * @param class-string $pluggedInterface
-     * @throws PluginException
-     */
-    private function assertNoOtherPluggedInterface(
-        string $pluggedInterface,
-        object $target,
-    ): void {
-        while ($target instanceof PluginInterceptedInterface) {
-            $target = $target->getPluginTarget();
-        }
-
-        $interfaces = array_values(array_unique([
-            $pluggedInterface,
-            ...$this->registry->getPluggedInterfaces($target::class),
-        ]));
-
-        if (count($interfaces) > 1) {
-            sort($interfaces);
-
-            throw PluginException::ambiguousInterfacePlugins($target::class, $interfaces);
-        }
-    }
-
-    /**
-     * Build a subclass of $classToExtend that holds a copy of $target's state, with the plugins
-     * registered under $pluginTarget.
-     *
-     * @param class-string $classToExtend
-     * @param class-string $pluginTarget
+     * @param class-string $classToExtend The class of $source, or its parent when $source is a
+     *     subclass interceptor, whose own properties are not copied
+     * @param list<class-string> $targets
+     * @param object $pluginTarget What getPluginTarget() returns
      * @throws PluginException|ReflectionException
      */
     private function createSubclass(
         string $classToExtend,
-        string $pluginTarget,
-        object $target,
+        array $targets,
+        object $source,
+        object $pluginTarget,
     ): object {
         $className = $this->generator->generateConcreteSubclass(
             $classToExtend,
             $this->registry,
-            $pluginTarget,
+            $targets,
         );
 
         /** @var PluginInterceptedInterface&object $instance */
         $instance = (new ReflectionClass($className))->newInstanceWithoutConstructor();
-        $this->copyProperties($target, $instance);
-        $instance->initInterception($target, $pluginTarget, $this->container, $this->registry);
+        $this->copyProperties($source, $instance, $classToExtend);
+        $instance->initInterception($pluginTarget, $targets, $this->container, $this->registry);
 
         return $instance;
     }
 
     /**
      * Copy all property values from $source onto $destination by walking the
-     * class hierarchy of $source. Only properties declared in each class are
-     * processed at that level, and a parent's property that a class below it
-     * declared again is the same property and is copied once.
+     * class hierarchy of $source, from $from upwards. Only properties declared in
+     * each class are processed at that level, and a parent's property that a class
+     * below it declared again is the same property and is copied once.
      * Private/protected properties are accessible via reflection in PHP 8.1+.
+     *
+     * @param class-string $from
+     * @throws ReflectionException
      */
     private function copyProperties(
         object $source,
         object $destination,
+        string $from,
     ): void {
-        $class = new ReflectionClass($source);
+        $class = new ReflectionClass($from);
         $declaredBelow = [];
 
         while ($class !== false) {

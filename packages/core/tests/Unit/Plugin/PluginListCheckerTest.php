@@ -16,6 +16,7 @@ use Marko\Core\Plugin\OtherPlugins;
 use Marko\Core\Plugin\PluginDiscovery;
 use Marko\Core\Plugin\PluginListChecker;
 use Marko\Core\Plugin\PluginListStatement;
+use Marko\Core\Plugin\PluginStatementReader;
 use PHPUnit\Framework\Assert;
 
 class CheckerOrderService
@@ -56,6 +57,32 @@ class CheckerDisabledModulePlugin
     /** @noinspection PhpUnused - Invoked via reflection */
     #[Before]
     public function place(): void {}
+}
+
+interface CheckerStorage
+{
+    public function save(): void;
+}
+
+class CheckerRepository implements CheckerStorage
+{
+    public function save(): void {}
+}
+
+#[Plugin(target: CheckerOrderService::class)]
+class CheckerUnrelatedSavePlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    #[Before(method: 'place')]
+    public function save(): void {}
+}
+
+#[Plugin(target: CheckerStorage::class)]
+class CheckerStoragePlugin
+{
+    /** @noinspection PhpUnused - Invoked via reflection */
+    #[Before]
+    public function save(): void {}
 }
 
 /** What a test leaves behind, undone after each one. */
@@ -214,6 +241,53 @@ it('throws when a plugin does not act on that method and says so when it acts at
     'another method' => [CheckerFraudPlugin::class, 'cancel', ''],
     'the other timing' => [CheckerReceiptPlugin::class, 'place', " in 'before', only in 'after'"],
 ]);
+
+it('refuses a plugin in a class list that acts on neither the class nor its interfaces', function (): void {
+    $list = new PluginListStatement(
+        module: 'acme/checkout',
+        source: 'app',
+        targetClass: CheckerRepository::class,
+        method: 'save',
+        timing: 'before',
+        plugins: [CheckerUnrelatedSavePlugin::class, OtherPlugins::class],
+    );
+
+    expect(fn () => new PluginListChecker()->check(
+        $list,
+        [new ModuleManifest(name: 'acme/checkout', version: '1.0.0', source: 'app')],
+        [new PluginDiscovery()->parsePluginClass(CheckerUnrelatedSavePlugin::class)],
+        new PreferenceRegistry(),
+    ))->toThrow(function (PluginException $exception): void {
+        expect($exception->getMessage())
+            ->toContain("names '" . CheckerUnrelatedSavePlugin::class . "', which does not act on that method")
+            ->and($exception->getSuggestion())->toContain(
+                "for this method of '" . CheckerRepository::class . "' or of an interface it implements ('"
+                . CheckerStorage::class . "')",
+            );
+    });
+});
+
+it('names the interface to use for a switch under a class that names its plugin', function (string $key): void {
+    $module = new ModuleManifest(name: 'acme/checkout', version: '1.0.0', source: 'app');
+
+    expect(fn () => new PluginStatementReader()->keepsEntry(
+        $module,
+        [$module],
+        CheckerStoragePlugin::class,
+        [new PluginDiscovery()->parsePluginClass(CheckerStoragePlugin::class)],
+        new PreferenceRegistry(),
+        $key,
+        CheckerRepository::class,
+        'save',
+    ))->toThrow(function (PluginException $exception) use ($key): void {
+        expect($exception->getMessage())
+            ->toContain("which targets the interface '" . CheckerStorage::class . "'")
+            ->and($exception->getSuggestion())->toContain(
+                "'plugins' => [\\" . CheckerStorage::class . "::class => ['save' => ['$key' => [\\"
+                . CheckerStoragePlugin::class . '::class]]]]',
+            );
+    });
+})->with(['disabled', 'enabled']);
 
 it('drops and records an entry of a suggested package that is not installed', function (): void {
     $path = sys_get_temp_dir() . '/marko-list-checker-' . bin2hex(random_bytes(8));

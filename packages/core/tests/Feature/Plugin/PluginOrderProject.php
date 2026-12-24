@@ -109,13 +109,73 @@ function pluginOrderModulePhp(
 }
 
 /**
- * A module.php with one before list for OrderService::place(). Entries are short class names of the
- * project, or OtherPlugins.
+ * A catalog: ProductRepository implements ProductStorage and SearchIndex. The AuditSave and LogSave plugins
+ * target ProductStorage, CleanName targets SearchIndex and Stamp targets the class. Without a list they run
+ * audit, log, clean, stamp.
+ *
+ * @param array<string, string> $moduleSources module.php sources by module directory
+ * @return array{base: string, ns: string}
+ */
+function pluginOrderCatalog(
+    array $moduleSources = [],
+): array {
+    $interface = fn (string $name): string => "interface $name\n{\n"
+        . "    public function save(string \$trail = ''): string;\n}";
+    $classes = [
+        'vendor/acme/catalog' => [
+            'ProductStorage' => $interface('ProductStorage'),
+            'SearchIndex' => $interface('SearchIndex'),
+            'ProductRepository' => "class ProductRepository implements ProductStorage, SearchIndex\n{\n"
+                . "    public function save(string \$trail = ''): string\n    {\n"
+                . "        return 'saved' . \$trail;\n    }\n}",
+            'AuditSavePlugin' => pluginOrderPlugin('AuditSavePlugin', 'audit', 'ProductStorage', 'save'),
+            'CleanNamePlugin' => pluginOrderPlugin('CleanNamePlugin', 'clean', 'SearchIndex', 'save'),
+            'LogSavePlugin' => pluginOrderPlugin('LogSavePlugin', 'log', 'ProductStorage', 'save'),
+            'StampPlugin' => pluginOrderPlugin('StampPlugin', 'stamp', 'ProductRepository', 'save'),
+        ],
+        'app/store' => [],
+    ];
+    $modules = [];
+
+    foreach ($classes as $dir => $ofModule) {
+        $modules[$dir] = ['module' => $moduleSources[$dir] ?? '[]', 'classes' => $ofModule];
+    }
+
+    return pluginOrderProject($modules);
+}
+
+/**
+ * A BaseRepository and a ChildRepository of it, for a closure binding. FirstBase and SecondBase target the
+ * base class and Child targets the child. Without a list they run first, second, child.
+ *
+ * @return array{base: string, ns: string}
+ */
+function pluginOrderFamily(
+    string $moduleSource,
+): array {
+    return pluginOrderProject([
+        'vendor/acme/catalog' => ['classes' => [
+            'BaseRepository' => "class BaseRepository\n{\n"
+                . "    public function save(string \$trail = ''): string\n    {\n"
+                . "        return 'saved' . \$trail;\n    }\n}",
+            'ChildRepository' => 'class ChildRepository extends BaseRepository {}',
+            'FirstBasePlugin' => pluginOrderPlugin('FirstBasePlugin', 'first', 'BaseRepository', 'save'),
+            'SecondBasePlugin' => pluginOrderPlugin('SecondBasePlugin', 'second', 'BaseRepository', 'save'),
+            'ChildPlugin' => pluginOrderPlugin('ChildPlugin', 'child', 'ChildRepository', 'save'),
+        ]],
+        'app/store' => ['module' => $moduleSource],
+    ]);
+}
+
+/**
+ * A module.php with one before list. Entries are short class names of the project, or OtherPlugins.
  *
  * @param array<string> $entries
  */
 function pluginOrderList(
     array $entries,
+    string $class = 'OrderService',
+    string $method = 'place',
 ): string {
     $classes = implode(', ', array_map(
         fn (string $entry): string => $entry === 'OtherPlugins'
@@ -124,7 +184,7 @@ function pluginOrderList(
         $entries,
     ));
 
-    return "['plugins' => [\\{ns}\\OrderService::class => ['place' => ['before' => [$classes]]]]]";
+    return "['plugins' => [\\{ns}\\$class::class => ['$method' => ['before' => [$classes]]]]]";
 }
 
 /**
