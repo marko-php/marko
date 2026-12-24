@@ -849,7 +849,7 @@ With systemd, use `Restart=always`. Then run `queue:restart` as the last step of
 ```bash
 # ...copy the new release into place...
 composer install --no-dev --optimize-autoloader
-php vendor/bin/marko queue:restart
+marko queue:restart
 ```
 
 `queue.restart_signal_driver` picks where the token is stored. It is `file` by default; set `QUEUE_RESTART_SIGNAL_DRIVER` to change it:

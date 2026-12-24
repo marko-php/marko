@@ -149,6 +149,7 @@ export default defineConfig({
 						{ label: 'Testing', slug: 'guides/testing' },
 						{ label: 'Going to Production', slug: 'guides/production' },
 						{ label: 'Upgrading', slug: 'guides/upgrading' },
+						{ label: 'Versioning and Compatibility', slug: 'guides/compatibility' },
 						{ label: 'Coming From Magento', slug: 'guides/coming-from-magento' },
 						{ label: 'Coming From Laravel', slug: 'guides/coming-from-laravel' },
 					],
