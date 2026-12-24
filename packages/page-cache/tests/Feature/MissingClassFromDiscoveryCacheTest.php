@@ -61,6 +61,7 @@ it(
                 $caught = $e;
                 // A failed boot leaves the bootstrap error handler installed, and boot() hides the app.
                 restore_exception_handler();
+                restore_error_handler();
             }
 
             expect($cache['exitCode'])->toBe(0)

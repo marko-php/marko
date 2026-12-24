@@ -99,6 +99,10 @@ The same exceptions can also go to a service such as Sentry. Add a class that im
 
 An app can also render its own page for these exceptions. See [Reporting and rendering unexpected exceptions](/docs/packages/routing/#reporting-and-rendering-unexpected-exceptions) for the setup and for what is not covered.
 
+## Deprecations
+
+Both error display packages write each distinct deprecation your app triggers to `storage/deprecations.log`, in every environment. Read it before an upgrade. See [Deprecation Log](/docs/packages/errors-simple/#deprecation-log) for what is recorded, what is not, and how to replace the log.
+
 ## What Makes Errors "Loud"
 
 A loud error is one that:

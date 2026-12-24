@@ -16,6 +16,7 @@ use Marko\ErrorsSimple\Environment;
 use Marko\ErrorsSimple\Formatters\JsonFormatter;
 use Marko\ErrorsSimple\HttpErrorStatus;
 use Marko\ErrorsSimple\SimpleErrorHandler;
+use Marko\ErrorsSimple\Tests\Fixtures\RecordingDeprecationLog;
 use Marko\Testing\Fake\FakeClock;
 use RuntimeException;
 use Throwable;
@@ -154,7 +155,7 @@ function handleWith(
     Environment $environment,
     Throwable $throwable,
 ): array {
-    $handler = new CapturingErrorHandler($environment, new FakeClock());
+    $handler = new CapturingErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
     ob_start();
     $handler->handleException($throwable);

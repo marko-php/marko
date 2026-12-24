@@ -3,7 +3,7 @@ title: marko/errors
 description: Interfaces for error handling — defines how errors are captured and structured, not how they're displayed.
 ---
 
-Interfaces for error handling --- defines how errors are captured and structured, not how they're displayed. This package provides the contracts (`ErrorHandlerInterface`, `ErrorReporterInterface`, `FormatterInterface`) and data structures (`ErrorReport`, `Severity`) that error handlers implement. It standardizes how errors are captured: not just the exception, but the context of what was happening and suggestions for how to fix it.
+Interfaces for error handling --- defines how errors are captured and structured, not how they're displayed. This package provides the contracts (`ErrorHandlerInterface`, `ErrorReporterInterface`, `FormatterInterface`, `DeprecationLogInterface`) and data structures (`ErrorReport`, `Severity`) that error handlers implement. It standardizes how errors are captured: not just the exception, but the context of what was happening and suggestions for how to fix it.
 
 **This package has no implementation.** Install `marko/errors-simple` (or another driver) for actual error handling.
 
@@ -210,6 +210,25 @@ interface FormatterInterface
     public function format(ErrorReport $report): string;
 }
 ```
+
+### DeprecationLogInterface
+
+Records a deprecation, so it is noticed before the release that removes it. [marko/errors-simple](/docs/packages/errors-simple/#deprecation-log) provides the default, which writes to `storage/deprecations.log`, and shows how to replace it.
+
+```php
+interface DeprecationLogInterface
+{
+    public function record(ErrorReport $report): void;
+}
+```
+
+An implementation must follow these rules:
+
+- `record()` runs inside PHP's error handler, so it must not throw.
+- It must not depend on `ErrorHandlerInterface`. The handlers depend on the log, so that is a circular dependency.
+- It must not depend on anything that a module's boot callback sets up. The log is built in the boot callback of `marko/errors-simple`, before most modules boot.
+
+The shipped handlers record deprecations in their `handleError()`. A handler of your own that replaces them must call `record()` itself, or only the deprecations raised during boot are recorded.
 
 ### ErrorReport
 

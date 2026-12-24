@@ -12,6 +12,7 @@ use Marko\ErrorsSimple\Environment;
 use Marko\ErrorsSimple\Formatters\BasicHtmlFormatter;
 use Marko\ErrorsSimple\Formatters\TextFormatter;
 use Marko\ErrorsSimple\SimpleErrorHandler;
+use Marko\ErrorsSimple\Tests\Fixtures\RecordingDeprecationLog;
 use Marko\Testing\Fake\FakeClock;
 
 describe('Integration with marko/errors-simple', function () {
@@ -33,6 +34,7 @@ describe('Integration with marko/errors-simple', function () {
 
         $handler = new OutputSafeAdvancedErrorHandler(
             new FakeClock(),
+            new RecordingDeprecationLog(),
             $environment,
             $failingFormatter,
         );
@@ -60,7 +62,7 @@ describe('Integration with marko/errors-simple', function () {
             ['MARKO_ENV' => 'development'],
         );
 
-        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), new RecordingDeprecationLog(), $environment);
 
         $report = ErrorReport::fromThrowable(
             new Exception('CLI test error'),
@@ -88,8 +90,8 @@ describe('Integration with marko/errors-simple', function () {
 
         // Can instantiate classes from both packages
         $environment = new Environment();
-        $simpleHandler = new SimpleErrorHandler($environment, new FakeClock());
-        $advancedHandler = new OutputSafeAdvancedErrorHandler(new FakeClock());
+        $simpleHandler = new SimpleErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
+        $advancedHandler = new OutputSafeAdvancedErrorHandler(new FakeClock(), new RecordingDeprecationLog());
 
         expect($simpleHandler)->toBeInstanceOf(ErrorHandlerInterface::class)
             ->and($advancedHandler)->toBeInstanceOf(ErrorHandlerInterface::class);
