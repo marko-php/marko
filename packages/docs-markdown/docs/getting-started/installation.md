@@ -9,10 +9,12 @@ Get Marko installed and running in under a minute. This guide covers requirement
 
 - **PHP 8.6.0+** with the following extensions:
   - `mbstring`
-  - `openssl`
-  - `pdo`
-  - `json`
+  - `fileinfo`
+  - `openssl`, for `marko/encryption-openssl`
+  - `pdo` and the driver for your database, for a `marko/database-*` package
 - **Composer 2.x**
+
+Some packages need more, such as `pcntl` for queue workers. See [Going to Production](/docs/guides/production/#requirements).
 
 Marko requires PHP 8.6.0 or later. The `^8.6.0` constraint also allows newer 8.x releases.
 

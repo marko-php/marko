@@ -112,7 +112,7 @@ A deprecation is easy to miss, so Marko writes each one your app triggers to `st
 - Read it before you upgrade to a breaking release. The [upgrade assistant](/docs/ai-assisted-development/upgrading/) reads it for you.
 - It only records code that ran. A path your app rarely takes may be missing, so check the upgrade notes as well.
 - A deprecation that `error_reporting` hides is not recorded.
-- To send deprecations somewhere else, bind your own `DeprecationLogInterface`. See [marko/errors](/docs/packages/errors/).
+- To send deprecations somewhere else, bind your own `DeprecationLogInterface`. See the [deprecation log](/docs/packages/errors-simple/#deprecation-log).
 
 ## Requirements
 

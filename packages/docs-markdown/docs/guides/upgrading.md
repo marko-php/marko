@@ -3,7 +3,7 @@ title: Upgrading
 description: Move an existing Marko application to a newer release, with an AI agent or by hand.
 ---
 
-Each minor release from 0.15 on has its own page of upgrade notes. A patch release needs only the Composer update. All `marko/*` packages share one version number, so upgrade them together. While Marko is in `0.x`, a new minor version can contain breaking changes.
+Each minor release from 0.15 on has its own page of upgrade notes. A patch release needs only the Composer update. All `marko/*` packages share one version number, so upgrade them together. While Marko is in `0.x`, a new minor version can contain breaking changes. [Versioning and Compatibility](/docs/guides/compatibility/) says what stays stable from 1.0.0 on.
 
 ## With an AI Agent
 
