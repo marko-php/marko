@@ -122,6 +122,21 @@ it('does not write a deprecation that the file already has', function (): void {
     expect(deprecationLogContents($this->root))->toBe($written);
 });
 
+it('knows every entry of the file after its first deprecation', function (): void {
+    $path = $this->root . '/storage/deprecations.log';
+    $earlier = new FileDeprecationLog(new ProjectPaths($this->root));
+    $earlier->record(deprecationReport('a() is deprecated'));
+    $earlier->record(deprecationReport('b() is deprecated'));
+    $log = new FileDeprecationLog(new ProjectPaths($this->root));
+
+    $log->record(deprecationReport('a() is deprecated'));
+    // Deleted, so only what was loaded with the first deprecation can stop a write
+    unlink($path);
+    $log->record(deprecationReport('b() is deprecated'));
+
+    expect(is_file($path))->toBeFalse();
+});
+
 it('writes a deprecation whose text is the end of one the file already has', function (): void {
     $log = new FileDeprecationLog(new ProjectPaths($this->root));
 
@@ -176,6 +191,24 @@ it('says once that the log is full after 1000 entries and writes no more', funct
             . "not recorded. Fix the listed ones and delete this file.\n",
         )
         ->and(deprecationLogContents($this->root))->toBe($full);
+});
+
+it('stops recording at once when the file it loads is already full', function (): void {
+    $path = $this->root . '/storage/deprecations.log';
+    $lines = array_map(
+        fn (int $number): string => '[' . DEPRECATION_TIME . "] old $number in a.php:1\n",
+        range(1, 1000),
+    );
+    $lines[] = '[' . DEPRECATION_TIME . "] The deprecation log is full (1000 entries).\n";
+    file_put_contents($path, implode('', $lines));
+    $log = new FileDeprecationLog(new ProjectPaths($this->root));
+
+    // Known to the file, so only loading it can tell that it is full
+    $log->record(deprecationReport('old 1', 'a.php'));
+    unlink($path);
+    $log->record(deprecationReport('a new one'));
+
+    expect(is_file($path))->toBeFalse();
 });
 
 it('reports a failed write through error_log once without throwing', function (): void {

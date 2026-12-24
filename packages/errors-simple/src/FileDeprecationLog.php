@@ -28,6 +28,8 @@ class FileDeprecationLog implements DeprecationLogInterface
      */
     private array $seen = [];
 
+    private bool $loaded = false;
+
     private bool $full = false;
 
     private bool $failureReported = false;
@@ -52,10 +54,13 @@ class FileDeprecationLog implements DeprecationLogInterface
         $path = $this->projectPaths->resolve(self::FILE);
 
         try {
-            // Read without a lock first, so requests with a known deprecation do not wait for each other
+            if (!$this->loaded) {
+                $this->load($path);
+            }
+
             if (
-                !is_file($path)
-                || !$this->has($this->read($path), $identity)
+                !$this->full
+                && !isset($this->seen[$identity])
             ) {
                 $this->append($path, $identity, $report->timestamp->format(DATE_ATOM));
             }
@@ -93,6 +98,29 @@ class FileDeprecationLog implements DeprecationLogInterface
         }
 
         return $file;
+    }
+
+    /**
+     * Remembers every entry the file already has, so the file is read once per process.
+     *
+     * @throws RuntimeException|StreamException
+     */
+    private function load(
+        string $path,
+    ): void {
+        // Read without a lock, so requests with a known deprecation do not wait for each other
+        if (is_file($path)) {
+            $contents = $this->read($path);
+
+            foreach (explode("\n", $contents) as $line) {
+                $this->seen[$this->entryIdentity($line)] = true;
+            }
+
+            // More lines than the cap means the "log is full" line is there. At the cap, append() still has to write it
+            $this->full = substr_count($contents, "\n") > self::MAX_ENTRIES;
+        }
+
+        $this->loaded = true;
     }
 
     /**
@@ -234,8 +262,14 @@ class FileDeprecationLog implements DeprecationLogInterface
         // Whole entries: one deprecation's text can be the end of another's
         return array_any(
             explode("\n", $contents),
-            fn (string $line): bool => preg_replace('/^\[[^\]]*\] /', '', $line) === $identity,
+            fn (string $line): bool => $this->entryIdentity($line) === $identity,
         );
+    }
+
+    private function entryIdentity(
+        string $line,
+    ): string {
+        return (string) preg_replace('/^\[[^\]]*\] /', '', $line);
     }
 
     private function reportFailure(

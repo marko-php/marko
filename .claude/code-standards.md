@@ -421,6 +421,61 @@ After you change a signature, or make a class a Marko exception, run `composer r
 
 Parameter names are still part of the public API, because callers outside Marko may pass by name. Don't rename a parameter of a public or protected method outside a breaking release.
 
+## Compatibility (What a Change May Break)
+
+`packages/docs-markdown/docs/guides/compatibility.md` is the promise Marko makes to apps and modules from 1.0.0 on. These are the rules it puts on a change. Before 1.0.0 a breaking change is still allowed, but its pull request carries the `breaking` label and a "Breaking changes" section that says what to do, which the upgrade page is written from.
+
+### What Is Breaking
+Any of these can stop an app, a Preference, a plugin or a third-party driver from working, so it waits for a breaking release:
+
+- Removing or renaming a public or protected class, interface, method, property or constant.
+- Changing the signature of an existing public or protected method: a parameter's type, name or order, the return type, **or adding a parameter, even an optional one**. A Preference that overrides the method no longer matches it, and a before plugin that returns the argument list returns too few. A constructor is the exception: a new optional parameter at its end is fine.
+- Adding a method to an existing interface. Every implementer would have to add it.
+- Changing what a public or protected method does in a way an app can observe, documented or not. Fixing a bug is not breaking: a bug contradicts the docs, or fails where the signature and docblock say it works.
+- Turning something Marko accepts today into an error.
+- Renaming or removing a config key, a `module.php` key, a CLI command or option, an attribute parameter, an event, or the exception class thrown for a failure.
+- Changing the format of stored data (queue payloads, sessions, cache entries, encrypted values) so that the next release cannot read what this one wrote.
+
+### What to Do Instead
+- **Add next to the old.** Write a new method or class that does the job the better way, and deprecate the old one. The old one keeps working until the next breaking release removes it.
+- **A new method an interface needs** goes into a small interface of its own with that one capability. The base package checks for it once. The next breaking release folds it into the main interface.
+- **A mistake Marko accepts today** is reported as a deprecation first, and becomes an error in the next breaking release.
+
+### How to Deprecate
+- A method, function or class constant gets PHP's attribute: `#[\Deprecated(message: 'use PostRepository::findPublished() instead', since: '1.3.0')]`.
+- Anything the attribute cannot mark (a class, a config key, a `module.php` key, a CLI option) raises the deprecation where it is used: `trigger_error('Config key "cache.ttl" is deprecated since 1.3.0, use "cache.default_ttl" instead', E_USER_DEPRECATED);`.
+- The message names the replacement. Never raise a deprecation with `@`: a suppressed one is not written to `storage/deprecations.log`, which is where apps and the upgrade assistant look.
+- Marko's own code must not call what it has deprecated (rule 10).
+
+### Testing a Deprecation
+`phpunit.xml` fails the run on a deprecation that reaches PHPUnit, so a test that exercises deprecated code captures it with a handler of its own and asserts on the message:
+
+```php
+it('reports the old key as deprecated', function (): void {
+    $messages = [];
+    set_error_handler(
+        function (int $level, string $message) use (&$messages): bool {
+            $messages[] = $message;
+
+            return true;
+        },
+        E_USER_DEPRECATED | E_DEPRECATED,
+    );
+
+    try {
+        $ttl = new CacheSettings(['cache.ttl' => 60])->defaultTtl();
+    } finally {
+        restore_error_handler();
+    }
+
+    expect($ttl)->toBe(60)
+        ->and($messages)->toHaveCount(1)
+        ->and($messages[0])->toContain('cache.default_ttl');
+});
+```
+
+Restore the handler in `finally`, so a failing test does not leave it installed for the next one.
+
 ## Attribute Standards
 
 Attributes on classes, methods and properties go on their own line above the target. Stack multiple attributes vertically:
