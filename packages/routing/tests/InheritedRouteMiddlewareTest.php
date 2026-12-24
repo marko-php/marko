@@ -100,17 +100,17 @@ function inheritedMiddlewareRouter(
     }
 
     return (new RoutingBootstrapper(
-        modules: [new ModuleManifest(name: 'test/inherited', version: '1.0.0', path: __DIR__ . "/Fixtures/$module")],
-        container: new Container($registry),
-        preferenceRegistry: $registry,
-        classFileParser: new ClassFileParser(),
+        [new ModuleManifest('test/inherited', '1.0.0', path: __DIR__ . "/Fixtures/$module")],
+        new Container($registry),
+        $registry,
+        new ClassFileParser(),
     ))->boot($globalMiddleware);
 }
 
 function inheritedMiddlewareRequest(
     string $path,
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path]);
+    return new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path]);
 }
 
 /**

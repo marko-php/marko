@@ -189,7 +189,7 @@ it('throws HasherNotFoundException for unknown hasher', function () {
 });
 
 it('uses argon2id as default when configured', function () {
-    $manager = createHashManager(defaultHasher: 'argon2id');
+    $manager = createHashManager('argon2id');
 
     $hasher = $manager->hasher();
 
@@ -198,7 +198,7 @@ it('uses argon2id as default when configured', function () {
 });
 
 it('hashes with argon2id when configured as default', function () {
-    $manager = createHashManager(defaultHasher: 'argon2id');
+    $manager = createHashManager('argon2id');
 
     $hash = $manager->hash('password');
 
@@ -246,7 +246,7 @@ it('runs the bcrypt dummy verification when verifying a value bcrypt refuses', f
                 public function __construct(
                     private ArrayObject $dummyChecks,
                 ) {
-                    parent::__construct(cost: 4);
+                    parent::__construct(4);
                 }
 
                 protected function verifyDummy(
@@ -268,7 +268,7 @@ it('runs the bcrypt dummy verification when verifying a value bcrypt refuses', f
 });
 
 it('rejects a value over 72 bytes against a bcrypt hash when the default is argon2id', function () {
-    $manager = createHashManager(defaultHasher: 'argon2id');
+    $manager = createHashManager('argon2id');
     $value = str_repeat('a', 72);
     $hash = password_hash($value, PASSWORD_BCRYPT, ['cost' => 4]);
 
@@ -276,14 +276,14 @@ it('rejects a value over 72 bytes against a bcrypt hash when the default is argo
 });
 
 it('rejects a value with a NUL byte against a bcrypt hash when the default is argon2id', function () {
-    $manager = createHashManager(defaultHasher: 'argon2id');
+    $manager = createHashManager('argon2id');
     $hash = password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]);
 
     expect($manager->verify("secret\0tail", $hash))->toBeFalse();
 });
 
 it('applies the same rule to a hash with the $2a$ prefix', function () {
-    $manager = createHashManager(defaultHasher: 'argon2id');
+    $manager = createHashManager('argon2id');
     $value = str_repeat('a', 72);
     $hash = '$2a$' . substr(password_hash($value, PASSWORD_BCRYPT, ['cost' => 4]), 4);
 
@@ -292,7 +292,7 @@ it('applies the same rule to a hash with the $2a$ prefix', function () {
 });
 
 it('still verifies a normal value against an old bcrypt hash when the default is argon2id', function () {
-    $manager = createHashManager(defaultHasher: 'argon2id');
+    $manager = createHashManager('argon2id');
     $hash = password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]);
 
     expect($manager->verify('secret', $hash))->toBeTrue()
@@ -308,7 +308,7 @@ it('still verifies an argon2id hash when the default is bcrypt', function () {
 });
 
 it('still reports an old bcrypt hash as needing a rehash when the default is argon2id', function () {
-    $manager = createHashManager(defaultHasher: 'argon2id');
+    $manager = createHashManager('argon2id');
     $hash = password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]);
 
     expect($manager->needsRehash($hash))->toBeTrue();

@@ -52,7 +52,7 @@ class ClassFileParser
                 return '';
             }
 
-            throw ModuleException::unreadablePath($filePath, StreamContext::reason($e), $e);
+            throw ModuleException::unreadablePath(path: $filePath, reason: StreamContext::reason($e), previous: $e);
         }
 
         // An I/O error after the open returns a short string without throwing
@@ -60,7 +60,7 @@ class ClassFileParser
             $contents === false
             || $reason !== null
         ) {
-            throw ModuleException::unreadablePath($filePath, $reason ?? 'the file could not be read');
+            throw ModuleException::unreadablePath(path: $filePath, reason: $reason ?? 'the file could not be read');
         }
 
         return $contents;
@@ -277,7 +277,12 @@ class ClassFileParser
                 return false;
             }
 
-            throw ModuleException::missingClassInFile($filePath, $className, $missingClass, $e);
+            throw ModuleException::missingClassInFile(
+                filePath: $filePath,
+                className: $className,
+                missingClass: $missingClass,
+                previous: $e,
+            );
         }
 
         $this->attributeChecker->check($className);

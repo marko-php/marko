@@ -122,18 +122,18 @@ function bootLayoutRouter(
     $container->instance(LayoutProcessorInterface::class, $processor);
 
     $router = new RoutingBootstrapper(
-        modules: [],
-        container: $container,
-        preferenceRegistry: $preferenceRegistry,
-        classFileParser: new ClassFileParser(),
+        [],
+        $container,
+        $preferenceRegistry,
+        new ClassFileParser(),
     )->boot([LayoutMiddleware::class]);
 
     $container->get(RouteCollection::class)->add(new RouteDefinition(
-        method: 'GET',
-        path: '/dashboard',
-        controller: DashboardController::class,
-        action: $action,
-        middleware: $routeMiddleware,
+        'GET',
+        '/dashboard',
+        DashboardController::class,
+        $action,
+        $routeMiddleware,
     ));
 
     return $router;
@@ -145,7 +145,7 @@ function bootLayoutRouter(
 function dashboardRequest(
     array $server = [],
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/dashboard', ...$server]);
+    return new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/dashboard', ...$server]);
 }
 
 /**

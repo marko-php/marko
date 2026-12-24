@@ -88,9 +88,9 @@ readonly class ConfigCacheContributor implements DiscoveryCacheContributorInterf
         [$path, $type] = $violation;
 
         throw ConfigCacheException::unexportableValue(
-            implode('.', $path),
-            $this->sourceFile($path, $modulePaths),
-            $type,
+            key: implode('.', $path),
+            file: $this->sourceFile($path, $modulePaths),
+            type: $type,
         );
     }
 

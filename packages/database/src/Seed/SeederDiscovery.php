@@ -152,9 +152,9 @@ readonly class SeederDiscovery implements SeederDiscoveryInterface
 
             $attribute = $attributes[0]->newInstance();
             $seeders[] = new SeederDefinition(
-                seederClass: $className,
-                name: $attribute->name,
-                order: $attribute->order,
+                $className,
+                $attribute->name,
+                $attribute->order,
             );
         }
 

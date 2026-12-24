@@ -35,8 +35,8 @@ class StockWidget implements DashboardWidgetInterface
 PHP);
 
     return new ModuleManifest(
-        name: 'test/stock',
-        version: '1.0.0',
+        'test/stock',
+        '1.0.0',
         path: $tempDir,
     );
 }

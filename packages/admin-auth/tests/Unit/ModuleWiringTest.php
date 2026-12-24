@@ -69,7 +69,7 @@ class WiringProductController
     #[RequiresPermission('catalog.products.edit')]
     public function edit(): Response
     {
-        return new Response(body: 'edited');
+        return new Response('edited');
     }
 }
 
@@ -94,13 +94,13 @@ function adminAuthModuleContainer(
     $container = new Container($preferenceRegistry);
     $container->instance(
         AdminGuardResolver::class,
-        new FixedAdminGuardResolver($guard ?? new FakeGuard(name: 'admin')),
+        new FixedAdminGuardResolver($guard ?? new FakeGuard('admin')),
     );
     $container->instance(AdminConfigInterface::class, new WiringAdminConfig());
 
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/admin-auth',
-        version: '1.0.0',
+        'marko/admin-auth',
+        '1.0.0',
         bindings: $module['bindings'],
         singletons: $module['singletons'] ?? [],
         arguments: $module['arguments'],
@@ -160,9 +160,9 @@ it('shares registered permissions between separately injected consumers', functi
     $container = adminAuthModuleContainer();
 
     $container->get(WiringCatalogPermissions::class)->permissionRegistry->register(
-        key: 'catalog.products.edit',
-        label: 'Edit Products',
-        group: 'Catalog',
+        'catalog.products.edit',
+        'Edit Products',
+        'Catalog',
     );
 
     $keys = array_map(
@@ -184,21 +184,21 @@ it('lets a registered permission pass the middleware wildcard check through the 
     $user->email = 'admin@example.com';
     $user->password = 'hashed';
     $user->name = 'Admin User';
-    $user->setRoles(roles: [$role], permissionKeys: ['catalog.*']);
+    $user->setRoles([$role], ['catalog.*']);
 
-    $guard = new FakeGuard(name: 'admin');
+    $guard = new FakeGuard('admin');
     $guard->setUser($user);
 
     $container = adminAuthModuleContainer($guard);
     $container->get(WiringCatalogPermissions::class)->permissionRegistry->register(
-        key: 'catalog.products.edit',
-        label: 'Edit Products',
-        group: 'Catalog',
+        'catalog.products.edit',
+        'Edit Products',
+        'Catalog',
     );
 
     $response = $container->get(AdminAuthMiddleware::class)->handle(
         new Request()->withRoute(WiringProductController::class, 'edit'),
-        fn (): Response => new Response(body: 'edited'),
+        fn (): Response => new Response('edited'),
     );
 
     expect($response->body())->toBe('edited');
@@ -265,7 +265,7 @@ PHP);
         bootAdminAuthModule(
             $container,
             new CachedDiscovery(),
-            new ModuleManifest(name: 'app/inventory', version: '1.0.0', path: $path),
+            new ModuleManifest('app/inventory', '1.0.0', path: $path),
         );
     } finally {
         unlink($path . '/src/InventorySection.php');
@@ -298,8 +298,8 @@ it('registers permissions from a warm discovery cache without scanning', functio
             ],
         ]),
         new ModuleManifest(
-            name: 'app/missing',
-            version: '1.0.0',
+            'app/missing',
+            '1.0.0',
             path: sys_get_temp_dir() . '/marko-admin-auth-wiring-missing',
         ),
     );
@@ -310,8 +310,8 @@ it('registers permissions from a warm discovery cache without scanning', functio
 it('shares a Preference that replaces PermissionRegistry', function (): void {
     $preferenceRegistry = new PreferenceRegistry();
     $preferenceRegistry->register(
-        original: PermissionRegistry::class,
-        replacement: WiringAppPermissionRegistry::class,
+        PermissionRegistry::class,
+        WiringAppPermissionRegistry::class,
     );
 
     $container = adminAuthModuleContainer(preferenceRegistry: $preferenceRegistry);

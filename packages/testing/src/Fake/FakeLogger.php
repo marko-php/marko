@@ -109,7 +109,7 @@ class FakeLogger implements LoggerInterface
         );
 
         if (!$found) {
-            throw AssertionFailedException::expectedContains('log entries', $message);
+            throw AssertionFailedException::expectedContains(type: 'log entries', needle: $message);
         }
 
         AssertionCounter::passed();

@@ -88,8 +88,8 @@ describe('DatabaseConfig with the readwrite driver', function (): void {
         ];
 
         $topLevelSet = DatabaseConfig::fromArray(readWriteDatabaseArray(
-            topLevel: ['timezone' => 'Europe/Paris', 'migrations' => ['ignore_indexes' => ['top_idx']]],
-            writeNode: $nodeSettings,
+            ['timezone' => 'Europe/Paris', 'migrations' => ['ignore_indexes' => ['top_idx']]],
+            $nodeSettings,
         ));
         $topLevelUnset = DatabaseConfig::fromArray(readWriteDatabaseArray(writeNode: $nodeSettings));
 
@@ -128,7 +128,7 @@ describe('DatabaseConfig with the readwrite driver', function (): void {
     });
 
     it('prefers the write node over the same keys at the top level', function (): void {
-        $config = DatabaseConfig::fromArray(readWriteDatabaseArray(topLevel: [
+        $config = DatabaseConfig::fromArray(readWriteDatabaseArray([
             'host' => 'top.example.test',
             'port' => 1111,
             'database' => 'top_db',

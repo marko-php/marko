@@ -91,7 +91,7 @@ class ScopedFakeGuard extends FakeGuard implements AbilityScopedGuardInterface
     public function __construct(
         private readonly array $grantedAbilities,
     ) {
-        parent::__construct(name: 'api', attemptResult: false);
+        parent::__construct('api', false);
     }
 
     public function hasAbility(
@@ -129,13 +129,13 @@ function createGate(
     ?FakeGuard $guard = null,
     ?FakeEventDispatcher $events = null,
 ): Gate {
-    $stubGuard = $guard ?? new FakeGuard(name: 'test', attemptResult: false);
+    $stubGuard = $guard ?? new FakeGuard('test', false);
 
     return new Gate(
-        guard: fn (): GuardInterface => $stubGuard,
-        policyRegistry: new PolicyRegistry(),
-        gateHookRegistry: GateHooks::registry(),
-        eventDispatcher: $events ?? new FakeEventDispatcher(),
+        fn (): GuardInterface => $stubGuard,
+        new PolicyRegistry(),
+        GateHooks::registry(),
+        $events ?? new FakeEventDispatcher(),
     );
 }
 
@@ -162,11 +162,11 @@ it('checks if an ability is denied via denies method', function (): void {
 });
 
 it('passes the current user to ability closures', function (): void {
-    $guard = new FakeGuard(name: 'test', attemptResult: false);
-    $user = new StubUser(id: 42);
+    $guard = new FakeGuard('test', false);
+    $user = new StubUser(42);
     $guard->setUser($user);
 
-    $gate = createGate(guard: $guard);
+    $gate = createGate($guard);
 
     $receivedUser = null;
     $gate->define('view-post', function (?AuthorizableInterface $user) use (&$receivedUser): bool {
@@ -182,9 +182,9 @@ it('passes the current user to ability closures', function (): void {
 });
 
 it('passes additional arguments to ability closures', function (): void {
-    $guard = new FakeGuard(name: 'test', attemptResult: false);
+    $guard = new FakeGuard('test', false);
     $guard->setUser(new StubUser());
-    $gate = createGate(guard: $guard);
+    $gate = createGate($guard);
 
     $receivedArgs = [];
     $gate->define('update-post', function (?AuthorizableInterface $user, mixed ...$args) use (&$receivedArgs): bool {
@@ -256,7 +256,7 @@ describe('ability-scoped guards (API tokens)', function (): void {
     it('denies an ability the credential does not grant even when the closure allows it', function (): void {
         $guard = new ScopedFakeGuard(['posts:read']);
         $guard->setUser(new StubUser());
-        $gate = createGate(guard: $guard);
+        $gate = createGate($guard);
         $gate->define('posts:delete', fn (?AuthorizableInterface $user): bool => true);
 
         expect($gate->allows('posts:delete'))->toBeFalse()
@@ -269,18 +269,18 @@ describe('ability-scoped guards (API tokens)', function (): void {
         $guard->setUser(new StubUser());
         $registry = new PluginRegistry();
         $registry->register(new PluginDefinition(
-            pluginClass: GatePluggedGuardPlugin::class,
-            targetClass: GuardInterface::class,
+            GatePluggedGuardPlugin::class,
+            GuardInterface::class,
             afterMethods: ['getName' => ['pluginMethod' => 'getName']],
         ));
         $container = new Container();
         $pluggedGuard = new PluginInterceptor($container, $registry, new InterceptorClassGenerator())
             ->createProxy(GuardInterface::class, ScopedFakeGuard::class, $guard);
         $gate = new Gate(
-            guard: fn (): GuardInterface => $pluggedGuard,
-            policyRegistry: new PolicyRegistry(),
-            gateHookRegistry: GateHooks::registry(),
-            eventDispatcher: new FakeEventDispatcher(),
+            fn (): GuardInterface => $pluggedGuard,
+            new PolicyRegistry(),
+            GateHooks::registry(),
+            new FakeEventDispatcher(),
         );
         $gate->define('posts:delete', fn (?AuthorizableInterface $user): bool => true);
 
@@ -293,7 +293,7 @@ describe('ability-scoped guards (API tokens)', function (): void {
     it('allows an ability the credential grants when the closure allows it', function (): void {
         $guard = new ScopedFakeGuard(['posts:read']);
         $guard->setUser(new StubUser());
-        $gate = createGate(guard: $guard);
+        $gate = createGate($guard);
         $gate->define('posts:read', fn (?AuthorizableInterface $user): bool => true);
 
         expect($gate->allows('posts:read'))->toBeTrue();
@@ -302,7 +302,7 @@ describe('ability-scoped guards (API tokens)', function (): void {
     it('still denies when the credential grants the ability but the closure denies it', function (): void {
         $guard = new ScopedFakeGuard(['posts:read']);
         $guard->setUser(new StubUser());
-        $gate = createGate(guard: $guard);
+        $gate = createGate($guard);
         $gate->define('posts:read', fn (?AuthorizableInterface $user): bool => false);
 
         expect($gate->allows('posts:read'))->toBeFalse();
@@ -311,7 +311,7 @@ describe('ability-scoped guards (API tokens)', function (): void {
     it('denies an ability the credential does not grant even when a policy allows it', function (): void {
         $guard = new ScopedFakeGuard([]);
         $guard->setUser(new StubUser());
-        $gate = createGate(guard: $guard);
+        $gate = createGate($guard);
         $gate->policy(ScopedPost::class, ScopedPostPolicy::class);
 
         expect($gate->allows('update', new ScopedPost()))->toBeFalse();
@@ -320,7 +320,7 @@ describe('ability-scoped guards (API tokens)', function (): void {
     it('throws a 403 from authorize when the credential lacks the ability', function (): void {
         $guard = new ScopedFakeGuard([]);
         $guard->setUser(new StubUser());
-        $gate = createGate(guard: $guard);
+        $gate = createGate($guard);
         $gate->define('reports:export', fn (?AuthorizableInterface $user): bool => true);
 
         expect(fn () => $gate->authorize('reports:export'))->toThrow(AuthorizationException::class);
@@ -328,7 +328,7 @@ describe('ability-scoped guards (API tokens)', function (): void {
 
     it('does not consult the credential for a guest', function (): void {
         $guard = new ScopedFakeGuard([]);
-        $gate = createGate(guard: $guard);
+        $gate = createGate($guard);
         $gate->define('public-page', fn (?AuthorizableInterface $user): bool => true);
 
         expect($gate->allows('public-page'))->toBeTrue()
@@ -338,7 +338,7 @@ describe('ability-scoped guards (API tokens)', function (): void {
     it('denies an ability the token does not grant when the user is not authorizable', function (): void {
         $guard = new ScopedFakeGuard(['posts:read']);
         $guard->setUser(new FakeAuthenticatable());
-        $gate = createGate(guard: $guard);
+        $gate = createGate($guard);
         $gate->define('posts:delete', fn (?AuthorizableInterface $user): bool => true);
 
         expect($gate->allows('posts:delete'))->toBeFalse();
@@ -348,7 +348,7 @@ describe('ability-scoped guards (API tokens)', function (): void {
         $guard = new ScopedFakeGuard(['posts:read']);
         $guard->setUser(new FakeAuthenticatable());
         $events = new FakeEventDispatcher();
-        $gate = createGate(guard: $guard, events: $events);
+        $gate = createGate($guard, $events);
         $gate->define('posts:delete', fn (?AuthorizableInterface $user): bool => true);
 
         $gate->allows('posts:delete');
@@ -363,7 +363,7 @@ describe('ability-scoped guards (API tokens)', function (): void {
 
     it('still lets a guest reach a closure on a token guard', function (): void {
         $guard = new ScopedFakeGuard([]);
-        $gate = createGate(guard: $guard);
+        $gate = createGate($guard);
         $gate->define('public-page', fn (?AuthorizableInterface $user): bool => $user === null);
 
         expect($gate->allows('public-page'))->toBeTrue()
@@ -373,19 +373,19 @@ describe('ability-scoped guards (API tokens)', function (): void {
 
 describe('guard per check', function (): void {
     it('resolves the guard again for every check', function (): void {
-        $first = new FakeGuard(name: 'first', attemptResult: false);
+        $first = new FakeGuard('first', false);
         $first->setUser(new StubUser());
-        $second = new FakeGuard(name: 'second', attemptResult: false);
-        $second->setUser(new StubUser(id: 2));
+        $second = new FakeGuard('second', false);
+        $second->setUser(new StubUser(2));
         $guards = [$first, $second];
 
         $gate = new Gate(
-            guard: function () use (&$guards): GuardInterface {
+            function () use (&$guards): GuardInterface {
                 return array_shift($guards);
             },
-            policyRegistry: new PolicyRegistry(),
-            gateHookRegistry: GateHooks::registry(),
-            eventDispatcher: new FakeEventDispatcher(),
+            new PolicyRegistry(),
+            GateHooks::registry(),
+            new FakeEventDispatcher(),
         );
 
         $receivedIds = [];
@@ -407,14 +407,14 @@ describe('guard per check', function (): void {
         $calls = 0;
 
         $gate = new Gate(
-            guard: function () use ($guard, &$calls): GuardInterface {
+            function () use ($guard, &$calls): GuardInterface {
                 $calls++;
 
                 return $guard;
             },
-            policyRegistry: new PolicyRegistry(),
-            gateHookRegistry: GateHooks::registry(),
-            eventDispatcher: new FakeEventDispatcher(),
+            new PolicyRegistry(),
+            GateHooks::registry(),
+            new FakeEventDispatcher(),
         );
         $gate->define('posts:read', fn (?AuthorizableInterface $user): bool => true);
 

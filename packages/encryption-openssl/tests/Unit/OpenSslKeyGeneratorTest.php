@@ -12,10 +12,10 @@ function createKeylessEncryptionConfig(
     string $cipher = 'aes-256-gcm',
 ): EncryptionConfig {
     return new EncryptionConfig(
-        key: '',
-        cipher: $cipher,
-        previousKeys: [],
-        aadFallback: true,
+        '',
+        $cipher,
+        [],
+        true,
     );
 }
 
@@ -24,10 +24,10 @@ describe('OpenSslKeyGenerator', function (): void {
         $key = new OpenSslKeyGenerator(createKeylessEncryptionConfig())->generate();
 
         $encryptor = new OpenSslEncryptor(new EncryptionConfig(
-            key: $key,
-            cipher: 'aes-256-gcm',
-            previousKeys: [],
-            aadFallback: true,
+            $key,
+            'aes-256-gcm',
+            [],
+            true,
         ));
 
         expect($encryptor->decrypt($encryptor->encrypt('secret')))->toBe('secret');

@@ -194,7 +194,7 @@ it('uses the configured per page when none is given', function (): void {
     for ($number = 1; $number <= 25; $number++) {
         $this->connection->addNotification("n$number", INBOX_USER, '1');
     }
-    $repository = inboxRepository($this->connection, perPage: 20);
+    $repository = inboxRepository($this->connection, 20);
 
     $page = $repository->paginate($this->user);
 
@@ -207,7 +207,7 @@ it('clamps per page to the configured maximum and to at least one', function ():
     for ($number = 1; $number <= 12; $number++) {
         $this->connection->addNotification("n$number", INBOX_USER, '1');
     }
-    $repository = inboxRepository($this->connection, perPage: 50, maxPerPage: 10);
+    $repository = inboxRepository($this->connection, 50, 10);
 
     $tooMany = $repository->paginate($this->user, perPage: 500);
     $none = $repository->paginate($this->user, perPage: 0);

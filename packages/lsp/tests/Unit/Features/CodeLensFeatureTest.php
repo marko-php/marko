@@ -49,7 +49,7 @@ function firstLensWithCommand(
 
 it('publishes a code lens above every event class indicating observer count', function () {
     $index = makeCodeLensIndex(
-        observers: [
+        [
             new ObserverEntry('App\Observers\SendWelcomeEmail', 'App\Events\UserCreated', 'handle', 10),
             new ObserverEntry('App\Observers\LogUserCreated', 'App\Events\UserCreated', 'handle', 20),
         ],
@@ -102,10 +102,10 @@ it('shows zero count lenses when nothing listens or intercepts', function () {
 
 it('resolves lens click to a list of observer or plugin locations', function () {
     $index = makeCodeLensIndex(
-        observers: [
+        [
             new ObserverEntry('App\Observers\SendWelcomeEmail', 'App\Events\UserCreated', 'handle', 10),
         ],
-        plugins: [
+        [
             new PluginEntry('App\Plugins\LogPlugin', 'App\Services\OrderService', 'beforeCreate', 'before'),
         ],
     );

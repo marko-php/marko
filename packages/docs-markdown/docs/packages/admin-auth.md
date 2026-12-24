@@ -245,9 +245,9 @@ use Marko\AdminAuth\Contracts\PermissionRegistryInterface;
 return [
     'boot' => function (PermissionRegistryInterface $permissionRegistry): void {
         $permissionRegistry->register(
-            key: 'catalog.reports.export',
-            label: 'Export Reports',
-            group: 'catalog',
+            'catalog.reports.export',
+            'Export Reports',
+            'catalog',
         );
     },
 ];

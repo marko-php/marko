@@ -42,7 +42,11 @@ class PgSqlPubSubConnection
             $sslMode !== null
             && !in_array($sslMode, self::SSL_MODES, true)
         ) {
-            throw PubSubException::invalidConnectionOption('pubsub-pgsql.sslmode', $sslMode, self::SSL_MODES);
+            throw PubSubException::invalidConnectionOption(
+                configKey: 'pubsub-pgsql.sslmode',
+                value: $sslMode,
+                validValues: self::SSL_MODES,
+            );
         }
     }
 
@@ -56,9 +60,9 @@ class PgSqlPubSubConnection
                 $this->connection = $this->createConnection();
             } catch (SqlConnectionException $exception) {
                 throw PubSubException::connectionFailed(
-                    'pgsql',
-                    "$this->host:$this->port: {$exception->getMessage()}",
-                    $exception,
+                    driver: 'pgsql',
+                    reason: "$this->host:$this->port: {$exception->getMessage()}",
+                    previous: $exception,
                 );
             }
         }
@@ -79,11 +83,11 @@ class PgSqlPubSubConnection
     protected function createConfig(): PostgresConfig
     {
         return new PostgresConfig(
-            host: $this->host,
-            port: $this->port,
-            user: $this->user,
-            password: $this->password,
-            database: $this->database,
+            $this->host,
+            $this->port,
+            $this->user,
+            $this->password,
+            $this->database,
             sslMode: $this->sslMode,
         );
     }

@@ -52,7 +52,7 @@ return [
         SeederDiscoveryInterface::class => SeederDiscovery::class,
         DiffCalculator::class => function (ContainerInterface $container): DiffCalculator {
             return new DiffCalculator(
-                ignoredIndexes: $container->get(DatabaseConfig::class)->ignoreIndexes,
+                $container->get(DatabaseConfig::class)->ignoreIndexes,
             );
         },
         SeederRunner::class => function (ContainerInterface $container): SeederRunner {
@@ -78,9 +78,9 @@ return [
                 : null;
 
             return new SeederRunner(
-                seeders: $seeders,
-                appEnvironment: $container->get(AppEnvironment::class),
-                transaction: $transaction,
+                $seeders,
+                $container->get(AppEnvironment::class),
+                $transaction,
             );
         },
     ],

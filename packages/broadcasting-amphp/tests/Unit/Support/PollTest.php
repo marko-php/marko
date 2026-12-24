@@ -31,7 +31,7 @@ describe('Poll', function (): void {
     });
 
     it('throws naming the condition and timeout when the condition never holds', function (): void {
-        expect(fn () => Poll::until(fn (): bool => false, 'the server to log stats', timeout: 0.2))
+        expect(fn () => Poll::until(fn (): bool => false, 'the server to log stats', 0.2))
             ->toThrow(RuntimeException::class, 'Timed out after 0.2s waiting for the server to log stats');
     });
 

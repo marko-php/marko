@@ -182,7 +182,7 @@ describe('Repository::upsert', function (): void {
     })->throws(RepositoryException::class, "has no mapped property 'nickname'");
 
     it('throws when no query builder factory is configured', function (): void {
-        makeUpsertRepository(new RecordingUpsertBuilder(), withFactory: false)
+        makeUpsertRepository(new RecordingUpsertBuilder(), false)
             ->upsert([makeSubscriber('a@example.com', 'A')], ['emailAddress']);
     })->throws(RepositoryException::class, 'does not have a query builder factory configured');
 

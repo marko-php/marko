@@ -206,11 +206,11 @@ class Debugbar implements ResettableInterface
         }
 
         $this->messages[] = new Message(
-            message: $message,
-            level: $level,
-            context: $context,
-            time: microtime(true),
-            trace: $this->messageTrace(),
+            $message,
+            $level,
+            $context,
+            microtime(true),
+            $this->messageTrace(),
         );
     }
 
@@ -272,9 +272,9 @@ class Debugbar implements ResettableInterface
         }
 
         $this->measures[] = new Measure(
-            name: $name,
-            start: $this->openMeasures[$name],
-            end: microtime(true),
+            $name,
+            $this->openMeasures[$name],
+            microtime(true),
         );
 
         unset($this->openMeasures[$name]);
@@ -342,12 +342,12 @@ class Debugbar implements ResettableInterface
         }
 
         $this->viewRenders[] = new ViewRenderRecord(
-            method: $method,
-            template: $template,
-            dataKeys: $dataKeys,
-            start: $start,
-            durationMs: $durationMs,
-            outputSize: $outputSize,
+            $method,
+            $template,
+            $dataKeys,
+            $start,
+            $durationMs,
+            $outputSize,
         );
     }
 
@@ -372,8 +372,8 @@ class Debugbar implements ResettableInterface
         }
 
         $debugbarHtml = $this->renderer->render(
-            dataset: $dataset,
-            theme: $this->configString('debugbar.theme', 'auto'),
+            $dataset,
+            $this->configString('debugbar.theme', 'auto'),
         );
 
         $bodyPosition = strripos($html, '</body>');

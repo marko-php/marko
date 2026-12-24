@@ -24,10 +24,10 @@ function messageResponder(
     $collection = new RouteCollection();
     $collection->add(
         new RouteDefinition(
-            method: 'GET',
-            path: '/shows/{id:\d+}',
-            controller: 'C',
-            action: 'show',
+            'GET',
+            '/shows/{id:\d+}',
+            'C',
+            'show',
             name: 'shows.show',
         ),
     );
@@ -38,19 +38,19 @@ function messageResponder(
     $activeRequest = new ActiveRequest();
 
     if ($accept !== null) {
-        $activeRequest->begin(new Request(server: ['HTTP_ACCEPT' => $accept]));
+        $activeRequest->begin(new Request(['HTTP_ACCEPT' => $accept]));
     }
 
     return [
         'responder' => new MessageResponder(
-            redirector: new Redirector(
-                urlGenerator: new UrlGenerator(
-                    routeCollection: $collection,
-                    routingConfig: new RoutingConfig(new FakeConfigRepository(['routing.url' => ''])),
+            new Redirector(
+                new UrlGenerator(
+                    $collection,
+                    new RoutingConfig(new FakeConfigRepository(['routing.url' => ''])),
                 ),
             ),
-            session: $session,
-            activeRequest: $activeRequest,
+            $session,
+            $activeRequest,
         ),
         'session' => $session,
     ];

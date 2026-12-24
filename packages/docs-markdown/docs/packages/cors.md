@@ -29,7 +29,7 @@ return [
     'allowed_headers' => Env::list('CORS_ALLOWED_HEADERS', ['Content-Type', 'Authorization']),
     'expose_headers' => Env::list('CORS_EXPOSE_HEADERS', []),
     'supports_credentials' => Env::bool('CORS_SUPPORTS_CREDENTIALS', false),
-    'max_age' => Env::int('CORS_MAX_AGE', 0, min: 0),
+    'max_age' => Env::int('CORS_MAX_AGE', 0, 0),
 ];
 ```
 

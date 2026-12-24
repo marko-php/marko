@@ -133,11 +133,11 @@ readonly class Logger implements LoggerInterface
         }
 
         $record = new LogRecord(
-            level: $level,
-            message: $message,
-            context: $context,
-            datetime: $this->clock->now(),
-            channel: $this->channel,
+            $level,
+            $message,
+            $context,
+            $this->clock->now(),
+            $this->channel,
         );
 
         foreach ($this->handlers as $handler) {

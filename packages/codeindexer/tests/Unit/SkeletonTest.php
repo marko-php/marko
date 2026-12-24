@@ -148,13 +148,13 @@ it(
             ->and($templateEntry->extension)->toBe('latte');
 
         $translationEntry = new TranslationEntry(
-            key: 'messages.hello',
-            group: 'messages',
-            locale: 'en',
-            namespace: 'mod',
-            file: '/path/to/messages.php',
-            line: 5,
-            module: 'mod',
+            'messages.hello',
+            'messages',
+            'en',
+            'mod',
+            '/path/to/messages.php',
+            5,
+            'mod',
         );
         expect($translationEntry->key)->toBe('messages.hello')
             ->and($translationEntry->group)->toBe('messages')

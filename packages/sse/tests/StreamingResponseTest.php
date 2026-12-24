@@ -11,7 +11,7 @@ use Time\Duration;
 describe('StreamingResponse', function (): void {
     it('extends Response', function (): void {
         $response = new StreamingResponse(
-            stream: new SseStream(dataProvider: fn (): array => []),
+            new SseStream(fn (): array => []),
         );
 
         expect($response)->toBeInstanceOf(Response::class);
@@ -19,7 +19,7 @@ describe('StreamingResponse', function (): void {
 
     it('sets Content-Type header to text/event-stream', function (): void {
         $response = new StreamingResponse(
-            stream: new SseStream(dataProvider: fn (): array => []),
+            new SseStream(fn (): array => []),
         );
 
         expect($response->headers())->toHaveKey('Content-Type')
@@ -28,7 +28,7 @@ describe('StreamingResponse', function (): void {
 
     it('sets Cache-Control header to no-cache', function (): void {
         $response = new StreamingResponse(
-            stream: new SseStream(dataProvider: fn (): array => []),
+            new SseStream(fn (): array => []),
         );
 
         expect($response->headers())->toHaveKey('Cache-Control')
@@ -37,7 +37,7 @@ describe('StreamingResponse', function (): void {
 
     it('sets Connection header to keep-alive', function (): void {
         $response = new StreamingResponse(
-            stream: new SseStream(dataProvider: fn (): array => []),
+            new SseStream(fn (): array => []),
         );
 
         expect($response->headers())->toHaveKey('Connection')
@@ -46,7 +46,7 @@ describe('StreamingResponse', function (): void {
 
     it('sets X-Accel-Buffering header to no', function (): void {
         $response = new StreamingResponse(
-            stream: new SseStream(dataProvider: fn (): array => []),
+            new SseStream(fn (): array => []),
         );
 
         expect($response->headers())->toHaveKey('X-Accel-Buffering')
@@ -55,7 +55,7 @@ describe('StreamingResponse', function (): void {
 
     it('has 200 status code by default', function (): void {
         $response = new StreamingResponse(
-            stream: new SseStream(dataProvider: fn (): array => []),
+            new SseStream(fn (): array => []),
         );
 
         expect($response->statusCode())->toBe(200);
@@ -63,8 +63,8 @@ describe('StreamingResponse', function (): void {
 
     it('accepts custom status code', function (): void {
         $response = new StreamingResponse(
-            stream: new SseStream(dataProvider: fn (): array => []),
-            statusCode: 201,
+            new SseStream(fn (): array => []),
+            201,
         );
 
         expect($response->statusCode())->toBe(201);
@@ -72,7 +72,7 @@ describe('StreamingResponse', function (): void {
 
     it('has empty body', function (): void {
         $response = new StreamingResponse(
-            stream: new SseStream(dataProvider: fn (): array => []),
+            new SseStream(fn (): array => []),
         );
 
         expect($response->body())->toBe('');
@@ -80,7 +80,7 @@ describe('StreamingResponse', function (): void {
 
     it('preserves the concrete subclass when decorating with a header', function (): void {
         $response = new StreamingResponse(
-            stream: new SseStream(dataProvider: fn (): array => []),
+            new SseStream(fn (): array => []),
         );
 
         $decorated = $response->withHeader('X-Custom-Header', 'custom-value');
@@ -90,7 +90,7 @@ describe('StreamingResponse', function (): void {
 
     it('preserves the concrete subclass when decorating with a status', function (): void {
         $response = new StreamingResponse(
-            stream: new SseStream(dataProvider: fn (): array => []),
+            new SseStream(fn (): array => []),
         );
 
         $decorated = $response->withStatus(500);
@@ -100,8 +100,8 @@ describe('StreamingResponse', function (): void {
     });
 
     it('preserves subclass state such as the streaming payload when decorating', function (): void {
-        $stream = new SseStream(dataProvider: fn (): array => []);
-        $response = new StreamingResponse(stream: $stream);
+        $stream = new SseStream(fn (): array => []);
+        $response = new StreamingResponse($stream);
 
         $decorated = $response->withHeader('X-Custom-Header', 'custom-value');
 
@@ -152,7 +152,7 @@ describe('StreamingResponse', function (): void {
 
     it('does not clobber the sse headers when adding a header to a streaming response', function (): void {
         $response = new StreamingResponse(
-            stream: new SseStream(dataProvider: fn (): array => []),
+            new SseStream(fn (): array => []),
         );
 
         $decorated = $response->withHeader('X-Custom-Header', 'custom-value');
@@ -169,11 +169,11 @@ describe('StreamingResponse', function (): void {
     it('sends headers without streaming when the body was omitted', function (): void {
         $iterated = false;
         $response = new StreamingResponse(
-            stream: new SseStream(
-                dataProvider: function () use (&$iterated): array {
+            new SseStream(
+                function () use (&$iterated): array {
                     $iterated = true;
 
-                    return [new SseEvent(data: 'payload')];
+                    return [new SseEvent('payload')];
                 },
                 timeout: Duration::fromSeconds(0),
             ),
@@ -192,7 +192,7 @@ describe('StreamingResponse', function (): void {
 
     it('emits the same header lines for a streaming response subclass', function (): void {
         $response = new StreamingResponse(
-            stream: new SseStream(dataProvider: fn (): array => []),
+            new SseStream(fn (): array => []),
         );
 
         expect($response->headerLines())->toBe([

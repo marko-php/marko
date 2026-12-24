@@ -31,7 +31,7 @@ it('throws BindingConflictException when multiple modules bind same interface', 
 
     $interface = 'App\Contracts\UserRepositoryInterface';
     $modules = ['Vendor_ModuleA', 'Vendor_ModuleB'];
-    $exception = BindingConflictException::multipleBindings($interface, $modules);
+    $exception = BindingConflictException::multipleBindings(interface: $interface, modules: $modules);
 
     expect($exception)
         ->toBeInstanceOf(BindingConflictException::class)
@@ -43,7 +43,7 @@ it('throws BindingConflictException when multiple modules bind same interface', 
 });
 
 it('suggests binding the interface in a higher-priority module when bindings conflict', function (): void {
-    $exception = BindingConflictException::multipleBindings('SomeInterface', ['A', 'B']);
+    $exception = BindingConflictException::multipleBindings(interface: 'SomeInterface', modules: ['A', 'B']);
 
     expect($exception->getSuggestion())
         ->toContain('binding the interface in a higher-priority module');
@@ -54,7 +54,7 @@ it('throws ModuleException when module manifest is invalid', function (): void {
 
     $moduleName = 'Vendor_InvalidModule';
     $reason = 'Missing required key: name';
-    $exception = ModuleException::invalidManifest($moduleName, $reason);
+    $exception = ModuleException::invalidManifest(moduleName: $moduleName, reason: $reason);
 
     expect($exception)
         ->toBeInstanceOf(ModuleException::class)
@@ -85,7 +85,7 @@ it('throws PluginException when plugin configuration is invalid', function (): v
 
     $pluginClass = 'App\Plugins\UserPlugin';
     $reason = 'Plugin method does not match target signature';
-    $exception = PluginException::invalidConfiguration($pluginClass, $reason);
+    $exception = PluginException::invalidConfiguration(pluginClass: $pluginClass, reason: $reason);
 
     expect($exception)
         ->toBeInstanceOf(PluginException::class)
@@ -99,10 +99,10 @@ it('includes helpful message with what went wrong in all exceptions', function (
     $message = 'Something went wrong';
     $baseException = new MarkoException($message);
     $bindingException = BindingException::noImplementation('SomeInterface');
-    $conflictException = BindingConflictException::multipleBindings('SomeInterface', ['A', 'B']);
-    $moduleException = ModuleException::invalidManifest('Module', 'reason');
+    $conflictException = BindingConflictException::multipleBindings(interface: 'SomeInterface', modules: ['A', 'B']);
+    $moduleException = ModuleException::invalidManifest(moduleName: 'Module', reason: 'reason');
     $circularException = CircularDependencyException::detected(['A', 'B', 'A']);
-    $pluginException = PluginException::invalidConfiguration('Plugin', 'reason');
+    $pluginException = PluginException::invalidConfiguration(pluginClass: 'Plugin', reason: 'reason');
 
     expect($baseException->getMessage())->toBe($message)
         ->and($bindingException->getMessage())->not->toBeEmpty()
@@ -116,12 +116,12 @@ it('includes helpful message with what went wrong in all exceptions', function (
 it('includes context about where error occurred in all exceptions', function (): void {
     $message = 'Something went wrong';
     $context = 'While resolving dependencies for UserService';
-    $baseException = new MarkoException($message, $context);
+    $baseException = new MarkoException(message: $message, context: $context);
     $bindingException = BindingException::noImplementation('SomeInterface');
-    $conflictException = BindingConflictException::multipleBindings('SomeInterface', ['A', 'B']);
-    $moduleException = ModuleException::invalidManifest('TestModule', 'reason');
+    $conflictException = BindingConflictException::multipleBindings(interface: 'SomeInterface', modules: ['A', 'B']);
+    $moduleException = ModuleException::invalidManifest(moduleName: 'TestModule', reason: 'reason');
     $circularException = CircularDependencyException::detected(['A', 'B', 'A']);
-    $pluginException = PluginException::invalidConfiguration('TestPlugin', 'reason');
+    $pluginException = PluginException::invalidConfiguration(pluginClass: 'TestPlugin', reason: 'reason');
 
     expect($baseException->getContext())->toBe($context)
         ->and($bindingException->getContext())->not->toBeEmpty()->toContain('SomeInterface')
@@ -154,12 +154,12 @@ it('includes suggestion for how to fix in all exceptions', function (): void {
     $message = 'Something went wrong';
     $context = 'While doing something';
     $suggestion = 'Try doing something else';
-    $baseException = new MarkoException($message, $context, $suggestion);
+    $baseException = new MarkoException(message: $message, context: $context, suggestion: $suggestion);
     $bindingException = BindingException::noImplementation('SomeInterface');
-    $conflictException = BindingConflictException::multipleBindings('SomeInterface', ['A', 'B']);
-    $moduleException = ModuleException::invalidManifest('TestModule', 'Missing name');
+    $conflictException = BindingConflictException::multipleBindings(interface: 'SomeInterface', modules: ['A', 'B']);
+    $moduleException = ModuleException::invalidManifest(moduleName: 'TestModule', reason: 'Missing name');
     $circularException = CircularDependencyException::detected(['A', 'B', 'A']);
-    $pluginException = PluginException::invalidConfiguration('TestPlugin', 'reason');
+    $pluginException = PluginException::invalidConfiguration(pluginClass: 'TestPlugin', reason: 'reason');
 
     expect($baseException->getSuggestion())->toBe($suggestion)
         ->and($bindingException->getSuggestion())->not->toBeEmpty()->toContain('bind')
@@ -170,7 +170,7 @@ it('includes suggestion for how to fix in all exceptions', function (): void {
 });
 
 it('suggests fallbacks for a backup when two bindings conflict', function (): void {
-    $exception = BindingConflictException::multipleBindings('SomeInterface', ['A', 'B']);
+    $exception = BindingConflictException::multipleBindings(interface: 'SomeInterface', modules: ['A', 'B']);
 
     expect($exception->getSuggestion())
         ->toContain('binding the interface in a higher-priority module (app/ overrides modules/ overrides vendor/)')

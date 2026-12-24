@@ -15,7 +15,7 @@ use Marko\Testing\Fake\FakeSession;
 function intendedUrlRequest(
     string $uri,
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri]);
+    return new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri]);
 }
 
 /**

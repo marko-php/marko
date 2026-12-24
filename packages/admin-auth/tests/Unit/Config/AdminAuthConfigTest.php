@@ -100,9 +100,9 @@ it('creates RoleCreated, RoleUpdated, RoleDeleted events', function (): void {
     $role->slug = 'editor';
     $timestamp = new DateTimeImmutable('2026-01-01 12:00:00 UTC');
 
-    $created = new RoleCreated(role: $role, timestamp: $timestamp);
-    $updated = new RoleUpdated(role: $role, timestamp: $timestamp);
-    $deleted = new RoleDeleted(role: $role, timestamp: $timestamp);
+    $created = new RoleCreated($role, $timestamp);
+    $updated = new RoleUpdated($role, $timestamp);
+    $deleted = new RoleDeleted($role, $timestamp);
 
     expect($created)->toBeInstanceOf(Event::class)
         ->and($created->getRole())->toBeInstanceOf(RoleInterface::class)
@@ -122,9 +122,9 @@ it('creates AdminUserCreated, AdminUserUpdated, AdminUserDeleted events', functi
     $user->name = 'Admin';
     $timestamp = new DateTimeImmutable('2026-01-01 12:00:00 UTC');
 
-    $created = new AdminUserCreated(user: $user, timestamp: $timestamp);
-    $updated = new AdminUserUpdated(user: $user, timestamp: $timestamp);
-    $deleted = new AdminUserDeleted(user: $user, timestamp: $timestamp);
+    $created = new AdminUserCreated($user, $timestamp);
+    $updated = new AdminUserUpdated($user, $timestamp);
+    $deleted = new AdminUserDeleted($user, $timestamp);
 
     expect($created)->toBeInstanceOf(Event::class)
         ->and($created->getUser())->toBeInstanceOf(AdminUserInterface::class)
@@ -140,9 +140,9 @@ it('creates AdminUserCreated, AdminUserUpdated, AdminUserDeleted events', functi
 it('creates PermissionsSynced event dispatched after registry sync', function (): void {
     $timestamp = new DateTimeImmutable('2026-01-01 12:00:00 UTC');
     $event = new PermissionsSynced(
-        createdCount: 5,
-        totalCount: 12,
-        timestamp: $timestamp,
+        5,
+        12,
+        $timestamp,
     );
 
     expect($event)->toBeInstanceOf(Event::class)

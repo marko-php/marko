@@ -281,7 +281,7 @@ describe('PostgreSQL aborted transactions', function (): void {
             $this->connection->transaction(function () use (&$runs): void {
                 $runs++;
                 pgsqlAbortedSwallowFailure($this->connection);
-            }, attempts: 3, backoff: 0);
+            }, 3, 0);
         } catch (TransactionException $e) {
             $exception = $e;
         }
@@ -306,7 +306,7 @@ describe('PostgreSQL aborted transactions', function (): void {
                 } catch (TransactionConflictException $e) {
                     $swallowed = $e;
                 }
-            }, attempts: 3, backoff: 0);
+            }, 3, 0);
         } catch (TransactionException $e) {
             $exception = $e;
         }

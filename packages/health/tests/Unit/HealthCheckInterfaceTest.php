@@ -17,11 +17,11 @@ it('defines HealthCheckInterface with name and check methods returning HealthRes
         public function check(): HealthResult
         {
             return new HealthResult(
-                name: 'test-check',
-                status: HealthStatus::Healthy,
-                message: 'All good',
-                metadata: [],
-                duration: 1.0,
+                'test-check',
+                HealthStatus::Healthy,
+                'All good',
+                [],
+                1.0,
             );
         }
     };

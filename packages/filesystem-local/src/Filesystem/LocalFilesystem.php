@@ -80,12 +80,12 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
         $mimeType = $isDirectory ? 'directory' : ($this->detectMimeType($fullPath) ?? 'application/octet-stream');
 
         return new FileInfo(
-            path: $path,
-            size: $size,
-            lastModified: $lastModified,
-            mimeType: $mimeType,
-            isDirectory: $isDirectory,
-            visibility: $this->determineVisibility($fullPath),
+            $path,
+            $size,
+            $lastModified,
+            $mimeType,
+            $isDirectory,
+            $this->determineVisibility($fullPath),
         );
     }
 
@@ -172,7 +172,7 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
                 && $length < 1
             )
         ) {
-            throw FileRangeException::invalid($path, $offset, $length);
+            throw FileRangeException::invalid(path: $path, offset: $offset, length: $length);
         }
 
         $stream = $this->readStream($path);
@@ -186,7 +186,7 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
             }
 
             if ($offset >= $size) {
-                throw FileRangeException::outsideFile($path, $offset, $size);
+                throw FileRangeException::outsideFile(path: $path, offset: $offset, size: $size);
             }
 
             if (ErrorCapture::run($warning, fn (): int => fseek($stream, $offset)) !== 0) {
@@ -232,11 +232,18 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
                         ),
                     );
                 } catch (StreamException $e) {
-                    throw PermissionException::cannotWrite($path, StreamContext::reason($e), $e);
+                    throw PermissionException::cannotWrite(
+                        path: $path,
+                        reason: StreamContext::reason($e),
+                        previous: $e,
+                    );
                 }
 
                 if ($written === false) {
-                    throw PermissionException::cannotWrite($path, StreamContext::lastReason() ?? $warning);
+                    throw PermissionException::cannotWrite(
+                        path: $path,
+                        reason: StreamContext::lastReason() ?? $warning,
+                    );
                 }
             },
         );
@@ -316,11 +323,11 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
         try {
             $target = fopen($tempPath, 'wb', context: StreamContext::throwing());
         } catch (StreamException $e) {
-            throw PermissionException::cannotWrite($path, StreamContext::reason($e), $e);
+            throw PermissionException::cannotWrite(path: $path, reason: StreamContext::reason($e), previous: $e);
         }
 
         if ($target === false) {
-            throw PermissionException::cannotWrite($path, StreamContext::lastReason());
+            throw PermissionException::cannotWrite(path: $path, reason: StreamContext::lastReason());
         }
 
         try {
@@ -338,7 +345,7 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
                     $path,
                     'The copy stopped without an error, so the source had nothing more to give',
                 )
-                : PermissionException::cannotWrite($path, $warning);
+                : PermissionException::cannotWrite(path: $path, reason: $warning);
         }
 
         // A plain file source is copied without its end-of-file flag being set, so ask for one more byte:
@@ -394,11 +401,11 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
                 ),
             );
         } catch (StreamException $e) {
-            throw PermissionException::cannotWrite($path, StreamContext::reason($e), $e);
+            throw PermissionException::cannotWrite(path: $path, reason: StreamContext::reason($e), previous: $e);
         }
 
         if ($result === false) {
-            throw PermissionException::cannotWrite($path, StreamContext::lastReason() ?? $warning);
+            throw PermissionException::cannotWrite(path: $path, reason: StreamContext::lastReason() ?? $warning);
         }
 
         return true;
@@ -441,11 +448,11 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
 
         // copy() raises a plain warning for a directory source or destination that no context stops.
         if (is_dir($sourcePath)) {
-            throw PermissionException::cannotRead($source, 'the source is a directory');
+            throw PermissionException::cannotRead(path: $source, reason: 'the source is a directory');
         }
 
         if (is_dir($destinationPath)) {
-            throw PermissionException::cannotWrite($destination, 'the destination is a directory');
+            throw PermissionException::cannotWrite(path: $destination, reason: 'the destination is a directory');
         }
 
         $this->ensureDirectoryExists(dirname($destinationPath));
@@ -460,15 +467,19 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
             }
 
             if (!is_readable($sourcePath)) {
-                throw PermissionException::cannotRead($source, StreamContext::reason($e), $e);
+                throw PermissionException::cannotRead(path: $source, reason: StreamContext::reason($e), previous: $e);
             }
 
-            throw PermissionException::cannotWrite($destination, StreamContext::reason($e), $e);
+            throw PermissionException::cannotWrite(
+                path: $destination,
+                reason: StreamContext::reason($e),
+                previous: $e,
+            );
         }
 
         // A copy that stops halfway (full disk) returns false without throwing.
         if (!$copied) {
-            throw PermissionException::cannotWrite($destination, StreamContext::lastReason());
+            throw PermissionException::cannotWrite(path: $destination, reason: StreamContext::lastReason());
         }
 
         return true;
@@ -499,11 +510,15 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
                 throw FileNotFoundException::forPath($source);
             }
 
-            throw PermissionException::cannotWrite($destination, StreamContext::reason($e), $e);
+            throw PermissionException::cannotWrite(
+                path: $destination,
+                reason: StreamContext::reason($e),
+                previous: $e,
+            );
         }
 
         if (!$moved) {
-            throw PermissionException::cannotWrite($destination, StreamContext::lastReason());
+            throw PermissionException::cannotWrite(path: $destination, reason: StreamContext::lastReason());
         }
 
         return true;
@@ -602,10 +617,10 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
             $itemFullPath = $fullPath . '/' . $item;
 
             $entries[] = new DirectoryEntry(
-                path: ltrim($itemPath, '/'),
-                isDirectory: is_dir($itemFullPath),
-                size: is_file($itemFullPath) ? (filesize($itemFullPath) ?: 0) : 0,
-                lastModified: filemtime($itemFullPath) ?: 0,
+                ltrim($itemPath, '/'),
+                is_dir($itemFullPath),
+                is_file($itemFullPath) ? (filesize($itemFullPath) ?: 0) : 0,
+                filemtime($itemFullPath) ?: 0,
             );
         }
 
@@ -837,14 +852,14 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
                 return;
             }
 
-            throw PermissionException::cannotWrite($path, StreamContext::reason($e), $e);
+            throw PermissionException::cannotWrite(path: $path, reason: StreamContext::reason($e), previous: $e);
         }
 
         if (
             !$created
             && !is_dir($fullPath)
         ) {
-            throw PermissionException::cannotWrite($path, StreamContext::lastReason());
+            throw PermissionException::cannotWrite(path: $path, reason: StreamContext::lastReason());
         }
     }
 
@@ -864,14 +879,14 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
                 return;
             }
 
-            throw PermissionException::cannotDelete($path, StreamContext::reason($e), $e);
+            throw PermissionException::cannotDelete(path: $path, reason: StreamContext::reason($e), previous: $e);
         }
 
         if (
             !$removed
             && !$this->isGone($fullPath)
         ) {
-            throw PermissionException::cannotDelete($path, StreamContext::lastReason());
+            throw PermissionException::cannotDelete(path: $path, reason: StreamContext::lastReason());
         }
     }
 
@@ -931,7 +946,7 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
                 return;
             }
 
-            throw PermissionException::cannotDelete($directory, StreamContext::reason($e), $e);
+            throw PermissionException::cannotDelete(path: $directory, reason: StreamContext::reason($e), previous: $e);
         }
 
         if ($items === false) {
@@ -939,7 +954,7 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
                 return;
             }
 
-            throw PermissionException::cannotDelete($directory, StreamContext::lastReason());
+            throw PermissionException::cannotDelete(path: $directory, reason: StreamContext::lastReason());
         }
 
         foreach ($items as $item) {
@@ -978,14 +993,14 @@ readonly class LocalFilesystem implements FilesystemInterface, RangedReadInterfa
                 return;
             }
 
-            throw PermissionException::cannotDelete($directory, StreamContext::reason($e), $e);
+            throw PermissionException::cannotDelete(path: $directory, reason: StreamContext::reason($e), previous: $e);
         }
 
         if (
             !$removed
             && !$this->isGone($directory)
         ) {
-            throw PermissionException::cannotDelete($directory, StreamContext::lastReason());
+            throw PermissionException::cannotDelete(path: $directory, reason: StreamContext::lastReason());
         }
     }
 }

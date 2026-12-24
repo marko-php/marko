@@ -6,9 +6,9 @@ use Marko\Filesystem\Exceptions\UploadException;
 use Marko\Filesystem\Values\UploadSession;
 
 it('counts the parts of an upload and gives each part its exact length', function (): void {
-    $exact = new UploadSession(path: 'a.bin', id: 'u1', size: 20, partSize: 10);
-    $remainder = new UploadSession(path: 'a.bin', id: 'u1', size: 25, partSize: 10);
-    $single = new UploadSession(path: 'a.bin', id: 'u1', size: 5, partSize: 10);
+    $exact = new UploadSession('a.bin', 'u1', 20, 10);
+    $remainder = new UploadSession('a.bin', 'u1', 25, 10);
+    $single = new UploadSession('a.bin', 'u1', 5, 10);
 
     expect($exact->partCount())->toBe(2)
         ->and($exact->partLength(1))->toBe(10)
@@ -21,14 +21,14 @@ it('counts the parts of an upload and gives each part its exact length', functio
 });
 
 it('refuses an upload size or part size below one byte', function (): void {
-    expect(fn () => new UploadSession(path: 'a.bin', id: 'u1', size: 0, partSize: 10))
+    expect(fn () => new UploadSession('a.bin', 'u1', 0, 10))
         ->toThrow(UploadException::class, 'size')
-        ->and(fn () => new UploadSession(path: 'a.bin', id: 'u1', size: 10, partSize: 0))
+        ->and(fn () => new UploadSession('a.bin', 'u1', 10, 0))
         ->toThrow(UploadException::class, 'part size');
 });
 
 it('refuses a part number outside the upload', function (): void {
-    $session = new UploadSession(path: 'a.bin', id: 'u1', size: 25, partSize: 10);
+    $session = new UploadSession('a.bin', 'u1', 25, 10);
 
     expect(fn () => $session->partLength(0))
         ->toThrow(UploadException::class, 'part number 0')

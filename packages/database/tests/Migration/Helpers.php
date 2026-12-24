@@ -152,7 +152,7 @@ final class Helpers
     {
         $table = new Table('posts', [new Column('id', 'INTEGER', primaryKey: true)]);
 
-        return new SchemaDiff(tablesToCreate: [$table]);
+        return new SchemaDiff([$table]);
     }
 
     /**

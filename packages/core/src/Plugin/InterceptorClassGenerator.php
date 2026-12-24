@@ -207,7 +207,11 @@ class InterceptorClassGenerator
             $reason = $this->wrapperRefusalReason($method);
 
             if ($reason !== null) {
-                throw PluginException::cannotWrapInterfaceMethod($interface->getName(), $method->getName(), $reason);
+                throw PluginException::cannotWrapInterfaceMethod(
+                    interface: $interface->getName(),
+                    method: $method->getName(),
+                    reason: $reason,
+                );
             }
         }
     }
@@ -304,7 +308,7 @@ class InterceptorClassGenerator
         $reservedMember = $this->findReservedMember($reflection);
 
         if ($reservedMember !== null) {
-            throw PluginException::reservedMemberName($targetClass, $reservedMember);
+            throw PluginException::reservedMemberName(targetClass: $targetClass, member: $reservedMember);
         }
 
         $pluggedMethods = $this->hookedNames($pluginTargets ?: [$targetClass], $pluginRegistry);
@@ -319,7 +323,11 @@ class InterceptorClassGenerator
             $reason = $this->overrideRefusalReason($method);
 
             if ($reason !== null) {
-                throw PluginException::cannotOverrideHookedMethod($targetClass, $method->getName(), $reason);
+                throw PluginException::cannotOverrideHookedMethod(
+                    targetClass: $targetClass,
+                    method: $method->getName(),
+                    reason: $reason,
+                );
             }
         }
 
@@ -1284,9 +1292,9 @@ class InterceptorClassGenerator
             $class = $param->getDeclaringClass()?->getName() ?? '';
 
             throw PluginException::unsupportedDefaultValue(
-                $class . '::' . $method->getName(),
-                $param->getName(),
-                $value::class,
+                method: $class . '::' . $method->getName(),
+                parameter: $param->getName(),
+                objectClass: $value::class,
             );
         }
 

@@ -8,7 +8,7 @@ use Marko\Layout\Exceptions\LayoutException;
 it(
     'has a CircularSlotException with a static factory method providing message, context, and suggestion',
     function (): void {
-        $exception = CircularSlotException::forSlot('main', ['main', 'nested', 'main']);
+        $exception = CircularSlotException::forSlot(slot: 'main', chain: ['main', 'nested', 'main']);
 
         expect($exception)->toBeInstanceOf(LayoutException::class)
             ->and($exception->getMessage())->toContain('main')

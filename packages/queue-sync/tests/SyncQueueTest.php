@@ -38,7 +38,7 @@ use Time\Duration;
 function createSyncQueueJobEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: 'sync-queue-test-key'),
+        EncryptionConfigs::create('sync-queue-test-key'),
     );
 }
 
@@ -60,8 +60,8 @@ function createSyncQueue(
             $runner,
             $events,
             new FakeClock(),
-            logger: new FakeLogger(),
-            loggedExceptions: $loggedExceptions,
+            new FakeLogger(),
+            $loggedExceptions,
         ),
         new QueueConfig(new FakeConfigRepository(['queue.queue' => 'default'])),
         $loggedExceptions,
@@ -473,7 +473,7 @@ it(
                 new JobRunner(new Container(), $events),
                 $events,
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
         );
         $job = new SyncFailableJob();

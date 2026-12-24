@@ -293,13 +293,13 @@ describe('Seeder Execution', function (): void {
 
         $definitions = [
             new SeederDefinition(
-                seederClass: UserSeeder::class,
-                name: 'users',
-                order: 1,
+                UserSeeder::class,
+                'users',
+                1,
             ),
         ];
 
-        $runner = new SeederRunner($seeders, appEnvironment: new AppEnvironment(['APP_ENV' => 'local']));
+        $runner = new SeederRunner($seeders, new AppEnvironment(['APP_ENV' => 'local']));
         $runner->runAll($definitions);
 
         expect($insertedData)
@@ -324,12 +324,12 @@ describe('Seeder Execution', function (): void {
 
         // Definitions in random order, but with order property
         $definitions = [
-            new SeederDefinition(seederClass: DependentSeeder::class, name: 'comments', order: 30),
-            new SeederDefinition(seederClass: UserSeeder::class, name: 'users', order: 10),
-            new SeederDefinition(seederClass: PostSeeder::class, name: 'posts', order: 20),
+            new SeederDefinition(DependentSeeder::class, 'comments', 30),
+            new SeederDefinition(UserSeeder::class, 'users', 10),
+            new SeederDefinition(PostSeeder::class, 'posts', 20),
         ];
 
-        $runner = new SeederRunner($seeders, appEnvironment: new AppEnvironment(['APP_ENV' => 'local']));
+        $runner = new SeederRunner($seeders, new AppEnvironment(['APP_ENV' => 'local']));
         $runner->runAll($definitions);
 
         // Users (order 10) should run first
@@ -354,11 +354,11 @@ describe('Seeder Execution', function (): void {
         ];
 
         $definitions = [
-            new SeederDefinition(seederClass: UserSeeder::class, name: 'users', order: 10),
-            new SeederDefinition(seederClass: PostSeeder::class, name: 'posts', order: 20),
+            new SeederDefinition(UserSeeder::class, 'users', 10),
+            new SeederDefinition(PostSeeder::class, 'posts', 20),
         ];
 
-        $runner = new SeederRunner($seeders, appEnvironment: new AppEnvironment(['APP_ENV' => 'local']));
+        $runner = new SeederRunner($seeders, new AppEnvironment(['APP_ENV' => 'local']));
         $runner->runByName('posts', $definitions);
 
         // Only posts seeder should have run
@@ -375,10 +375,10 @@ describe('Seeder Execution', function (): void {
         $seeders = [UserSeeder::class => $userSeeder];
 
         $definitions = [
-            new SeederDefinition(seederClass: UserSeeder::class, name: 'users', order: 1),
+            new SeederDefinition(UserSeeder::class, 'users', 1),
         ];
 
-        $runner = new SeederRunner($seeders, appEnvironment: new AppEnvironment(['APP_ENV' => 'production']));
+        $runner = new SeederRunner($seeders, new AppEnvironment(['APP_ENV' => 'production']));
 
         expect(fn () => $runner->runAll($definitions))
             ->toThrow(SeederException::class, 'production');
@@ -388,10 +388,10 @@ describe('Seeder Execution', function (): void {
         $seeders = [];
 
         $definitions = [
-            new SeederDefinition(seederClass: UserSeeder::class, name: 'users', order: 1),
+            new SeederDefinition(UserSeeder::class, 'users', 1),
         ];
 
-        $runner = new SeederRunner($seeders, appEnvironment: new AppEnvironment(['APP_ENV' => 'local']));
+        $runner = new SeederRunner($seeders, new AppEnvironment(['APP_ENV' => 'local']));
 
         expect(fn () => $runner->runByName('nonexistent', $definitions))
             ->toThrow(SeederException::class, 'not found');

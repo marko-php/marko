@@ -40,13 +40,13 @@ class TranslationScanner
             ...$plain,
             ...array_map(
                 fn (TranslationEntry $entry): TranslationEntry => new TranslationEntry(
-                    key: $entry->key,
-                    group: $entry->group,
-                    locale: $entry->locale,
-                    namespace: $module->shortName(),
-                    file: $entry->file,
-                    line: $entry->line,
-                    module: $entry->module,
+                    $entry->key,
+                    $entry->group,
+                    $entry->locale,
+                    $module->shortName(),
+                    $entry->file,
+                    $entry->line,
+                    $entry->module,
                 ),
                 $plain,
             ),
@@ -181,13 +181,13 @@ class TranslationScanner
                 )];
             } else {
                 $entries[] = new TranslationEntry(
-                    key: $group . '.' . $fullKey,
-                    group: $group,
-                    locale: $locale,
-                    namespace: null,
-                    file: $file,
-                    line: $item->getStartLine(),
-                    module: $moduleName,
+                    $group . '.' . $fullKey,
+                    $group,
+                    $locale,
+                    null,
+                    $file,
+                    $item->getStartLine(),
+                    $moduleName,
                 );
             }
         }

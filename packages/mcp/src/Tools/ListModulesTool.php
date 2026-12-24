@@ -15,13 +15,13 @@ readonly class ListModulesTool implements ToolHandlerInterface
         IndexCache $index,
     ): ToolDefinition {
         return new ToolDefinition(
-            name: 'list_modules',
-            description: 'List all Marko modules discovered in the project',
-            inputSchema: [
+            'list_modules',
+            'List all Marko modules discovered in the project',
+            [
                 'type' => 'object',
                 'properties' => ['filter' => ['type' => 'string', 'description' => 'Optional substring filter on module name']],
             ],
-            handler: new self($index),
+            new self($index),
         );
     }
 

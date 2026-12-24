@@ -10,10 +10,10 @@ function createFallbackKeyGenerator(
     string $cipher = 'aes-256-gcm',
 ): FallbackKeyGenerator {
     return new FallbackKeyGenerator(new EncryptionConfig(
-        key: '',
-        cipher: $cipher,
-        previousKeys: [],
-        aadFallback: true,
+        '',
+        $cipher,
+        [],
+        true,
     ));
 }
 

@@ -44,8 +44,8 @@ readonly class FileSessionHandler implements SessionHandlerInterface
 
         if ($paths->isInsidePublicDirectory($raw)) {
             throw InsecureSessionPathException::insidePublicDirectory(
-                ProjectPaths::normalize($path),
-                $paths->publicDirectory(),
+                path: ProjectPaths::normalize($path),
+                publicDirectory: $paths->publicDirectory(),
             );
         }
 
@@ -66,9 +66,9 @@ readonly class FileSessionHandler implements SessionHandlerInterface
                 // Another request may have created the directory first.
                 if (!is_dir($this->path)) {
                     throw SessionWriteException::directoryNotCreatable(
-                        $this->path,
-                        StreamContext::reason($e),
-                        $e,
+                        path: $this->path,
+                        reason: StreamContext::reason($e),
+                        previous: $e,
                     );
                 }
             }
@@ -205,7 +205,11 @@ readonly class FileSessionHandler implements SessionHandlerInterface
             $written === false
             || $written !== $expected
         ) {
-            throw SessionWriteException::partialWrite($path, $written === false ? 0 : $written, $expected);
+            throw SessionWriteException::partialWrite(
+                path: $path,
+                written: $written === false ? 0 : $written,
+                expected: $expected,
+            );
         }
 
         // Stamp the mtime with the injected clock so validateId(), gc() and

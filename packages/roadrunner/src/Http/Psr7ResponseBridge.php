@@ -33,7 +33,7 @@ readonly class Psr7ResponseBridge
         Response $response,
     ): ResponseInterface {
         $psr7Response = new Psr7Response(
-            status: $response->statusCode(),
+            $response->statusCode(),
             body: $response instanceof StreamedResponseInterface
                 ? $this->streamedBody($response)
                 : $response->body(),

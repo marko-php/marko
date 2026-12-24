@@ -11,7 +11,7 @@ describe('CommandRunner', function (): void {
     it('runs commands through the injected process runner', function (): void {
         $processRunner = new FakeProcessRunner()->stub(
             ['tool', 'sync'],
-            new ProcessResult(exitCode: 3, stdout: 'out', stderr: 'err'),
+            new ProcessResult(3, 'out', 'err'),
         );
 
         $result = new CommandRunner($processRunner)->run('tool', ['sync', '--quiet']);

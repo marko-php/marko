@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Marko\Cache\Exceptions;
 
 use Exception;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Throwable;
 
-class CacheException extends Exception
+class CacheException extends Exception implements DetailedExceptionInterface
 {
     public function __construct(
         string $message,

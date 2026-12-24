@@ -68,8 +68,8 @@ function sectionBootPackageModule(
     $module = require $path . '/module.php';
 
     return new ModuleManifest(
-        name: $name,
-        version: '1.0.0',
+        $name,
+        '1.0.0',
         bindings: $module['bindings'] ?? [],
         singletons: $module['singletons'] ?? [],
         arguments: $module['arguments'] ?? [],
@@ -122,8 +122,8 @@ class WarehouseSection implements AdminSectionInterface
 PHP);
 
     return new ModuleManifest(
-        name: 'app/warehouse',
-        version: '1.0.0',
+        'app/warehouse',
+        '1.0.0',
         path: $path,
     );
 }
@@ -209,8 +209,8 @@ class BrokenSection implements AdminSectionInterface
 PHP);
 
     return new ModuleManifest(
-        name: 'app/section-detail',
-        version: '1.0.0',
+        'app/section-detail',
+        '1.0.0',
         path: $path,
     );
 }
@@ -254,7 +254,7 @@ function sectionBootRouter(
         $appModule,
     ];
 
-    $guard = new FakeGuard(name: 'admin');
+    $guard = new FakeGuard('admin');
     $guard->setUser($user);
 
     $container = new Container();
@@ -282,23 +282,23 @@ function sectionBootRouter(
 
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/admin/api/v1/sections',
-        controller: SectionController::class,
-        action: 'index',
-        middleware: [AdminAuthMiddleware::class],
+        'GET',
+        '/admin/api/v1/sections',
+        SectionController::class,
+        'index',
+        [AdminAuthMiddleware::class],
     ));
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/admin/api/v1/sections/{id}',
-        controller: SectionController::class,
-        action: 'show',
-        middleware: [AdminAuthMiddleware::class],
+        'GET',
+        '/admin/api/v1/sections/{id}',
+        SectionController::class,
+        'show',
+        [AdminAuthMiddleware::class],
     ));
 
     return [
         'container' => $container,
-        'router' => new Router(matcher: new RouteMatcher($routes), container: $container),
+        'router' => new Router(new RouteMatcher($routes), $container),
     ];
 }
 
@@ -318,7 +318,7 @@ function sectionBootWarehouseUser(
     $user->email = 'admin@example.com';
     $user->password = 'hashed';
     $user->name = 'Admin User';
-    $user->setRoles(roles: [$role], permissionKeys: $permissionKeys);
+    $user->setRoles([$role], $permissionKeys);
 
     return $user;
 }
@@ -329,7 +329,7 @@ it('returns a section declared only by attribute from GET /admin/api/v1/sections
         sectionBootWarehouseUser(),
     );
 
-    $response = $router->handle(new Request(server: [
+    $response = $router->handle(new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/admin/api/v1/sections',
         'HTTP_ACCEPT' => 'application/json',
@@ -353,7 +353,7 @@ it('returns the filtered section detail through the router', function (): void {
         sectionBootWarehouseUser(['catalog.products.view']),
     );
 
-    $response = $router->handle(new Request(server: [
+    $response = $router->handle(new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/admin/api/v1/sections/catalog',
         'HTTP_ACCEPT' => 'application/json',
@@ -378,7 +378,7 @@ it('passes on the error of a section that cannot be built, through the router', 
         sectionBootWarehouseUser(['catalog.products.view']),
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/admin/api/v1/sections/broken',
         'HTTP_ACCEPT' => 'application/json',

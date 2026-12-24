@@ -37,6 +37,10 @@ readonly class SingleDiskManager implements FilesystemManagerInterface
             return $this->disk;
         }
 
-        throw UnsupportedFilesystemFeatureException::capability($capability, 'local', $this->disk::class);
+        throw UnsupportedFilesystemFeatureException::capability(
+            capability: $capability,
+            disk: 'local',
+            driver: $this->disk::class,
+        );
     }
 }

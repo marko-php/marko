@@ -29,14 +29,14 @@ class ForeignKeyConstraintViolationException extends ConstraintViolationExceptio
         ?string $column = null,
     ): self {
         return new self(
-            message: self::describe('Foreign key', $constraintName, $table),
+            message: self::describe(kind: 'Foreign key', constraintName: $constraintName, table: $table),
             sql: $sql,
             bindings: $bindings,
             sqlState: self::sqlStateOf($previous),
             constraintName: $constraintName,
             table: $table,
             column: $column,
-            context: self::contextFor($sql, $bindings),
+            context: self::contextFor(sql: $sql, bindings: $bindings),
             suggestion: 'Make sure the referenced row exists before inserting, and delete or detach referencing '
                 . 'rows before deleting the row they point to; catch ForeignKeyConstraintViolationException to '
                 . 'report the conflict to the user',

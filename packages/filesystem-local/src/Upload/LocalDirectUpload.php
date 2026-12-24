@@ -47,8 +47,8 @@ readonly class LocalDirectUpload implements DirectUploadInterface
         // The normalized path has no trailing slash, so the file would be named like the directory.
         if (str_ends_with($path, '/')) {
             throw PathException::invalidPath(
-                $path,
-                'An upload needs the path of a file, not a directory: remove the trailing slash',
+                path: $path,
+                reason: 'An upload needs the path of a file, not a directory: remove the trailing slash',
             );
         }
 
@@ -95,7 +95,7 @@ readonly class LocalDirectUpload implements DirectUploadInterface
         try {
             return $this->disk->info($session->path);
         } catch (FilesystemException $e) {
-            throw UploadStoredException::infoUnavailable($session, $e);
+            throw UploadStoredException::infoUnavailable(session: $session, previous: $e);
         }
     }
 

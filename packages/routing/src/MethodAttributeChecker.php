@@ -94,7 +94,13 @@ readonly class MethodAttributeChecker
                 return;
             }
 
-            throw RouteException::methodAttributeParentNotFound($className, $methodName, $name, $missingClass, $error);
+            throw RouteException::methodAttributeParentNotFound(
+                class: $className,
+                method: $methodName,
+                attribute: $name,
+                missingClass: $missingClass,
+                previous: $error,
+            );
         }
 
         if ($isOwnNamespace) {
@@ -107,14 +113,23 @@ readonly class MethodAttributeChecker
                 $routeAttribute !== null
                 && !class_exists($name)
             ) {
-                throw RouteException::routeAttributeUseLineMissing($className, $methodName, $name, $routeAttribute);
+                throw RouteException::routeAttributeUseLineMissing(
+                    class: $className,
+                    method: $methodName,
+                    attribute: $name,
+                    routeAttribute: $routeAttribute,
+                );
             }
 
             return;
         }
 
         if (!class_exists($name)) {
-            throw RouteException::methodAttributeClassNotFound($className, $methodName, $name);
+            throw RouteException::methodAttributeClassNotFound(
+                class: $className,
+                method: $methodName,
+                attribute: $name,
+            );
         }
     }
 

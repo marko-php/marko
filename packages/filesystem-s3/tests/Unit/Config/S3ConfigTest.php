@@ -6,10 +6,10 @@ use Marko\Filesystem\S3\Config\S3Config;
 
 it('creates S3Config with all required parameters', function () {
     $config = new S3Config(
-        bucket: 'my-bucket',
-        region: 'us-east-1',
-        key: 'AKIAIOSFODNN7EXAMPLE',
-        secret: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+        'my-bucket',
+        'us-east-1',
+        'AKIAIOSFODNN7EXAMPLE',
+        'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
     );
 
     expect($config->bucket)->toBe('my-bucket')
@@ -24,10 +24,10 @@ it('creates S3Config with all required parameters', function () {
 
 it('creates S3Config with optional endpoint for S3-compatible services', function () {
     $config = new S3Config(
-        bucket: 'my-bucket',
-        region: 'us-east-1',
-        key: 'minioadmin',
-        secret: 'minioadmin',
+        'my-bucket',
+        'us-east-1',
+        'minioadmin',
+        'minioadmin',
         endpoint: 'http://minio:9000',
         pathStyleEndpoint: true,
     );
@@ -38,11 +38,11 @@ it('creates S3Config with optional endpoint for S3-compatible services', functio
 
 it('normalizes prefix by trimming leading and trailing slashes', function () {
     $config = new S3Config(
-        bucket: 'my-bucket',
-        region: 'us-east-1',
-        key: 'key',
-        secret: 'secret',
-        prefix: '/uploads/images/',
+        'my-bucket',
+        'us-east-1',
+        'key',
+        'secret',
+        '/uploads/images/',
     );
 
     expect($config->prefix)->toBe('uploads/images');
@@ -50,11 +50,11 @@ it('normalizes prefix by trimming leading and trailing slashes', function () {
 
 it('allows empty prefix for bucket root', function () {
     $config = new S3Config(
-        bucket: 'my-bucket',
-        region: 'us-east-1',
-        key: 'key',
-        secret: 'secret',
-        prefix: '',
+        'my-bucket',
+        'us-east-1',
+        'key',
+        'secret',
+        '',
     );
 
     expect($config->prefix)->toBe('');
@@ -62,10 +62,10 @@ it('allows empty prefix for bucket root', function () {
 
 it('stores path_style_endpoint flag for MinIO compatibility', function () {
     $config = new S3Config(
-        bucket: 'my-bucket',
-        region: 'us-east-1',
-        key: 'key',
-        secret: 'secret',
+        'my-bucket',
+        'us-east-1',
+        'key',
+        'secret',
         pathStyleEndpoint: true,
     );
 
@@ -74,10 +74,10 @@ it('stores path_style_endpoint flag for MinIO compatibility', function () {
 
 it('builds S3Client options array with correct credentials and region', function () {
     $config = new S3Config(
-        bucket: 'my-bucket',
-        region: 'us-west-2',
-        key: 'AKIAIOSFODNN7EXAMPLE',
-        secret: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+        'my-bucket',
+        'us-west-2',
+        'AKIAIOSFODNN7EXAMPLE',
+        'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
     );
 
     $options = $config->toClientOptions();
@@ -94,10 +94,10 @@ it('builds S3Client options array with correct credentials and region', function
 
 it('includes endpoint in client options when custom endpoint is set', function () {
     $config = new S3Config(
-        bucket: 'my-bucket',
-        region: 'us-east-1',
-        key: 'minioadmin',
-        secret: 'minioadmin',
+        'my-bucket',
+        'us-east-1',
+        'minioadmin',
+        'minioadmin',
         endpoint: 'http://minio:9000',
         pathStyleEndpoint: true,
     );

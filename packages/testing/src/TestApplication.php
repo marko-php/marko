@@ -66,9 +66,9 @@ class TestApplication
         }
 
         $application = new Application(
-            vendorPath: $basePath . '/vendor',
-            modulesPath: $basePath . '/modules',
-            appPath: $basePath . '/app',
+            $basePath . '/vendor',
+            $basePath . '/modules',
+            $basePath . '/app',
         );
         BootedApplications::track($application);
 

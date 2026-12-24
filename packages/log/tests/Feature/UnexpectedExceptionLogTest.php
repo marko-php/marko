@@ -254,7 +254,7 @@ function unexpectedExceptionLogSend(
     $thrown = null;
 
     try {
-        $response = $app->router->handle(new Request(server: [
+        $response = $app->router->handle(new Request([
             'REQUEST_METHOD' => 'GET',
             'REQUEST_URI' => $uri,
             'REMOTE_ADDR' => '10.0.0.1',
@@ -499,7 +499,7 @@ describe('the log reporter through the booted app', function (): void {
     it('logs an unexpected exception of a booted app', function (): void {
         $this->base = unexpectedExceptionLogProject();
         $this->app = Application::boot($this->base);
-        $request = new Request(server: [
+        $request = new Request([
             'REQUEST_METHOD' => 'GET',
             'REQUEST_URI' => '/boom?token=secret',
             'REMOTE_ADDR' => '10.0.0.1',
@@ -707,9 +707,9 @@ describe('the log reporter through the booted app', function (): void {
     it('logs nothing when LOG_UNHANDLED_EXCEPTIONS is false', function (): void {
         $message = 'unexpected-' . bin2hex(random_bytes(8));
         $this->base = unexpectedExceptionLogProject(
-            message: $message,
-            reporters: ['recording' => '{ns}\RecordingReporter'],
-            classes: unexpectedExceptionLogRecordingReporter(),
+            $message,
+            ['recording' => '{ns}\RecordingReporter'],
+            unexpectedExceptionLogRecordingReporter(),
         );
         $_ENV['LOG_UNHANDLED_EXCEPTIONS'] = 'false';
         putenv('LOG_UNHANDLED_EXCEPTIONS=false');
@@ -726,7 +726,7 @@ describe('the log reporter through the booted app', function (): void {
     it('sends the exception to the PHP error log when no log handler is installed', function (): void {
         $message = 'unexpected-' . bin2hex(random_bytes(8));
         $this->base = unexpectedExceptionLogProject(
-            message: $message,
+            $message,
             packages: ['core', 'config', 'clock', 'errors', 'routing', 'log'],
         );
         $this->app = Application::boot($this->base);

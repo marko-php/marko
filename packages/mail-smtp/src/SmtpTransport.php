@@ -150,7 +150,7 @@ class SmtpTransport
             || str_contains($address, "\n")
             || str_contains($address, "\x00")
         ) {
-            throw TransportException::commandInjection($command, $address);
+            throw TransportException::commandInjection(command: $command, address: $address);
         }
     }
 
@@ -218,7 +218,7 @@ class SmtpTransport
             $code < 200
             || $code >= 300
         ) {
-            throw TransportException::unexpectedResponse($code, $response);
+            throw TransportException::unexpectedResponse(code: $code, response: $response);
         }
     }
 
@@ -232,7 +232,7 @@ class SmtpTransport
         $code = $this->parseResponseCode($response);
 
         if ($code !== $expected) {
-            throw TransportException::unexpectedResponse($code, $response);
+            throw TransportException::unexpectedResponse(code: $code, response: $response);
         }
     }
 

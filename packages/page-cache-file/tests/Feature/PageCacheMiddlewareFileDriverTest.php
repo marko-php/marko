@@ -38,10 +38,10 @@ function makeFileDriverMiddleware(
             string $path,
         ): ?MatchedRoute {
             return new MatchedRoute(new RouteDefinition(
-                method: $method,
-                path: $path,
-                controller: FileDriverMiddlewareController::class,
-                action: 'page',
+                $method,
+                $path,
+                FileDriverMiddlewareController::class,
+                'page',
             ));
         }
     };
@@ -105,11 +105,11 @@ function inertiaShapedHandler(): Closure
 {
     return fn (Request $request): Response => $request->header('X-Inertia') !== null
         ? new Response(
-            body: '{"component":"Page"}',
+            '{"component":"Page"}',
             headers: ['Content-Type' => 'application/json', 'Vary' => 'X-Inertia', 'X-Inertia' => 'true'],
         )
         : new Response(
-            body: '<html>page</html>',
+            '<html>page</html>',
             headers: ['Content-Type' => 'text/html', 'Vary' => 'X-Inertia'],
         );
 }
@@ -119,7 +119,7 @@ function fileDriverRequest(
     array $query = [],
     array $headers = [],
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri, ...$headers], query: $query);
+    return new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri, ...$headers], $query);
 }
 
 beforeEach(function (): void {
@@ -151,7 +151,7 @@ it('does not serve a cached HTML page to a later X-Inertia request', function ()
 
 it('does not store a response built from an undeclared query parameter under the bare path', function (): void {
     $middleware = makeFileDriverMiddleware($this->tmpDir);
-    $reflect = fn (Request $request): Response => new Response(body: 'page for ' . $request->server('REQUEST_URI'));
+    $reflect = fn (Request $request): Response => new Response('page for ' . $request->server('REQUEST_URI'));
 
     $middleware->handle(fileDriverRequest('/page?evil=1', ['evil' => '1']), $reflect);
     $bare = $middleware->handle(fileDriverRequest(), $reflect);
@@ -161,7 +161,7 @@ it('does not store a response built from an undeclared query parameter under the
 
 it('creates no cache entry or variant marker for non-canonical spellings', function (string $uri): void {
     $middleware = makeFileDriverMiddleware($this->tmpDir);
-    $handler = fn (Request $request): Response => new Response(body: 'page');
+    $handler = fn (Request $request): Response => new Response('page');
 
     $middleware->handle(fileDriverRequest($uri), $handler);
     $middleware->handle(fileDriverRequest($uri), $handler);
@@ -176,7 +176,7 @@ it('still caches the canonical spelling of a path', function (): void {
     $handler = function (Request $request) use (&$calls): Response {
         $calls++;
 
-        return new Response(body: 'page');
+        return new Response('page');
     };
 
     $middleware->handle(fileDriverRequest('/blog/caf%C3%A9'), $handler);

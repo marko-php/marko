@@ -210,7 +210,11 @@ class GuzzleHttpClient implements HttpClientInterface
         $escapeHatch = $options[self::GUZZLE_OPTIONS] ?? [];
 
         if (!is_array($escapeHatch)) {
-            throw InvalidRequestOptionException::invalidType(self::GUZZLE_OPTIONS, 'array', $escapeHatch);
+            throw InvalidRequestOptionException::invalidType(
+                key: self::GUZZLE_OPTIONS,
+                expected: 'array',
+                value: $escapeHatch,
+            );
         }
 
         unset($options[self::GUZZLE_OPTIONS]);
@@ -296,18 +300,18 @@ class GuzzleHttpClient implements HttpClientInterface
         foreach ($bypasses as $key => $reason) {
             if (array_key_exists($key, $escapeHatch)) {
                 throw InvalidRequestOptionException::conflictingOptions(
-                    $option,
-                    self::GUZZLE_OPTIONS . ".$key",
-                    $reason,
+                    key: $option,
+                    otherKey: self::GUZZLE_OPTIONS . ".$key",
+                    reason: $reason,
                 );
             }
         }
 
         if (!empty($escapeHatch['stream'])) {
             throw InvalidRequestOptionException::conflictingOptions(
-                $option,
-                self::GUZZLE_OPTIONS . '.stream',
-                'A streamed response is read lazily, outside the limiting sink.',
+                key: $option,
+                otherKey: self::GUZZLE_OPTIONS . '.stream',
+                reason: 'A streamed response is read lazily, outside the limiting sink.',
             );
         }
 
@@ -320,9 +324,9 @@ class GuzzleHttpClient implements HttpClientInterface
         foreach ([CURLOPT_WRITEFUNCTION => 'CURLOPT_WRITEFUNCTION', CURLOPT_HEADERFUNCTION => 'CURLOPT_HEADERFUNCTION'] as $curlOption => $name) {
             if (array_key_exists($curlOption, $curl)) {
                 throw InvalidRequestOptionException::conflictingOptions(
-                    $option,
-                    self::GUZZLE_OPTIONS . ".curl[$name]",
-                    "$name replaces the callback that Guzzle uses to count the response bytes.",
+                    key: $option,
+                    otherKey: self::GUZZLE_OPTIONS . ".curl[$name]",
+                    reason: "$name replaces the callback that Guzzle uses to count the response bytes.",
                 );
             }
         }
@@ -352,27 +356,27 @@ class GuzzleHttpClient implements HttpClientInterface
 
         if (!extension_loaded('curl')) {
             throw InvalidRequestOptionException::unsupportedByDriver(
-                $option,
-                self::class,
-                'Pinning the connection needs the PHP curl extension; without it Guzzle falls back to its'
+                key: $option,
+                driver: self::class,
+                reason: 'Pinning the connection needs the PHP curl extension; without it Guzzle falls back to its'
                 . ' stream handler, which cannot pin a connection to an IP address.',
             );
         }
 
         if (!empty($escapeHatch['stream'])) {
             throw InvalidRequestOptionException::unsupportedByDriver(
-                $option,
-                self::class . " with the 'stream' Guzzle option",
-                'Guzzle sends streamed requests through its stream handler, which cannot pin a connection'
+                key: $option,
+                driver: self::class . " with the 'stream' Guzzle option",
+                reason: 'Guzzle sends streamed requests through its stream handler, which cannot pin a connection'
                 . ' to an IP address.',
             );
         }
 
         if (array_key_exists('proxy', $escapeHatch)) {
             throw InvalidRequestOptionException::conflictingOptions(
-                $option,
-                self::GUZZLE_OPTIONS . '.proxy',
-                'A proxy resolves the destination host itself, so the connection cannot be pinned to an IP.',
+                key: $option,
+                otherKey: self::GUZZLE_OPTIONS . '.proxy',
+                reason: 'A proxy resolves the destination host itself, so the connection cannot be pinned to an IP.',
             );
         }
 
@@ -383,7 +387,11 @@ class GuzzleHttpClient implements HttpClientInterface
         $curl = $escapeHatch['curl'] ?? [];
 
         if (!is_array($curl)) {
-            throw InvalidRequestOptionException::invalidType(self::GUZZLE_OPTIONS . '.curl', 'array', $curl);
+            throw InvalidRequestOptionException::invalidType(
+                key: self::GUZZLE_OPTIONS . '.curl',
+                expected: 'array',
+                value: $curl,
+            );
         }
 
         $addressOptions = [
@@ -400,9 +408,9 @@ class GuzzleHttpClient implements HttpClientInterface
         foreach ($addressOptions as $curlOption => $name) {
             if (array_key_exists($curlOption, $curl)) {
                 throw InvalidRequestOptionException::conflictingOptions(
-                    $option,
-                    self::GUZZLE_OPTIONS . ".curl[$name]",
-                    "$name decides which address cURL connects to, which is what '$option' sets.",
+                    key: $option,
+                    otherKey: self::GUZZLE_OPTIONS . ".curl[$name]",
+                    reason: "$name decides which address cURL connects to, which is what '$option' sets.",
                 );
             }
         }
@@ -432,9 +440,9 @@ class GuzzleHttpClient implements HttpClientInterface
 
             if (inet_pton($literal) !== inet_pton($address)) {
                 throw InvalidRequestOptionException::conflictingOptions(
-                    $option,
-                    'the URL host',
-                    "The URL names the IP address $literal, which cURL connects to directly instead of $address.",
+                    key: $option,
+                    otherKey: 'the URL host',
+                    reason: "The URL names the IP address $literal, which cURL connects to directly instead of $address.",
                 );
             }
 
@@ -478,7 +486,7 @@ class GuzzleHttpClient implements HttpClientInterface
         string $name,
     ): float {
         $key = "http-guzzle.$name";
-        $seconds = $this->config->getFloat(key: $key);
+        $seconds = $this->config->getFloat($key);
 
         if ($seconds < 0) {
             throw new ConfigException(
@@ -532,10 +540,10 @@ class GuzzleHttpClient implements HttpClientInterface
         }
 
         return new HttpResponse(
-            statusCode: $statusCode,
-            body: $body,
-            headers: $this->flattenHeaders($headerValues),
-            headerValues: $headerValues,
+            $statusCode,
+            $body,
+            $this->flattenHeaders($headerValues),
+            $headerValues,
         );
     }
 

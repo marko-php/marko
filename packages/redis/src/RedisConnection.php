@@ -31,7 +31,7 @@ class RedisConnection implements RedisConnectionInterface
         public readonly string $scheme,
     ) {
         if (!in_array($scheme, self::SCHEMES, true)) {
-            throw RedisConnectionException::invalidScheme($scheme, self::SCHEMES);
+            throw RedisConnectionException::invalidScheme(scheme: $scheme, allowed: self::SCHEMES);
         }
     }
 
@@ -112,7 +112,7 @@ class RedisConnection implements RedisConnectionInterface
         try {
             $client->connect();
         } catch (PredisException $e) {
-            throw RedisConnectionException::connectionFailed($this->host, $this->port, $e);
+            throw RedisConnectionException::connectionFailed(host: $this->host, port: $this->port, previous: $e);
         }
     }
 }

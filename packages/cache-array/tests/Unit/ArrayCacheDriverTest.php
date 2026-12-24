@@ -320,7 +320,7 @@ it('expires an entry one second after its ttl on the clock', function (): void {
 });
 
 it('expires an entry stored with the default ttl relative to the clock', function (): void {
-    $driver = new ArrayCacheDriver(createArrayCacheTestConfig(defaultTtl: 30), $this->clock, new CacheOperations());
+    $driver = new ArrayCacheDriver(createArrayCacheTestConfig(30), $this->clock, new CacheOperations());
     $driver->set('key', 'value');
 
     $this->clock->travel('+30 seconds');
@@ -482,7 +482,7 @@ it('keeps a value with a zero Duration until it is deleted', function (): void {
 });
 
 it('applies the default ttl Duration when the ttl is null', function (): void {
-    $driver = new ArrayCacheDriver(createArrayCacheTestConfig(defaultTtl: 30), $this->clock, new CacheOperations());
+    $driver = new ArrayCacheDriver(createArrayCacheTestConfig(30), $this->clock, new CacheOperations());
     $driver->set('key', 'value');
 
     $this->clock->travel('+30 seconds');

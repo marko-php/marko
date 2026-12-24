@@ -358,5 +358,5 @@ it('records the table name on property metadata', function (): void {
 it('throws when encrypting a property whose metadata has no table name', function (): void {
     $cast = new EncryptedCast(new FakeEncryptor());
 
-    $cast->toDatabase('value', new PropertyMetadata(name: 'secret', columnName: 'secret', type: 'string'));
+    $cast->toDatabase('value', new PropertyMetadata('secret', 'secret', 'string'));
 })->throws(EncryptionException::class, "Cannot encrypt property 'secret' without a table name");

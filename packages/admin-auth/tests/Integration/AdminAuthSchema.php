@@ -91,7 +91,7 @@ class AdminAuthSchema
         foreach (self::ENTITIES as $entityClass) {
             $table = $schemaBuilder->build($metadataFactory->parse($entityClass));
 
-            foreach ($generator->generateUp(new SchemaDiff(tablesToCreate: [$table->name => $table])) as $statement) {
+            foreach ($generator->generateUp(new SchemaDiff([$table->name => $table])) as $statement) {
                 $connection->execute($statement);
             }
         }
@@ -151,19 +151,19 @@ class AdminAuthSchema
         $scopedIntrospector = new AdminAuthTablesIntrospector($introspector);
 
         $command = new MigrateCommand(
-            migrator: new Migrator($connection, $migrations, $paths),
-            dataMigrator: new DataMigrator($connection, $migrations, new DataMigrationDiscovery($paths)),
-            migrationGenerator: new MigrationGenerator($generator, $paths, new FakeClock()),
-            entityDiscovery: new EntityDiscovery(new ClassFileParser()),
-            introspector: $scopedIntrospector,
-            schemaRegistry: new SchemaRegistry(new EntityMetadataFactory(), new SchemaBuilder()),
-            diffCalculator: new DiffCalculator(),
-            sqlGenerator: $generator,
-            paths: $paths,
-            appEnvironment: new AppEnvironment(['APP_ENV' => 'local']),
-            confirmationPrompter: new FakeConfirmationPrompter(interactive: false),
-            expressionDefaultCanonicalizer: new ExpressionDefaultCanonicalizer($introspector),
-            errorOutput: new ErrorOutput(fopen('php://memory', 'r+')),
+            new Migrator($connection, $migrations, $paths),
+            new DataMigrator($connection, $migrations, new DataMigrationDiscovery($paths)),
+            new MigrationGenerator($generator, $paths, new FakeClock()),
+            new EntityDiscovery(new ClassFileParser()),
+            $scopedIntrospector,
+            new SchemaRegistry(new EntityMetadataFactory(), new SchemaBuilder()),
+            new DiffCalculator(),
+            $generator,
+            $paths,
+            new AppEnvironment(['APP_ENV' => 'local']),
+            new FakeConfirmationPrompter(interactive: false),
+            new ExpressionDefaultCanonicalizer($introspector),
+            new ErrorOutput(fopen('php://memory', 'r+')),
         );
 
         $stream = fopen('php://memory', 'r+');
@@ -214,10 +214,10 @@ class AdminAuthSchema
         PasswordHasherInterface $passwordHasher,
     ): AdminUserProvider {
         return new AdminUserProvider(
-            userRepository: self::adminUserRepository($connection),
-            roleRepository: self::roleRepository($connection),
-            passwordHasher: $passwordHasher,
-            passwordVerifier: new PasswordVerifier($passwordHasher),
+            self::adminUserRepository($connection),
+            self::roleRepository($connection),
+            $passwordHasher,
+            new PasswordVerifier($passwordHasher),
         );
     }
 

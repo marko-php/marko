@@ -36,22 +36,22 @@ readonly class FilesystemHealthCheck implements HealthCheckInterface
             $duration = microtime(true) - $start;
 
             return new HealthResult(
-                name: $this->getName(),
-                status: HealthStatus::Healthy,
-                message: 'Filesystem write/delete successful',
-                metadata: [],
-                duration: $duration,
+                $this->getName(),
+                HealthStatus::Healthy,
+                'Filesystem write/delete successful',
+                [],
+                $duration,
             );
         } catch (Throwable $e) {
             $duration = microtime(true) - $start;
 
             return new HealthResult(
-                name: $this->getName(),
-                status: HealthStatus::Unhealthy,
-                message: 'Filesystem write/delete failed',
-                metadata: [],
-                duration: $duration,
-                exception: $e,
+                $this->getName(),
+                HealthStatus::Unhealthy,
+                'Filesystem write/delete failed',
+                [],
+                $duration,
+                $e,
             );
         }
     }

@@ -18,12 +18,12 @@ it('adds Access-Control-Allow-Origin header for allowed origins', function (): v
 
     $middleware = new CorsMiddleware($config);
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'HTTP_ORIGIN' => 'https://example.com',
     ]);
 
-    $next = fn (Request $req): Response => new Response(body: 'OK');
+    $next = fn (Request $req): Response => new Response('OK');
 
     $response = $middleware->handle($request, $next);
 
@@ -36,7 +36,7 @@ it('handles preflight OPTIONS requests with 204 No Content response', function (
 
     $middleware = new CorsMiddleware($config);
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'OPTIONS',
         'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
         'HTTP_ORIGIN' => 'https://example.com',
@@ -48,7 +48,7 @@ it('handles preflight OPTIONS requests with 204 No Content response', function (
     ) use (&$nextCalled): Response {
         $nextCalled = true;
 
-        return new Response(body: 'OK');
+        return new Response('OK');
     };
 
     $response = $middleware->handle($request, $next);
@@ -65,12 +65,12 @@ it('rejects requests from origins not in allowed list', function (): void {
 
     $middleware = new CorsMiddleware($config);
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'HTTP_ORIGIN' => 'https://evil.com',
     ]);
 
-    $next = fn (Request $req): Response => new Response(body: 'OK');
+    $next = fn (Request $req): Response => new Response('OK');
 
     $response = $middleware->handle($request, $next);
 
@@ -112,16 +112,16 @@ it('names cors.allowed_origins.0 when an origin in the list is not a string', fu
 });
 
 it('supports wildcard star origin matching', function (): void {
-    $config = Helpers::createCorsConfig(allowedOrigins: ['*']);
+    $config = Helpers::createCorsConfig(['*']);
 
     $middleware = new CorsMiddleware($config);
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'HTTP_ORIGIN' => 'https://any-origin.com',
     ]);
 
-    $next = fn (Request $req): Response => new Response(body: 'OK');
+    $next = fn (Request $req): Response => new Response('OK');
 
     $response = $middleware->handle($request, $next);
 
@@ -134,12 +134,12 @@ it('includes Access-Control-Allow-Credentials header when configured', function 
 
     $middleware = new CorsMiddleware($config);
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'HTTP_ORIGIN' => 'https://example.com',
     ]);
 
-    $next = fn (Request $req): Response => new Response(body: 'OK');
+    $next = fn (Request $req): Response => new Response('OK');
 
     $response = $middleware->handle($request, $next);
 
@@ -152,13 +152,13 @@ it('sets Access-Control-Max-Age header for preflight caching', function (): void
 
     $middleware = new CorsMiddleware($config);
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'OPTIONS',
         'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
         'HTTP_ORIGIN' => 'https://example.com',
     ]);
 
-    $next = fn (Request $req): Response => new Response(body: 'OK');
+    $next = fn (Request $req): Response => new Response('OK');
 
     $response = $middleware->handle($request, $next);
 
@@ -168,16 +168,16 @@ it('sets Access-Control-Max-Age header for preflight caching', function (): void
 });
 
 it('leaves the response unchanged and adds no CORS headers when the Origin is not allowed', function (): void {
-    $config = Helpers::createCorsConfig(allowedOrigins: ['https://trusted.com']);
+    $config = Helpers::createCorsConfig(['https://trusted.com']);
 
     $middleware = new CorsMiddleware($config);
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'HTTP_ORIGIN' => 'https://evil.com',
     ]);
 
-    $next = fn (Request $req): Response => new Response(body: 'OK');
+    $next = fn (Request $req): Response => new Response('OK');
 
     $response = $middleware->handle($request, $next);
 
@@ -191,13 +191,13 @@ it('adds a Vary: Origin header on the preflight OPTIONS response when the origin
 
     $middleware = new CorsMiddleware($config);
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'OPTIONS',
         'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
         'HTTP_ORIGIN' => 'https://example.com',
     ]);
 
-    $next = fn (Request $req): Response => new Response(body: 'OK');
+    $next = fn (Request $req): Response => new Response('OK');
 
     $response = $middleware->handle($request, $next);
 
@@ -210,12 +210,12 @@ it('adds a Vary: Origin header when reflecting an allowed origin on a normal req
 
     $middleware = new CorsMiddleware($config);
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'HTTP_ORIGIN' => 'https://example.com',
     ]);
 
-    $next = fn (Request $req): Response => new Response(body: 'OK');
+    $next = fn (Request $req): Response => new Response('OK');
 
     $response = $middleware->handle($request, $next);
 
@@ -227,18 +227,18 @@ it(
     'reflects an explicitly allowed origin and emits Access-Control-Allow-Credentials true when credentials are supported',
     function (): void {
         $config = Helpers::createCorsConfig(
-            allowedOrigins: ['https://trusted.com'],
+            ['https://trusted.com'],
             supportsCredentials: true,
         );
 
         $middleware = new CorsMiddleware($config);
 
-        $request = new Request(server: [
+        $request = new Request([
             'REQUEST_METHOD' => 'GET',
             'HTTP_ORIGIN' => 'https://trusted.com',
         ]);
 
-        $next = fn (Request $req): Response => new Response(body: 'OK');
+        $next = fn (Request $req): Response => new Response('OK');
 
         $response = $middleware->handle($request, $next);
 
@@ -252,16 +252,16 @@ it(
 it(
     'never emits Access-Control-Allow-Credentials together with a wildcard Access-Control-Allow-Origin',
     function (): void {
-        $config = Helpers::createCorsConfig(allowedOrigins: ['*']);
+        $config = Helpers::createCorsConfig(['*']);
 
         $middleware = new CorsMiddleware($config);
 
-        $request = new Request(server: [
+        $request = new Request([
             'REQUEST_METHOD' => 'GET',
             'HTTP_ORIGIN' => 'https://any-origin.com',
         ]);
 
-        $next = fn (Request $req): Response => new Response(body: 'OK');
+        $next = fn (Request $req): Response => new Response('OK');
 
         $response = $middleware->handle($request, $next);
 
@@ -272,16 +272,16 @@ it(
 );
 
 it('throws a CorsException when allowed origins contain a wildcard and credentials are supported', function (): void {
-    $config = Helpers::createCorsConfig(allowedOrigins: ['*'], supportsCredentials: true);
+    $config = Helpers::createCorsConfig(['*'], supportsCredentials: true);
 
     $middleware = new CorsMiddleware($config);
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'HTTP_ORIGIN' => 'https://any-origin.com',
     ]);
 
-    $next = fn (Request $req): Response => new Response(body: 'OK');
+    $next = fn (Request $req): Response => new Response('OK');
 
     expect(fn (): Response => $middleware->handle($request, $next))
         ->toThrow(CorsException::class);
@@ -292,12 +292,12 @@ it('preserves the response subclass through the cors package middleware', functi
 
     $middleware = new CorsMiddleware($config);
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'HTTP_ORIGIN' => 'https://example.com',
     ]);
 
-    $next = fn (Request $req): TaggedResponse => Helpers::createTaggedResponse(tag: 'from-controller');
+    $next = fn (Request $req): TaggedResponse => Helpers::createTaggedResponse('from-controller');
 
     $response = $middleware->handle($request, $next);
 

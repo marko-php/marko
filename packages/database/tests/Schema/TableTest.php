@@ -14,11 +14,11 @@ use ReflectionClass;
 describe('Table', function (): void {
     it('creates readonly Table class with name and columns', function (): void {
         $columns = [
-            new Column(name: 'id', type: 'int'),
-            new Column(name: 'title', type: 'varchar'),
+            new Column('id', 'int'),
+            new Column('title', 'varchar'),
         ];
 
-        $table = new Table(name: 'posts', columns: $columns);
+        $table = new Table('posts', $columns);
 
         expect($table->name)->toBe('posts')
             ->and($table->columns)->toBe($columns)
@@ -30,10 +30,10 @@ describe('Table', function (): void {
     });
 
     it('provides Table::withColumn() for immutable building', function (): void {
-        $table = new Table(name: 'posts');
+        $table = new Table('posts');
 
-        $idColumn = new Column(name: 'id', type: 'int', primaryKey: true);
-        $titleColumn = new Column(name: 'title', type: 'varchar');
+        $idColumn = new Column('id', 'int', primaryKey: true);
+        $titleColumn = new Column('title', 'varchar');
 
         $tableWithId = $table->withColumn($idColumn);
         $tableWithBoth = $tableWithId->withColumn($titleColumn);
@@ -54,16 +54,16 @@ describe('Table', function (): void {
     });
 
     it('provides Table::withIndex() for immutable building', function (): void {
-        $table = new Table(name: 'posts');
+        $table = new Table('posts');
 
         $slugIndex = new Index(
-            name: 'idx_posts_slug',
-            columns: ['slug'],
-            type: IndexType::Unique,
+            'idx_posts_slug',
+            ['slug'],
+            IndexType::Unique,
         );
         $authorIndex = new Index(
-            name: 'idx_posts_author',
-            columns: ['author_id'],
+            'idx_posts_author',
+            ['author_id'],
         );
 
         $tableWithSlugIdx = $table->withIndex($slugIndex);
@@ -84,20 +84,20 @@ describe('Table', function (): void {
     });
 
     it('provides Table::withForeignKey() for immutable building', function (): void {
-        $table = new Table(name: 'posts');
+        $table = new Table('posts');
 
         $userFk = new ForeignKey(
-            name: 'fk_posts_user',
-            columns: ['user_id'],
-            referencedTable: 'users',
-            referencedColumns: ['id'],
-            onDelete: 'CASCADE',
+            'fk_posts_user',
+            ['user_id'],
+            'users',
+            ['id'],
+            'CASCADE',
         );
         $categoryFk = new ForeignKey(
-            name: 'fk_posts_category',
-            columns: ['category_id'],
-            referencedTable: 'categories',
-            referencedColumns: ['id'],
+            'fk_posts_category',
+            ['category_id'],
+            'categories',
+            ['id'],
         );
 
         $tableWithUserFk = $table->withForeignKey($userFk);
@@ -120,21 +120,21 @@ describe('Table', function (): void {
     it('supports foreignKeys array in constructor', function (): void {
         $foreignKeys = [
             new ForeignKey(
-                name: 'fk_posts_user',
-                columns: ['user_id'],
-                referencedTable: 'users',
-                referencedColumns: ['id'],
+                'fk_posts_user',
+                ['user_id'],
+                'users',
+                ['id'],
             ),
         ];
 
         $table = new Table(
-            name: 'posts',
-            columns: [
-                new Column(name: 'id', type: 'int'),
-                new Column(name: 'user_id', type: 'int'),
+            'posts',
+            [
+                new Column('id', 'int'),
+                new Column('user_id', 'int'),
             ],
-            indexes: [],
-            foreignKeys: $foreignKeys,
+            [],
+            $foreignKeys,
         );
 
         expect($table->foreignKeys)->toBe($foreignKeys)

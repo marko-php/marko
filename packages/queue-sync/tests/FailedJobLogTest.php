@@ -213,7 +213,7 @@ describe('a failed job on the sync queue during a request', function (): void {
         $thrown = null;
 
         try {
-            $this->app->router->handle(new Request(server: [
+            $this->app->router->handle(new Request([
                 'REQUEST_METHOD' => 'GET',
                 'REQUEST_URI' => '/boom',
                 'REMOTE_ADDR' => '10.0.0.1',

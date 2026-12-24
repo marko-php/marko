@@ -437,7 +437,7 @@ function resolveBindEntityDirectly(
         $attribute->resolve(
             $parameter,
             ['show' => $value],
-            new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/shows/$value"]),
+            new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/shows/$value"]),
             $container,
         );
     } catch (Throwable $throwable) {
@@ -481,7 +481,7 @@ function validateBindEntity(
     string $path = '/shows/{show}',
 ): ?Throwable {
     $parameter = new ReflectionParameter([$controller, 'action'], 0);
-    $route = new RouteDefinition(method: 'GET', path: $path, controller: $controller, action: 'action');
+    $route = new RouteDefinition('GET', $path, $controller, 'action');
 
     try {
         $parameter->getAttributes(BindEntity::class)[0]->newInstance()->validate($parameter, $route);
@@ -500,7 +500,7 @@ function validateBindEntityParameter(
     string $path = '/shows/{show}',
 ): ?Throwable {
     $parameter = new ReflectionParameter($action, 0);
-    $route = new RouteDefinition(method: 'GET', path: $path, controller: 'App\\ShowController', action: 'show');
+    $route = new RouteDefinition('GET', $path, 'App\\ShowController', 'show');
 
     try {
         $parameter->getAttributes(BindEntity::class)[0]->newInstance()->validate($parameter, $route);
@@ -660,17 +660,17 @@ function dispatchBindEntity(
 ): Response {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: $path,
-        controller: $controller::class,
-        action: 'action',
+        'GET',
+        $path,
+        $controller::class,
+        'action',
     ));
 
     $container->instance($controller::class, $controller);
     bindEntityRepository($container, $repository, $rows, $queries);
 
-    return new Router(matcher: new RouteMatcher($routes), container: $container)->handle(new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri, 'HTTP_ACCEPT' => 'application/json'],
+    return new Router(new RouteMatcher($routes), $container)->handle(new Request(
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri, 'HTTP_ACCEPT' => 'application/json'],
     ));
 }
 
@@ -763,7 +763,7 @@ describe('BindEntity', function (): void {
             $controller,
             [['id' => 5, 'slug' => 'five']],
             $queries,
-            repository: $repository,
+            $repository,
             uri: $uri,
         );
 
@@ -792,7 +792,7 @@ describe('BindEntity', function (): void {
             $controller,
             [['id' => 2147483648]],
             $queries,
-            repository: BeBigShowRepository::class,
+            BeBigShowRepository::class,
             uri: '/shows/2147483648',
         );
 
@@ -1024,8 +1024,8 @@ describe('BindEntity', function (): void {
                 $controller,
                 [['id' => 42, 'slug' => 'the-show']],
                 $queries,
-                repository: $repository,
-                path: $path,
+                $repository,
+                $path,
             );
         } catch (Throwable $throwable) {
             $exception = $throwable;
@@ -1051,8 +1051,8 @@ describe('BindEntity', function (): void {
 
     it('fails route collection for a repository of another entity', function (): void {
         $manifest = new ModuleManifest(
-            name: 'test/bind-entity',
-            version: '1.0.0',
+            'test/bind-entity',
+            '1.0.0',
             path: __DIR__ . '/Fixtures/OtherEntity',
         );
         $collector = new RouteCollector(new PreferenceRegistry(), new ClassFileParser());

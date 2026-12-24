@@ -7,7 +7,7 @@ test('it lists every driver from every known-drivers.php file in skeleton sugges
     $knownDriversFiles = glob(__DIR__ . '/../../*/known-drivers.php');
     $composer = json_decode(
         file_get_contents(__DIR__ . '/../composer.json'),
-        associative: true,
+        true,
     );
     $covered = array_merge($composer['suggest'] ?? [], $composer['require'] ?? []);
 
@@ -23,7 +23,7 @@ test('it preserves descriptions verbatim between known-drivers.php and skeleton 
     $knownDriversFiles = glob(__DIR__ . '/../../*/known-drivers.php');
     $composer = json_decode(
         file_get_contents(__DIR__ . '/../composer.json'),
-        associative: true,
+        true,
     );
     $skeletonSuggest = $composer['suggest'] ?? [];
     $skeletonRequire = $composer['require'] ?? [];
@@ -46,7 +46,7 @@ test('it preserves descriptions verbatim between known-drivers.php and skeleton 
 test('it includes marko/database-readwrite as an optional add-on', function (): void {
     $skeletonSuggest = json_decode(
         file_get_contents(__DIR__ . '/../composer.json'),
-        associative: true,
+        true,
     )['suggest'] ?? [];
 
     expect($skeletonSuggest)->toHaveKey('marko/database-readwrite')
@@ -58,7 +58,7 @@ test('it includes marko/database-readwrite as an optional add-on', function (): 
 test('it includes marko/page-cache-entity as an optional add-on', function (): void {
     $skeletonSuggest = json_decode(
         file_get_contents(__DIR__ . '/../composer.json'),
-        associative: true,
+        true,
     )['suggest'] ?? [];
 
     expect($skeletonSuggest)->toHaveKey('marko/page-cache-entity')
@@ -75,7 +75,7 @@ test('it does not move any view, database, cache, etc. drivers into require or r
 
     $composer = json_decode(
         file_get_contents(__DIR__ . '/../composer.json'),
-        associative: true,
+        true,
     );
 
     $require = array_merge(
@@ -100,7 +100,7 @@ test('it does not move any view, database, cache, etc. drivers into require or r
 test('skeleton composer.json remains valid JSON after the consolidation', function (): void {
     $composerPath = __DIR__ . '/../composer.json';
     $content = file_get_contents($composerPath);
-    $composer = json_decode($content, associative: true);
+    $composer = json_decode($content, true);
 
     expect(json_last_error())->toBe(JSON_ERROR_NONE)
         ->and($composer['suggest'])->toBeArray();

@@ -107,7 +107,7 @@ function pgsqlQueueConnection(
 function pgsqlEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: 'pgsql-test-key'),
+        EncryptionConfigs::create('pgsql-test-key'),
     );
 }
 
@@ -117,17 +117,17 @@ function pgsqlQueue(
     int $maxAttempts = 1,
 ): DatabaseQueue {
     return new DatabaseQueue(
-        connection: $connection,
-        jobEnvelope: pgsqlEnvelope(),
-        failedJobHandler: TestFailedJobHandler::create(
+        $connection,
+        pgsqlEnvelope(),
+        TestFailedJobHandler::create(
             new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC')),
             pgsqlEnvelope(),
             $clock,
         ),
-        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection, new Container()),
-        clock: $clock,
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-        retryPolicy: TestRetryPolicy::create($maxAttempts, $clock),
+        new PgSqlQueryBuilderFactory($connection, new Container()),
+        $clock,
+        DatabaseTimezoneConfig::fromName('UTC'),
+        TestRetryPolicy::create($maxAttempts, $clock),
     );
 }
 
@@ -192,7 +192,7 @@ describe('database queue on PostgreSQL', function (): void {
                 $this->markTestSkipped($skipReason);
             }
 
-            $queue = pgsqlQueue($connection, new FakeClock('2026-10-31T12:00:00Z'), maxAttempts: 3);
+            $queue = pgsqlQueue($connection, new FakeClock('2026-10-31T12:00:00Z'), 3);
             $id = $queue->push(new PrivateStateJob('secret', 'shared'))->id;
 
             $job = $queue->pop();
@@ -223,7 +223,7 @@ describe('database queue on PostgreSQL', function (): void {
             }
 
             $clock = new FakeClock('2026-10-31T12:00:00Z');
-            $queue = pgsqlQueue($connection, $clock, maxAttempts: 2);
+            $queue = pgsqlQueue($connection, $clock, 2);
             $job = new PrivateStateJob('secret', 'shared');
             $job->setRetryDeadline(new DateTimeImmutable('2026-10-31T18:00:00Z'));
             $id = $queue->push($job)->id;
@@ -265,7 +265,7 @@ describe('database queue on PostgreSQL', function (): void {
 
         $queue = pgsqlQueue($connection);
         $failedJobRepository = new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC'));
-        $id = $queue->push(new PrivateStateJob('secret', 'shared', fail: true))->id;
+        $id = $queue->push(new PrivateStateJob('secret', 'shared', true))->id;
 
         $worker = new Worker(
             $queue,
@@ -275,7 +275,7 @@ describe('database queue on PostgreSQL', function (): void {
                 new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             new QueueConfig(new FakeConfigRepository([
                 'queue.queue' => 'default',
@@ -286,9 +286,9 @@ describe('database queue on PostgreSQL', function (): void {
                 'queue.queue' => 'default',
                 'queue.max_attempts' => 1,
             ])), new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         );
         $worker->work(once: true);
 
@@ -315,7 +315,7 @@ describe('database queue on PostgreSQL', function (): void {
             $this->markTestSkipped($skipReason);
         }
 
-        ['connection' => $workerB] = pgsqlQueueConnection(migrate: false);
+        ['connection' => $workerB] = pgsqlQueueConnection(false);
         $first = pgsqlQueue($workerA)->push(new PrivateStateJob('first', 'shared'))->id;
         $second = pgsqlQueue($workerA)->push(new PrivateStateJob('second', 'shared'))->id;
 
@@ -344,7 +344,7 @@ describe('database queue on PostgreSQL', function (): void {
             $this->markTestSkipped($skipReason);
         }
 
-        ['connection' => $workerB] = pgsqlQueueConnection(migrate: false);
+        ['connection' => $workerB] = pgsqlQueueConnection(false);
         pgsqlQueue($workerA)->push(new PrivateStateJob('only', 'shared'));
         $workerB->execute("SET lock_timeout = '2s'");
 
@@ -434,11 +434,11 @@ describe('database queue timestamps on PostgreSQL with a non-UTC PHP default tim
         $repository = new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC'));
         $failedAt = new DateTimeImmutable('2026-11-01 01:50:00', new DateTimeZone('America/New_York'));
         $repository->store(new FailedJob(
-            id: 'failed-instant',
-            queue: 'default',
-            payload: 'payload',
-            exception: 'RuntimeException: boom',
-            failedAt: $failedAt,
+            'failed-instant',
+            'default',
+            'payload',
+            'RuntimeException: boom',
+            $failedAt,
         ));
 
         $stored = $connection->query(

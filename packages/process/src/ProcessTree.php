@@ -289,8 +289,8 @@ class ProcessTree
             $entries = scandir('/proc', context: StreamContext::throwing());
         } catch (StreamException $exception) {
             throw ProcessException::processTableUnreadable(
-                '/proc cannot be read (' . StreamContext::reason($exception) . ')',
-                $exception,
+                reason: '/proc cannot be read (' . StreamContext::reason($exception) . ')',
+                previous: $exception,
             );
         }
 

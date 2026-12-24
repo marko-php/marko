@@ -40,10 +40,10 @@ it('generates public URL using default S3 endpoint pattern', function () {
 
 it('generates public URL using custom base URL from config', function () {
     $config = new S3Config(
-        bucket: 'my-bucket',
-        region: 'us-east-1',
-        key: 'key',
-        secret: 'secret',
+        'my-bucket',
+        'us-east-1',
+        'key',
+        'secret',
         url: 'https://cdn.example.com',
     );
 
@@ -188,10 +188,10 @@ it('passes the expiry of a temporary upload URL to S3 as a relative number of se
 
 it('uses custom endpoint for URL generation on S3-compatible services', function () {
     $config = new S3Config(
-        bucket: 'my-bucket',
-        region: 'us-east-1',
-        key: 'minioadmin',
-        secret: 'minioadmin',
+        'my-bucket',
+        'us-east-1',
+        'minioadmin',
+        'minioadmin',
         endpoint: 'http://minio:9000',
         pathStyleEndpoint: true,
     );
@@ -229,11 +229,11 @@ it('includes prefix in temporary URL generation', function () {
 
 it('generates URL with custom base URL and prefix', function () {
     $config = new S3Config(
-        bucket: 'my-bucket',
-        region: 'us-east-1',
-        key: 'key',
-        secret: 'secret',
-        prefix: 'media',
+        'my-bucket',
+        'us-east-1',
+        'key',
+        'secret',
+        'media',
         url: 'https://cdn.example.com',
     );
 

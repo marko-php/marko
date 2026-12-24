@@ -39,7 +39,7 @@ it('implements RotationStrategyInterface', function () {
 
 it('returns base file path when file does not exist', function () {
     $dir = createTempRotationDir();
-    $rotation = new SizeRotation(maxSize: 1024);
+    $rotation = new SizeRotation(1024);
 
     $path = $rotation->getCurrentPath($dir, 'app');
 
@@ -52,7 +52,7 @@ it('returns base file path when under max size', function () {
     $dir = createTempRotationDir();
     file_put_contents("$dir/app.log", 'Small content');
 
-    $rotation = new SizeRotation(maxSize: 1024);
+    $rotation = new SizeRotation(1024);
     $path = $rotation->getCurrentPath($dir, 'app');
 
     expect($path)->toBe("$dir/app.log");
@@ -65,7 +65,7 @@ it('returns rotated path when base file exceeds max size', function () {
     // Create file larger than max size
     file_put_contents("$dir/app.log", str_repeat('x', 100));
 
-    $rotation = new SizeRotation(maxSize: 50);
+    $rotation = new SizeRotation(50);
     $path = $rotation->getCurrentPath($dir, 'app');
 
     expect($path)->toBe("$dir/app.1.log");
@@ -78,7 +78,7 @@ it('returns next available rotated path', function () {
     file_put_contents("$dir/app.log", str_repeat('x', 100));
     file_put_contents("$dir/app.1.log", str_repeat('x', 100));
 
-    $rotation = new SizeRotation(maxSize: 50);
+    $rotation = new SizeRotation(50);
     $path = $rotation->getCurrentPath($dir, 'app');
 
     expect($path)->toBe("$dir/app.2.log");
@@ -87,7 +87,7 @@ it('returns next available rotated path', function () {
 });
 
 it('indicates rotation not needed for non-existent file', function () {
-    $rotation = new SizeRotation(maxSize: 1024);
+    $rotation = new SizeRotation(1024);
 
     expect($rotation->needsRotation('/non/existent/file.log'))->toBeFalse();
 });
@@ -96,7 +96,7 @@ it('indicates rotation not needed for small file', function () {
     $dir = createTempRotationDir();
     file_put_contents("$dir/app.log", 'Small');
 
-    $rotation = new SizeRotation(maxSize: 1024);
+    $rotation = new SizeRotation(1024);
 
     expect($rotation->needsRotation("$dir/app.log"))->toBeFalse();
 
@@ -107,7 +107,7 @@ it('indicates rotation needed for large file', function () {
     $dir = createTempRotationDir();
     file_put_contents("$dir/app.log", str_repeat('x', 200));
 
-    $rotation = new SizeRotation(maxSize: 100);
+    $rotation = new SizeRotation(100);
 
     expect($rotation->needsRotation("$dir/app.log"))->toBeTrue();
 

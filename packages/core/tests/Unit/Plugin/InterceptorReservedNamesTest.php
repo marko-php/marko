@@ -64,8 +64,8 @@ function irnContainer(
 ): Container {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: IRN_Plugin::class,
-        targetClass: "IRN_{$key}_Service",
+        IRN_Plugin::class,
+        "IRN_{$key}_Service",
         afterMethods: ['describe' => ['pluginMethod' => 'describe']],
     ));
     $container = new Container();
@@ -219,8 +219,8 @@ function irnThrownForClass(
 ): ?PluginException {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: IRN_Plugin::class,
-        targetClass: "IRN_{$key}_Subject",
+        IRN_Plugin::class,
+        "IRN_{$key}_Subject",
         afterMethods: ['describe' => ['pluginMethod' => 'describe']],
     ));
     $container = new Container();

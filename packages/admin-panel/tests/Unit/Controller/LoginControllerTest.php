@@ -146,9 +146,9 @@ function loginCsrfMiddleware(): CsrfMiddleware
     $session->start();
 
     return new CsrfMiddleware(
-        tokenManager: new LoginStubCsrfTokenManager('test-csrf-token'),
-        session: $session,
-        sessionConfig: SessionConfigFactory::create(),
+        new LoginStubCsrfTokenManager('test-csrf-token'),
+        $session,
+        SessionConfigFactory::create(),
     );
 }
 
@@ -163,7 +163,7 @@ class CountingRateLimiter implements RateLimiterInterface
     ): RateLimitResult {
         $this->attempts++;
 
-        return new RateLimitResult(allowed: true, remaining: $maxAttempts - $this->attempts);
+        return new RateLimitResult(true, $maxAttempts - $this->attempts);
     }
 
     public function tooManyAttempts(
@@ -197,8 +197,8 @@ it('answers a forged login POST with 419 before it uses up a rate limit attempt'
     $container->instance(SessionInterface::class, $session);
     $container->instance(SessionConfig::class, SessionConfigFactory::create());
     $container->instance(RateLimitMiddleware::class, new RateLimitMiddleware(
-        rateLimiter: $rateLimiter,
-        rateLimitKeyResolver: new class () implements RateLimitKeyResolverInterface
+        $rateLimiter,
+        new class () implements RateLimitKeyResolverInterface
         {
             public function resolve(
                 Request $request,
@@ -206,20 +206,20 @@ it('answers a forged login POST with 419 before it uses up a rate limit attempt'
                 return '203.0.113.7';
             }
         },
-        rateLimiterConfig: new RateLimiterConfig(
-            defaultMaxAttempts: 60,
-            defaultDecay: Duration::fromSeconds(60),
-            ipv6Prefix: 64,
+        new RateLimiterConfig(
+            60,
+            Duration::fromSeconds(60),
+            64,
         ),
     ));
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
-        globalMiddleware: [CsrfMiddleware::class],
+        new RouteMatcher($routes),
+        $container,
+        [CsrfMiddleware::class],
     );
 
     $response = $router->handle(new Request(
-        server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/admin/login', 'HTTP_ACCEPT' => 'application/json'],
+        ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/admin/login', 'HTTP_ACCEPT' => 'application/json'],
         post: ['email' => 'kira@example.ch', 'password' => 'guess', '_token' => 'forged'],
     ));
 
@@ -243,14 +243,14 @@ it('relies on the global CsrfMiddleware from marko/security for the logout route
 });
 
 it('rejects a POST to the admin login route when no CSRF token is supplied', function (): void {
-    $request = new Request(server: ['REQUEST_METHOD' => 'POST']);
+    $request = new Request(['REQUEST_METHOD' => 'POST']);
 
     loginCsrfMiddleware()->handle($request, fn (Request $r) => new Response('OK', 200));
 })->throws(CsrfTokenMismatchException::class);
 
 it('rejects a POST to the admin login route when the CSRF token is invalid', function (): void {
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'POST'],
+        ['REQUEST_METHOD' => 'POST'],
         post: ['_token' => 'wrong-token'],
     );
 
@@ -259,7 +259,7 @@ it('rejects a POST to the admin login route when the CSRF token is invalid', fun
 
 it('allows a POST to the admin login route when a valid CSRF token is supplied', function (): void {
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'POST'],
+        ['REQUEST_METHOD' => 'POST'],
         post: ['_token' => 'test-csrf-token'],
     );
 
@@ -270,16 +270,16 @@ it('allows a POST to the admin login route when a valid CSRF token is supplied',
 
 it('exposes a CSRF token value to the login view so the form can submit it', function (): void {
     $view = new LoginStubView();
-    $guard = new FakeGuard(name: 'admin');
+    $guard = new FakeGuard('admin');
     $adminConfig = new LoginStubAdminConfig();
     $csrfTokenManager = new LoginStubCsrfTokenManager('test-csrf-token');
 
     $controller = new LoginController(
-        view: $view,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        adminConfig: $adminConfig,
-        csrfTokenManager: $csrfTokenManager,
-        intendedUrl: loginIntendedUrl(),
+        $view,
+        new FixedAdminGuardResolver($guard),
+        $adminConfig,
+        $csrfTokenManager,
+        loginIntendedUrl(),
     );
 
     $request = new Request();
@@ -299,19 +299,19 @@ it('does not require a CSRF token for the GET login form route', function (): vo
 
 it('redirects authenticated users from login page to dashboard', function (): void {
     $view = new LoginStubView();
-    $guard = new FakeGuard(name: 'admin');
+    $guard = new FakeGuard('admin');
     $adminConfig = new LoginStubAdminConfig();
 
     // User is already authenticated
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $guard->setUser($user);
 
     $controller = new LoginController(
-        view: $view,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        adminConfig: $adminConfig,
-        csrfTokenManager: new LoginStubCsrfTokenManager(),
-        intendedUrl: loginIntendedUrl(),
+        $view,
+        new FixedAdminGuardResolver($guard),
+        $adminConfig,
+        new LoginStubCsrfTokenManager(),
+        loginIntendedUrl(),
     );
 
     $request = new Request();
@@ -324,16 +324,16 @@ it('redirects authenticated users from login page to dashboard', function (): vo
 
 it('authenticates user on POST /admin/login with valid credentials', function (): void {
     $view = new LoginStubView();
-    $guard = new FakeGuard(name: 'admin');
+    $guard = new FakeGuard('admin');
     $adminConfig = new LoginStubAdminConfig();
     $guard->setAttemptResult(true);
 
     $controller = new LoginController(
-        view: $view,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        adminConfig: $adminConfig,
-        csrfTokenManager: new LoginStubCsrfTokenManager(),
-        intendedUrl: loginIntendedUrl(),
+        $view,
+        new FixedAdminGuardResolver($guard),
+        $adminConfig,
+        new LoginStubCsrfTokenManager(),
+        loginIntendedUrl(),
     );
 
     $request = new Request(post: [
@@ -352,16 +352,16 @@ it('authenticates user on POST /admin/login with valid credentials', function ()
 
 it('redirects to dashboard after successful login', function (): void {
     $view = new LoginStubView();
-    $guard = new FakeGuard(name: 'admin');
+    $guard = new FakeGuard('admin');
     $adminConfig = new LoginStubAdminConfig();
     $guard->setAttemptResult(true);
 
     $controller = new LoginController(
-        view: $view,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        adminConfig: $adminConfig,
-        csrfTokenManager: new LoginStubCsrfTokenManager(),
-        intendedUrl: loginIntendedUrl(),
+        $view,
+        new FixedAdminGuardResolver($guard),
+        $adminConfig,
+        new LoginStubCsrfTokenManager(),
+        loginIntendedUrl(),
     );
 
     $request = new Request(post: [
@@ -377,15 +377,15 @@ it('redirects to dashboard after successful login', function (): void {
 
 it('returns to login with error on invalid credentials', function (): void {
     $view = new LoginStubView();
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
     $adminConfig = new LoginStubAdminConfig();
 
     $controller = new LoginController(
-        view: $view,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        adminConfig: $adminConfig,
-        csrfTokenManager: new LoginStubCsrfTokenManager(),
-        intendedUrl: loginIntendedUrl(),
+        $view,
+        new FixedAdminGuardResolver($guard),
+        $adminConfig,
+        new LoginStubCsrfTokenManager(),
+        loginIntendedUrl(),
     );
 
     $request = new Request(post: [
@@ -406,11 +406,11 @@ it('returns to login with error on invalid credentials', function (): void {
 it('redirects to the remembered admin page once after a login', function (): void {
     $session = loginSessionWithIntendedUrl();
     $controller = new LoginController(
-        view: new LoginStubView(),
-        adminGuard: new FixedAdminGuardResolver(new FakeGuard(name: 'admin')),
-        adminConfig: new LoginStubAdminConfig(),
-        csrfTokenManager: new LoginStubCsrfTokenManager(),
-        intendedUrl: loginIntendedUrl($session),
+        new LoginStubView(),
+        new FixedAdminGuardResolver(new FakeGuard('admin')),
+        new LoginStubAdminConfig(),
+        new LoginStubCsrfTokenManager(),
+        loginIntendedUrl($session),
     );
     $request = new Request(post: ['email' => 'admin@example.com', 'password' => 'secret123']);
 
@@ -426,11 +426,11 @@ it('keeps the remembered admin page after a failed login', function (): void {
     $session = loginSessionWithIntendedUrl();
     $view = new LoginStubView();
     $controller = new LoginController(
-        view: $view,
-        adminGuard: new FixedAdminGuardResolver(new FakeGuard(name: 'admin', attemptResult: false)),
-        adminConfig: new LoginStubAdminConfig(),
-        csrfTokenManager: new LoginStubCsrfTokenManager(),
-        intendedUrl: loginIntendedUrl($session),
+        $view,
+        new FixedAdminGuardResolver(new FakeGuard('admin', false)),
+        new LoginStubAdminConfig(),
+        new LoginStubCsrfTokenManager(),
+        loginIntendedUrl($session),
     );
 
     $response = $controller->authenticate(new Request(post: ['email' => 'admin@example.com', 'password' => 'wrong']));
@@ -442,21 +442,21 @@ it('keeps the remembered admin page after a failed login', function (): void {
 
 it('keeps the remembered admin page when the login is locked out', function (): void {
     $session = loginSessionWithIntendedUrl();
-    $guard = new class (name: 'admin') extends FakeGuard
+    $guard = new class ('admin') extends FakeGuard
     {
         public function attempt(
             array $credentials,
             bool $remember = false,
         ): bool {
-            throw TooManyLoginAttemptsException::lockedOut('admin', Duration::fromSeconds(45));
+            throw TooManyLoginAttemptsException::lockedOut(guard: 'admin', retryAfter: Duration::fromSeconds(45));
         }
     };
     $controller = new LoginController(
-        view: new LoginStubView(),
-        adminGuard: new FixedAdminGuardResolver($guard),
-        adminConfig: new LoginStubAdminConfig(),
-        csrfTokenManager: new LoginStubCsrfTokenManager(),
-        intendedUrl: loginIntendedUrl($session),
+        new LoginStubView(),
+        new FixedAdminGuardResolver($guard),
+        new LoginStubAdminConfig(),
+        new LoginStubCsrfTokenManager(),
+        loginIntendedUrl($session),
     );
 
     $response = $controller->authenticate(new Request(post: ['email' => 'admin@example.com', 'password' => 'guess']));
@@ -478,22 +478,22 @@ it('rate limits the admin login POST per client IP with RateLimitMiddleware', fu
 
 it('re-renders the login form as 429 with Retry-After when the login is locked out', function (): void {
     $view = new LoginStubView();
-    $guard = new class (name: 'admin') extends FakeGuard
+    $guard = new class ('admin') extends FakeGuard
     {
         public function attempt(
             array $credentials,
             bool $remember = false,
         ): bool {
-            throw TooManyLoginAttemptsException::lockedOut('admin', Duration::fromSeconds(45));
+            throw TooManyLoginAttemptsException::lockedOut(guard: 'admin', retryAfter: Duration::fromSeconds(45));
         }
     };
 
     $controller = new LoginController(
-        view: $view,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        adminConfig: new LoginStubAdminConfig(),
-        csrfTokenManager: new LoginStubCsrfTokenManager(),
-        intendedUrl: loginIntendedUrl(),
+        $view,
+        new FixedAdminGuardResolver($guard),
+        new LoginStubAdminConfig(),
+        new LoginStubCsrfTokenManager(),
+        loginIntendedUrl(),
     );
 
     $response = $controller->authenticate(new Request(post: [
@@ -511,29 +511,29 @@ it('re-renders the login form as 429 with Retry-After when the login is locked o
 
 it('tells a locked out admin how many seconds to wait', function (Duration $wait, string $text): void {
     $view = new LoginStubView();
-    $guard = new class (name: 'admin', wait: $wait) extends FakeGuard
+    $guard = new class ('admin', $wait) extends FakeGuard
     {
         public function __construct(
             string $name,
             private readonly Duration $wait,
         ) {
-            parent::__construct(name: $name);
+            parent::__construct($name);
         }
 
         public function attempt(
             array $credentials,
             bool $remember = false,
         ): bool {
-            throw TooManyLoginAttemptsException::lockedOut('admin', $this->wait);
+            throw TooManyLoginAttemptsException::lockedOut(guard: 'admin', retryAfter: $this->wait);
         }
     };
 
     $controller = new LoginController(
-        view: $view,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        adminConfig: new LoginStubAdminConfig(),
-        csrfTokenManager: new LoginStubCsrfTokenManager(),
-        intendedUrl: loginIntendedUrl(),
+        $view,
+        new FixedAdminGuardResolver($guard),
+        new LoginStubAdminConfig(),
+        new LoginStubCsrfTokenManager(),
+        loginIntendedUrl(),
     );
 
     $controller->authenticate(new Request(post: [
@@ -550,19 +550,19 @@ it('tells a locked out admin how many seconds to wait', function (Duration $wait
 
 it('logs out user on POST /admin/logout and redirects to login', function (): void {
     $view = new LoginStubView();
-    $guard = new FakeGuard(name: 'admin');
+    $guard = new FakeGuard('admin');
     $adminConfig = new LoginStubAdminConfig();
 
     // User is authenticated
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $guard->setUser($user);
 
     $controller = new LoginController(
-        view: $view,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        adminConfig: $adminConfig,
-        csrfTokenManager: new LoginStubCsrfTokenManager(),
-        intendedUrl: loginIntendedUrl(),
+        $view,
+        new FixedAdminGuardResolver($guard),
+        $adminConfig,
+        new LoginStubCsrfTokenManager(),
+        loginIntendedUrl(),
     );
 
     $request = new Request();
@@ -576,15 +576,15 @@ it('logs out user on POST /admin/logout and redirects to login', function (): vo
 
 it('renders login form on GET /admin/login', function (): void {
     $view = new LoginStubView();
-    $guard = new FakeGuard(name: 'admin');
+    $guard = new FakeGuard('admin');
     $adminConfig = new LoginStubAdminConfig();
 
     $controller = new LoginController(
-        view: $view,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        adminConfig: $adminConfig,
-        csrfTokenManager: new LoginStubCsrfTokenManager(),
-        intendedUrl: loginIntendedUrl(),
+        $view,
+        new FixedAdminGuardResolver($guard),
+        $adminConfig,
+        new LoginStubCsrfTokenManager(),
+        loginIntendedUrl(),
     );
 
     $request = new Request();

@@ -27,7 +27,7 @@ it('returns method (GET, POST, etc.) from server vars', function (): void {
 });
 
 it('returns the method uppercased', function (): void {
-    $request = new Request(server: ['REQUEST_METHOD' => 'head']);
+    $request = new Request(['REQUEST_METHOD' => 'head']);
 
     expect($request->method())->toBe('HEAD');
 });
@@ -96,32 +96,32 @@ it('returns all headers', function (): void {
 });
 
 it('returns a raw server param by key via server()', function (): void {
-    $request = new Request(server: ['SERVER_NAME' => 'example.com', 'SERVER_PORT' => '443']);
+    $request = new Request(['SERVER_NAME' => 'example.com', 'SERVER_PORT' => '443']);
 
     expect($request->server('SERVER_NAME'))->toBe('example.com')
         ->and($request->server('SERVER_PORT'))->toBe('443');
 });
 
 it('returns null from server() when the key is absent', function (): void {
-    $request = new Request(server: ['SERVER_NAME' => 'example.com']);
+    $request = new Request(['SERVER_NAME' => 'example.com']);
 
     expect($request->server('MISSING_KEY'))->toBeNull();
 });
 
 it('returns the REMOTE_ADDR value via ip()', function (): void {
-    $request = new Request(server: ['REMOTE_ADDR' => '192.168.1.1']);
+    $request = new Request(['REMOTE_ADDR' => '192.168.1.1']);
 
     expect($request->ip())->toBe('192.168.1.1');
 });
 
 it('returns null from ip() when REMOTE_ADDR is absent', function (): void {
-    $request = new Request(server: ['SERVER_NAME' => 'example.com']);
+    $request = new Request(['SERVER_NAME' => 'example.com']);
 
     expect($request->ip())->toBeNull();
 });
 
 it('ignores X-Forwarded-For when resolving ip()', function (): void {
-    $request = new Request(server: [
+    $request = new Request([
         'REMOTE_ADDR' => '10.0.0.1',
         'HTTP_X_FORWARDED_FOR' => '203.0.113.1',
     ]);
@@ -130,7 +130,7 @@ it('ignores X-Forwarded-For when resolving ip()', function (): void {
 });
 
 it('returns a new Request carrying the controller and action via withRoute()', function (): void {
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
 
     $routed = $request->withRoute('App\\Controllers\\HomeController', 'index');
 
@@ -140,7 +140,7 @@ it('returns a new Request carrying the controller and action via withRoute()', f
 });
 
 it('leaves the original Request unchanged after withRoute()', function (): void {
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
 
     $routed = $request->withRoute('App\\Controllers\\HomeController', 'index');
 
@@ -150,38 +150,38 @@ it('leaves the original Request unchanged after withRoute()', function (): void 
 });
 
 it('returns null from controller() and action() before withRoute() is called', function (): void {
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET']);
+    $request = new Request(['REQUEST_METHOD' => 'GET']);
 
     expect($request->controller())->toBeNull()
         ->and($request->action())->toBeNull();
 });
 
 it('reads Content-Type from the CGI CONTENT_TYPE server key when HTTP_CONTENT_TYPE is absent', function (): void {
-    $request = new Request(server: ['CONTENT_TYPE' => 'application/json']);
+    $request = new Request(['CONTENT_TYPE' => 'application/json']);
 
     expect($request->header('Content-Type'))->toBe('application/json');
 });
 
 it('still reads Content-Type from HTTP_CONTENT_TYPE when present', function (): void {
-    $request = new Request(server: ['HTTP_CONTENT_TYPE' => 'text/html', 'CONTENT_TYPE' => 'application/json']);
+    $request = new Request(['HTTP_CONTENT_TYPE' => 'text/html', 'CONTENT_TYPE' => 'application/json']);
 
     expect($request->header('Content-Type'))->toBe('text/html');
 });
 
 it('reads Content-Length from the CGI CONTENT_LENGTH server key', function (): void {
-    $request = new Request(server: ['CONTENT_LENGTH' => '42']);
+    $request = new Request(['CONTENT_LENGTH' => '42']);
 
     expect($request->header('Content-Length'))->toBe('42');
 });
 
 it('does not read an un-prefixed key for a non-CGI header name', function (): void {
-    $request = new Request(server: ['X_CUSTOM' => 'should-not-appear']);
+    $request = new Request(['X_CUSTOM' => 'should-not-appear']);
 
     expect($request->header('X-Custom'))->toBeNull();
 });
 
 it('returns the default when neither header form is present', function (): void {
-    $request = new Request(server: []);
+    $request = new Request([]);
 
     expect($request->header('Content-Type', 'text/plain'))->toBe('text/plain');
 });
@@ -220,7 +220,7 @@ it('captures cookies from globals', function (): void {
 });
 
 it('preserves cookies through withRoute', function (): void {
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET'], cookies: ['session_id' => 'abc123']);
+    $request = new Request(['REQUEST_METHOD' => 'GET'], cookies: ['session_id' => 'abc123']);
 
     $routed = $request->withRoute('App\\Controllers\\HomeController', 'index');
 
@@ -231,7 +231,7 @@ describe('scheme, host and address behind a proxy', function (): void {
     it(
         'gives the server\'s own scheme when no proxy is known',
         function (array $server, string $scheme): void {
-            $request = new Request(server: [...$server, 'HTTP_X_FORWARDED_PROTO' => 'https']);
+            $request = new Request([...$server, 'HTTP_X_FORWARDED_PROTO' => 'https']);
 
             expect($request->scheme())->toBe($scheme)
                 ->and($request->isSecure())->toBe($scheme === 'https');
@@ -249,25 +249,25 @@ describe('scheme, host and address behind a proxy', function (): void {
     ]);
 
     it('gives the Host header as host and falls back to SERVER_NAME', function (): void {
-        expect(new Request(server: ['HTTP_HOST' => 'Shop.Example:8080', 'SERVER_NAME' => 'internal'])->host())
+        expect(new Request(['HTTP_HOST' => 'Shop.Example:8080', 'SERVER_NAME' => 'internal'])->host())
             ->toBe('Shop.Example:8080')
-            ->and(new Request(server: ['SERVER_NAME' => 'internal'])->host())->toBe('internal')
-            ->and(new Request(server: ['HTTP_HOST' => '', 'SERVER_NAME' => 'internal'])->host())->toBe('')
+            ->and(new Request(['SERVER_NAME' => 'internal'])->host())->toBe('internal')
+            ->and(new Request(['HTTP_HOST' => '', 'SERVER_NAME' => 'internal'])->host())->toBe('')
             ->and(new Request()->host())->toBeNull();
     });
 
     it('prefers a forwarded http over HTTPS on', function (): void {
-        $request = new Request(server: ['HTTPS' => 'on'])->withForwardedOrigin(new ForwardedOrigin(scheme: 'http'));
+        $request = new Request(['HTTPS' => 'on'])->withForwardedOrigin(new ForwardedOrigin(scheme: 'http'));
 
         expect($request->scheme())->toBe('http')
             ->and($request->isSecure())->toBeFalse();
     });
 
     it('takes the address, scheme and host of the forwarded origin', function (): void {
-        $request = new Request(server: [
+        $request = new Request([
             'REMOTE_ADDR' => '10.0.0.1',
             'HTTP_HOST' => 'internal',
-        ])->withForwardedOrigin(new ForwardedOrigin(ip: '203.0.113.9', scheme: 'https', host: 'shop.example:8443'));
+        ])->withForwardedOrigin(new ForwardedOrigin('203.0.113.9', 'https', 'shop.example:8443'));
 
         expect($request->ip())->toBe('203.0.113.9')
             ->and($request->scheme())->toBe('https')
@@ -277,9 +277,9 @@ describe('scheme, host and address behind a proxy', function (): void {
 
     it('falls back to the raw value for each part the proxy did not give', function (): void {
         $server = ['REMOTE_ADDR' => '10.0.0.1', 'HTTPS' => 'on', 'HTTP_HOST' => 'internal'];
-        $request = new Request(server: $server);
+        $request = new Request($server);
 
-        $onlyAddress = $request->withForwardedOrigin(new ForwardedOrigin(ip: '203.0.113.9'));
+        $onlyAddress = $request->withForwardedOrigin(new ForwardedOrigin('203.0.113.9'));
         $onlyScheme = $request->withForwardedOrigin(new ForwardedOrigin(scheme: 'http'));
         $onlyHost = $request->withForwardedOrigin(new ForwardedOrigin(host: 'shop.example'));
         $nothing = $request->withForwardedOrigin(new ForwardedOrigin());
@@ -295,12 +295,12 @@ describe('scheme, host and address behind a proxy', function (): void {
     });
 
     it('keeps the raw peer in server() and the raw headers', function (): void {
-        $request = new Request(server: [
+        $request = new Request([
             'REMOTE_ADDR' => '10.0.0.1',
             'HTTP_HOST' => 'internal',
             'HTTP_X_FORWARDED_FOR' => '203.0.113.9',
             'HTTP_X_FORWARDED_HOST' => 'shop.example',
-        ])->withForwardedOrigin(new ForwardedOrigin(ip: '203.0.113.9', scheme: 'https', host: 'shop.example'));
+        ])->withForwardedOrigin(new ForwardedOrigin('203.0.113.9', 'https', 'shop.example'));
 
         expect($request->server('REMOTE_ADDR'))->toBe('10.0.0.1')
             ->and($request->server('HTTP_HOST'))->toBe('internal')
@@ -314,8 +314,8 @@ describe('scheme, host and address behind a proxy', function (): void {
     });
 
     it('keeps the resolved origin through withRoute()', function (): void {
-        $request = new Request(server: ['REMOTE_ADDR' => '10.0.0.1'])
-            ->withForwardedOrigin(new ForwardedOrigin(ip: '203.0.113.9', scheme: 'https', host: 'shop.example'))
+        $request = new Request(['REMOTE_ADDR' => '10.0.0.1'])
+            ->withForwardedOrigin(new ForwardedOrigin('203.0.113.9', 'https', 'shop.example'))
             ->withRoute('App\\Controllers\\HomeController', 'index');
 
         expect($request->ip())->toBe('203.0.113.9')

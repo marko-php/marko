@@ -30,7 +30,7 @@ describe('SQLite query value conversion', function (): void {
         $factory = new SqliteQueryBuilderFactory(
             $connection,
             new Container(),
-            databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('Asia/Tokyo'),
+            DatabaseTimezoneConfig::fromName('Asia/Tokyo'),
         );
         $date = new DateTimeImmutable('2026-03-01 12:00:00', new DateTimeZone('America/New_York'));
 

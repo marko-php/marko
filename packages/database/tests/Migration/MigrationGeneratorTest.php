@@ -42,7 +42,7 @@ describe('MigrationGenerator', function (): void {
     });
 
     it('increments migration file timestamps by one second per file from the injected clock', function (): void {
-        $diff = new SchemaDiff(tablesToCreate: [
+        $diff = new SchemaDiff([
             new Table('posts', [new Column('id', 'INT')]),
             new Table('tags', [new Column('id', 'INT')]),
         ]);
@@ -141,7 +141,7 @@ describe('MigrationGenerator', function (): void {
 
     it('refuses an identifier holding a control character', function (string $name): void {
         $diff = new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
-            tableName: 'posts',
+            'posts',
             columnsToDrop: [new Column($name, 'text')],
         )]);
 
@@ -159,20 +159,20 @@ describe('MigrationGenerator', function (): void {
         expect(fn () => Helpers::generateTestMigration($this->tempDir, $diff))
             ->toThrow(MigrationException::class, 'contains a control character');
     })->with([
-        'created table name' => fn () => new SchemaDiff(tablesToCreate: [new Table("po\nsts")]),
+        'created table name' => fn () => new SchemaDiff([new Table("po\nsts")]),
         'dropped table column' => fn () => new SchemaDiff(
             tablesToDrop: [new Table('posts', [new Column("i\nd", 'int')])],
         ),
         'dropped index' => fn () => new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
-            tableName: 'posts',
+            'posts',
             indexesToDrop: [new Index("idx\n", ['title'])],
         )]),
         'dropped foreign key column' => fn () => new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
-            tableName: 'posts',
+            'posts',
             foreignKeysToDrop: [new ForeignKey('fk', ["user\n_id"], 'users', ['id'])],
         )]),
         'previous column definition' => fn () => new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
-            tableName: 'posts',
+            'posts',
             columnsToModify: ['title' => new Column('title', 'text')],
             columnsToModifyFrom: ['title' => new Column("title\n", 'varchar')],
         )]),
@@ -182,7 +182,7 @@ describe('MigrationGenerator', function (): void {
         'refuses control characters in current-table names when generating migrations',
         function (Table $current): void {
             $diff = new SchemaDiff(
-                tablesToAlter: ['posts' => new TableDiff(tableName: 'posts', currentTable: $current)],
+                tablesToAlter: ['posts' => new TableDiff('posts', currentTable: $current)],
             );
 
             expect(fn () => Helpers::generateTestMigration($this->tempDir, $diff))
@@ -199,14 +199,14 @@ describe('MigrationGenerator', function (): void {
     ]);
 
     it('shows the control character escaped in the error message', function (): void {
-        $diff = new SchemaDiff(tablesToCreate: [new Table("po\nsts")]);
+        $diff = new SchemaDiff([new Table("po\nsts")]);
 
         expect(fn () => Helpers::generateTestMigration($this->tempDir, $diff))
             ->toThrow(MigrationException::class, "Identifier 'po\\nsts' contains a control character");
     });
 
     it('writes no file when it refuses an identifier', function (): void {
-        $diff = new SchemaDiff(tablesToCreate: [new Table("po\nsts")]);
+        $diff = new SchemaDiff([new Table("po\nsts")]);
 
         try {
             Helpers::generateTestMigration($this->tempDir, $diff);
@@ -221,10 +221,10 @@ describe('MigrationGenerator', function (): void {
         'refuses to generate a migration for a table name with a path separator',
         function (string $name, string $placement): void {
             $diff = match ($placement) {
-                'created' => new SchemaDiff(tablesToCreate: [new Table($name)]),
+                'created' => new SchemaDiff([new Table($name)]),
                 'dropped' => new SchemaDiff(tablesToDrop: [new Table($name)]),
                 'altered' => new SchemaDiff(tablesToAlter: [$name => new TableDiff(
-                    tableName: 'posts',
+                    'posts',
                     columnsToDrop: [new Column('x', 'text')],
                 )]),
             };
@@ -251,7 +251,7 @@ describe('MigrationGenerator', function (): void {
     ])->issue(419);
 
     it('refuses to generate a migration for a table name with a parent directory segment', function (): void {
-        $diff = new SchemaDiff(tablesToCreate: [new Table('a..b')]);
+        $diff = new SchemaDiff([new Table('a..b')]);
 
         try {
             Helpers::generateTestMigration($this->tempDir, $diff);
@@ -266,7 +266,7 @@ describe('MigrationGenerator', function (): void {
     })->issue(419);
 
     it('still accepts a column name containing a slash', function (): void {
-        $diff = new SchemaDiff(tablesToCreate: [new Table('posts', [new Column('a/b', 'text')])]);
+        $diff = new SchemaDiff([new Table('posts', [new Column('a/b', 'text')])]);
 
         ['paths' => $paths] = Helpers::generateTestMigration($this->tempDir, $diff);
 
@@ -311,7 +311,7 @@ describe('MigrationGenerator', function (): void {
     it('generates separate migrations per table change', function (): void {
         $postsTable = new Table('posts', [new Column('id', 'INTEGER', primaryKey: true)]);
         $commentsTable = new Table('comments', [new Column('id', 'INTEGER', primaryKey: true)]);
-        $diff = new SchemaDiff(tablesToCreate: [$postsTable, $commentsTable]);
+        $diff = new SchemaDiff([$postsTable, $commentsTable]);
 
         ['paths' => $paths] = Helpers::generateTestMigration(
             $this->tempDir,
@@ -346,7 +346,7 @@ describe('MigrationGenerator', function (): void {
         );
 
         // Pass comments first to verify reordering happens
-        $diff = new SchemaDiff(tablesToCreate: [$commentsTable, $postsTable]);
+        $diff = new SchemaDiff([$commentsTable, $postsTable]);
 
         ['paths' => $paths] = Helpers::generateTestMigration(
             $this->tempDir,
@@ -398,7 +398,7 @@ describe('MigrationGenerator', function (): void {
 
         // Pass in scrambled order: posts, comments, authors, categories
         // The algorithm should reorder to: authors, categories, posts, comments
-        $diff = new SchemaDiff(tablesToCreate: [$posts, $comments, $authors, $categories]);
+        $diff = new SchemaDiff([$posts, $comments, $authors, $categories]);
 
         ['paths' => $paths] = Helpers::generateTestMigration(
             $this->tempDir,
@@ -459,7 +459,7 @@ describe('MigrationGenerator', function (): void {
         );
 
         // Pass comments first - should still work because self-ref is ignored
-        $diff = new SchemaDiff(tablesToCreate: [$comments, $posts]);
+        $diff = new SchemaDiff([$comments, $posts]);
 
         ['paths' => $paths] = Helpers::generateTestMigration(
             $this->tempDir,
@@ -498,8 +498,8 @@ describe('MigrationGenerator', function (): void {
 
     it('generates migration for alter table operations', function (): void {
         $tableDiff = new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: [new Column('title', 'VARCHAR', length: 255)],
+            'posts',
+            [new Column('title', 'VARCHAR', 255)],
         );
         $diff = new SchemaDiff(tablesToAlter: ['posts' => $tableDiff]);
 
@@ -516,9 +516,9 @@ describe('MigrationGenerator', function (): void {
 
     it('refuses to write an alter migration whose up and down are both empty', function (): void {
         $diff = new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
-            tableName: 'posts',
+            'posts',
             columnsToModify: ['title' => new Column('title', 'varchar')],
-            columnsToModifyFrom: ['title' => new Column('title', 'varchar', length: 255)],
+            columnsToModifyFrom: ['title' => new Column('title', 'varchar', 255)],
         )]);
 
         expect(fn () => Helpers::generateTestMigration($this->tempDir, $diff, [], []))
@@ -527,9 +527,9 @@ describe('MigrationGenerator', function (): void {
 
     it('names the table and the reported changes in the error', function (): void {
         $diff = new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
-            tableName: 'posts',
+            'posts',
             columnsToModify: ['title' => new Column('title', 'varchar')],
-            columnsToModifyFrom: ['title' => new Column('title', 'varchar', length: 255)],
+            columnsToModifyFrom: ['title' => new Column('title', 'varchar', 255)],
         )]);
 
         try {
@@ -546,9 +546,9 @@ describe('MigrationGenerator', function (): void {
 
     it('writes no file when it refuses an alter migration', function (): void {
         $diff = new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
-            tableName: 'posts',
+            'posts',
             columnsToModify: ['title' => new Column('title', 'varchar')],
-            columnsToModifyFrom: ['title' => new Column('title', 'varchar', length: 255)],
+            columnsToModifyFrom: ['title' => new Column('title', 'varchar', 255)],
         )]);
 
         try {
@@ -562,11 +562,11 @@ describe('MigrationGenerator', function (): void {
 
     it('writes no create migration either when an alter migration in the same diff is refused', function (): void {
         $diff = new SchemaDiff(
-            tablesToCreate: [new Table('tags', [new Column('id', 'integer')])],
+            [new Table('tags', [new Column('id', 'integer')])],
             tablesToAlter: ['posts' => new TableDiff(
-                tableName: 'posts',
+                'posts',
                 columnsToModify: ['title' => new Column('title', 'varchar')],
-                columnsToModifyFrom: ['title' => new Column('title', 'varchar', length: 255)],
+                columnsToModifyFrom: ['title' => new Column('title', 'varchar', 255)],
             )],
         );
 

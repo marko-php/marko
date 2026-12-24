@@ -111,7 +111,7 @@ function rateLimiterProxyCleanup(
 function rateLimiterProxyRequest(
     array $server = [],
 ): Request {
-    return new Request(server: [
+    return new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/limited',
         'REMOTE_ADDR' => '10.0.0.1',
@@ -224,9 +224,9 @@ describe('rate limiting behind a trusted proxy', function (): void {
         $this->base = rateLimiterProxyProject(ratelimiter: ['trusted_proxies' => $old])['base'];
         $handler = new BootstrapErrorHandler();
         $app = new Application(
-            vendorPath: $this->base . '/vendor',
-            modulesPath: $this->base . '/modules',
-            appPath: $this->base . '/app',
+            $this->base . '/vendor',
+            $this->base . '/modules',
+            $this->base . '/app',
             bootstrapErrorHandler: $handler,
         );
 

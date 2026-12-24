@@ -83,8 +83,8 @@ it('allows multiple #[Index] attributes on a class', function (): void {
 });
 
 it('accepts a where predicate on the Index attribute', function (): void {
-    $index = new Index(name: 'idx_live', columns: ['status'], where: "status = 'live'");
-    $plain = new Index(name: 'idx_plain', columns: ['status']);
+    $index = new Index(['status'], name: 'idx_live', where: "status = 'live'");
+    $plain = new Index(['status'], name: 'idx_plain');
 
     expect($index->where)->toBe("status = 'live'")
         ->and($plain->where)->toBeNull();

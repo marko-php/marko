@@ -67,11 +67,11 @@ class DatabaseFailedJobRepository implements FailedJobRepositoryInterface
         array $row,
     ): FailedJob {
         return new FailedJob(
-            id: $row['id'],
-            queue: $row['queue'],
-            payload: $row['payload'],
-            exception: $row['exception'],
-            failedAt: $this->databaseTimezoneConfig->parse($row['failed_at']),
+            $row['id'],
+            $row['queue'],
+            $row['payload'],
+            $row['exception'],
+            $this->databaseTimezoneConfig->parse($row['failed_at']),
         );
     }
 

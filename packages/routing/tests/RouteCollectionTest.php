@@ -10,10 +10,10 @@ use Marko\Routing\RouteMatcher;
 it('stores RouteDefinition objects', function () {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'PostController',
+        'index',
     );
 
     $collection->add($route);
@@ -24,10 +24,10 @@ it('stores RouteDefinition objects', function () {
 it('indexes routes by method and path', function () {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'PostController',
+        'index',
     );
 
     $collection->add($route);
@@ -38,10 +38,10 @@ it('indexes routes by method and path', function () {
 it('retrieves route by method and path', function () {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'PostController',
+        'index',
     );
 
     $collection->add($route);
@@ -58,16 +58,16 @@ it('returns null for non-existent route', function () {
 it('throws RouteConflictException for duplicate GET routes', function () {
     $collection = new RouteCollection();
     $route1 = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'PostController',
+        'index',
     );
     $route2 = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'AnotherController',
-        action: 'list',
+        'GET',
+        '/posts',
+        'AnotherController',
+        'list',
     );
 
     $collection->add($route1);
@@ -77,16 +77,16 @@ it('throws RouteConflictException for duplicate GET routes', function () {
 it('throws RouteConflictException for duplicate POST routes', function () {
     $collection = new RouteCollection();
     $route1 = new RouteDefinition(
-        method: 'POST',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'store',
+        'POST',
+        '/posts',
+        'PostController',
+        'store',
     );
     $route2 = new RouteDefinition(
-        method: 'POST',
-        path: '/posts',
-        controller: 'AnotherController',
-        action: 'create',
+        'POST',
+        '/posts',
+        'AnotherController',
+        'create',
     );
 
     $collection->add($route1);
@@ -96,16 +96,16 @@ it('throws RouteConflictException for duplicate POST routes', function () {
 it('allows same path with different methods', function () {
     $collection = new RouteCollection();
     $getRoute = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'PostController',
+        'index',
     );
     $postRoute = new RouteDefinition(
-        method: 'POST',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'store',
+        'POST',
+        '/posts',
+        'PostController',
+        'store',
     );
 
     $collection->add($getRoute);
@@ -119,16 +119,16 @@ it('allows same path with different methods', function () {
 it('RouteConflictException includes both controller class names', function () {
     $collection = new RouteCollection();
     $route1 = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'App\\Controllers\\PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'App\\Controllers\\PostController',
+        'index',
     );
     $route2 = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'App\\Controllers\\AnotherController',
-        action: 'list',
+        'GET',
+        '/posts',
+        'App\\Controllers\\AnotherController',
+        'list',
     );
 
     $collection->add($route1);
@@ -149,22 +149,22 @@ it('RouteConflictException includes both controller class names', function () {
 it('returns all routes as array', function () {
     $collection = new RouteCollection();
     $route1 = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'PostController',
+        'index',
     );
     $route2 = new RouteDefinition(
-        method: 'POST',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'store',
+        'POST',
+        '/posts',
+        'PostController',
+        'store',
     );
     $route3 = new RouteDefinition(
-        method: 'GET',
-        path: '/users',
-        controller: 'UserController',
-        action: 'index',
+        'GET',
+        '/users',
+        'UserController',
+        'index',
     );
 
     $collection->add($route1);
@@ -183,16 +183,16 @@ it('returns all routes as array', function () {
 it('RouteConflictException includes the conflicting path', function () {
     $collection = new RouteCollection();
     $route1 = new RouteDefinition(
-        method: 'GET',
-        path: '/users/{id}/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/users/{id}/posts',
+        'PostController',
+        'index',
     );
     $route2 = new RouteDefinition(
-        method: 'GET',
-        path: '/users/{id}/posts',
-        controller: 'AnotherController',
-        action: 'list',
+        'GET',
+        '/users/{id}/posts',
+        'AnotherController',
+        'list',
     );
 
     $collection->add($route1);
@@ -211,28 +211,28 @@ it('RouteConflictException includes the conflicting path', function () {
 it('returns routes filtered by HTTP method', function () {
     $collection = new RouteCollection();
     $getRoute1 = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'PostController',
+        'index',
     );
     $getRoute2 = new RouteDefinition(
-        method: 'GET',
-        path: '/users',
-        controller: 'UserController',
-        action: 'index',
+        'GET',
+        '/users',
+        'UserController',
+        'index',
     );
     $postRoute = new RouteDefinition(
-        method: 'POST',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'store',
+        'POST',
+        '/posts',
+        'PostController',
+        'store',
     );
     $deleteRoute = new RouteDefinition(
-        method: 'DELETE',
-        path: '/posts/{id}',
-        controller: 'PostController',
-        action: 'destroy',
+        'DELETE',
+        '/posts/{id}',
+        'PostController',
+        'destroy',
     );
 
     $collection->add($getRoute1);
@@ -260,7 +260,7 @@ function orderedPaths(
     $collection = new RouteCollection();
 
     foreach ($paths as $index => $path) {
-        $collection->add(new RouteDefinition(method: 'GET', path: $path, controller: 'C', action: "a$index"));
+        $collection->add(new RouteDefinition('GET', $path, 'C', "a$index"));
     }
 
     return array_map(fn (RouteDefinition $route): string => $route->path, $collection->byMethod('GET'));
@@ -301,8 +301,8 @@ describe('precedence', function (): void {
 
     it('falls through to the next route when a constraint rejects the value', function (): void {
         $collection = new RouteCollection();
-        $collection->add(new RouteDefinition(method: 'GET', path: '/shows/{slug}', controller: 'C', action: 'bySlug'));
-        $collection->add(new RouteDefinition(method: 'GET', path: '/shows/{id:\d+}', controller: 'C', action: 'byId'));
+        $collection->add(new RouteDefinition('GET', '/shows/{slug}', 'C', 'bySlug'));
+        $collection->add(new RouteDefinition('GET', '/shows/{id:\d+}', 'C', 'byId'));
         $matcher = new RouteMatcher($collection);
 
         expect($matcher->match('GET', '/shows/42')->route->action)->toBe('byId')
@@ -311,7 +311,7 @@ describe('precedence', function (): void {
 
     it('returns no match when the only candidate constraint rejects the value', function (): void {
         $collection = new RouteCollection();
-        $collection->add(new RouteDefinition(method: 'GET', path: '/shows/{id:\d+}', controller: 'C', action: 'byId'));
+        $collection->add(new RouteDefinition('GET', '/shows/{id:\d+}', 'C', 'byId'));
         $matcher = new RouteMatcher($collection);
 
         expect($matcher->match('GET', '/shows/abc'))->toBeNull()
@@ -320,17 +320,17 @@ describe('precedence', function (): void {
 
     it('re-sorts after a route is added', function (): void {
         $collection = new RouteCollection();
-        $collection->add(new RouteDefinition(method: 'GET', path: '/shows/{id}', controller: 'C', action: 'show'));
+        $collection->add(new RouteDefinition('GET', '/shows/{id}', 'C', 'show'));
         $collection->byMethod('GET');
-        $collection->add(new RouteDefinition(method: 'GET', path: '/shows/live', controller: 'C', action: 'live'));
+        $collection->add(new RouteDefinition('GET', '/shows/live', 'C', 'live'));
 
         expect($collection->byMethod('GET')[0]->path)->toBe('/shows/live');
     });
 
     it('returns a static route by exact path lookup', function (): void {
         $collection = new RouteCollection();
-        $static = new RouteDefinition(method: 'GET', path: '/shows/live', controller: 'C', action: 'live');
-        $dynamic = new RouteDefinition(method: 'GET', path: '/shows/{id}', controller: 'C', action: 'show');
+        $static = new RouteDefinition('GET', '/shows/live', 'C', 'live');
+        $dynamic = new RouteDefinition('GET', '/shows/{id}', 'C', 'show');
         $collection->add($dynamic);
         $collection->add($static);
 
@@ -341,9 +341,9 @@ describe('precedence', function (): void {
 
     it('lists the distinct methods that have routes', function (): void {
         $collection = new RouteCollection();
-        $collection->add(new RouteDefinition(method: 'POST', path: '/a', controller: 'C', action: 'a'));
-        $collection->add(new RouteDefinition(method: 'GET', path: '/a', controller: 'C', action: 'b'));
-        $collection->add(new RouteDefinition(method: 'GET', path: '/b', controller: 'C', action: 'c'));
+        $collection->add(new RouteDefinition('POST', '/a', 'C', 'a'));
+        $collection->add(new RouteDefinition('GET', '/a', 'C', 'b'));
+        $collection->add(new RouteDefinition('GET', '/b', 'C', 'c'));
 
         expect($collection->methods())->toBe(['POST', 'GET']);
     });

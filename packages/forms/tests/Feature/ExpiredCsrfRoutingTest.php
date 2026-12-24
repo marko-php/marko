@@ -68,17 +68,17 @@ function csrfRouter(
     ]));
 
     $router = new RoutingBootstrapper(
-        modules: [new ModuleManifest(name: 'marko/forms', version: '1.0.0', path: dirname(__DIR__, 2))],
-        container: $container,
-        preferenceRegistry: $preferenceRegistry,
-        classFileParser: new ClassFileParser(),
+        [new ModuleManifest('marko/forms', '1.0.0', path: dirname(__DIR__, 2))],
+        $container,
+        $preferenceRegistry,
+        new ClassFileParser(),
     )->boot([CsrfMiddleware::class]);
 
     $container->get(RouteCollection::class)->add(new RouteDefinition(
-        method: 'POST',
-        path: '/register',
-        controller: RegisterController::class,
-        action: 'store',
+        'POST',
+        '/register',
+        RegisterController::class,
+        'store',
     ));
 
     return $router;
@@ -91,7 +91,7 @@ function staleTokenPost(
     array $headers = [],
 ): Request {
     return new Request(
-        server: [
+        [
             'REQUEST_METHOD' => 'POST',
             'REQUEST_URI' => '/register',
             'HTTP_HOST' => 'example.com',
@@ -109,14 +109,14 @@ describe('a form post with a bad CSRF token through Router::handle()', function 
             $session = new FakeSession();
             $session->start();
 
-            $redirected = csrfRouter($session, redirectExpired: true)->handle(staleTokenPost());
+            $redirected = csrfRouter($session, true)->handle(staleTokenPost());
             $session->save();
             $session->start();
             $state = new SessionFlashedFormState(new SessionFlashData($session), $session);
 
             $defaultSession = new FakeSession();
             $defaultSession->start();
-            $default = csrfRouter($defaultSession, redirectExpired: false)->handle(staleTokenPost());
+            $default = csrfRouter($defaultSession, false)->handle(staleTokenPost());
 
             expect($redirected->statusCode())->toBe(303)
                 ->and($redirected->headers()['Location'])->toBe('/register')
@@ -134,7 +134,7 @@ describe('a form post with a bad CSRF token through Router::handle()', function 
         $session = new FakeSession();
         $session->start();
 
-        $response = csrfRouter($session, redirectExpired: true)->handle(
+        $response = csrfRouter($session, true)->handle(
             staleTokenPost(['HTTP_ACCEPT' => 'application/json']),
         );
         $session->save();

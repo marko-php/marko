@@ -52,16 +52,16 @@ function uniqueRedisQueue(
     $queueConfig = new QueueConfig($config);
 
     return $stack->wrap(new RedisQueue(
-        connectionFactory: IntegrationRedis::connectionFactory(),
-        redisQueueConfig: $redisQueueConfig,
-        queueConfig: $queueConfig,
-        jobEnvelope: $stack->jobEnvelope,
-        failedJobHandler: $stack->failedJobHandler(
+        IntegrationRedis::connectionFactory(),
+        $redisQueueConfig,
+        $queueConfig,
+        $stack->jobEnvelope,
+        $stack->failedJobHandler(
             new RedisFailedJobRepository(IntegrationRedis::connectionFactory(), $redisQueueConfig),
         ),
-        retryPolicy: new RetryPolicy($queueConfig, $stack->clock),
-        clock: $stack->clock,
-        jobIdGenerator: new JobIdGenerator(),
+        new RetryPolicy($queueConfig, $stack->clock),
+        $stack->clock,
+        new JobIdGenerator(),
     ));
 }
 

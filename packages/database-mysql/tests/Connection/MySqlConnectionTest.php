@@ -227,9 +227,9 @@ describe('MySqlConnection', function (): void {
 
     it('constructs proper MySQL DSN from config', function (): void {
         $config = createTestDatabaseConfig(
-            host: 'db.example.com',
-            port: 3307,
-            database: 'myapp',
+            'db.example.com',
+            3307,
+            'myapp',
         );
         $connection = new MySqlConnection($config);
 
@@ -239,7 +239,7 @@ describe('MySqlConnection', function (): void {
 
     it('connects lazily on first query', function (): void {
         // Connection with invalid host - should NOT throw on construction
-        $config = createTestDatabaseConfig(host: 'nonexistent.invalid.host');
+        $config = createTestDatabaseConfig('nonexistent.invalid.host');
         $connection = new MySqlConnection($config);
 
         // Not connected yet - lazy connection, should only throw when we actually try to query
@@ -420,7 +420,7 @@ describe('MySqlConnection', function (): void {
 
     it('throws ConnectionException on connection failure with helpful message', function (): void {
         $config = createTestDatabaseConfig(
-            host: 'nonexistent.invalid.host',
+            'nonexistent.invalid.host',
             database: 'testdb',
             username: 'baduser',
             password: 'badpass',

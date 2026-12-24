@@ -13,9 +13,9 @@ it('FakeAuthenticatable implements AuthenticatableInterface', function () {
 
 it('FakeAuthenticatable has configurable identifier, password, and remember token', function () {
     $user = new FakeAuthenticatable(
-        id: 42,
-        password: 'secret',
-        rememberToken: 'token123',
+        42,
+        'secret',
+        'token123',
     );
 
     expect($user->getAuthIdentifier())->toBe(42)

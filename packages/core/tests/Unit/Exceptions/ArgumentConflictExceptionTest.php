@@ -6,7 +6,11 @@ use Marko\Core\Exceptions\ArgumentConflictException;
 use Marko\Core\Exceptions\MarkoException;
 
 it('lists both modules when two set the same argument at the same priority', function (): void {
-    $exception = ArgumentConflictException::multipleModules('App\Mailer', 'host', ['vendor/a', 'vendor/b']);
+    $exception = ArgumentConflictException::multipleModules(
+        class: 'App\Mailer',
+        parameter: 'host',
+        modules: ['vendor/a', 'vendor/b'],
+    );
 
     expect($exception)
         ->toBeInstanceOf(MarkoException::class)

@@ -114,7 +114,7 @@ describe('PgSqlConnection exception translation', function (): void {
         $translator = new RecordingPgSqlExceptionTranslator();
         $connection = sqliteBackedPgSqlConnection($translator);
         $unreachable = new PgSqlConnection(
-            SharedConnectionContainer::config(host: 'nonexistent.invalid.host'),
+            SharedConnectionContainer::config('nonexistent.invalid.host'),
             exceptionTranslator: $translator,
         );
 

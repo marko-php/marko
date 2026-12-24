@@ -16,16 +16,16 @@ readonly class CheckConfigKeyTool implements ToolHandlerInterface
         IndexCache $index,
     ): ToolDefinition {
         return new ToolDefinition(
-            name: 'check_config_key',
-            description: 'Checks whether a configuration key exists in the index. Returns metadata for known keys or closest-match suggestions for unknown ones.',
-            inputSchema: [
+            'check_config_key',
+            'Checks whether a configuration key exists in the index. Returns metadata for known keys or closest-match suggestions for unknown ones.',
+            [
                 'type' => 'object',
                 'properties' => [
                     'key' => ['type' => 'string', 'description' => 'The configuration key to look up'],
                 ],
                 'required' => ['key'],
             ],
-            handler: new self($index),
+            new self($index),
         );
     }
 

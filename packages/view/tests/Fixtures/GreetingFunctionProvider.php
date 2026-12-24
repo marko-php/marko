@@ -15,7 +15,7 @@ class GreetingFunctionProvider implements TemplateFunctionProviderInterface
     {
         return [
             new TemplateFunction('greet', fn (string $name): string => "Hello <$name>"),
-            new TemplateFunction('badge', fn (string $label): string => "<b>$label</b>", isSafeHtml: true),
+            new TemplateFunction('badge', fn (string $label): string => "<b>$label</b>", true),
         ];
     }
 }

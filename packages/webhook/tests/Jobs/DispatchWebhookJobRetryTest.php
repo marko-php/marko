@@ -28,10 +28,10 @@ use Time\Duration;
 describe('DispatchWebhookJob retry', function (): void {
     it('retries failed deliveries with exponential backoff', function (): void {
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['order_id' => 123],
-            secret: 'my-signing-secret',
+            'https://example.com/webhook',
+            'order.created',
+            ['order_id' => 123],
+            'my-signing-secret',
         );
 
         $httpClient = new class () implements HttpClientInterface
@@ -101,7 +101,7 @@ describe('DispatchWebhookJob retry', function (): void {
         $fakeQueue = new FakeQueue();
 
         // Attempt 1: first failure should re-queue with delay = 60 * 2^1 = 120
-        $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), attemptNumber: 1);
+        $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), 1);
         $job->handle(new FakeEncryptor(), $dispatcher, $deliveryService, $config, $fakeQueue);
 
         // Should have re-queued with delay
@@ -117,10 +117,10 @@ describe('DispatchWebhookJob retry', function (): void {
 
     it('stops retrying after reaching maximum retry limit from config', function (): void {
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['order_id' => 123],
-            secret: 'my-signing-secret',
+            'https://example.com/webhook',
+            'order.created',
+            ['order_id' => 123],
+            'my-signing-secret',
         );
 
         $httpClient = new class () implements HttpClientInterface
@@ -190,7 +190,7 @@ describe('DispatchWebhookJob retry', function (): void {
         $fakeQueue = new FakeQueue();
 
         // Attempt 3 = max_retries, should NOT re-queue
-        $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), attemptNumber: 3);
+        $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), 3);
         $job->handle(new FakeEncryptor(), $dispatcher, $deliveryService, $config, $fakeQueue);
 
         // Should NOT have re-queued
@@ -230,10 +230,10 @@ function failedWebhookDeliveryQueue(
         DatabaseTimezoneConfig::fromName('UTC'),
     );
     $payload = new WebhookPayload(
-        url: 'https://example.com/webhook',
-        event: 'order.created',
-        data: ['order_id' => 123],
-        secret: 'my-signing-secret',
+        'https://example.com/webhook',
+        'order.created',
+        ['order_id' => 123],
+        'my-signing-secret',
     );
     $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), $attemptNumber);
     $job->handle(new FakeEncryptor(), $dispatcher, $deliveryService, $config, $queue);
@@ -246,7 +246,7 @@ describe('DispatchWebhookJob retry delay', function (): void {
         int $attemptNumber,
         int $expectedSeconds,
     ): void {
-        $queue = failedWebhookDeliveryQueue(retryDelay: 60, attemptNumber: $attemptNumber);
+        $queue = failedWebhookDeliveryQueue(60, $attemptNumber);
 
         expect($queue->pushed)->toHaveCount(1)
             ->and($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds($expectedSeconds));
@@ -257,13 +257,13 @@ describe('DispatchWebhookJob retry delay', function (): void {
     ]);
 
     it('queues a retry with a zero Duration when webhook.retry_delay is 0', function (): void {
-        $queue = failedWebhookDeliveryQueue(retryDelay: 0, attemptNumber: 5);
+        $queue = failedWebhookDeliveryQueue(0, 5);
 
         expect($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(0));
     });
 
     it('does not fail with a time overflow when the doubled delay passes the representable range', function (): void {
-        $queue = failedWebhookDeliveryQueue(retryDelay: 9_000_000_000, attemptNumber: 1);
+        $queue = failedWebhookDeliveryQueue(9_000_000_000, 1);
 
         expect($queue->pushed)->toHaveCount(1)
             ->and($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds(167_772_160));
@@ -273,7 +273,7 @@ describe('DispatchWebhookJob retry delay', function (): void {
         int $retryDelay,
         int $attemptNumber,
     ): void {
-        $queue = failedWebhookDeliveryQueue(retryDelay: $retryDelay, attemptNumber: $attemptNumber);
+        $queue = failedWebhookDeliveryQueue($retryDelay, $attemptNumber);
 
         expect($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds($retryDelay));
     })->with([
@@ -286,13 +286,13 @@ describe('DispatchWebhookJob retry delay', function (): void {
     ]);
 
     it('queues no retry at the highest attempt number', function (): void {
-        $queue = failedWebhookDeliveryQueue(retryDelay: 60, attemptNumber: PHP_INT_MAX);
+        $queue = failedWebhookDeliveryQueue(60, PHP_INT_MAX);
 
         expect($queue->pushed)->toBeEmpty();
     });
 
     it('names webhook.retry_delay when the configured delay is negative', function (): void {
-        expect(fn () => failedWebhookDeliveryQueue(retryDelay: -5, attemptNumber: 1))
+        expect(fn () => failedWebhookDeliveryQueue(-5, 1))
             ->toThrow(InvalidDurationException::class, "webhook.retry_delay': -5 seconds is negative");
     });
 
@@ -300,7 +300,7 @@ describe('DispatchWebhookJob retry delay', function (): void {
         int $attemptNumber,
         int $expectedSeconds,
     ): void {
-        $queue = failedWebhookDeliveryQueue(retryDelay: 60, attemptNumber: $attemptNumber);
+        $queue = failedWebhookDeliveryQueue(60, $attemptNumber);
 
         expect($queue->pushed[0]['delay'])->toEqual(Duration::fromSeconds($expectedSeconds));
     })->with([

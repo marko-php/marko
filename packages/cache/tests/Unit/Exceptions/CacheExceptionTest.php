@@ -11,26 +11,26 @@ it('stores message correctly', function () {
 });
 
 it('stores context correctly', function () {
-    $exception = new CacheException('Test error', 'test context');
+    $exception = new CacheException(message: 'Test error', context: 'test context');
 
     expect($exception->getContext())->toBe('test context');
 });
 
 it('stores suggestion correctly', function () {
-    $exception = new CacheException('Test error', 'context', 'try this');
+    $exception = new CacheException(message: 'Test error', context: 'context', suggestion: 'try this');
 
     expect($exception->getSuggestion())->toBe('try this');
 });
 
 it('stores code correctly', function () {
-    $exception = new CacheException('Test error', '', '', 123);
+    $exception = new CacheException(message: 'Test error', context: '', suggestion: '', code: 123);
 
     expect($exception->getCode())->toBe(123);
 });
 
 it('stores previous exception correctly', function () {
     $previous = new Exception('Previous error');
-    $exception = new CacheException('Test error', '', '', 0, $previous);
+    $exception = new CacheException(message: 'Test error', context: '', suggestion: '', code: 0, previous: $previous);
 
     expect($exception->getPrevious())->toBe($previous);
 });

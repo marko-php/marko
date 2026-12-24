@@ -85,11 +85,11 @@ readonly class TokenManager
         $saved = $this->repository->create($token);
 
         $this->eventDispatcher?->dispatch(new TokenCreatedEvent(
-            user: $user,
-            tokenId: $saved->id,
-            name: $name,
-            abilities: array_values($abilities),
-            expiresAt: $expiresAt !== null ? DateTimeImmutable::createFromInterface($expiresAt) : null,
+            $user,
+            $saved->id,
+            $name,
+            array_values($abilities),
+            $expiresAt !== null ? DateTimeImmutable::createFromInterface($expiresAt) : null,
         ));
 
         return new NewAccessToken($saved, $rawToken);

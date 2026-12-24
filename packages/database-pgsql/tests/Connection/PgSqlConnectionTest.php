@@ -357,9 +357,9 @@ describe('PgSqlConnection', function (): void {
 
     it('constructs proper PostgreSQL DSN from config', function (): void {
         $config = createTestPgSqlConfig(
-            host: 'db.example.com',
-            port: 5433,
-            database: 'myapp',
+            'db.example.com',
+            5433,
+            'myapp',
         );
         $connection = new PgSqlConnection($config);
 
@@ -369,7 +369,7 @@ describe('PgSqlConnection', function (): void {
 
     it('connects lazily on first query', function (): void {
         // Connection with invalid host - should NOT throw on construction
-        $config = createTestPgSqlConfig(host: 'nonexistent.invalid.host');
+        $config = createTestPgSqlConfig('nonexistent.invalid.host');
         $connection = new PgSqlConnection($config);
 
         // Not connected yet - lazy connection, should only throw when we actually try to query
@@ -564,7 +564,7 @@ describe('PgSqlConnection', function (): void {
 
     it('throws ConnectionException on connection failure with helpful message', function (): void {
         $config = createTestPgSqlConfig(
-            host: 'nonexistent.invalid.host',
+            'nonexistent.invalid.host',
             database: 'testdb',
             username: 'baduser',
             password: 'badpass',
@@ -875,9 +875,9 @@ describe('PgSqlConnection', function (): void {
 
     it('includes sslmode in DSN when configured', function (): void {
         $config = createTestPgSqlConfig(
-            host: 'db.example.com',
-            port: 5432,
-            database: 'myapp',
+            'db.example.com',
+            5432,
+            'myapp',
             sslmode: 'require',
         );
         $connection = new PgSqlConnection($config);
@@ -887,9 +887,9 @@ describe('PgSqlConnection', function (): void {
 
     it('passes sslmode verify-full and the CA through to the DSN', function (): void {
         $config = createTestPgSqlConfig(
-            host: 'db.example.com',
-            port: 5432,
-            database: 'myapp',
+            'db.example.com',
+            5432,
+            'myapp',
             sslmode: 'verify-full',
             sslCa: '/path/to/ca.pem',
         );
@@ -902,9 +902,9 @@ describe('PgSqlConnection', function (): void {
 
     it('omits sslmode from DSN when not configured', function (): void {
         $config = createTestPgSqlConfig(
-            host: 'db.example.com',
-            port: 5432,
-            database: 'myapp',
+            'db.example.com',
+            5432,
+            'myapp',
         );
         $connection = new PgSqlConnection($config);
 
@@ -913,9 +913,9 @@ describe('PgSqlConnection', function (): void {
 
     it('includes sslrootcert in DSN when configured', function (): void {
         $config = createTestPgSqlConfig(
-            host: 'db.example.com',
-            port: 5432,
-            database: 'myapp',
+            'db.example.com',
+            5432,
+            'myapp',
             sslCa: '/path/to/ca.pem',
         );
         $connection = new PgSqlConnection($config);
@@ -925,9 +925,9 @@ describe('PgSqlConnection', function (): void {
 
     it('omits sslrootcert from DSN when not configured', function (): void {
         $config = createTestPgSqlConfig(
-            host: 'db.example.com',
-            port: 5432,
-            database: 'myapp',
+            'db.example.com',
+            5432,
+            'myapp',
         );
         $connection = new PgSqlConnection($config);
 

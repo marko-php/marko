@@ -47,7 +47,7 @@ readonly class LoginChallengeResolver
             }
 
             if (!is_a($class, LoginChallengeInterface::class, true)) {
-                throw AuthException::invalidChallengeClass($guard, $class);
+                throw AuthException::invalidChallengeClass(guard: $guard, class: $class);
             }
 
             /** @var LoginChallengeInterface $challenge */

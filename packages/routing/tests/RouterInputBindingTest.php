@@ -38,21 +38,21 @@ function dispatchInput(
 ): Response {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: $method,
-        path: $path,
-        controller: 'App\\Controllers\\InputController',
-        action: 'action',
+        $method,
+        $path,
+        'App\\Controllers\\InputController',
+        'action',
     ));
 
     $container->instance('App\\Controllers\\InputController', $controller);
 
-    $router = new Router(matcher: new RouteMatcher($routes), container: $container);
+    $router = new Router(new RouteMatcher($routes), $container);
 
     return $router->handle(new Request(
-        server: ['REQUEST_METHOD' => $method, 'REQUEST_URI' => $uri, 'HTTP_ACCEPT' => 'application/json', ...$server],
-        query: $query,
-        post: $post,
-        body: $body,
+        ['REQUEST_METHOD' => $method, 'REQUEST_URI' => $uri, 'HTTP_ACCEPT' => 'application/json', ...$server],
+        $query,
+        $post,
+        $body,
     ));
 }
 
@@ -281,7 +281,7 @@ describe('without an input attribute', function (): void {
 
         dispatchInput(
             $controller,
-            uri: '/items?includeDeleted=1&ownerId=7',
+            '/items?includeDeleted=1&ownerId=7',
             query: ['includeDeleted' => '1', 'ownerId' => '7'],
         );
 
@@ -304,7 +304,7 @@ describe('without an input attribute', function (): void {
     it('still binds route params', function (): void {
         $controller = new RouteIntController();
 
-        dispatchInput($controller, uri: '/items/42', path: '/items/{id}');
+        dispatchInput($controller, '/items/42', path: '/items/{id}');
 
         expect($controller->id)->toBe(42);
     });
@@ -416,8 +416,8 @@ describe('#[FromBody]', function (): void {
     it('does not fall back to the query string', function (): void {
         $response = dispatchInput(
             new BodyController(),
-            method: 'POST',
-            uri: '/items?title=query',
+            '/items?title=query',
+            'POST',
             query: ['title' => 'query'],
         );
 
@@ -446,8 +446,8 @@ describe('#[FromInput]', function (): void {
 
         dispatchInput(
             $controller,
-            method: 'POST',
-            uri: '/items?title=query',
+            '/items?title=query',
+            'POST',
             query: ['title' => 'query'],
             post: ['title' => 'body'],
         );
@@ -458,7 +458,7 @@ describe('#[FromInput]', function (): void {
     it('falls back to the query string', function (): void {
         $controller = new InputController();
 
-        dispatchInput($controller, uri: '/items?title=query', query: ['title' => 'query']);
+        dispatchInput($controller, '/items?title=query', query: ['title' => 'query']);
 
         expect($controller->title)->toBe('query');
     });
@@ -468,7 +468,7 @@ describe('backed enum params', function (): void {
     it('keeps the default of an enum param that does not opt in to request input', function (): void {
         $controller = new DefaultEnumController();
 
-        dispatchInput($controller, uri: '/items?status=published', query: ['status' => 'published']);
+        dispatchInput($controller, '/items?status=published', query: ['status' => 'published']);
 
         expect($controller->status)->toBe(OrderStatus::Draft);
     });
@@ -489,7 +489,7 @@ describe('backed enum params', function (): void {
     it('binds a string-backed enum from a route param', function (): void {
         $controller = new RouteEnumController();
 
-        dispatchInput($controller, uri: '/items/published', path: '/items/{status}');
+        dispatchInput($controller, '/items/published', path: '/items/{status}');
 
         expect($controller->status)->toBe(OrderStatus::Published);
     });
@@ -522,7 +522,7 @@ describe('backed enum params', function (): void {
         $exception = null;
 
         try {
-            dispatchInput(new PureEnumController(), uri: '/items/Hearts', path: '/items/{suit}');
+            dispatchInput(new PureEnumController(), '/items/Hearts', path: '/items/{suit}');
         } catch (RouteException $caught) {
             $exception = $caught;
         }
@@ -568,7 +568,7 @@ describe('misconfigured parameters', function (): void {
     });
 
     it('rejects a class-typed route param that has no attribute', function (): void {
-        expect(fn (): Response => dispatchInput(new ClassRouteController(), uri: '/items/5', path: '/items/{item}'))
+        expect(fn (): Response => dispatchInput(new ClassRouteController(), '/items/5', path: '/items/{item}'))
             ->toThrow(RouteException::class, "Controller parameter 'item' has type 'stdClass'");
     });
 
@@ -580,7 +580,7 @@ describe('misconfigured parameters', function (): void {
 
 describe('route params', function (): void {
     it('returns 400 for a route value that does not fit an int param', function (): void {
-        $response = dispatchInput(new RouteIntController(), uri: '/items/abc', path: '/items/{id}');
+        $response = dispatchInput(new RouteIntController(), '/items/abc', path: '/items/{id}');
 
         expect($response->statusCode())->toBe(400)
             ->and(json_decode($response->body(), true))

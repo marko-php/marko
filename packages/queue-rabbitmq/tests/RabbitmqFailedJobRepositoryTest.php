@@ -269,11 +269,11 @@ test('it stores failed job as message in failed jobs queue', function (): void {
     $repository = new RabbitmqFailedJobRepository($connection);
 
     $failedJob = new FailedJob(
-        id: 'failed-123',
-        queue: 'default',
-        payload: '{"class":"TestJob","data":{}}',
-        exception: 'RuntimeException: Test error',
-        failedAt: new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
+        'failed-123',
+        'default',
+        '{"class":"TestJob","data":{}}',
+        'RuntimeException: Test error',
+        new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
     );
 
     $repository->store($failedJob);
@@ -295,11 +295,11 @@ test('it stores job ID as message ID property', function (): void {
     $repository = new RabbitmqFailedJobRepository($connection);
 
     $failedJob = new FailedJob(
-        id: 'failed-456',
-        queue: 'emails',
-        payload: '{"class":"SendEmail"}',
-        exception: 'RuntimeException: SMTP error',
-        failedAt: new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
+        'failed-456',
+        'emails',
+        '{"class":"SendEmail"}',
+        'RuntimeException: SMTP error',
+        new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
     );
 
     $repository->store($failedJob);
@@ -316,18 +316,18 @@ test('it retrieves all failed jobs from queue', function (): void {
     $repository = new RabbitmqFailedJobRepository($connection);
 
     $job1 = new FailedJob(
-        id: 'failed-1',
-        queue: 'default',
-        payload: '{"class":"Job1"}',
-        exception: 'Error 1',
-        failedAt: new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
+        'failed-1',
+        'default',
+        '{"class":"Job1"}',
+        'Error 1',
+        new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
     );
     $job2 = new FailedJob(
-        id: 'failed-2',
-        queue: 'emails',
-        payload: '{"class":"Job2"}',
-        exception: 'Error 2',
-        failedAt: new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
+        'failed-2',
+        'emails',
+        '{"class":"Job2"}',
+        'Error 2',
+        new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
     );
 
     $repository->store($job1);
@@ -359,18 +359,18 @@ test('it finds failed job by ID', function (): void {
     $repository = new RabbitmqFailedJobRepository($connection);
 
     $job1 = new FailedJob(
-        id: 'failed-1',
-        queue: 'default',
-        payload: '{"class":"Job1"}',
-        exception: 'Error 1',
-        failedAt: new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
+        'failed-1',
+        'default',
+        '{"class":"Job1"}',
+        'Error 1',
+        new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
     );
     $job2 = new FailedJob(
-        id: 'failed-2',
-        queue: 'emails',
-        payload: '{"class":"Job2"}',
-        exception: 'Error 2',
-        failedAt: new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
+        'failed-2',
+        'emails',
+        '{"class":"Job2"}',
+        'Error 2',
+        new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
     );
 
     $repository->store($job1);
@@ -391,11 +391,11 @@ test('it returns null when failed job not found', function (): void {
     $repository = new RabbitmqFailedJobRepository($connection);
 
     $job = new FailedJob(
-        id: 'failed-1',
-        queue: 'default',
-        payload: '{"class":"Job1"}',
-        exception: 'Error 1',
-        failedAt: new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
+        'failed-1',
+        'default',
+        '{"class":"Job1"}',
+        'Error 1',
+        new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
     );
 
     $repository->store($job);
@@ -411,18 +411,18 @@ test('it deletes failed job by ID and returns true', function (): void {
     $repository = new RabbitmqFailedJobRepository($connection);
 
     $job1 = new FailedJob(
-        id: 'failed-1',
-        queue: 'default',
-        payload: '{"class":"Job1"}',
-        exception: 'Error 1',
-        failedAt: new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
+        'failed-1',
+        'default',
+        '{"class":"Job1"}',
+        'Error 1',
+        new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
     );
     $job2 = new FailedJob(
-        id: 'failed-2',
-        queue: 'emails',
-        payload: '{"class":"Job2"}',
-        exception: 'Error 2',
-        failedAt: new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
+        'failed-2',
+        'emails',
+        '{"class":"Job2"}',
+        'Error 2',
+        new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
     );
 
     $repository->store($job1);
@@ -442,11 +442,11 @@ test('it returns false when deleting non-existent failed job', function (): void
     $repository = new RabbitmqFailedJobRepository($connection);
 
     $job = new FailedJob(
-        id: 'failed-1',
-        queue: 'default',
-        payload: '{"class":"Job1"}',
-        exception: 'Error 1',
-        failedAt: new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
+        'failed-1',
+        'default',
+        '{"class":"Job1"}',
+        'Error 1',
+        new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
     );
 
     $repository->store($job);
@@ -465,18 +465,18 @@ test('it clears all failed jobs via queue purge', function (): void {
     $repository = new RabbitmqFailedJobRepository($connection);
 
     $job1 = new FailedJob(
-        id: 'failed-1',
-        queue: 'default',
-        payload: '{"class":"Job1"}',
-        exception: 'Error 1',
-        failedAt: new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
+        'failed-1',
+        'default',
+        '{"class":"Job1"}',
+        'Error 1',
+        new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
     );
     $job2 = new FailedJob(
-        id: 'failed-2',
-        queue: 'emails',
-        payload: '{"class":"Job2"}',
-        exception: 'Error 2',
-        failedAt: new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
+        'failed-2',
+        'emails',
+        '{"class":"Job2"}',
+        'Error 2',
+        new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
     );
 
     $repository->store($job1);
@@ -529,11 +529,11 @@ it('sets the AMQP message_id to the failed job id when storing a failed job', fu
     $repository = new RabbitmqFailedJobRepository($connection);
 
     $failedJob = new FailedJob(
-        id: 'job-uuid-001',
-        queue: 'default',
-        payload: '{"class":"TestJob"}',
-        exception: 'RuntimeException: fail',
-        failedAt: new DateTimeImmutable('2024-03-01T12:00:00+00:00'),
+        'job-uuid-001',
+        'default',
+        '{"class":"TestJob"}',
+        'RuntimeException: fail',
+        new DateTimeImmutable('2024-03-01T12:00:00+00:00'),
     );
 
     $repository->store($failedJob);
@@ -549,18 +549,18 @@ it('deletes only the matching failed job and returns true, leaving the others in
     $repository = new RabbitmqFailedJobRepository($connection);
 
     $job1 = new FailedJob(
-        id: 'del-keep-1',
-        queue: 'default',
-        payload: '{"class":"Job1"}',
-        exception: 'Error 1',
-        failedAt: new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
+        'del-keep-1',
+        'default',
+        '{"class":"Job1"}',
+        'Error 1',
+        new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
     );
     $job2 = new FailedJob(
-        id: 'del-target-2',
-        queue: 'emails',
-        payload: '{"class":"Job2"}',
-        exception: 'Error 2',
-        failedAt: new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
+        'del-target-2',
+        'emails',
+        '{"class":"Job2"}',
+        'Error 2',
+        new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
     );
 
     $repository->store($job1);
@@ -584,11 +584,11 @@ it('returns false from delete() when no failed job matches the id', function ():
     $repository = new RabbitmqFailedJobRepository($connection);
 
     $job = new FailedJob(
-        id: 'del-false-1',
-        queue: 'default',
-        payload: '{"class":"Job1"}',
-        exception: 'Error 1',
-        failedAt: new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
+        'del-false-1',
+        'default',
+        '{"class":"Job1"}',
+        'Error 1',
+        new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
     );
 
     $repository->store($job);
@@ -604,11 +604,11 @@ it('returns null from find() when no failed job matches the id', function (): vo
     $repository = new RabbitmqFailedJobRepository($connection);
 
     $job = new FailedJob(
-        id: 'find-null-1',
-        queue: 'default',
-        payload: '{"class":"Job1"}',
-        exception: 'Error 1',
-        failedAt: new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
+        'find-null-1',
+        'default',
+        '{"class":"Job1"}',
+        'Error 1',
+        new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
     );
 
     $repository->store($job);
@@ -624,18 +624,18 @@ it('returns the matching failed job from find() by id and terminates', function 
     $repository = new RabbitmqFailedJobRepository($connection);
 
     $job1 = new FailedJob(
-        id: 'find-term-1',
-        queue: 'default',
-        payload: '{"class":"Job1"}',
-        exception: 'Error 1',
-        failedAt: new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
+        'find-term-1',
+        'default',
+        '{"class":"Job1"}',
+        'Error 1',
+        new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
     );
     $job2 = new FailedJob(
-        id: 'find-term-2',
-        queue: 'emails',
-        payload: '{"class":"Job2"}',
-        exception: 'Error 2',
-        failedAt: new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
+        'find-term-2',
+        'emails',
+        '{"class":"Job2"}',
+        'Error 2',
+        new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
     );
 
     $repository->store($job1);
@@ -661,18 +661,18 @@ it(
         $repository = new RabbitmqFailedJobRepository($connection);
 
         $job1 = new FailedJob(
-            id: 'term-1',
-            queue: 'default',
-            payload: '{"class":"Job1"}',
-            exception: 'Error 1',
-            failedAt: new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
+            'term-1',
+            'default',
+            '{"class":"Job1"}',
+            'Error 1',
+            new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
         );
         $job2 = new FailedJob(
-            id: 'term-2',
-            queue: 'emails',
-            payload: '{"class":"Job2"}',
-            exception: 'Error 2',
-            failedAt: new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
+            'term-2',
+            'emails',
+            '{"class":"Job2"}',
+            'Error 2',
+            new DateTimeImmutable('2024-01-15T11:00:00+00:00'),
         );
 
         $repository->store($job1);
@@ -698,11 +698,11 @@ function storeFailedJobs(
 ): void {
     foreach ($ids as $id) {
         $repository->store(new FailedJob(
-            id: $id,
-            queue: 'default',
-            payload: '{"class":"Job"}',
-            exception: "Error $id",
-            failedAt: new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
+            $id,
+            'default',
+            '{"class":"Job"}',
+            "Error $id",
+            new DateTimeImmutable('2024-01-15T10:30:00+00:00'),
         ));
     }
 }

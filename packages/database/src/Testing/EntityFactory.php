@@ -117,7 +117,7 @@ abstract class EntityFactory
         callable ...$states,
     ): array {
         if ($count < 0) {
-            throw EntityFactoryException::invalidCount(static::class, $count);
+            throw EntityFactoryException::invalidCount(factoryClass: static::class, count: $count);
         }
 
         $entities = [];
@@ -186,7 +186,7 @@ abstract class EntityFactory
             $repository === ''
             || !is_a($repository, RepositoryInterface::class, true)
         ) {
-            throw EntityFactoryException::invalidRepository(static::class, $repository);
+            throw EntityFactoryException::invalidRepository(factoryClass: static::class, repository: $repository);
         }
 
         /** @var RepositoryInterface<TEntity> */

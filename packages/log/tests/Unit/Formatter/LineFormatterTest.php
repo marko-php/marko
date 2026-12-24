@@ -23,11 +23,11 @@ it('implements LogFormatterInterface', function (): void {
 it('formats record with default format', function (): void {
     $datetime = new DateTimeImmutable('2026-01-21 10:30:45');
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Test message',
-        context: ['key' => 'value'],
-        datetime: $datetime,
-        channel: 'app',
+        LogLevel::Info,
+        'Test message',
+        ['key' => 'value'],
+        $datetime,
+        'app',
     );
 
     $formatter = new LineFormatter();
@@ -39,11 +39,11 @@ it('formats record with default format', function (): void {
 it('formats record with empty context', function (): void {
     $datetime = new DateTimeImmutable('2026-01-21 10:30:45');
     $record = new LogRecord(
-        level: LogLevel::Debug,
-        message: 'Simple message',
-        context: [],
-        datetime: $datetime,
-        channel: 'test',
+        LogLevel::Debug,
+        'Simple message',
+        [],
+        $datetime,
+        'test',
     );
 
     $formatter = new LineFormatter();
@@ -55,11 +55,11 @@ it('formats record with empty context', function (): void {
 it('interpolates placeholders in message', function (): void {
     $datetime = new DateTimeImmutable('2026-01-21 10:30:45');
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'User {username} logged in',
-        context: ['username' => 'john'],
-        datetime: $datetime,
-        channel: 'app',
+        LogLevel::Info,
+        'User {username} logged in',
+        ['username' => 'john'],
+        $datetime,
+        'app',
     );
 
     $formatter = new LineFormatter();
@@ -71,15 +71,15 @@ it('interpolates placeholders in message', function (): void {
 it('uses custom format string', function (): void {
     $datetime = new DateTimeImmutable('2026-01-21 10:30:45');
     $record = new LogRecord(
-        level: LogLevel::Error,
-        message: 'Error occurred',
-        context: [],
-        datetime: $datetime,
-        channel: 'api',
+        LogLevel::Error,
+        'Error occurred',
+        [],
+        $datetime,
+        'api',
     );
 
     $formatter = new LineFormatter(
-        format: '{level} | {message}',
+        '{level} | {message}',
     );
     $output = $formatter->format($record);
 
@@ -89,16 +89,16 @@ it('uses custom format string', function (): void {
 it('uses custom date format', function (): void {
     $datetime = new DateTimeImmutable('2026-01-21 10:30:45');
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Test',
-        context: [],
-        datetime: $datetime,
-        channel: 'app',
+        LogLevel::Info,
+        'Test',
+        [],
+        $datetime,
+        'app',
     );
 
     $formatter = new LineFormatter(
-        format: '[{datetime}] {message}',
-        dateFormat: 'd/m/Y H:i',
+        '[{datetime}] {message}',
+        'd/m/Y H:i',
     );
     $output = $formatter->format($record);
 
@@ -107,7 +107,7 @@ it('uses custom date format', function (): void {
 
 it('formats all log levels correctly', function (): void {
     $datetime = new DateTimeImmutable('2026-01-21 10:30:45');
-    $formatter = new LineFormatter(format: '{level}');
+    $formatter = new LineFormatter('{level}');
 
     $levels = [
         [LogLevel::Emergency, "EMERGENCY\n"],
@@ -122,11 +122,11 @@ it('formats all log levels correctly', function (): void {
 
     foreach ($levels as [$level, $expected]) {
         $record = new LogRecord(
-            level: $level,
-            message: 'Test',
-            context: [],
-            datetime: $datetime,
-            channel: 'app',
+            $level,
+            'Test',
+            [],
+            $datetime,
+            'app',
         );
 
         expect($formatter->format($record))->toBe($expected);
@@ -136,17 +136,17 @@ it('formats all log levels correctly', function (): void {
 it('handles complex context in JSON', function (): void {
     $datetime = new DateTimeImmutable('2026-01-21 10:30:45');
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Test',
-        context: [
+        LogLevel::Info,
+        'Test',
+        [
             'user' => ['id' => 1, 'name' => 'John'],
             'tags' => ['tag1', 'tag2'],
         ],
-        datetime: $datetime,
-        channel: 'app',
+        $datetime,
+        'app',
     );
 
-    $formatter = new LineFormatter(format: '{context}');
+    $formatter = new LineFormatter('{context}');
     $output = $formatter->format($record);
 
     expect($output)->toContain('"user":{"id":1,"name":"John"}')
@@ -158,14 +158,14 @@ it(
     function (): void {
         $datetime = new DateTimeImmutable('2026-01-21 10:30:45');
         $record = new LogRecord(
-            level: LogLevel::Info,
-            message: "Line one\nLine two",
-            context: [],
-            datetime: $datetime,
-            channel: 'app',
+            LogLevel::Info,
+            "Line one\nLine two",
+            [],
+            $datetime,
+            'app',
         );
 
-        $formatter = new LineFormatter(format: '{message}');
+        $formatter = new LineFormatter('{message}');
         $output = $formatter->format($record);
 
         expect($output)->toBe("Line one\\nLine two\n")
@@ -176,14 +176,14 @@ it(
 it('escapes a carriage return in the message when escaping is enabled', function (): void {
     $datetime = new DateTimeImmutable('2026-01-21 10:30:45');
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: "Line one\rLine two",
-        context: [],
-        datetime: $datetime,
-        channel: 'app',
+        LogLevel::Info,
+        "Line one\rLine two",
+        [],
+        $datetime,
+        'app',
     );
 
-    $formatter = new LineFormatter(format: '{message}');
+    $formatter = new LineFormatter('{message}');
     $output = $formatter->format($record);
 
     expect($output)->toBe("Line one\\rLine two\n");
@@ -192,15 +192,15 @@ it('escapes a carriage return in the message when escaping is enabled', function
 it('preserves the raw newline in the message when escaping is disabled', function (): void {
     $datetime = new DateTimeImmutable('2026-01-21 10:30:45');
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: "Line one\nLine two",
-        context: [],
-        datetime: $datetime,
-        channel: 'app',
+        LogLevel::Info,
+        "Line one\nLine two",
+        [],
+        $datetime,
+        'app',
     );
 
     $formatter = new LineFormatter(
-        format: '{message}',
+        '{message}',
         escapeNewlines: false,
     );
     $output = $formatter->format($record);
@@ -211,14 +211,14 @@ it('preserves the raw newline in the message when escaping is disabled', functio
 it('escapes newlines embedded in context values when escaping is enabled', function (): void {
     $datetime = new DateTimeImmutable('2026-01-21 10:30:45');
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Test',
-        context: ['note' => "multi\nline"],
-        datetime: $datetime,
-        channel: 'app',
+        LogLevel::Info,
+        'Test',
+        ['note' => "multi\nline"],
+        $datetime,
+        'app',
     );
 
-    $formatter = new LineFormatter(format: '{context}');
+    $formatter = new LineFormatter('{context}');
     $output = $formatter->format($record);
 
     expect($output)->not->toContain("\n{")
@@ -230,14 +230,14 @@ it(
     function (): void {
         $datetime = new DateTimeImmutable('2026-01-21 10:30:45');
         $record = new LogRecord(
-            level: LogLevel::Info,
-            message: "Trailing newline message\n",
-            context: [],
-            datetime: $datetime,
-            channel: 'app',
+            LogLevel::Info,
+            "Trailing newline message\n",
+            [],
+            $datetime,
+            'app',
         );
 
-        $formatter = new LineFormatter(format: '{message}');
+        $formatter = new LineFormatter('{message}');
         $output = $formatter->format($record);
 
         expect(substr_count($output, "\n"))->toBe(1)
@@ -248,14 +248,14 @@ it(
 it('defaults escapeNewlines to true when the LineFormatter is constructed without the flag', function (): void {
     $datetime = new DateTimeImmutable('2026-01-21 10:30:45');
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: "Line one\nLine two",
-        context: [],
-        datetime: $datetime,
-        channel: 'app',
+        LogLevel::Info,
+        "Line one\nLine two",
+        [],
+        $datetime,
+        'app',
     );
 
-    $formatter = new LineFormatter(format: '{message}');
+    $formatter = new LineFormatter('{message}');
     $output = $formatter->format($record);
 
     expect($output)->toBe("Line one\\nLine two\n");
@@ -269,25 +269,25 @@ function formatLineRecord(
     ?array $redactKeys = null,
 ): string {
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: $message,
-        context: $context,
-        datetime: new DateTimeImmutable('2026-01-21 10:30:45'),
-        channel: 'app',
+        LogLevel::Info,
+        $message,
+        $context,
+        new DateTimeImmutable('2026-01-21 10:30:45'),
+        'app',
     );
 
     $formatter = $redactKeys === null
-        ? new LineFormatter(format: $format, escapeNewlines: $escapeNewlines)
-        : new LineFormatter(format: $format, escapeNewlines: $escapeNewlines, redactKeys: $redactKeys);
+        ? new LineFormatter($format, escapeNewlines: $escapeNewlines)
+        : new LineFormatter($format, escapeNewlines: $escapeNewlines, redactKeys: $redactKeys);
 
     return $formatter->format($record);
 }
 
 it('writes a format placeholder in the message as it is', function (string $placeholder): void {
     $output = formatLineRecord(
-        message: "see $placeholder",
-        context: ['id' => 7],
-        format: '[{datetime}] {message} {context}',
+        "see $placeholder",
+        ['id' => 7],
+        '[{datetime}] {message} {context}',
     );
 
     expect($output)->toBe("[2026-01-21 10:30:45] see $placeholder {\"id\":7}\n")
@@ -300,14 +300,14 @@ it('writes a format placeholder in the message as it is', function (string $plac
 
 it('writes a format placeholder in the channel as it is', function (): void {
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Started',
-        context: ['id' => 7],
-        datetime: new DateTimeImmutable('2026-01-21 10:30:45'),
-        channel: '{context}',
+        LogLevel::Info,
+        'Started',
+        ['id' => 7],
+        new DateTimeImmutable('2026-01-21 10:30:45'),
+        '{context}',
     );
 
-    $output = new LineFormatter(format: '{channel}: {message} {context}')->format($record);
+    $output = new LineFormatter('{channel}: {message} {context}')->format($record);
 
     expect($output)->toBe("{context}: Started {\"id\":7}\n");
 });
@@ -372,7 +372,7 @@ it('leaves printable unicode in the message untouched', function (): void {
 
 it('escapes DEL, C1 controls and line terminators in context JSON while keeping it valid JSON', function (): void {
     $value = "x\x1b\x7f\u{85}\u{2028}\u{2029}y";
-    $output = formatLineRecord('m', ['v' => $value], format: '{context}');
+    $output = formatLineRecord('m', ['v' => $value], '{context}');
     $json = rtrim($output, "\n");
 
     expect(preg_match('/[\x00-\x1f\x7f\x{80}-\x{9f}\x{2028}\x{2029}]/u', $json))->toBe(0)
@@ -393,7 +393,7 @@ it('redacts the default sensitive context keys', function (): void {
         'api_key' => 'key',
         'authorization' => 'Bearer abc',
         'email' => 'user@example.com',
-    ], format: '{context}');
+    ], '{context}');
 
     expect(json_decode(rtrim($output), true))->toBe([
         'password' => '[redacted]',
@@ -412,7 +412,7 @@ it('redacts context keys case-insensitively and at any nesting depth', function 
             'headers' => ['Authorization' => 'Bearer abc', 'Accept' => 'text/html'],
             'body' => ['user' => ['PASSWORD' => 'hunter2', 'name' => 'john']],
         ],
-    ], format: '{context}');
+    ], '{context}');
 
     expect(json_decode(rtrim($output), true))->toBe([
         'request' => [
@@ -423,15 +423,15 @@ it('redacts context keys case-insensitively and at any nesting depth', function 
 });
 
 it('redacts a sensitive key used as a message placeholder', function (): void {
-    $output = formatLineRecord('Reset with {token}', ['token' => 'abc123'], format: '{message} {context}');
+    $output = formatLineRecord('Reset with {token}', ['token' => 'abc123'], '{message} {context}');
 
     expect($output)->not->toContain('abc123')
         ->and($output)->toBe("Reset with [redacted] {\"token\":\"[redacted]\"}\n");
 });
 
 it('uses a custom redact key list and redacts nothing when it is empty', function (): void {
-    $custom = formatLineRecord('m', ['ssn' => '123', 'password' => 'p'], format: '{context}', redactKeys: ['SSN']);
-    $none = formatLineRecord('m', ['password' => 'p'], format: '{context}', redactKeys: []);
+    $custom = formatLineRecord('m', ['ssn' => '123', 'password' => 'p'], '{context}', redactKeys: ['SSN']);
+    $none = formatLineRecord('m', ['password' => 'p'], '{context}', redactKeys: []);
 
     expect($custom)->toBe("{\"ssn\":\"[redacted]\",\"password\":\"p\"}\n")
         ->and($none)->toBe("{\"password\":\"p\"}\n");
@@ -445,7 +445,7 @@ it('redacts keys that contain token, secret or password by default', function ()
         'user_password_hash' => 'd',
         'user' => new UserWithCredentials(),
         'email' => 'user@example.com',
-    ], format: '{context}');
+    ], '{context}');
 
     $context = json_decode(rtrim($output), true);
 
@@ -470,7 +470,7 @@ it('redacts api key, authorization and cookie style keys regardless of case', fu
             'Set-Cookie' => 'f',
             'Accept' => 'text/html',
         ],
-    ], format: '{context}');
+    ], '{context}');
 
     expect(json_decode(rtrim($output), true)['headers'])->toBe([
         'X-Api-Key' => '[redacted]',
@@ -484,7 +484,7 @@ it('redacts api key, authorization and cookie style keys regardless of case', fu
 });
 
 it('keeps the rest of the context when a value has invalid UTF-8', function (): void {
-    $output = formatLineRecord('m', ['ip' => '10.0.0.1', 'agent' => "curl\xFF", 'user_id' => 7], format: '{context}');
+    $output = formatLineRecord('m', ['ip' => '10.0.0.1', 'agent' => "curl\xFF", 'user_id' => 7], '{context}');
 
     $context = json_decode(rtrim($output), true);
 
@@ -494,7 +494,7 @@ it('keeps the rest of the context when a value has invalid UTF-8', function (): 
 });
 
 it('substitutes the invalid bytes instead of dropping the value', function (): void {
-    $output = formatLineRecord('m', ['agent' => "curl\xFF/8"], format: '{context}');
+    $output = formatLineRecord('m', ['agent' => "curl\xFF/8"], '{context}');
 
     expect(json_decode(rtrim($output), true))->toBe(['agent' => "curl\u{FFFD}/8"]);
 });
@@ -502,7 +502,7 @@ it('substitutes the invalid bytes instead of dropping the value', function (): v
 it('writes a DateTimeInterface value as an ISO-8601 string in the line format', function (): void {
     $output = formatLineRecord('m', [
         'at' => new DateTimeImmutable('2026-01-01 10:00:00', new DateTimeZone('UTC')),
-    ], format: '{context}');
+    ], '{context}');
 
     expect(json_decode(rtrim($output), true))->toBe(['at' => '2026-01-01T10:00:00+00:00']);
 });
@@ -511,7 +511,7 @@ it('writes a backed enum as its value and a unit enum as its case name in the li
     $output = formatLineRecord('m', [
         'status' => OrderStatus::Shipped,
         'visibility' => Visibility::Hidden,
-    ], format: '{context}');
+    ], '{context}');
 
     expect(json_decode(rtrim($output), true))->toBe(['status' => 'shipped', 'visibility' => 'Hidden']);
 });
@@ -519,7 +519,7 @@ it('writes a backed enum as its value and a unit enum as its case name in the li
 it(
     'normalises a JsonSerializable object through jsonSerialize and still redacts its sensitive keys in the line format',
     function (): void {
-        $output = formatLineRecord('m', ['account' => new SerializableAccount()], format: '{context}');
+        $output = formatLineRecord('m', ['account' => new SerializableAccount()], '{context}');
 
         expect($output)->not->toContain('hash-of-hunter2')
             ->and(json_decode(rtrim($output), true)['account'])->toBe([
@@ -531,13 +531,13 @@ it(
 );
 
 it('writes the class name when jsonSerialize throws and keeps the rest of the line context', function (): void {
-    $output = formatLineRecord('m', ['broken' => new BrokenSerializable(), 'user_id' => 7], format: '{context}');
+    $output = formatLineRecord('m', ['broken' => new BrokenSerializable(), 'user_id' => 7], '{context}');
 
     expect(json_decode(rtrim($output), true))->toBe(['broken' => BrokenSerializable::class, 'user_id' => 7]);
 });
 
 it('redacts sensitive public properties of an object in the line format', function (): void {
-    $output = formatLineRecord('m', ['user' => new UserWithCredentials()], format: '{context}');
+    $output = formatLineRecord('m', ['user' => new UserWithCredentials()], '{context}');
 
     expect($output)->not->toContain('hash-of-hunter2')
         ->and(json_decode(rtrim($output), true)['user'])->toMatchArray([
@@ -551,7 +551,7 @@ it('leaves a hidden property out of the line context', function (): void {
         'plain' => new HiddenPlain(),
         'serializable' => new HiddenSerializable(),
         'nested' => ['rows' => [new HiddenPlain(), new HiddenSerializable()]],
-    ], format: '{context}');
+    ], '{context}');
 
     expect($output)->not->toContain('hidden-value-123')
         ->and(json_decode(rtrim($output), true))->toBe([

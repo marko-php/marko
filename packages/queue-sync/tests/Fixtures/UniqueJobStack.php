@@ -79,7 +79,7 @@ class UniqueJobStack
         $plugins->register(new PluginDiscovery()->parsePluginClass(UniqueJobPushPlugin::class));
         $this->interceptor = new PluginInterceptor($this->container, $plugins, new InterceptorClassGenerator());
 
-        $this->jobEnvelope = new JobEnvelope(EncryptionConfigs::create(key: 'unique-job-stack-key'));
+        $this->jobEnvelope = new JobEnvelope(EncryptionConfigs::create('unique-job-stack-key'));
     }
 
     /**
@@ -105,7 +105,7 @@ class UniqueJobStack
             $this->jobRunner(),
             $this->eventDispatcher,
             $this->clock,
-            logger: new FakeLogger(),
+            new FakeLogger(),
         );
     }
 

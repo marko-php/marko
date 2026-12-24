@@ -79,8 +79,8 @@ readonly class ConfigServiceProvider
         }
 
         $config = $this->discovery->discover(
-            modulePaths: $modulePaths,
-            rootConfigPath: $rootConfigPath,
+            $modulePaths,
+            $rootConfigPath,
         );
 
         return new ConfigRepository($config);

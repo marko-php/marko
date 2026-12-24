@@ -113,12 +113,12 @@ function checkerList(
     string $method = 'place',
 ): PluginListStatement {
     return new PluginListStatement(
-        module: 'acme/checkout',
-        source: 'app',
-        targetClass: CheckerOrderService::class,
-        method: $method,
-        timing: 'before',
-        plugins: $plugins,
+        'acme/checkout',
+        'app',
+        CheckerOrderService::class,
+        $method,
+        'before',
+        $plugins,
     );
 }
 
@@ -129,8 +129,8 @@ function checkList(
     return new PluginListChecker()->check(
         $list,
         [
-            new ModuleManifest(name: 'acme/shop', version: '1.0.0', source: 'vendor'),
-            $module ?? new ModuleManifest(name: 'acme/checkout', version: '1.0.0', source: 'app'),
+            new ModuleManifest('acme/shop', '1.0.0', source: 'vendor'),
+            $module ?? new ModuleManifest('acme/checkout', '1.0.0', source: 'app'),
         ],
         array_map(
             new PluginDiscovery()->parsePluginClass(...),
@@ -228,7 +228,7 @@ it('throws when a plugin does not act on that method and says so when it acts at
     string $method,
     string $problem,
 ): void {
-    $exception = checkerException(checkerList([$entry, OtherPlugins::class], method: $method));
+    $exception = checkerException(checkerList([$entry, OtherPlugins::class], $method));
     $target = CheckerOrderService::class;
 
     expect($exception->getMessage())->toBe(
@@ -244,17 +244,17 @@ it('throws when a plugin does not act on that method and says so when it acts at
 
 it('refuses a plugin in a class list that acts on neither the class nor its interfaces', function (): void {
     $list = new PluginListStatement(
-        module: 'acme/checkout',
-        source: 'app',
-        targetClass: CheckerRepository::class,
-        method: 'save',
-        timing: 'before',
-        plugins: [CheckerUnrelatedSavePlugin::class, OtherPlugins::class],
+        'acme/checkout',
+        'app',
+        CheckerRepository::class,
+        'save',
+        'before',
+        [CheckerUnrelatedSavePlugin::class, OtherPlugins::class],
     );
 
     expect(fn () => new PluginListChecker()->check(
         $list,
-        [new ModuleManifest(name: 'acme/checkout', version: '1.0.0', source: 'app')],
+        [new ModuleManifest('acme/checkout', '1.0.0', source: 'app')],
         [new PluginDiscovery()->parsePluginClass(CheckerUnrelatedSavePlugin::class)],
         new PreferenceRegistry(),
     ))->toThrow(function (PluginException $exception): void {
@@ -268,7 +268,7 @@ it('refuses a plugin in a class list that acts on neither the class nor its inte
 });
 
 it('names the interface to use for a switch under a class that names its plugin', function (string $key): void {
-    $module = new ModuleManifest(name: 'acme/checkout', version: '1.0.0', source: 'app');
+    $module = new ModuleManifest('acme/checkout', '1.0.0', source: 'app');
 
     expect(fn () => new PluginStatementReader()->keepsEntry(
         $module,
@@ -294,7 +294,7 @@ it('drops and records an entry of a suggested package that is not installed', fu
     mkdir($path, 0755, true);
     file_put_contents($path . '/composer.json', json_encode(['suggest' => ['initech/loyalty' => 'Optional']]));
     TempDirectory::$paths[] = $path;
-    $module = new ModuleManifest(name: 'acme/checkout', version: '1.0.0', path: $path, source: 'app');
+    $module = new ModuleManifest('acme/checkout', '1.0.0', path: $path, source: 'app');
     $missing = 'Initech\\Loyalty\\LoyaltyPlugin';
 
     $checked = checkList(

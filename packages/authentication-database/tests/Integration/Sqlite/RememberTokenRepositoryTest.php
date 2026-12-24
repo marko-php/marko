@@ -80,9 +80,9 @@ it('deletes every token of one user on a guard except the kept selector on sqlit
     $this->repository->store(RememberTokenTable::record('phone', $expiresAt, userId: 7));
     $this->repository->store(RememberTokenTable::record('tablet', $expiresAt, userId: 7));
     $this->repository->store(RememberTokenTable::record('other-user', $expiresAt, userId: 8));
-    $this->repository->store(RememberTokenTable::record('other-guard', $expiresAt, guard: 'session', userId: 7));
+    $this->repository->store(RememberTokenTable::record('other-guard', $expiresAt, 'session', 7));
 
-    $deleted = $this->repository->deleteAllForUser('admin', 7, exceptSelector: 'laptop');
+    $deleted = $this->repository->deleteAllForUser('admin', 7, 'laptop');
 
     expect($deleted)->toBe(2)
         ->and($this->repository->findBySelector('admin', 'laptop'))->not->toBeNull()

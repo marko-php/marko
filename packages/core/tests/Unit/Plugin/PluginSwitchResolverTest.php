@@ -22,12 +22,12 @@ function switchStatement(
     string $source = 'vendor',
 ): PluginSwitchStatement {
     return new PluginSwitchStatement(
-        module: $module,
-        source: $source,
-        pluginClass: PLUGIN,
-        enabled: $enabled,
-        targetClass: $method === null ? null : TARGET,
-        method: $method,
+        $module,
+        $source,
+        PLUGIN,
+        $enabled,
+        $method === null ? null : TARGET,
+        $method,
     );
 }
 
@@ -47,8 +47,8 @@ it('reports a plugin with no statement as on with no deciding module', function 
 });
 
 it('turns a plugin off for one method or for every method', function (): void {
-    $oneMethod = [switchStatement('acme/checkout', enabled: false, method: 'place')];
-    $everyMethod = [switchStatement('acme/checkout', enabled: false)];
+    $oneMethod = [switchStatement('acme/checkout', false, 'place')];
+    $everyMethod = [switchStatement('acme/checkout', false)];
     $otherPlugin = [new PluginSwitchStatement('acme/checkout', 'vendor', 'Acme\OtherPlugin', false)];
     $off = ['enabled' => false, 'switchedBy' => 'acme/checkout'];
     $untouched = ['enabled' => true, 'switchedBy' => null];
@@ -62,9 +62,9 @@ it('turns a plugin off for one method or for every method', function (): void {
 
 it('lets a higher tier turn a plugin back on', function (): void {
     $statements = [
-        switchStatement('acme/checkout', enabled: false),
-        switchStatement('app/store', enabled: true, source: 'app'),
-        switchStatement('shop/gifts', enabled: false, source: 'modules'),
+        switchStatement('acme/checkout', false),
+        switchStatement('app/store', true, source: 'app'),
+        switchStatement('shop/gifts', false, source: 'modules'),
     ];
 
     expect(stateOn($statements))->toBe(['enabled' => true, 'switchedBy' => 'app/store']);
@@ -72,8 +72,8 @@ it('lets a higher tier turn a plugin back on', function (): void {
 
 it('lets a whole-plugin statement of a higher tier beat a per-method one of a lower tier', function (): void {
     $statements = [
-        switchStatement('acme/checkout', enabled: true, method: 'place'),
-        switchStatement('app/store', enabled: false, source: 'app'),
+        switchStatement('acme/checkout', true, 'place'),
+        switchStatement('app/store', false, source: 'app'),
     ];
 
     expect(stateOn($statements))->toBe(['enabled' => false, 'switchedBy' => 'app/store']);
@@ -81,8 +81,8 @@ it('lets a whole-plugin statement of a higher tier beat a per-method one of a lo
 
 it('lets a per-method statement beat a whole-plugin one of the same module', function (): void {
     $statements = [
-        switchStatement('acme/checkout', enabled: false),
-        switchStatement('acme/checkout', enabled: true, method: 'place'),
+        switchStatement('acme/checkout', false),
+        switchStatement('acme/checkout', true, 'place'),
     ];
 
     expect(stateOn($statements))->toBe(['enabled' => true, 'switchedBy' => 'acme/checkout'])
@@ -92,11 +92,11 @@ it('lets a per-method statement beat a whole-plugin one of the same module', fun
 it('throws when two modules of one tier disagree', function (): void {
     // "Off everywhere, on for place()" against "off everywhere"
     $statements = [
-        switchStatement('acme/checkout', enabled: false),
-        switchStatement('acme/checkout', enabled: true, method: 'place'),
-        switchStatement('globex/gifts', enabled: false),
+        switchStatement('acme/checkout', false),
+        switchStatement('acme/checkout', true, 'place'),
+        switchStatement('globex/gifts', false),
     ];
-    $settled = [...$statements, switchStatement('app/store', enabled: true, source: 'app')];
+    $settled = [...$statements, switchStatement('app/store', true, source: 'app')];
 
     expect(fn () => stateOn($statements))->toThrow(function (PluginException $e): void {
         expect($e->getMessage())
@@ -111,19 +111,19 @@ it('throws when two modules of one tier disagree', function (): void {
 
 it('throws when one module turns the same plugin on and off at the same level', function (): void {
     $everywhere = [
-        switchStatement('app/store', enabled: false, source: 'app'),
-        switchStatement('app/store', enabled: true, source: 'app'),
+        switchStatement('app/store', false, source: 'app'),
+        switchStatement('app/store', true, source: 'app'),
     ];
     $oneMethod = [
-        switchStatement('app/store', enabled: false, method: 'place', source: 'app'),
-        switchStatement('app/store', enabled: true, method: 'place', source: 'app'),
+        switchStatement('app/store', false, 'place', 'app'),
+        switchStatement('app/store', true, 'place', 'app'),
     ];
     // The per-method statement would decide, but the module still contradicts itself
-    $overridden = [...$everywhere, switchStatement('app/store', enabled: true, method: 'place', source: 'app')];
+    $overridden = [...$everywhere, switchStatement('app/store', true, 'place', 'app')];
     $settled = [
-        switchStatement('acme/checkout', enabled: false),
-        switchStatement('acme/checkout', enabled: true),
-        switchStatement('app/store', enabled: true, source: 'app'),
+        switchStatement('acme/checkout', false),
+        switchStatement('acme/checkout', true),
+        switchStatement('app/store', true, source: 'app'),
     ];
     $throwsNaming = fn (string $keys): Closure => function (PluginException $e) use ($keys): void {
         expect($e->getMessage())

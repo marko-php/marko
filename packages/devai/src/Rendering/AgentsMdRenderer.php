@@ -87,8 +87,8 @@ readonly class AgentsMdRenderer
         }
 
         return new GuidelinesContent(
-            body: implode("\n", $sections),
-            filename: 'AGENTS.md',
+            implode("\n", $sections),
+            'AGENTS.md',
         );
     }
 

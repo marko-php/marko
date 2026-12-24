@@ -58,9 +58,9 @@ it('describes resolve_preference as a lookup for classes and points to module.ph
 
 it('resolves a class to its #[Preference]-annotated replacement when one exists', function (): void {
     $pref = new PreferenceEntry(
-        interface: 'App\Services\OriginalService',
-        implementation: 'App\Services\ExtendedService',
-        module: 'App\ExtensionModule',
+        'App\Services\OriginalService',
+        'App\Services\ExtendedService',
+        'App\ExtensionModule',
     );
     $index = makeFakeIndexCacheForPreference([$pref]);
     $tool = ResolvePreferenceTool::definition($index);

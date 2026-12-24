@@ -7,16 +7,23 @@ use Marko\Database\Exceptions\MigrationException;
 
 describe('ExpressionDefaultProbeException', function (): void {
     it('is a MigrationException', function (): void {
-        expect(ExpressionDefaultProbeException::rejected('posts', 'expires_at', 'now() +', 'syntax error'))
+        expect(
+            ExpressionDefaultProbeException::rejected(
+                table: 'posts',
+                column: 'expires_at',
+                expression: 'now() +',
+                reason: 'syntax error',
+            ),
+        )
             ->toBeInstanceOf(MigrationException::class);
     });
 
     it('names the table, column, expression and database error', function (): void {
         $exception = ExpressionDefaultProbeException::rejected(
-            'posts',
-            'expires_at',
-            "now() + intervall '1 day'",
-            'syntax error at or near "\'1 day\'"',
+            table: 'posts',
+            column: 'expires_at',
+            expression: "now() + intervall '1 day'",
+            reason: 'syntax error at or near "\'1 day\'"',
         );
 
         expect($exception->getMessage())
@@ -26,7 +33,12 @@ describe('ExpressionDefaultProbeException', function (): void {
     });
 
     it('suggests fixing the expression or granting the temporary table privilege', function (): void {
-        $suggestion = ExpressionDefaultProbeException::rejected('posts', 'expires_at', 'now() +', 'denied')
+        $suggestion = ExpressionDefaultProbeException::rejected(
+            table: 'posts',
+            column: 'expires_at',
+            expression: 'now() +',
+            reason: 'denied',
+        )
             ->getSuggestion();
 
         expect($suggestion)->toContain('new Expression(...)')

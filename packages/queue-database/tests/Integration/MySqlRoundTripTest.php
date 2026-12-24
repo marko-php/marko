@@ -78,21 +78,21 @@ function mysqlQueue(
     $clock = new FakeClock(new DateTimeImmutable($utcInstant)->setTimezone(new DateTimeZone($clockTimezone)));
 
     return new DatabaseQueue(
-        connection: $connection,
-        jobEnvelope: new JobEnvelope(
-            EncryptionConfigs::create(key: 'mysql-test-key'),
+        $connection,
+        new JobEnvelope(
+            EncryptionConfigs::create('mysql-test-key'),
         ),
-        failedJobHandler: TestFailedJobHandler::create(
+        TestFailedJobHandler::create(
             new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC')),
             new JobEnvelope(
-                EncryptionConfigs::create(key: 'mysql-test-key'),
+                EncryptionConfigs::create('mysql-test-key'),
             ),
             $clock,
         ),
-        queryBuilderFactory: new MySqlQueryBuilderFactory($connection, new Container()),
-        clock: $clock,
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-        retryPolicy: TestRetryPolicy::create(clock: $clock),
+        new MySqlQueryBuilderFactory($connection, new Container()),
+        $clock,
+        DatabaseTimezoneConfig::fromName('UTC'),
+        TestRetryPolicy::create(clock: $clock),
     );
 }
 
@@ -121,7 +121,7 @@ describe('database queue tables on MySQL', function (): void {
     });
 
     it('diffs tables created from the documented DDL as empty on MySQL', function (): void {
-        ['connection' => $connection, 'skipReason' => $skipReason] = mysqlQueueConnection(create: false);
+        ['connection' => $connection, 'skipReason' => $skipReason] = mysqlQueueConnection(false);
 
         if ($connection === null) {
             $this->markTestSkipped($skipReason);
@@ -221,11 +221,11 @@ describe('database queue timestamps on MySQL with a non-UTC PHP default timezone
 
         try {
             $repository->store(new FailedJob(
-                id: 'failed-instant',
-                queue: 'default',
-                payload: 'payload',
-                exception: 'RuntimeException: boom',
-                failedAt: $failedAt,
+                'failed-instant',
+                'default',
+                'payload',
+                'RuntimeException: boom',
+                $failedAt,
             ));
             $found = $repository->find('failed-instant');
         } finally {

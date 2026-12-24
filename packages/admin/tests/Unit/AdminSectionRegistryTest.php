@@ -111,11 +111,11 @@ function lazyRegistryDefinition(
     int $sortOrder = 0,
 ): AdminSectionDefinition {
     return new AdminSectionDefinition(
-        className: $className,
-        id: $id,
-        label: ucfirst($id),
-        icon: '',
-        sortOrder: $sortOrder,
+        $className,
+        $id,
+        ucfirst($id),
+        '',
+        $sortOrder,
     );
 }
 

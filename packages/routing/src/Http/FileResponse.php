@@ -52,7 +52,7 @@ class FileResponse extends AbstractStreamedResponse
         int $statusCode,
         array $headers,
     ) {
-        parent::__construct(statusCode: $statusCode, headers: $headers);
+        parent::__construct($statusCode, $headers);
     }
 
     /**
@@ -79,11 +79,11 @@ class FileResponse extends AbstractStreamedResponse
             && $fileSource instanceof LocalFileSource
         ) {
             return new self(
-                fileSource: $fileSource,
-                byteRange: null,
-                hasBody: false,
-                statusCode: 200,
-                headers: [
+                $fileSource,
+                null,
+                false,
+                200,
+                [
                     ...$baseHeaders,
                     $fileOffload->header() => $fileOffload->headerValueFor($fileSource->path()),
                 ],
@@ -104,11 +104,11 @@ class FileResponse extends AbstractStreamedResponse
             && $conditionalRequest->isNotModified($etag, $lastModified)
         ) {
             return new self(
-                fileSource: $fileSource,
-                byteRange: null,
-                hasBody: false,
-                statusCode: 304,
-                headers: ['ETag' => $etag, 'Last-Modified' => $baseHeaders['Last-Modified']],
+                $fileSource,
+                null,
+                false,
+                304,
+                ['ETag' => $etag, 'Last-Modified' => $baseHeaders['Last-Modified']],
             );
         }
 
@@ -118,11 +118,11 @@ class FileResponse extends AbstractStreamedResponse
 
         if ($byteRange !== null) {
             return new self(
-                fileSource: $fileSource,
-                byteRange: $byteRange,
-                hasBody: true,
-                statusCode: 206,
-                headers: [
+                $fileSource,
+                $byteRange,
+                true,
+                206,
+                [
                     ...$headers,
                     'Content-Length' => (string) $byteRange->length(),
                     'Content-Range' => $byteRange->contentRange($size),
@@ -131,11 +131,11 @@ class FileResponse extends AbstractStreamedResponse
         }
 
         return new self(
-            fileSource: $fileSource,
-            byteRange: null,
-            hasBody: true,
-            statusCode: 200,
-            headers: [...$headers, 'Content-Length' => (string) $size],
+            $fileSource,
+            null,
+            true,
+            200,
+            [...$headers, 'Content-Length' => (string) $size],
         );
     }
 

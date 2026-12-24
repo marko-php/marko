@@ -34,9 +34,9 @@ it('registers the running command input and output in the container before resol
 
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: $command::class,
-        name: 'test:cmd',
-        description: 'A test command',
+        $command::class,
+        'test:cmd',
+        'A test command',
         flags: ['force'],
     ));
 
@@ -82,9 +82,9 @@ it('executes command by name', function (): void {
 
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: $command::class,
-        name: 'test:greet',
-        description: 'A test command',
+        $command::class,
+        'test:greet',
+        'A test command',
     ));
 
     $container = $this->createMock(ContainerInterface::class);
@@ -114,9 +114,9 @@ it('instantiates command class via container', function (): void {
 
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: $command::class,
-        name: 'test:cmd',
-        description: 'Test command',
+        $command::class,
+        'test:cmd',
+        'Test command',
     ));
 
     $container = $this->createMock(ContainerInterface::class);
@@ -153,9 +153,9 @@ it('passes Input to execute method', function (): void {
 
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: $command::class,
-        name: 'test:echo',
-        description: 'Echo command',
+        $command::class,
+        'test:echo',
+        'Echo command',
     ));
 
     $container = $this->createStub(ContainerInterface::class);
@@ -192,9 +192,9 @@ it('passes Output to execute method', function (): void {
 
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: $command::class,
-        name: 'test:out',
-        description: 'Output command',
+        $command::class,
+        'test:out',
+        'Output command',
     ));
 
     $container = $this->createStub(ContainerInterface::class);
@@ -223,9 +223,9 @@ it('returns exit code from command execute method', function (): void {
 
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: $command::class,
-        name: 'test:exit',
-        description: 'Exit code command',
+        $command::class,
+        'test:exit',
+        'Exit code command',
     ));
 
     $container = $this->createStub(ContainerInterface::class);
@@ -267,9 +267,9 @@ it('returns exit code 0 on successful execution', function (): void {
 
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: $command::class,
-        name: 'test:success',
-        description: 'Successful command',
+        $command::class,
+        'test:success',
+        'Successful command',
     ));
 
     $container = $this->createStub(ContainerInterface::class);
@@ -298,9 +298,9 @@ it('returns non-zero exit code on command failure', function (): void {
 
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: $command::class,
-        name: 'test:fail',
-        description: 'Failing command',
+        $command::class,
+        'test:fail',
+        'Failing command',
     ));
 
     $container = $this->createStub(ContainerInterface::class);
@@ -334,10 +334,10 @@ it('executes command via alias name', function (): void {
 
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: $command::class,
-        name: 'test:cmd',
-        description: 'A test command',
-        aliases: ['tc'],
+        $command::class,
+        'test:cmd',
+        'A test command',
+        ['tc'],
     ));
 
     $container = $this->createMock(ContainerInterface::class);
@@ -367,10 +367,10 @@ it('returns correct exit code when invoked via alias', function (): void {
 
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: $command::class,
-        name: 'test:cmd',
-        description: 'A test command',
-        aliases: ['tc'],
+        $command::class,
+        'test:cmd',
+        'A test command',
+        ['tc'],
     ));
 
     $container = $this->createStub(ContainerInterface::class);
@@ -407,8 +407,8 @@ it('passes declared flags into the input given to the command', function (): voi
 
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: $command::class,
-        name: 'queue:retry',
+        $command::class,
+        'queue:retry',
         flags: ['all'],
     ));
 
@@ -451,10 +451,10 @@ it('passes Input and Output when invoked via alias', function (): void {
 
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: $command::class,
-        name: 'test:cmd',
-        description: 'A test command',
-        aliases: ['tc'],
+        $command::class,
+        'test:cmd',
+        'A test command',
+        ['tc'],
     ));
 
     $container = $this->createStub(ContainerInterface::class);
@@ -491,13 +491,13 @@ function purgeCommandRunner(): array
 
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: $command::class,
-        name: 'account:purge',
-        description: 'Delete test accounts',
-        aliases: ['purge'],
-        flags: ['dry-run', 'f'],
-        destructive: true,
-        options: ['older-than'],
+        $command::class,
+        'account:purge',
+        'Delete test accounts',
+        ['purge'],
+        ['dry-run', 'f'],
+        true,
+        ['older-than'],
     ));
 
     $container = new Container();

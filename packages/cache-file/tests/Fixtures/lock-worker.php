@@ -38,7 +38,7 @@ $store = new FileLockStore(new FileEntryStorage(
         new ProjectPaths(),
     ),
     $clock,
-    new CacheValueSigner(EncryptionConfigs::create(key: $signingKey)),
+    new CacheValueSigner(EncryptionConfigs::create($signingKey)),
 ));
 
 while (microtime(true) < $startAt) {

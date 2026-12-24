@@ -94,8 +94,8 @@ function widgetWiringContainer(
     $container->instance(ModuleRepositoryInterface::class, new ModuleRepository($modules));
 
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/admin',
-        version: '1.0.0',
+        'marko/admin',
+        '1.0.0',
         bindings: $module['bindings'],
         singletons: $module['singletons'] ?? [],
     ));
@@ -119,8 +119,8 @@ function widgetWiringAppModule(
     }
 
     return new ModuleManifest(
-        name: 'app/widgets-' . basename($path),
-        version: '1.0.0',
+        'app/widgets-' . basename($path),
+        '1.0.0',
         path: $path,
     );
 }
@@ -221,8 +221,8 @@ it('restores dashboard widgets from the discovery cache without loading their cl
     $widget = widgetWiringAutoloadedWidget('DashboardWidgetWiringCached', 'CachedWidget', 'cached');
     // The only module points at a path that does not exist: a scan would find nothing.
     $missing = new ModuleManifest(
-        name: 'app/missing',
-        version: '1.0.0',
+        'app/missing',
+        '1.0.0',
         path: sys_get_temp_dir() . '/marko-admin-widget-wiring-missing',
     );
     $container = widgetWiringContainer(new CachedDiscovery([
@@ -299,14 +299,14 @@ it('builds a widget only when it is asked for', function (): void {
 
 it('returns widget definitions by sort order, then discovery order', function (): void {
     $late = widgetWiringAppModule([
-        'LateWidget.php' => widgetWiringCode('DashboardWidgetWiringSort\\One', 'LateWidget', 'late', sortOrder: 20),
+        'LateWidget.php' => widgetWiringCode('DashboardWidgetWiringSort\\One', 'LateWidget', 'late', 20),
     ]);
     $firstTie = widgetWiringAppModule([
         'FirstTieWidget.php' => widgetWiringCode(
             'DashboardWidgetWiringSort\\Two',
             'FirstTieWidget',
             'first-tie',
-            sortOrder: 10,
+            10,
         ),
     ]);
     $secondTie = widgetWiringAppModule([
@@ -314,7 +314,7 @@ it('returns widget definitions by sort order, then discovery order', function ()
             'DashboardWidgetWiringSort\\Three',
             'SecondTieWidget',
             'second-tie',
-            sortOrder: 10,
+            10,
         ),
     ]);
     $container = widgetWiringContainer(new CachedDiscovery(), $late, $firstTie, $secondTie);

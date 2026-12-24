@@ -28,11 +28,11 @@ readonly class ResetConfiguredCheck implements HealthCheckInterface
     public function check(): HealthResult
     {
         return new HealthResult(
-            name: 'configured',
-            status: HealthStatus::Healthy,
-            message: 'All good',
-            metadata: [],
-            duration: 1.0,
+            'configured',
+            HealthStatus::Healthy,
+            'All good',
+            [],
+            1.0,
         );
     }
 }
@@ -104,11 +104,11 @@ it('registers health checks in HealthCheckRegistry and retrieves them', function
         public function check(): HealthResult
         {
             return new HealthResult(
-                name: 'test-check',
-                status: HealthStatus::Healthy,
-                message: 'All good',
-                metadata: [],
-                duration: 1.0,
+                'test-check',
+                HealthStatus::Healthy,
+                'All good',
+                [],
+                1.0,
             );
         }
     };
@@ -132,11 +132,11 @@ it('runs all registered checks and returns HealthResult array', function () {
         public function check(): HealthResult
         {
             return new HealthResult(
-                name: 'db-check',
-                status: HealthStatus::Healthy,
-                message: 'Database OK',
-                metadata: ['query_time_ms' => 2.5],
-                duration: 2.5,
+                'db-check',
+                HealthStatus::Healthy,
+                'Database OK',
+                ['query_time_ms' => 2.5],
+                2.5,
             );
         }
     };

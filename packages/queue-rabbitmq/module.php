@@ -20,16 +20,19 @@ return [
         FailedJobRepositoryInterface::class => RabbitmqFailedJobRepository::class,
         ExchangeConfig::class => static function (ContainerInterface $container): ExchangeConfig {
             $config = $container->get(ConfigRepositoryInterface::class);
-            $type = $config->getString(key: 'queue-rabbitmq.exchange.type');
+            $type = $config->getString('queue-rabbitmq.exchange.type');
 
             return new ExchangeConfig(
-                name: $config->getString(key: 'queue-rabbitmq.exchange.name'),
-                type: ExchangeType::tryFrom($type) ?? throw RabbitmqException::invalidExchangeType(
-                    $type,
-                    array_map(static fn (ExchangeType $case): string => $case->value, ExchangeType::cases()),
+                $config->getString('queue-rabbitmq.exchange.name'),
+                ExchangeType::tryFrom($type) ?? throw RabbitmqException::invalidExchangeType(
+                    type: $type,
+                    validTypes: array_map(
+                        static fn (ExchangeType $case): string => $case->value,
+                        ExchangeType::cases(),
+                    ),
                 ),
-                durable: $config->getBool(key: 'queue-rabbitmq.exchange.durable'),
-                autoDelete: $config->getBool(key: 'queue-rabbitmq.exchange.auto_delete'),
+                $config->getBool('queue-rabbitmq.exchange.durable'),
+                $config->getBool('queue-rabbitmq.exchange.auto_delete'),
             );
         },
     ],
@@ -37,25 +40,25 @@ return [
         RabbitmqConnection::class => [
             'host' => fn (ContainerInterface $container): string => $container
                 ->get(ConfigRepositoryInterface::class)
-                ->getString(key: 'queue-rabbitmq.host'),
+                ->getString('queue-rabbitmq.host'),
             'port' => fn (ContainerInterface $container): int => $container
                 ->get(ConfigRepositoryInterface::class)
-                ->getInt(key: 'queue-rabbitmq.port'),
+                ->getInt('queue-rabbitmq.port'),
             'user' => fn (ContainerInterface $container): string => $container
                 ->get(ConfigRepositoryInterface::class)
-                ->getString(key: 'queue-rabbitmq.user'),
+                ->getString('queue-rabbitmq.user'),
             'password' => fn (ContainerInterface $container): string => $container
                 ->get(ConfigRepositoryInterface::class)
-                ->getString(key: 'queue-rabbitmq.password'),
+                ->getString('queue-rabbitmq.password'),
             'vhost' => fn (ContainerInterface $container): string => $container
                 ->get(ConfigRepositoryInterface::class)
-                ->getString(key: 'queue-rabbitmq.vhost'),
+                ->getString('queue-rabbitmq.vhost'),
             'tlsOptions' => function (ContainerInterface $container): ?array {
                 $config = $container->get(ConfigRepositoryInterface::class);
 
-                return $config->get(key: 'queue-rabbitmq.tls') === null
+                return $config->get('queue-rabbitmq.tls') === null
                     ? null
-                    : $config->getArray(key: 'queue-rabbitmq.tls');
+                    : $config->getArray('queue-rabbitmq.tls');
             },
         ],
         RabbitmqQueue::class => [

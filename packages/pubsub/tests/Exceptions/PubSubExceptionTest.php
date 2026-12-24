@@ -7,14 +7,14 @@ use Marko\PubSub\Exceptions\PubSubException;
 
 describe('PubSubException', function (): void {
     it('creates PubSubException extending MarkoException with static factory methods', function (): void {
-        $exception = PubSubException::connectionFailed('redis', 'connection refused');
+        $exception = PubSubException::connectionFailed(driver: 'redis', reason: 'connection refused');
 
         expect($exception)->toBeInstanceOf(PubSubException::class)
             ->and($exception)->toBeInstanceOf(MarkoException::class);
     });
 
     it('creates connectionFailed exception with message, context, and suggestion', function (): void {
-        $exception = PubSubException::connectionFailed('redis', 'connection refused');
+        $exception = PubSubException::connectionFailed(driver: 'redis', reason: 'connection refused');
 
         expect($exception->getMessage())->not->toBeEmpty()
             ->and($exception->getMessage())->toContain('redis')
@@ -27,12 +27,22 @@ describe('PubSubException', function (): void {
     it('keeps the original error as the previous exception', function (): void {
         $cause = new RuntimeException('connection refused');
 
-        expect(PubSubException::connectionFailed('redis', 'connection refused', $cause)->getPrevious())->toBe($cause)
-            ->and(PubSubException::connectionFailed('redis', 'connection refused')->getPrevious())->toBeNull();
+        expect(
+            PubSubException::connectionFailed(
+                driver: 'redis',
+                reason: 'connection refused',
+                previous: $cause,
+            )->getPrevious(),
+        )->toBe(
+            $cause,
+        )
+            ->and(
+                PubSubException::connectionFailed(driver: 'redis', reason: 'connection refused')->getPrevious(),
+            )->toBeNull();
     });
 
     it('creates subscriptionFailed exception with message, context, and suggestion', function (): void {
-        $exception = PubSubException::subscriptionFailed('orders.created', 'channel not found');
+        $exception = PubSubException::subscriptionFailed(channel: 'orders.created', reason: 'channel not found');
 
         expect($exception)->toBeInstanceOf(PubSubException::class)
             ->and($exception->getMessage())->not->toBeEmpty()
@@ -44,7 +54,7 @@ describe('PubSubException', function (): void {
     });
 
     it('creates publishFailed exception with message, context, and suggestion', function (): void {
-        $exception = PubSubException::publishFailed('orders.created', 'payload too large');
+        $exception = PubSubException::publishFailed(channel: 'orders.created', reason: 'payload too large');
 
         expect($exception)->toBeInstanceOf(PubSubException::class)
             ->and($exception->getMessage())->not->toBeEmpty()

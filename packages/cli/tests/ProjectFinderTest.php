@@ -190,7 +190,7 @@ it('refuses a project root owned by another user', function () {
     $root = realpath($tempDir);
 
     try {
-        $finder = new OwnershipSeamProjectFinder(owners: [$root => FINDER_FOREIGN_UID]);
+        $finder = new OwnershipSeamProjectFinder([$root => FINDER_FOREIGN_UID]);
 
         expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
     } finally {
@@ -204,7 +204,7 @@ it('refuses a root-owned project whose vendor directory is owned by another user
     $root = realpath($tempDir);
 
     try {
-        $finder = new OwnershipSeamProjectFinder(owners: [
+        $finder = new OwnershipSeamProjectFinder([
             $root => 0,
             $root . '/vendor' => FINDER_FOREIGN_UID,
         ]);
@@ -221,7 +221,7 @@ it('accepts a project whose root and vendor are owned by the current user or roo
     $root = realpath($tempDir);
 
     try {
-        $finder = new OwnershipSeamProjectFinder(owners: [
+        $finder = new OwnershipSeamProjectFinder([
             $root => 0,
             $root . '/vendor' => FINDER_CURRENT_UID,
         ]);
@@ -239,7 +239,7 @@ it('refuses a project whose vendor autoloader is owned by another user', functio
     $root = realpath($tempDir);
 
     try {
-        $finder = new OwnershipSeamProjectFinder(owners: [$root . '/vendor/autoload.php' => FINDER_FOREIGN_UID]);
+        $finder = new OwnershipSeamProjectFinder([$root . '/vendor/autoload.php' => FINDER_FOREIGN_UID]);
 
         expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
     } finally {
@@ -254,7 +254,7 @@ it('refuses a project whose vendor composer directory is owned by another user',
     $root = realpath($tempDir);
 
     try {
-        $finder = new OwnershipSeamProjectFinder(owners: [$root . '/vendor/composer' => FINDER_FOREIGN_UID]);
+        $finder = new OwnershipSeamProjectFinder([$root . '/vendor/composer' => FINDER_FOREIGN_UID]);
 
         expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
     } finally {
@@ -283,7 +283,7 @@ it('refuses a world-writable project root even when everything is owned by root 
     $root = realpath($tempDir);
 
     try {
-        $finder = new OwnershipSeamProjectFinder(owners: [$root => 0]);
+        $finder = new OwnershipSeamProjectFinder([$root => 0]);
 
         expect(fn () => $finder->find($tempDir))->toThrow(UntrustedProjectException::class);
     } finally {
@@ -314,7 +314,7 @@ it('skips the ownership check when the project\'s autoloader is already loaded',
 
     try {
         $finder = new OwnershipSeamProjectFinder(
-            owners: [$root => FINDER_FOREIGN_UID],
+            [$root => FINDER_FOREIGN_UID],
             loaded: [$root . '/vendor/autoload.php'],
         );
 
@@ -337,7 +337,7 @@ it('does not exempt a project whose vendor directory is a symlink to an already-
 
     try {
         $finder = new OwnershipSeamProjectFinder(
-            owners: [$planted => FINDER_FOREIGN_UID],
+            [$planted => FINDER_FOREIGN_UID],
             loaded: [$victim . '/vendor/autoload.php'],
         );
 
@@ -354,7 +354,7 @@ it('accepts a foreign-owned project listed in MARKO_SAFE_DIRECTORIES', function 
 
     try {
         $finder = new OwnershipSeamProjectFinder(
-            owners: [$root => FINDER_FOREIGN_UID],
+            [$root => FINDER_FOREIGN_UID],
             safe: '/somewhere/else' . PATH_SEPARATOR . $tempDir,
         );
 
@@ -371,7 +371,7 @@ it('accepts a foreign-owned project when MARKO_SAFE_DIRECTORIES is a wildcard', 
 
     try {
         $finder = new OwnershipSeamProjectFinder(
-            owners: [$root => FINDER_FOREIGN_UID],
+            [$root => FINDER_FOREIGN_UID],
             safe: '*',
         );
 
@@ -388,7 +388,7 @@ it('refuses a foreign-owned project that is not listed in MARKO_SAFE_DIRECTORIES
 
     try {
         $finder = new OwnershipSeamProjectFinder(
-            owners: [$root => FINDER_FOREIGN_UID],
+            [$root => FINDER_FOREIGN_UID],
             safe: '/somewhere/else',
         );
 
@@ -405,8 +405,8 @@ it('skips the ownership check when ownership cannot be determined', function () 
 
     try {
         $finder = new OwnershipSeamProjectFinder(
-            owners: [$root => FINDER_FOREIGN_UID],
-            uid: null,
+            [$root => FINDER_FOREIGN_UID],
+            null,
         );
 
         expect($finder->find($tempDir))->toBe($root);
@@ -421,7 +421,7 @@ it('names the directory, its owner and MARKO_SAFE_DIRECTORIES in the refusal', f
     $root = realpath($tempDir);
 
     try {
-        $finder = new OwnershipSeamProjectFinder(owners: [$root . '/vendor' => FINDER_FOREIGN_UID]);
+        $finder = new OwnershipSeamProjectFinder([$root . '/vendor' => FINDER_FOREIGN_UID]);
 
         $exception = null;
 

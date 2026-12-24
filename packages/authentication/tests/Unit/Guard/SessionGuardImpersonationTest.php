@@ -46,12 +46,12 @@ it('is not impersonating without an impersonation', function (): void {
     $guest = $world->guard();
     $loggedIn = $world->loggedInGuard();
     $outsideRequest = new SessionGuard(
-        session: new Session(
+        new Session(
             $this->createStub(SessionHandlerInterface::class),
             SessionConfigFactory::create(),
         ),
-        provider: $world->provider,
-        name: 'web',
+        $world->provider,
+        'web',
     );
 
     try {
@@ -117,7 +117,7 @@ it(
     'leaves remember tokens and the remember cookie untouched when impersonation starts',
     function (bool $deviceStorage): void {
         $world = new ImpersonationWorld($deviceStorage);
-        $world->guard()->login($world->admin, remember: true);
+        $world->guard()->login($world->admin, true);
         $guard = $world->guard();
         $cookie = $world->cookies->get('remember_web');
         $adminToken = $world->admin->getRememberToken();
@@ -207,7 +207,7 @@ it(
     'the current user itself, with an int and a string id' => [
         fn (ImpersonationWorld $world): array => [
             'guard' => $world->loggedInGuard(),
-            'target' => new VersionedUser(id: '1'),
+            'target' => new VersionedUser('1'),
             'message' => 'cannot impersonate the user who is signed in',
         ],
     ],
@@ -217,7 +217,7 @@ it(
 
             return [
                 'guard' => $world->loggedInGuard(),
-                'target' => new VersionedUser(id: '01'),
+                'target' => new VersionedUser('01'),
                 'message' => 'cannot impersonate the user who is signed in',
             ];
         },
@@ -225,14 +225,14 @@ it(
     'a target the provider does not know' => [
         fn (ImpersonationWorld $world): array => [
             'guard' => $world->loggedInGuard(),
-            'target' => new VersionedUser(id: 99),
+            'target' => new VersionedUser(99),
             'message' => "does not know user '99'",
         ],
     ],
     'a target of another class with a known id' => [
         fn (ImpersonationWorld $world): array => [
             'guard' => $world->loggedInGuard(),
-            'target' => new FakeAuthenticatable(id: 3),
+            'target' => new FakeAuthenticatable(3),
             'message' => 'belongs to a ' . VersionedUser::class,
         ],
     ],
@@ -243,7 +243,7 @@ it('impersonates the user the provider returns when it resolves the id to anothe
     $world->provider = new ImpersonationNumericProvider([1 => $world->admin, 2 => $world->target, 3 => $world->other]);
     $guard = $world->loggedInGuard();
 
-    $guard->impersonate(new VersionedUser(id: '03'));
+    $guard->impersonate(new VersionedUser('03'));
 
     /** @var ImpersonationStartedEvent $event */
     $event = $world->events->dispatched[0];
@@ -333,7 +333,7 @@ it(
     'dispatches only the stopped event when impersonation stops',
     function (bool $deviceStorage): void {
         $world = new ImpersonationWorld($deviceStorage);
-        $world->guard()->login($world->admin, remember: true);
+        $world->guard()->login($world->admin, true);
         $guard = $world->guard();
         $guard->impersonate($world->target);
         $cookie = $world->cookies->get('remember_web');
@@ -523,7 +523,7 @@ it(
         $world->target->setSessionVersion('target-version');
 
         if ($withRememberCookie) {
-            $world->guard()->login($world->admin, remember: true);
+            $world->guard()->login($world->admin, true);
         } else {
             $world->guard()->login($world->admin);
         }
@@ -586,12 +586,12 @@ it(
     function (Closure $call): void {
         $world = new ImpersonationWorld();
         $outsideRequest = new SessionGuard(
-            session: new Session(
+            new Session(
                 $this->createStub(SessionHandlerInterface::class),
                 SessionConfigFactory::create(),
             ),
-            provider: $world->provider,
-            name: 'web',
+            $world->provider,
+            'web',
         );
 
         try {
@@ -609,14 +609,14 @@ it(
 
 it('reads the administrator and the target from the primary database', function (): void {
     $scope = new RecordingPrimaryReadScope();
-    $administrator = new VersionedUser(id: 1);
-    $target = new VersionedUser(id: 2);
+    $administrator = new VersionedUser(1);
+    $target = new VersionedUser(2);
     $session = new FakeSession();
     $session->start();
     $newRequest = fn (): SessionGuard => new SessionGuard(
-        session: $session,
-        provider: new ScopeObservingUserProvider($scope, [1 => $administrator, 2 => $target]),
-        name: 'web',
+        $session,
+        new ScopeObservingUserProvider($scope, [1 => $administrator, 2 => $target]),
+        'web',
         primaryReadScope: $scope,
     );
     $newRequest()->login($administrator);

@@ -43,13 +43,13 @@ beforeEach(function (): void {
 
     // Abstract type names (integer, varchar, json, timestamp), as the introspector reports them
     $this->entityTable = new Table(
-        name: 'expression_default_items',
-        columns: [
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-            new Column(name: 'ref', type: 'varchar', length: 36, default: new Expression('(UUID())')),
-            new Column(name: 'tags', type: 'json', default: new Expression('JSON_ARRAY()')),
-            new Column(name: 'created_at', type: 'timestamp', default: 'CURRENT_TIMESTAMP'),
-            new Column(name: 'label', type: 'varchar', length: 20, default: new Literal('UUID()')),
+        'expression_default_items',
+        [
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+            new Column('ref', 'varchar', 36, default: new Expression('(UUID())')),
+            new Column('tags', 'json', default: new Expression('JSON_ARRAY()')),
+            new Column('created_at', 'timestamp', default: 'CURRENT_TIMESTAMP'),
+            new Column('label', 'varchar', 20, default: new Literal('UUID()')),
         ],
     );
     $this->connection->execute($this->generator->generateCreateTable($this->entityTable));
@@ -88,11 +88,11 @@ describe('MySQL expression defaults the server respells', function (): void {
         $this->connection->execute('DROP TABLE IF EXISTS expression_default_items');
 
         $this->respelledTable = fn (string $label, string $expiresAt): Table => new Table(
-            name: 'expression_default_items',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'label', type: 'varchar', length: 40, default: new Expression($label)),
-                new Column(name: 'expires_at', type: 'datetime', default: new Expression($expiresAt)),
+            'expression_default_items',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('label', 'varchar', 40, default: new Expression($label)),
+                new Column('expires_at', 'datetime', default: new Expression($expiresAt)),
             ],
         );
 

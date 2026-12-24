@@ -115,7 +115,7 @@ describe('ViewCacheCommand', function (): void {
     });
 
     it('keeps going after a broken template and fails naming its path and line', function (): void {
-        $precompiler = fakeTemplatePrecompiler(broken: ['blog::broken']);
+        $precompiler = fakeTemplatePrecompiler(['blog::broken']);
         $command = new ViewCacheCommand(
             $precompiler,
             viewCacheResolver(['blog::broken', 'blog::post/show']),

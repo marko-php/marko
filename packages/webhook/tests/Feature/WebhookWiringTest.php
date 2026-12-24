@@ -133,7 +133,7 @@ function pushAndWorkWebhook(
     string $url,
 ): void {
     $app->container->get(WebhookQueue::class)->push(
-        new WebhookPayload(url: $url, event: 'order.created', data: ['id' => 7], secret: 'my-signing-secret'),
+        new WebhookPayload($url, 'order.created', ['id' => 7], 'my-signing-secret'),
     );
 
     $worked = runIntegrationCommand($app, 'queue:work', ['--once']);
@@ -207,9 +207,9 @@ it('finds attempts by event through the repository', function (): void {
     migrateWebhookWiring($app);
     $repository = $app->container->get(WebhookAttemptRepositoryInterface::class);
 
-    $repository->save(new WebhookAttempt(webhookUrl: WEBHOOK_WIRING_URL, event: 'order.created'));
-    $repository->save(new WebhookAttempt(webhookUrl: WEBHOOK_WIRING_URL, event: 'order.created', attemptNumber: 2));
-    $repository->save(new WebhookAttempt(webhookUrl: WEBHOOK_WIRING_URL, event: 'order.shipped'));
+    $repository->save(new WebhookAttempt(WEBHOOK_WIRING_URL, 'order.created'));
+    $repository->save(new WebhookAttempt(WEBHOOK_WIRING_URL, 'order.created', 2));
+    $repository->save(new WebhookAttempt(WEBHOOK_WIRING_URL, 'order.shipped'));
 
     $found = $repository->findBy(['event' => 'order.created'])->toArray();
 

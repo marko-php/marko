@@ -121,18 +121,18 @@ readonly class QueryDatabaseTool implements ToolHandlerInterface
         }
 
         return new ToolDefinition(
-            name: 'query_database',
-            description: $writesEnabled
+            'query_database',
+            $writesEnabled
                 ? 'Query the database. Read-only by default (single statement, run in a read-only transaction); '
                     . 'set allowWrite+confirm for a write operation.'
                 : 'Query the database. Read-only: a single SELECT, WITH, SHOW, EXPLAIN or DESCRIBE statement, run in '
                     . 'a read-only transaction. Writes are disabled by the server config.',
-            inputSchema: [
+            [
                 'type' => 'object',
                 'required' => ['sql'],
                 'properties' => $properties,
             ],
-            handler: new self($connection, $writesEnabled),
+            new self($connection, $writesEnabled),
         );
     }
 
@@ -250,7 +250,7 @@ readonly class QueryDatabaseTool implements ToolHandlerInterface
 
         if (
             preg_match('/^[A-Za-z]+/', $code, $match) !== 1
-            || ! in_array(strtoupper($match[0]), self::ALLOWED_PREFIXES, strict: true)
+            || ! in_array(strtoupper($match[0]), self::ALLOWED_PREFIXES, true)
         ) {
             return 'only a single SELECT, WITH, SHOW, EXPLAIN or DESCRIBE statement is allowed';
         }

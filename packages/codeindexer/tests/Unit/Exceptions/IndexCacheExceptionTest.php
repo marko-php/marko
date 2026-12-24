@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Marko\CodeIndexer\Exceptions\IndexCacheException;
 
 it('includes the reason in cacheDirUnwritable context when one is given', function (): void {
-    $exception = IndexCacheException::cacheDirUnwritable('/app/.marko', 'mkdir(): Permission denied');
+    $exception = IndexCacheException::cacheDirUnwritable(path: '/app/.marko', reason: 'mkdir(): Permission denied');
 
     expect($exception->getMessage())->toBe('Cannot write to index cache: /app/.marko')
         ->and($exception->getContext())
@@ -19,7 +19,10 @@ it('keeps the cacheDirUnwritable context unchanged without a reason', function (
 });
 
 it('includes the reason in cacheNotRemovable context when one is given', function (): void {
-    $exception = IndexCacheException::cacheNotRemovable('/app/.marko/index.cache', 'unlink(): Permission denied');
+    $exception = IndexCacheException::cacheNotRemovable(
+        path: '/app/.marko/index.cache',
+        reason: 'unlink(): Permission denied',
+    );
 
     expect($exception->getMessage())->toBe('Cannot remove index cache: /app/.marko/index.cache')
         ->and($exception->getContext())

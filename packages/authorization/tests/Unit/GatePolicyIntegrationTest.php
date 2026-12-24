@@ -106,24 +106,24 @@ function createIntegrationGate(
     ?FakeGuard $guard = null,
     ?PolicyRegistry $registry = null,
 ): Gate {
-    $defaultGuard = $guard ?? new FakeGuard(name: 'integration-test', attemptResult: false);
+    $defaultGuard = $guard ?? new FakeGuard('integration-test', false);
 
     return new Gate(
-        guard: fn (): GuardInterface => $defaultGuard,
-        policyRegistry: $registry ?? new PolicyRegistry(),
-        gateHookRegistry: GateHooks::registry(),
-        eventDispatcher: new FakeEventDispatcher(),
+        fn (): GuardInterface => $defaultGuard,
+        $registry ?? new PolicyRegistry(),
+        GateHooks::registry(),
+        new FakeEventDispatcher(),
     );
 }
 
 it('delegates to policy when ability argument is an entity with registered policy', function (): void {
-    $guard = new FakeGuard(name: 'integration-test', attemptResult: false);
-    $guard->setUser(new IntegrationStubUser(id: 1));
+    $guard = new FakeGuard('integration-test', false);
+    $guard->setUser(new IntegrationStubUser(1));
 
-    $gate = createIntegrationGate(guard: $guard);
+    $gate = createIntegrationGate($guard);
     $gate->policy(Article::class, ArticlePolicy::class);
 
-    $article = new Article(id: 1, authorId: 1);
+    $article = new Article(1, 1);
 
     expect($gate->allows('view', $article))->toBeTrue()
         ->and($gate->allows('update', $article))->toBeTrue()
@@ -131,32 +131,32 @@ it('delegates to policy when ability argument is an entity with registered polic
 });
 
 it('prefers gate closure over policy when both are defined', function (): void {
-    $guard = new FakeGuard(name: 'integration-test', attemptResult: false);
-    $guard->setUser(new IntegrationStubUser(id: 1));
+    $guard = new FakeGuard('integration-test', false);
+    $guard->setUser(new IntegrationStubUser(1));
 
-    $gate = createIntegrationGate(guard: $guard);
+    $gate = createIntegrationGate($guard);
     $gate->policy(Article::class, ArticlePolicy::class);
 
     // Define a closure that always denies 'view', even though policy allows it
     $gate->define('view', fn (?AuthorizableInterface $user, mixed ...$args): bool => false);
 
-    $article = new Article(id: 1, authorId: 1);
+    $article = new Article(1, 1);
 
     // Closure takes precedence
     expect($gate->allows('view', $article))->toBeFalse();
 });
 
 it('falls back to policy when no gate closure matches', function (): void {
-    $guard = new FakeGuard(name: 'integration-test', attemptResult: false);
-    $guard->setUser(new IntegrationStubUser(id: 1));
+    $guard = new FakeGuard('integration-test', false);
+    $guard->setUser(new IntegrationStubUser(1));
 
-    $gate = createIntegrationGate(guard: $guard);
+    $gate = createIntegrationGate($guard);
     $gate->policy(Article::class, ArticlePolicy::class);
 
     // Define closure for different ability, not 'view'
     $gate->define('something-else', fn (?AuthorizableInterface $user): bool => true);
 
-    $article = new Article(id: 1, authorId: 1);
+    $article = new Article(1, 1);
 
     // 'view' falls back to policy
     expect($gate->allows('view', $article))->toBeTrue();
@@ -180,31 +180,31 @@ it('registers policies via gate policy method', function (): void {
 });
 
 it('passes user and entity to policy method', function (): void {
-    $guard = new FakeGuard(name: 'integration-test', attemptResult: false);
-    $user = new IntegrationStubUser(id: 5);
+    $guard = new FakeGuard('integration-test', false);
+    $user = new IntegrationStubUser(5);
     $guard->setUser($user);
 
-    $gate = createIntegrationGate(guard: $guard);
+    $gate = createIntegrationGate($guard);
     $gate->policy(Article::class, ArticlePolicy::class);
 
     // Article author is 1 but user is 5, so update should be denied
-    $article = new Article(id: 1, authorId: 1);
+    $article = new Article(1, 1);
 
     // Article author matches user
-    $ownedArticle = new Article(id: 2, authorId: 5);
+    $ownedArticle = new Article(2, 5);
 
     expect($gate->allows('update', $article))->toBeFalse()
         ->and($gate->allows('update', $ownedArticle))->toBeTrue();
 });
 
 it('handles authorize with entity policies throwing on denial', function (): void {
-    $guard = new FakeGuard(name: 'integration-test', attemptResult: false);
-    $guard->setUser(new IntegrationStubUser(id: 1));
+    $guard = new FakeGuard('integration-test', false);
+    $guard->setUser(new IntegrationStubUser(1));
 
-    $gate = createIntegrationGate(guard: $guard);
+    $gate = createIntegrationGate($guard);
     $gate->policy(Article::class, ArticlePolicy::class);
 
-    $article = new Article(id: 1, authorId: 1);
+    $article = new Article(1, 1);
 
     // View is allowed; delete is denied and throws
     expect($gate->authorize('view', $article))->toBeTrue()
@@ -216,6 +216,6 @@ it('throws PolicyException when the policy method does not exist', function (): 
     $gate = createIntegrationGate();
     $gate->policy(Article::class, ArticlePolicy::class);
 
-    expect(fn () => $gate->allows('publish', new Article(id: 1, authorId: 1)))
+    expect(fn () => $gate->allows('publish', new Article(1, 1)))
         ->toThrow(PolicyException::class, "does not have a 'publish' method");
 });

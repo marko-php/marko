@@ -31,8 +31,8 @@ function createRateLimiterRedisCache(
     return new RedisCacheDriver(
         IntegrationRedis::connectionFactory(),
         new RedisCacheConfig(
-            connection: IntegrationRedis::CONNECTION,
-            prefix: 'marko:test:' . bin2hex(random_bytes(6)) . ':',
+            IntegrationRedis::CONNECTION,
+            'marko:test:' . bin2hex(random_bytes(6)) . ':',
         ),
         new CacheConfig(
             new FakeConfigRepository([
@@ -42,10 +42,10 @@ function createRateLimiterRedisCache(
             new ProjectPaths(),
         ),
         new CacheValueSigner(new EncryptionConfig(
-            key: 'integration-signing-key',
-            cipher: 'aes-256-gcm',
-            previousKeys: [],
-            aadFallback: true,
+            'integration-signing-key',
+            'aes-256-gcm',
+            [],
+            true,
         )),
         $clock,
         new CacheOperations(),

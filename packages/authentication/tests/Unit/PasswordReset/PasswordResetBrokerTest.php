@@ -81,7 +81,7 @@ class PasswordResetHarness
         $this->notifier = new RecordingResetLinkNotifier();
         $this->persister = new FakeUserPersister();
         $this->events = new FakeEventDispatcher();
-        $this->user = new ResettableUser(id: 7, email: 'ada@example.com');
+        $this->user = new ResettableUser(7, 'ada@example.com');
         $this->container = new Container();
         $this->container->instance(
             UserProviderInterface::class,
@@ -104,15 +104,15 @@ class PasswordResetHarness
         $cache = new FakeCache($this->clock);
 
         return new PasswordResetBroker(
-            authConfig: $authConfig,
-            userProviderResolver: new UserProviderResolver($authConfig, $this->container),
-            userPersisterResolver: new UserPersisterResolver($authConfig, $this->container),
-            passwordResetTokenRepository: $this->tokens,
-            resetLinkNotifier: $this->notifier,
-            passwordHasher: new BcryptPasswordHasher(cost: 4),
-            rateLimiter: new RateLimiter($cache, $this->clock),
-            eventDispatcher: $this->events,
-            clock: $this->clock,
+            $authConfig,
+            new UserProviderResolver($authConfig, $this->container),
+            new UserPersisterResolver($authConfig, $this->container),
+            $this->tokens,
+            $this->notifier,
+            new BcryptPasswordHasher(4),
+            new RateLimiter($cache, $this->clock),
+            $this->events,
+            $this->clock,
         );
     }
 
@@ -191,7 +191,7 @@ it('throttles repeat requests for an unknown email the same way, so throttling d
 it(
     'silently returns Sent without sending when a provider-matched email variant hits the per-user limit',
     function (): void {
-        $user = new ResettableUser(id: 7, email: 'ada@example.com');
+        $user = new ResettableUser(7, 'ada@example.com');
         $harness = new PasswordResetHarness(users: ['ada@example.com' => $user, 'adá@example.com' => $user]);
         $broker = $harness->broker();
 
@@ -337,7 +337,7 @@ it('throws naming the provider when no persister can be resolved', function (): 
 });
 
 it('throws naming the provider when the user does not implement CanResetPasswordInterface', function (): void {
-    $harness = new PasswordResetHarness(users: ['ada@example.com' => new FakeAuthenticatable(id: 7)]);
+    $harness = new PasswordResetHarness(users: ['ada@example.com' => new FakeAuthenticatable(7)]);
 
     expect(fn () => $harness->broker()->sendResetLink(['email' => 'ada@example.com']))
         ->toThrow(UserPersisterException::class, "user provider 'users'")
@@ -346,7 +346,7 @@ it('throws naming the provider when the user does not implement CanResetPassword
 });
 
 it('persists through the persister named in the provider config instead of the container binding', function (): void {
-    $harness = new PasswordResetHarness(config: [
+    $harness = new PasswordResetHarness([
         'authentication.providers' => ['users' => ['persister' => ProviderSpecificUserPersister::class]],
     ]);
     $providerPersister = new ProviderSpecificUserPersister();
@@ -361,8 +361,8 @@ it('persists through the persister named in the provider config instead of the c
 });
 
 it('looks users up through the provider named by password_reset.provider', function (): void {
-    $customer = new ResettableUser(id: 99, email: 'cust@example.com');
-    $harness = new PasswordResetHarness(config: [
+    $customer = new ResettableUser(99, 'cust@example.com');
+    $harness = new PasswordResetHarness([
         'authentication.password_reset.provider' => 'customers',
         'authentication.providers' => ['users' => [], 'customers' => ['class' => EmailUserProvider::class]],
     ]);
@@ -451,7 +451,7 @@ it('reports an older token as invalid once a newer link replaces it', function (
 });
 
 it('throws when checking a token for a user that does not implement CanResetPasswordInterface', function (): void {
-    $harness = new PasswordResetHarness(users: ['ada@example.com' => new FakeAuthenticatable(id: 7)]);
+    $harness = new PasswordResetHarness(users: ['ada@example.com' => new FakeAuthenticatable(7)]);
 
     expect(fn () => $harness->broker()->tokenIsValid(['email' => 'ada@example.com'], 'token'))
         ->toThrow(UserPersisterException::class, 'CanResetPasswordInterface');
@@ -506,7 +506,7 @@ it('still fails with UserPersisterException before throttling when no persister 
 });
 
 it('still fails on every request when the provider config is wrong', function (): void {
-    $harness = new PasswordResetHarness(config: [
+    $harness = new PasswordResetHarness([
         'authentication.providers' => ['users' => ['class' => stdClass::class]],
     ]);
     $broker = $harness->broker();

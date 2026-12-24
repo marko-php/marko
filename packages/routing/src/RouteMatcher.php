@@ -79,7 +79,7 @@ class RouteMatcher implements RouteMatcherInterface
         $static = $this->routes->staticRoute($method, $normalizedPath);
 
         if ($static !== null) {
-            return new MatchedRoute(route: $static);
+            return new MatchedRoute($static);
         }
 
         $memoKey = $method . ':' . $normalizedPath;
@@ -104,8 +104,8 @@ class RouteMatcher implements RouteMatcherInterface
             }
 
             return $this->remember($memoKey, new MatchedRoute(
-                route: $route,
-                parameters: $parameters,
+                $route,
+                $parameters,
             ));
         }
 

@@ -41,7 +41,7 @@ class RememberTokenTable
         ConnectionInterface $connection,
         SqlGeneratorInterface $generator,
     ): void {
-        $diff = new SchemaDiff(tablesToCreate: [self::TABLE => self::entityTable()]);
+        $diff = new SchemaDiff([self::TABLE => self::entityTable()]);
 
         foreach ($generator->generateUp($diff) as $sql) {
             $connection->execute($sql);
@@ -69,9 +69,9 @@ class RememberTokenTable
         $metadataFactory = new EntityMetadataFactory();
 
         return new RememberTokenRepository(
-            connection: $connection,
-            metadataFactory: $metadataFactory,
-            hydrator: new EntityHydrator($metadataFactory),
+            $connection,
+            $metadataFactory,
+            new EntityHydrator($metadataFactory),
             clock: $clock,
         );
     }
@@ -83,12 +83,12 @@ class RememberTokenTable
         int|string $userId = 1,
     ): RememberTokenRecord {
         return new RememberTokenRecord(
-            guard: $guard,
-            userId: $userId,
-            selector: $selector,
-            validatorHash: hash('sha256', "validator-$selector"),
-            expiresAt: $expiresAt,
-            userAgent: 'Safari on iPhone',
+            $guard,
+            $userId,
+            $selector,
+            hash('sha256', "validator-$selector"),
+            $expiresAt,
+            'Safari on iPhone',
         );
     }
 

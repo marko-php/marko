@@ -78,7 +78,7 @@ function attemptRetryPolicyJob(
 
 describe('RetryPolicy', function (): void {
     it('releases a failed job after the job\'s own backoff as a Duration', function (): void {
-        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: 15), 1, failing: true);
+        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: 15), 1, true);
 
         $decision = createRetryPolicy()->decide($job, new RuntimeException('boom'));
 
@@ -160,8 +160,8 @@ describe('RetryPolicy', function (): void {
     it(
         'fails the job with an invalid backoff error when its backoff is beyond the representable range',
         function (): void {
-            $job = attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: PHP_INT_MAX), 1, failing: true);
-            $configJob = attemptRetryPolicyJob(new RetryPolicyTestJob(), 1, failing: true);
+            $job = attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: PHP_INT_MAX), 1, true);
+            $configJob = attemptRetryPolicyJob(new RetryPolicyTestJob(), 1, true);
 
             $decision = createRetryPolicy()->decide($job, new RuntimeException('boom'));
             $configDecision = createRetryPolicy(values: ['queue.backoff' => [PHP_INT_MAX]])
@@ -194,7 +194,7 @@ describe('RetryPolicy', function (): void {
     ]);
 
     it('releases a job with attempts left after its backoff', function (): void {
-        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: 15), 1, failing: true);
+        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: 15), 1, true);
 
         $decision = createRetryPolicy()->decide($job, new RuntimeException('boom'));
 
@@ -215,7 +215,7 @@ describe('RetryPolicy', function (): void {
     });
 
     it('fails a job once its attempts reach maxAttempts', function (): void {
-        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(maxAttempts: 2), 2, failing: true);
+        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(2), 2, true);
 
         $decision = createRetryPolicy()->decide($job, new RuntimeException('boom'));
 
@@ -229,14 +229,14 @@ describe('RetryPolicy', function (): void {
         $policy = createRetryPolicy(values: ['queue.max_attempts' => 4]);
 
         expect($policy->maxAttemptsFor(new RetryPolicyTestJob()))->toBe(4)
-            ->and($policy->maxAttemptsFor(new RetryPolicyTestJob(maxAttempts: 7)))->toBe(7)
+            ->and($policy->maxAttemptsFor(new RetryPolicyTestJob(7)))->toBe(7)
             ->and($policy->decide(attemptRetryPolicyJob(new RetryPolicyTestJob(), 3))->shouldRelease())->toBeTrue()
             ->and($policy->decide(attemptRetryPolicyJob(new RetryPolicyTestJob(), 4))->shouldRelease())->toBeFalse();
     });
 
     it('ignores the attempt limit while a retry deadline is set and still ahead', function (): void {
         $clock = new FakeClock('2026-10-31 12:00:00');
-        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(maxAttempts: 3), 500);
+        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(3), 500);
         $job->setRetryDeadline(new DateTimeImmutable('2026-10-31 18:00:00'));
         $job->release(Duration::fromSeconds(30));
 
@@ -265,12 +265,12 @@ describe('RetryPolicy', function (): void {
     });
 
     it('fails a job once its exceptions reach maxExceptions', function (): void {
-        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(maxExceptions: 2), 1, failing: true);
+        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(maxExceptions: 2), 1, true);
         $policy = createRetryPolicy();
 
         expect($policy->decide($job, new RuntimeException('boom'))->shouldRelease())->toBeTrue();
 
-        attemptRetryPolicyJob($job, 1, failing: true);
+        attemptRetryPolicyJob($job, 1, true);
         $decision = $policy->decide($job, new RuntimeException('boom'));
 
         expect($decision->shouldRelease())->toBeFalse()
@@ -281,7 +281,7 @@ describe('RetryPolicy', function (): void {
     it('fails the first exception of a job with maxExceptions 1 and a retry deadline', function (): void {
         $job = attemptRetryPolicyJob(new RetryPolicyTestJob(maxExceptions: 1), 200);
         $job->setRetryDeadline(new DateTimeImmutable('2026-10-31 18:00:00'));
-        attemptRetryPolicyJob($job, 1, failing: true);
+        attemptRetryPolicyJob($job, 1, true);
 
         $decision = createRetryPolicy()->decide($job, new RuntimeException('boom'));
 
@@ -293,16 +293,16 @@ describe('RetryPolicy', function (): void {
         $policy = createRetryPolicy($clock);
 
         $everyLimit = attemptRetryPolicyJob(
-            new RetryPolicyTestJob(maxAttempts: 1, maxExceptions: 1),
+            new RetryPolicyTestJob(1, 1),
             1,
-            failing: true,
+            true,
         );
         $everyLimit->setRetryDeadline(new DateTimeImmutable('2026-10-31 11:00:00'));
 
         $exceptionsAndAttempts = attemptRetryPolicyJob(
-            new RetryPolicyTestJob(maxAttempts: 1, maxExceptions: 1),
+            new RetryPolicyTestJob(1, 1),
             1,
-            failing: true,
+            true,
         );
 
         expect($policy->limitReached($everyLimit))->toBeInstanceOf(JobRetryDeadlinePassedException::class)
@@ -312,7 +312,7 @@ describe('RetryPolicy', function (): void {
     });
 
     it('fails a job whose backoff is invalid instead of releasing it', function (): void {
-        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: -5), 1, failing: true);
+        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(backoff: -5), 1, true);
 
         $decision = createRetryPolicy()->decide($job, new RuntimeException('boom'));
 
@@ -341,7 +341,7 @@ describe('RetryPolicy', function (): void {
 
 describe('RetryPolicy at reservation', function (): void {
     it('reports attempts used up at reservation as reservations lost to crashed workers', function (): void {
-        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(maxAttempts: 2), 2);
+        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(2), 2);
         $job->setId('job-7');
 
         $failure = createRetryPolicy()->limitReachedOnReservation($job);
@@ -361,7 +361,7 @@ describe('RetryPolicy at reservation', function (): void {
     });
 
     it('returns null at reservation for a job that may still run', function (): void {
-        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(maxAttempts: 3), 2);
+        $job = attemptRetryPolicyJob(new RetryPolicyTestJob(3), 2);
 
         expect(createRetryPolicy()->limitReachedOnReservation($job))->toBeNull();
     });

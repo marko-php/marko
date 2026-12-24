@@ -32,18 +32,18 @@ function runSyncPermissions(
 ): array {
     $metadataFactory = new EntityMetadataFactory();
     $command = new SyncPermissionsCommand(
-        permissionRegistry: $test->registry,
-        permissionRepository: new PermissionRepository(
+        $test->registry,
+        new PermissionRepository(
             $test->connection,
             $metadataFactory,
             new EntityHydrator($metadataFactory),
         ),
-        destructiveCommandGuard: new DestructiveCommandGuard(
-            appEnvironment: new AppEnvironment(['APP_ENV' => $environment]),
-            confirmationPrompter: $prompter ?? new FakeConfirmationPrompter(interactive: false),
+        new DestructiveCommandGuard(
+            new AppEnvironment(['APP_ENV' => $environment]),
+            $prompter ?? new FakeConfirmationPrompter(interactive: false),
         ),
-        eventDispatcher: $test->events,
-        clock: new FakeClock('2026-10-06 12:00:00'),
+        $test->events,
+        new FakeClock('2026-10-06 12:00:00'),
     );
 
     $stream = fopen('php://memory', 'r+');
@@ -121,7 +121,7 @@ it('prunes in development when nobody can answer', function (): void {
 });
 
 it('asks before pruning in development when interactive', function (): void {
-    $prompter = new FakeConfirmationPrompter(answers: [true]);
+    $prompter = new FakeConfirmationPrompter([true]);
 
     [$exitCode] = runSyncPermissions($this, options: ['--prune'], prompter: $prompter);
 
@@ -146,7 +146,7 @@ it('refuses --prune without --force in staging and production', function (string
 })->with(['staging', 'production']);
 
 it('cancels the prune when the confirmation is declined with --force', function (): void {
-    $prompter = new FakeConfirmationPrompter(answers: [false]);
+    $prompter = new FakeConfirmationPrompter([false]);
 
     [$exitCode, $output] = runSyncPermissions($this, 'production', ['--prune', '--force'], $prompter);
 
@@ -193,7 +193,7 @@ it('dispatches PermissionsSynced with created, updated, unregistered and pruned 
 it(
     'still dispatches PermissionsSynced with a zero pruned count when the prune is refused or cancelled',
     function (string $environment, array $options, array $answers): void {
-        runSyncPermissions($this, $environment, $options, new FakeConfirmationPrompter(answers: $answers));
+        runSyncPermissions($this, $environment, $options, new FakeConfirmationPrompter($answers));
 
         $events = $this->events->dispatched(PermissionsSynced::class);
 

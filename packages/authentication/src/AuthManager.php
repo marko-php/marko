@@ -76,7 +76,10 @@ class AuthManager implements ResettableInterface
         $guardsConfig = $this->config->guards();
 
         if (!array_key_exists($name, $guardsConfig)) {
-            throw AuthException::undefinedGuard($name, array_map('strval', array_keys($guardsConfig)));
+            throw AuthException::undefinedGuard(
+                guard: $name,
+                configuredGuards: array_map('strval', array_keys($guardsConfig)),
+            );
         }
 
         // Config values are untyped, so check the entry's shape rather than trust it.
@@ -144,14 +147,14 @@ class AuthManager implements ResettableInterface
 
         if ($guard !== null) {
             if ($guard->getName() !== $name) {
-                throw AuthException::guardNameMismatch($name, $driver, $guard->getName());
+                throw AuthException::guardNameMismatch(guard: $name, driver: $driver, returnedName: $guard->getName());
             }
 
             if (
                 !empty($guardConfig['challenges'])
                 && !$guard instanceof ChallengeableGuardInterface
             ) {
-                throw AuthException::challengesNotSupported($name, $driver);
+                throw AuthException::challengesNotSupported(guard: $name, driver: $driver);
             }
 
             return $guard;
@@ -171,9 +174,9 @@ class AuthManager implements ResettableInterface
         }
 
         throw AuthException::unknownGuardDriver(
-            $name,
-            $driver,
-            array_values(array_unique(['session', ...$this->guardDriverRegistry->drivers()])),
+            guard: $name,
+            driver: $driver,
+            availableDrivers: array_values(array_unique(['session', ...$this->guardDriverRegistry->drivers()])),
         );
     }
 
@@ -291,7 +294,10 @@ class AuthManager implements ResettableInterface
         $guardInstance = $this->guard($guard);
 
         if (!$guardInstance instanceof OtherDeviceLogoutInterface) {
-            throw AuthException::otherDeviceLogoutUnsupported($guardInstance->getName(), $guardInstance::class);
+            throw AuthException::otherDeviceLogoutUnsupported(
+                guard: $guardInstance->getName(),
+                guardClass: $guardInstance::class,
+            );
         }
 
         $guardInstance->logoutOtherDevices($user);
@@ -309,7 +315,10 @@ class AuthManager implements ResettableInterface
         $guardInstance = $this->guard($guard);
 
         if (!$guardInstance instanceof ImpersonationGuardInterface) {
-            throw AuthException::impersonationUnsupported($guardInstance->getName(), $guardInstance::class);
+            throw AuthException::impersonationUnsupported(
+                guard: $guardInstance->getName(),
+                guardClass: $guardInstance::class,
+            );
         }
 
         return $guardInstance;

@@ -72,7 +72,7 @@ use Marko\Config\Env;
 
 return [
     'host' => Env::string('DB_HOST', 'localhost'),
-    'port' => Env::int('DB_PORT', 3306, min: 1, max: 65535),
+    'port' => Env::int('DB_PORT', 3306, 1, 65535),
     'name' => Env::string('DB_NAME', 'marko'),
 ];
 ```
@@ -124,7 +124,7 @@ use Marko\Config\Env;
 
 return [
     'hub_url' => Env::string('MERCURE_URL', 'http://localhost/.well-known/mercure'),
-    'subscriber_jwt_ttl' => Env::int('MERCURE_SUBSCRIBER_JWT_TTL', 3600, min: 0),
+    'subscriber_jwt_ttl' => Env::int('MERCURE_SUBSCRIBER_JWT_TTL', 3600, 0),
     'cookie_secure' => Env::bool('MERCURE_COOKIE_SECURE', true),
 ];
 ```

@@ -26,7 +26,7 @@ class HookUser extends FakeAuthenticatable implements AuthorizableInterface
         public readonly bool $isAdmin = false,
         int $id = 1,
     ) {
-        parent::__construct(id: $id);
+        parent::__construct($id);
     }
 
     public function can(
@@ -148,7 +148,7 @@ class ScopedHookGuard extends FakeGuard implements AbilityScopedGuardInterface
     public function __construct(
         private readonly array $grantedAbilities,
     ) {
-        parent::__construct(name: 'api', attemptResult: false);
+        parent::__construct('api', false);
     }
 
     public function hasAbility(
@@ -164,7 +164,7 @@ function hookedGate(
     ?FakeGuard $guard = null,
     ?FakeEventDispatcher $events = null,
 ): Gate {
-    $guard ??= new FakeGuard(name: 'hooks', attemptResult: false);
+    $guard ??= new FakeGuard('hooks', false);
     $guard->setUser($user);
 
     $policies = new PolicyRegistry();
@@ -172,10 +172,10 @@ function hookedGate(
     $policies->register(HookedTrack::class, HookedTrackPolicy::class);
 
     return new Gate(
-        guard: fn (): GuardInterface => $guard,
-        policyRegistry: $policies,
-        gateHookRegistry: $registry,
-        eventDispatcher: $events ?? new FakeEventDispatcher(),
+        fn (): GuardInterface => $guard,
+        $policies,
+        $registry,
+        $events ?? new FakeEventDispatcher(),
     );
 }
 
@@ -202,15 +202,15 @@ describe('Gate before hooks', function (): void {
         // The policy would allow: user 1 owns sound 1
         $gate = hookedGate(GateHooks::registry(new DenyingHook()), new HookUser(id: 1));
 
-        expect($gate->allows('update', new HookedSound(ownerId: 1)))->toBeFalse();
+        expect($gate->allows('update', new HookedSound(1)))->toBeFalse();
     });
 
     it('falls through to the policy when a hook returns null', function (): void {
         $hook = new PassingHook();
         $gate = hookedGate(GateHooks::registry($hook), new HookUser(id: 1));
 
-        expect($gate->allows('update', new HookedSound(ownerId: 1)))->toBeTrue()
-            ->and($gate->allows('update', new HookedSound(ownerId: 2)))->toBeFalse()
+        expect($gate->allows('update', new HookedSound(1)))->toBeTrue()
+            ->and($gate->allows('update', new HookedSound(2)))->toBeFalse()
             ->and($hook->calls)->toHaveCount(2);
     });
 
@@ -250,7 +250,7 @@ describe('Gate before hooks', function (): void {
         $hook = new AllowingHook();
         $gate = hookedGate(
             GateHooks::registry($hook),
-            new HookUser(isAdmin: true),
+            new HookUser(true),
             new ScopedHookGuard(['read']),
         );
 
@@ -280,16 +280,16 @@ describe('policy-level before', function (): void {
     });
 
     it('allows without calling the ability method when before returns true', function (): void {
-        $gate = hookedGate(GateHooks::registry(), new HookUser(isAdmin: true));
+        $gate = hookedGate(GateHooks::registry(), new HookUser(true));
 
-        expect($gate->allows('update', new HookedTrack(locked: true)))->toBeTrue()
+        expect($gate->allows('update', new HookedTrack(true)))->toBeTrue()
             ->and(HookedTrackPolicy::$updateCalls)->toBe(0);
     });
 
     it('denies without calling the ability method when before returns false', function (): void {
         $gate = hookedGate(GateHooks::registry(), new HookUser());
 
-        expect($gate->allows('update', new HookedTrack(locked: true)))->toBeFalse()
+        expect($gate->allows('update', new HookedTrack(true)))->toBeFalse()
             ->and(HookedTrackPolicy::$updateCalls)->toBe(0);
     });
 
@@ -301,13 +301,13 @@ describe('policy-level before', function (): void {
     });
 
     it('runs after the global hooks', function (): void {
-        $gate = hookedGate(GateHooks::registry(new DenyingHook()), new HookUser(isAdmin: true));
+        $gate = hookedGate(GateHooks::registry(new DenyingHook()), new HookUser(true));
 
         expect($gate->allows('update', new HookedTrack()))->toBeFalse();
     });
 
     it('does not run for an ability the policy does not define', function (): void {
-        $gate = hookedGate(GateHooks::registry(), new HookUser(isAdmin: true));
+        $gate = hookedGate(GateHooks::registry(), new HookUser(true));
 
         expect(fn () => $gate->allows('publish', new HookedTrack()))
             ->toThrow(PolicyException::class, "does not have a 'publish' method");
@@ -349,7 +349,7 @@ describe('AbilityCheckedEvent', function (): void {
         $events = new FakeEventDispatcher();
         $gate = hookedGate(GateHooks::registry(), new HookUser(id: 1), events: $events);
 
-        $gate->allows('update', new HookedSound(ownerId: 1));
+        $gate->allows('update', new HookedSound(1));
         $event = lastAbilityCheck($events);
 
         expect($event->result)->toBeTrue()
@@ -359,7 +359,7 @@ describe('AbilityCheckedEvent', function (): void {
 
     it('reports a policy-level before', function (): void {
         $events = new FakeEventDispatcher();
-        $gate = hookedGate(GateHooks::registry(), new HookUser(isAdmin: true), events: $events);
+        $gate = hookedGate(GateHooks::registry(), new HookUser(true), events: $events);
 
         $gate->allows('update', new HookedTrack());
         $event = lastAbilityCheck($events);

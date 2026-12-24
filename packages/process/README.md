@@ -25,7 +25,7 @@ class ThumbnailMaker
         string $image,
     ): void {
         $this->processRunner
-            ->run(['ffmpeg', '-i', $video, '-frames:v', '1', $image], timeout: Duration::fromSeconds(30))
+            ->run(['ffmpeg', '-i', $video, '-frames:v', '1', $image], Duration::fromSeconds(30))
             ->throwIfFailed();
     }
 }

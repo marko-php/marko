@@ -85,7 +85,7 @@ class FormsHarness
         array $headers = [],
     ): Request {
         return new Request(
-            server: array_replace([
+            array_replace([
                 'REQUEST_METHOD' => 'POST',
                 'REQUEST_URI' => '/register',
                 'HTTP_HOST' => 'example.com',

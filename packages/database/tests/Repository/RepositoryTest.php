@@ -2107,7 +2107,7 @@ describe('companion insert and update', function (): void {
 
     it('sets the auto-increment id on the parent after insert when companions are attached', function (): void {
         $sqlLog = [];
-        $connection = createAccountSpyConnection($sqlLog, lastInsertId: 99);
+        $connection = createAccountSpyConnection($sqlLog, 99);
         $metadataFactory = new EntityMetadataFactory();
         $hydrator = new EntityHydrator($metadataFactory);
         $repository = new AccountRepository($connection, $metadataFactory, $hydrator);
@@ -2276,7 +2276,7 @@ describe('companion insert and update', function (): void {
 
     it('preserves WHERE clause using parent primary key when companions are present', function (): void {
         $sqlLog = [];
-        $connection = createAccountSpyConnection($sqlLog, lastInsertId: 42);
+        $connection = createAccountSpyConnection($sqlLog, 42);
         $metadataFactory = new EntityMetadataFactory();
         $hydrator = new EntityHydrator($metadataFactory);
         $repository = new AccountRepository($connection, $metadataFactory, $hydrator);
@@ -2333,7 +2333,7 @@ describe('companion insert and update', function (): void {
         'inserts a parent with a freshly-attached (never-hydrated) companion and registers original values on the companion after INSERT',
         function (): void {
             $sqlLog = [];
-            $connection = createAccountSpyConnection($sqlLog, lastInsertId: 7);
+            $connection = createAccountSpyConnection($sqlLog, 7);
             $metadataFactory = new EntityMetadataFactory();
             $hydrator = new EntityHydrator($metadataFactory);
             $repository = new AccountRepository($connection, $metadataFactory, $hydrator);

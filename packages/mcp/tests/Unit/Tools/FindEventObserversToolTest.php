@@ -48,10 +48,10 @@ it('registers find_event_observers tool', function (): void {
 
 it('returns all observer classes listening to a given event class', function (): void {
     $observer = new ObserverEntry(
-        class: 'App\Observers\OrderObserver',
-        event: 'App\Events\OrderPlaced',
-        method: 'handle',
-        sortOrder: 10,
+        'App\Observers\OrderObserver',
+        'App\Events\OrderPlaced',
+        'handle',
+        10,
     );
     $index = makeFakeIndexCacheForObservers([$observer]);
     $tool = FindEventObserversTool::definition($index);
@@ -63,10 +63,10 @@ it('returns all observer classes listening to a given event class', function ():
 
 it('includes observer priority in results', function (): void {
     $observer = new ObserverEntry(
-        class: 'App\Observers\OrderObserver',
-        event: 'App\Events\OrderPlaced',
-        method: 'handle',
-        sortOrder: 42,
+        'App\Observers\OrderObserver',
+        'App\Events\OrderPlaced',
+        'handle',
+        42,
     );
     $index = makeFakeIndexCacheForObservers([$observer]);
     $tool = FindEventObserversTool::definition($index);

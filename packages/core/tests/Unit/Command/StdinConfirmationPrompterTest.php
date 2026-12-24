@@ -28,9 +28,9 @@ function confirmationPrompter(
     mixed $outputStream = null,
 ): StdinConfirmationPrompter {
     return new StdinConfirmationPrompter(
-        input: new Input(['marko', 'test:cmd']),
-        output: new Output($outputStream ?? fopen('php://memory', 'w+')),
-        stream: confirmationAnswerStream($answer),
+        new Input(['marko', 'test:cmd']),
+        new Output($outputStream ?? fopen('php://memory', 'w+')),
+        confirmationAnswerStream($answer),
     );
 }
 
@@ -60,7 +60,7 @@ it('writes the question with a [y/N] hint when the default is no', function (): 
 it('writes the question with a [Y/n] hint when the default is yes', function (): void {
     $output = fopen('php://memory', 'w+');
 
-    confirmationPrompter("y\n", $output)->confirm('Install it?', default: true);
+    confirmationPrompter("y\n", $output)->confirm('Install it?', true);
 
     expect(writtenTo($output))->toBe('Install it? [Y/n] ');
 });
@@ -70,12 +70,12 @@ it('confirms on y or yes in any case', function (string $answer): void {
 })->with(["y\n", "yes\n", "Y\n", " YES \n", 'Yes']);
 
 it('declines on n or no in any case', function (string $answer): void {
-    expect(confirmationPrompter($answer)->confirm('Continue?', default: true))->toBeFalse();
+    expect(confirmationPrompter($answer)->confirm('Continue?', true))->toBeFalse();
 })->with(["n\n", "no\n", "N\n", " NO \n", 'No']);
 
 it('returns the default on empty input, end of input or an unrecognised answer', function (string $answer): void {
     expect(confirmationPrompter($answer)->confirm('Continue?'))->toBeFalse()
-        ->and(confirmationPrompter($answer)->confirm('Continue?', default: true))->toBeTrue();
+        ->and(confirmationPrompter($answer)->confirm('Continue?', true))->toBeTrue();
 })->with(["\n", '', "maybe\n"]);
 
 it('is not interactive when standard input is not a terminal', function (): void {
@@ -84,9 +84,9 @@ it('is not interactive when standard input is not a terminal', function (): void
 
 it('is not interactive when --no-interaction is passed', function (): void {
     $prompter = new StdinConfirmationPrompter(
-        input: new Input(['marko', 'test:cmd', '--no-interaction']),
-        output: new Output(fopen('php://memory', 'w')),
-        stream: STDIN,
+        new Input(['marko', 'test:cmd', '--no-interaction']),
+        new Output(fopen('php://memory', 'w')),
+        STDIN,
     );
 
     expect($prompter->isInteractive())->toBeFalse();
@@ -96,13 +96,13 @@ it('returns the default without asking or reading when --no-interaction is passe
     $output = fopen('php://memory', 'w+');
     $answers = confirmationAnswerStream("y\n");
     $prompter = new StdinConfirmationPrompter(
-        input: new Input(['marko', 'test:cmd', '--no-interaction']),
-        output: new Output($output),
-        stream: $answers,
+        new Input(['marko', 'test:cmd', '--no-interaction']),
+        new Output($output),
+        $answers,
     );
 
     expect($prompter->confirm('Continue?'))->toBeFalse()
-        ->and($prompter->confirm('Continue?', default: true))->toBeTrue()
+        ->and($prompter->confirm('Continue?', true))->toBeTrue()
         ->and(writtenTo($output))->toBe('')
         ->and(ftell($answers))->toBe(0);
 });

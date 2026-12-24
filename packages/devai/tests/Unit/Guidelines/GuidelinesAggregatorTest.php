@@ -62,7 +62,7 @@ function makeGuidelinesModule(
     string $name,
     string $path,
 ): ModuleInfo {
-    return new ModuleInfo(name: $name, path: $path, namespace: '');
+    return new ModuleInfo($name, $path, '');
 }
 
 it('discovers resources/ai/guidelines.md across every installed module', function () {

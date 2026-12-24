@@ -52,9 +52,9 @@ class Schedule
 
         if ($undeclaredOptions !== []) {
             throw SchedulerException::undeclaredCommandOptions(
-                $name,
-                $undeclaredOptions,
-                $definition->acceptedOptionUsages(),
+                command: $name,
+                undeclaredOptions: $undeclaredOptions,
+                acceptedOptions: $definition->acceptedOptionUsages(),
             );
         }
 

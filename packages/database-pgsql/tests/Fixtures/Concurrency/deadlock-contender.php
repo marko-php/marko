@@ -17,11 +17,11 @@ use Marko\Database\PgSql\Tests\Fixtures\SharedConnection\SharedConnectionContain
 require dirname(__DIR__, 5) . '/vendor/autoload.php';
 
 $connection = new PgSqlConnection(SharedConnectionContainer::config(
-    host: (string) getenv('MARKO_TEST_PGSQL_HOST'),
-    port: (int) (getenv('MARKO_TEST_PGSQL_PORT') ?: 5432),
-    database: getenv('MARKO_TEST_PGSQL_DATABASE') ?: 'marko_test',
-    username: getenv('MARKO_TEST_PGSQL_USERNAME') ?: 'postgres',
-    password: getenv('MARKO_TEST_PGSQL_PASSWORD') ?: '',
+    (string) getenv('MARKO_TEST_PGSQL_HOST'),
+    (int) (getenv('MARKO_TEST_PGSQL_PORT') ?: 5432),
+    getenv('MARKO_TEST_PGSQL_DATABASE') ?: 'marko_test',
+    getenv('MARKO_TEST_PGSQL_USERNAME') ?: 'postgres',
+    getenv('MARKO_TEST_PGSQL_PASSWORD') ?: '',
 ));
 
 $connection->beginTransaction();

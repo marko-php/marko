@@ -165,11 +165,11 @@ function integMonorepoOrchestrator(
     $walker = integMonorepoWalker();
 
     return new InstallationOrchestrator(
-        registry: new AgentRegistry($runner),
-        agentsRenderer: new AgentsMdRenderer(),
-        guidelinesAggregator: new GuidelinesAggregator($walker),
-        skillsDistributor: new SkillsDistributor($walker),
-        runner: $runner,
+        new AgentRegistry($runner),
+        new AgentsMdRenderer(),
+        new GuidelinesAggregator($walker),
+        new SkillsDistributor($walker),
+        $runner,
     );
 }
 
@@ -185,7 +185,7 @@ function integMonorepoRunInstall(
 ): array {
     $runner ??= integMonorepoRunner();
     $orchestrator = integMonorepoOrchestrator($runner);
-    $ctx = new InstallationContext(selectedAgents: ['claude-code'], force: $force);
+    $ctx = new InstallationContext(['claude-code'], $force);
 
     return $orchestrator->install($ctx, $projectRoot);
 }
@@ -313,7 +313,7 @@ describe('--skip-lsp-deps integration (monorepo)', function (): void {
         function (): void {
             $runner = integMonorepoRunnerWithLsp(intelephenseOnPath: false, npmOnPath: true);
             $orchestrator = integMonorepoOrchestrator($runner);
-            $ctx = new InstallationContext(selectedAgents: ['claude-code'], skipLspDeps: false);
+            $ctx = new InstallationContext(['claude-code'], skipLspDeps: false);
 
             $orchestrator->install($ctx, $this->root);
 
@@ -330,7 +330,7 @@ describe('--skip-lsp-deps integration (monorepo)', function (): void {
     it('skips intelephense installation when --skip-lsp-deps is passed', function (): void {
         $runner = integMonorepoRunnerWithLsp(intelephenseOnPath: false, npmOnPath: true);
         $orchestrator = integMonorepoOrchestrator($runner);
-        $ctx = new InstallationContext(selectedAgents: ['claude-code'], skipLspDeps: true);
+        $ctx = new InstallationContext(['claude-code'], skipLspDeps: true);
 
         $orchestrator->install($ctx, $this->root);
 
@@ -347,7 +347,7 @@ describe('--skip-lsp-deps integration (monorepo)', function (): void {
         function (): void {
             $runner = integMonorepoRunnerWithLsp(intelephenseOnPath: false, npmOnPath: true);
             $orchestrator = integMonorepoOrchestrator($runner);
-            $ctx = new InstallationContext(selectedAgents: ['claude-code'], skipLspDeps: true);
+            $ctx = new InstallationContext(['claude-code'], skipLspDeps: true);
 
             $orchestrator->install($ctx, $this->root);
 

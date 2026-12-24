@@ -291,7 +291,7 @@ describe('Repository rollback', function (): void {
             if ($runs === 1) {
                 throw new RollbackTestConflictException('conflict');
             }
-        }, attempts: 3, backoff: 0);
+        }, 3, 0);
 
         expect($runs)->toBe(2)
             ->and($connection->query('SELECT id, title FROM save_safety_posts'))->toBe(
@@ -318,7 +318,7 @@ describe('Repository rollback', function (): void {
             if ($runs === 1) {
                 throw new RollbackTestConflictException('conflict');
             }
-        }, attempts: 3, backoff: 0);
+        }, 3, 0);
 
         expect($runs)->toBe(2)
             ->and($connection->query('SELECT id, title FROM save_safety_posts'))->toBe(
@@ -344,7 +344,7 @@ describe('Repository rollback', function (): void {
             if ($runs === 1) {
                 throw new RollbackTestConflictException('conflict');
             }
-        }, attempts: 3, backoff: 0);
+        }, 3, 0);
 
         expect($runs)->toBe(2)
             ->and($connection->query('SELECT code, body FROM rollback_notes'))->toBe(
@@ -514,7 +514,7 @@ describe('Repository rollback', function (): void {
             if ($runs === 1) {
                 throw new RollbackTestConflictException('conflict');
             }
-        }, attempts: 3, backoff: 0);
+        }, 3, 0);
 
         expect($runs)->toBe(2)
             ->and($connection->query('SELECT id, email, theme, plan FROM save_safety_users ORDER BY id'))->toBe([

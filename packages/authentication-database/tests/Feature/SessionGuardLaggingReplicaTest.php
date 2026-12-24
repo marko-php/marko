@@ -32,7 +32,7 @@ function laggingUsers(
 ): array {
     $tokenManager = new RememberTokenManager(
         new FakeClock('2026-01-01 12:00:00'),
-        lifetime: Duration::fromMinutes(60),
+        Duration::fromMinutes(60),
     );
     $lagging = new LaggingReplicaConnection(
         new SqlitePasswordResetTokenConnection(),
@@ -86,11 +86,11 @@ it('validates the session guard against the primary while the replica lags', fun
     }
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: new ConnectionUserProvider($lagging),
-        name: 'web',
-        cookieJar: $cookies,
-        tokenManager: $tokenManager,
+        $session,
+        new ConnectionUserProvider($lagging),
+        'web',
+        $cookies,
+        $tokenManager,
         primaryReadScope: new DatabasePrimaryReadScope($lagging),
     );
 
@@ -181,9 +181,9 @@ function laggingAttemptGuard(
     $session->start();
 
     return new SessionGuard(
-        session: $session,
-        provider: new ConnectionUserProvider($lagging),
-        name: 'web',
+        $session,
+        new ConnectionUserProvider($lagging),
+        'web',
         primaryReadScope: new DatabasePrimaryReadScope($lagging),
     );
 }

@@ -824,7 +824,7 @@ PHP;
                 $this->migrationsPath . '/2024_01_01_000000_first.php',
                 Helpers::getStatementMigrationContent('CREATE TABLE a'),
             );
-            $connection = new TransactionalConnectionFake(supportsTransactionalDdl: false);
+            $connection = new TransactionalConnectionFake(false);
 
             new Migrator($connection, new MigrationRepository(), $this->paths)->migrate();
 
@@ -885,7 +885,7 @@ PHP;
                     $this->migrationsPath . '/2024_01_01_000000_first.php',
                     Helpers::getStatementMigrationContent('CREATE TABLE a', failAfterStatement: true),
                 );
-                $connection = new TransactionalConnectionFake(supportsTransactionalDdl: false);
+                $connection = new TransactionalConnectionFake(false);
                 $migrator = new Migrator($connection, new MigrationRepository(), $this->paths);
 
                 expect(fn () => $migrator->migrate())
@@ -921,7 +921,7 @@ PHP;
                     Helpers::getStatementMigrationContent('CREATE TABLE a'),
                 );
                 $lost = LostConnectionException::duringTransaction(
-                    new LostConnectionException(message: 'Database connection lost: server closed the connection'),
+                    new LostConnectionException('Database connection lost: server closed the connection'),
                 );
                 $connection = new TransactionalConnectionFake(
                     commitFailure: new RuntimeException('commit failed', 0, $lost),

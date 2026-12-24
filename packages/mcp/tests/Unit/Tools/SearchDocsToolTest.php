@@ -35,7 +35,7 @@ function makeFakeSearch(
         public function getPage(
             string $id,
         ): DocsPage {
-            return new DocsPage(id: $id, title: '', content: '', path: '');
+            return new DocsPage($id, '', '', '');
         }
 
         public function listNav(): array
@@ -65,7 +65,7 @@ class CountingDocsSearch implements DocsSearchInterface
     public function getPage(
         string $id,
     ): DocsPage {
-        return new DocsPage(id: $id, title: '', content: '', path: '');
+        return new DocsPage($id, '', '', '');
     }
 
     public function listNav(): array
@@ -162,7 +162,7 @@ it('delegates to DocsSearchInterface::search', function (): void {
         public function getPage(
             string $id,
         ): DocsPage {
-            return new DocsPage(id: $id, title: '', content: '', path: '');
+            return new DocsPage($id, '', '', '');
         }
 
         public function listNav(): array
@@ -186,8 +186,8 @@ it('delegates to DocsSearchInterface::search', function (): void {
 
 it('returns results formatted as MCP content blocks', function (): void {
     $results = [
-        new DocsResult(pageId: 'routing/basics', title: 'Routing Basics', excerpt: 'How routing works', score: 0.95),
-        new DocsResult(pageId: 'routing/advanced', title: 'Advanced Routing', excerpt: 'Advanced topics', score: 0.75),
+        new DocsResult('routing/basics', 'Routing Basics', 'How routing works', 0.95),
+        new DocsResult('routing/advanced', 'Advanced Routing', 'Advanced topics', 0.75),
     ];
     $tool = new SearchDocsTool(makeFakeSearch($results));
 

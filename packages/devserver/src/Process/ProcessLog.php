@@ -68,7 +68,11 @@ readonly class ProcessLog
             file_put_contents($this->path, '', context: StreamContext::throwing());
             unlink($this->exitStatusPath(), StreamContext::silent());
         } catch (StreamException $exception) {
-            throw DevServerException::logNotPrepared($this->path, StreamContext::reason($exception), $exception);
+            throw DevServerException::logNotPrepared(
+                path: $this->path,
+                reason: StreamContext::reason($exception),
+                previous: $exception,
+            );
         }
     }
 

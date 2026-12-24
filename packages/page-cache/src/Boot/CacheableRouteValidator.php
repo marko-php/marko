@@ -62,10 +62,10 @@ readonly class CacheableRouteValidator
 
             if ($authMiddleware !== null) {
                 throw PageCacheException::cacheableRouteWithAuthMiddleware(
-                    $route->controller,
-                    $route->action,
-                    $route->path,
-                    $authMiddleware,
+                    controller: $route->controller,
+                    action: $route->action,
+                    path: $route->path,
+                    middleware: $authMiddleware,
                 );
             }
         }

@@ -18,23 +18,23 @@ describe('ConditionalRequest', function (): void {
     });
 
     it('reads the validator headers from the request', function () use ($etag, $mtime): void {
-        $request = new Request(server: ['HTTP_IF_NONE_MATCH' => $etag]);
+        $request = new Request(['HTTP_IF_NONE_MATCH' => $etag]);
 
         expect(ConditionalRequest::fromRequest($request)->isNotModified($etag, $mtime))->toBeTrue();
     });
 
     it('is not modified when If-None-Match lists the etag, weak or strong', function () use ($etag, $mtime): void {
-        expect(new ConditionalRequest(ifNoneMatch: '"other", ' . $etag)->isNotModified($etag, $mtime))->toBeTrue()
-            ->and(new ConditionalRequest(ifNoneMatch: '"4d2-6553f100"')->isNotModified($etag, $mtime))->toBeTrue()
-            ->and(new ConditionalRequest(ifNoneMatch: '*')->isNotModified($etag, $mtime))->toBeTrue();
+        expect(new ConditionalRequest('"other", ' . $etag)->isNotModified($etag, $mtime))->toBeTrue()
+            ->and(new ConditionalRequest('"4d2-6553f100"')->isNotModified($etag, $mtime))->toBeTrue()
+            ->and(new ConditionalRequest('*')->isNotModified($etag, $mtime))->toBeTrue();
     });
 
     it(
         'is modified when If-None-Match does not list the etag, whatever If-Modified-Since says',
         function () use ($etag, $mtime): void {
             $conditional = new ConditionalRequest(
-                ifNoneMatch: '"stale"',
-                ifModifiedSince: ConditionalRequest::httpDate($mtime + 60),
+                '"stale"',
+                ConditionalRequest::httpDate($mtime + 60),
             );
 
             expect($conditional->isNotModified($etag, $mtime))->toBeFalse();

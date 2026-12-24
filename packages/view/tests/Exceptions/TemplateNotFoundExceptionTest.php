@@ -12,7 +12,7 @@ it('TemplateNotFoundException has searched paths context', function () {
         '/vendor/acme/blog/views/posts/show.latte',
     ];
 
-    $exception = TemplateNotFoundException::forTemplate('posts/show', $searchedPaths);
+    $exception = TemplateNotFoundException::forTemplate(templateName: 'posts/show', searchedPaths: $searchedPaths);
 
     expect($exception)->toBeInstanceOf(ViewException::class)
         ->and($exception->getMessage())->toContain('posts/show')

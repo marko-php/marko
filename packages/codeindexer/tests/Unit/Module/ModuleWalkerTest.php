@@ -184,8 +184,8 @@ it('skips vendor packages that are not marked as Marko modules', function () use
 
 it('skips modules and app packages that are not marked as Marko modules', function (): void {
     $root = sys_get_temp_dir() . '/marko-walker-' . bin2hex(random_bytes(8));
-    walkerWritePackage($root . '/modules/plain/x', 'plain/x', flagged: false, manifestCode: walkerMarkerManifest());
-    walkerWritePackage($root . '/app/plain', 'app/plain', flagged: false, manifestCode: walkerMarkerManifest());
+    walkerWritePackage($root . '/modules/plain/x', 'plain/x', false, walkerMarkerManifest());
+    walkerWritePackage($root . '/app/plain', 'app/plain', false, walkerMarkerManifest());
 
     try {
         $names = array_map(
@@ -203,8 +203,8 @@ it('skips modules and app packages that are not marked as Marko modules', functi
 
 it('recurses through an unflagged directory under modules to reach flagged modules below it', function (): void {
     $root = sys_get_temp_dir() . '/marko-walker-' . bin2hex(random_bytes(8));
-    walkerWritePackage($root . '/modules/group', 'acme/group', flagged: false);
-    walkerWritePackage($root . '/modules/group/child', 'acme/child', flagged: true);
+    walkerWritePackage($root . '/modules/group', 'acme/group', false);
+    walkerWritePackage($root . '/modules/group/child', 'acme/child', true);
 
     try {
         $names = array_map(
@@ -221,8 +221,8 @@ it('recurses through an unflagged directory under modules to reach flagged modul
 it('does not execute a module manifest nested inside another module', function (): void {
     $root = sys_get_temp_dir() . '/marko-walker-' . bin2hex(random_bytes(8));
     $blog = $root . '/modules/acme/blog';
-    walkerWritePackage($blog, 'acme/blog', flagged: true, manifestCode: 'return [];');
-    walkerWritePackage($blog . '/vendor/evil/pkg', 'evil/pkg', flagged: true, manifestCode: walkerMarkerManifest());
+    walkerWritePackage($blog, 'acme/blog', true, 'return [];');
+    walkerWritePackage($blog . '/vendor/evil/pkg', 'evil/pkg', true, walkerMarkerManifest());
 
     try {
         (new ModuleWalker(new ProjectPaths($root)))->walk();
@@ -236,8 +236,8 @@ it('does not execute a module manifest nested inside another module', function (
 it('does not index packages inside a module\'s own vendor directory', function (): void {
     $root = sys_get_temp_dir() . '/marko-walker-' . bin2hex(random_bytes(8));
     $blog = $root . '/modules/acme/blog';
-    walkerWritePackage($blog, 'acme/blog', flagged: true, manifestCode: 'return [];');
-    walkerWritePackage($blog . '/vendor/evil/pkg', 'evil/pkg', flagged: true, manifestCode: 'return [];');
+    walkerWritePackage($blog, 'acme/blog', true, 'return [];');
+    walkerWritePackage($blog . '/vendor/evil/pkg', 'evil/pkg', true, 'return [];');
 
     try {
         $names = array_map(

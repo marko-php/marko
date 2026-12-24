@@ -33,15 +33,15 @@ function buildVariantContainer(): Container
     $pgsqlConfig = require $modulePath . '/module.php';
 
     $moduleA = new ModuleManifest(
-        name: 'marko/database-pgsql',
-        version: '1.0.0',
+        'marko/database-pgsql',
+        '1.0.0',
         bindings: $pgsqlConfig['bindings'],
         source: 'vendor',
     );
 
     $moduleB = new ModuleManifest(
-        name: 'acme/database-cockroach',
-        version: '1.0.0',
+        'acme/database-cockroach',
+        '1.0.0',
         source: 'vendor',
         boot: static function (Container $container): void {
             $container->bind(SqlGeneratorInterface::class, VariantSqlGenerator::class);
@@ -139,15 +139,15 @@ describe('Dialect override via boot callback', function (): void {
             $pgsqlConfig = require $modulePath . '/module.php';
 
             $moduleA = new ModuleManifest(
-                name: 'marko/database-pgsql',
-                version: '1.0.0',
+                'marko/database-pgsql',
+                '1.0.0',
                 bindings: $pgsqlConfig['bindings'],
                 source: 'vendor',
             );
 
             $moduleB = new ModuleManifest(
-                name: 'acme/database-cockroach',
-                version: '1.0.0',
+                'acme/database-cockroach',
+                '1.0.0',
                 bindings: [
                     SqlGeneratorInterface::class => VariantSqlGenerator::class,
                 ],
@@ -179,7 +179,7 @@ describe('Dialect override via boot callback', function (): void {
             ];
 
             foreach ($dialectInterfaces as $interface) {
-                expect(in_array($interface, $singletons, strict: true))->toBeFalse(
+                expect(in_array($interface, $singletons, true))->toBeFalse(
                     "Expected $interface to NOT be in pgsql singletons, but it was. "
                     . 'Declaring dialect interfaces as singletons would break the boot-callback override pattern.',
                 )

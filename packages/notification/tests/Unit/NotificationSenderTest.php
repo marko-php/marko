@@ -142,7 +142,7 @@ test('it wraps channel delivery failures in ChannelException', function (): void
 
     $channel = $this->createStub(ChannelInterface::class);
     $channel->method('send')->willThrowException(
-        ChannelException::deliveryFailed('mail', 'Connection refused'),
+        ChannelException::deliveryFailed(channel: 'mail', error: 'Connection refused'),
     );
 
     $manager = new NotificationManager();

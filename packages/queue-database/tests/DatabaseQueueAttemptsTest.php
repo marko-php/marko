@@ -26,7 +26,7 @@ use Time\Duration;
 
 function attemptsEnvelope(): JobEnvelope
 {
-    return new JobEnvelope(EncryptionConfigs::create(key: 'attempts-test-key'));
+    return new JobEnvelope(EncryptionConfigs::create('attempts-test-key'));
 }
 
 function attemptsQueue(
@@ -35,17 +35,17 @@ function attemptsQueue(
     FakeClock $clock = new FakeClock(),
 ): DatabaseQueue {
     return new DatabaseQueue(
-        connection: $connection,
-        jobEnvelope: attemptsEnvelope(),
-        failedJobHandler: TestFailedJobHandler::create(
+        $connection,
+        attemptsEnvelope(),
+        TestFailedJobHandler::create(
             new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC')),
             attemptsEnvelope(),
             $clock,
         ),
-        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection, new Container()),
-        clock: $clock,
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-        retryPolicy: TestRetryPolicy::create($maxAttempts, $clock),
+        new PgSqlQueryBuilderFactory($connection, new Container()),
+        $clock,
+        DatabaseTimezoneConfig::fromName('UTC'),
+        TestRetryPolicy::create($maxAttempts, $clock),
     );
 }
 
@@ -157,7 +157,7 @@ describe('DatabaseQueue attempt persistence', function (): void {
 
     it('moves a job exhausted by crashed reservations to failed_jobs instead of returning it', function (): void {
         $connection = SqliteConnection::withQueueTables();
-        $queue = attemptsQueue($connection, maxAttempts: 2);
+        $queue = attemptsQueue($connection, 2);
         $failedJobRepository = new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC'));
         $id = $queue->push(new TestJob('crashy'), 'emails')->id;
 
@@ -184,19 +184,19 @@ describe('DatabaseQueue attempt persistence', function (): void {
         $container->instance(FailedHookRecorder::class, $recorder);
         $events = new FakeEventDispatcher();
         $queue = new DatabaseQueue(
-            connection: $connection,
-            jobEnvelope: attemptsEnvelope(),
-            failedJobHandler: TestFailedJobHandler::create(
+            $connection,
+            attemptsEnvelope(),
+            TestFailedJobHandler::create(
                 new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC')),
                 attemptsEnvelope(),
                 new FakeClock(),
                 $events,
                 $container,
             ),
-            queryBuilderFactory: new PgSqlQueryBuilderFactory($connection, new Container()),
-            clock: new FakeClock(),
-            databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-            retryPolicy: TestRetryPolicy::create(1),
+            new PgSqlQueryBuilderFactory($connection, new Container()),
+            new FakeClock(),
+            DatabaseTimezoneConfig::fromName('UTC'),
+            TestRetryPolicy::create(1),
         );
         $id = $queue->push(new FailableCrashJob('crashy'), 'emails')->id;
 
@@ -218,7 +218,7 @@ describe('DatabaseQueue attempt persistence', function (): void {
 
     it('returns the next available job after failing a crash-exhausted one', function (): void {
         $connection = SqliteConnection::withQueueTables();
-        $queue = attemptsQueue($connection, maxAttempts: 1);
+        $queue = attemptsQueue($connection, 1);
         $crashedId = $queue->push(new TestJob('crashy'))->id;
 
         $queue->pop();
@@ -230,8 +230,8 @@ describe('DatabaseQueue attempt persistence', function (): void {
 
     it('prefers the job maxAttempts over the queue default when failing crashed jobs', function (): void {
         $connection = SqliteConnection::withQueueTables();
-        $queue = attemptsQueue($connection, maxAttempts: 1);
-        $id = $queue->push(new AlwaysFailingJob(maxAttempts: 5))->id;
+        $queue = attemptsQueue($connection, 1);
+        $id = $queue->push(new AlwaysFailingJob(5))->id;
 
         $queue->pop();
         expireReservation($connection, $id);
@@ -246,7 +246,7 @@ describe('DatabaseQueue retry deadline at pop time', function (): void {
         function (): void {
             $connection = SqliteConnection::withQueueTables();
             $clock = new FakeClock('2026-10-31 12:00:00');
-            $queue = attemptsQueue($connection, maxAttempts: 3, clock: $clock);
+            $queue = attemptsQueue($connection, 3, $clock);
             $job = new TestJob('polling');
             $job->setRetryDeadline(new DateTimeImmutable('2026-10-31 18:00:00'));
             $id = $queue->push($job)->id;
@@ -321,19 +321,19 @@ function notStoredAttemptsQueue(
     $container->instance(FailedHookRecorder::class, $recorder);
     $events = new FakeEventDispatcher();
     $queue = new DatabaseQueue(
-        connection: $connection,
-        jobEnvelope: attemptsEnvelope(),
-        failedJobHandler: TestFailedJobHandler::create(
+        $connection,
+        attemptsEnvelope(),
+        TestFailedJobHandler::create(
             new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC')),
             attemptsEnvelope(),
             new FakeClock(),
             $events,
             $container,
         ),
-        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection, new Container()),
-        clock: new FakeClock(),
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-        retryPolicy: TestRetryPolicy::create(1),
+        new PgSqlQueryBuilderFactory($connection, new Container()),
+        new FakeClock(),
+        DatabaseTimezoneConfig::fromName('UTC'),
+        TestRetryPolicy::create(1),
     );
 
     return ['queue' => $queue, 'recorder' => $recorder, 'events' => $events];

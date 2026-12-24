@@ -88,22 +88,22 @@ class BtmPostTagExtra extends Entity
 function makeBtmPostMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: BtmPost::class,
-        tableName: 'posts',
-        primaryKey: 'id',
-        properties: [
+        BtmPost::class,
+        'posts',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'title' => new PropertyMetadata(
-                name: 'title',
-                columnName: 'title',
-                type: 'string',
+                'title',
+                'title',
+                'string',
             ),
         ],
     );
@@ -112,22 +112,22 @@ function makeBtmPostMetadata(): EntityMetadata
 function makeBtmTagMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: BtmTag::class,
-        tableName: 'tags',
-        primaryKey: 'id',
-        properties: [
+        BtmTag::class,
+        'tags',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'name' => new PropertyMetadata(
-                name: 'name',
-                columnName: 'name',
-                type: 'string',
+                'name',
+                'name',
+                'string',
             ),
         ],
     );
@@ -136,27 +136,27 @@ function makeBtmTagMetadata(): EntityMetadata
 function makeBtmPostTagMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: BtmPostTag::class,
-        tableName: 'post_tags',
-        primaryKey: 'id',
-        properties: [
+        BtmPostTag::class,
+        'post_tags',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'postId' => new PropertyMetadata(
-                name: 'postId',
-                columnName: 'post_id',
-                type: 'int',
+                'postId',
+                'post_id',
+                'int',
             ),
             'tagId' => new PropertyMetadata(
-                name: 'tagId',
-                columnName: 'tag_id',
-                type: 'int',
+                'tagId',
+                'tag_id',
+                'int',
             ),
         ],
     );
@@ -165,32 +165,32 @@ function makeBtmPostTagMetadata(): EntityMetadata
 function makeBtmPostTagExtraMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: BtmPostTagExtra::class,
-        tableName: 'post_tags',
-        primaryKey: 'id',
-        properties: [
+        BtmPostTagExtra::class,
+        'post_tags',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'postId' => new PropertyMetadata(
-                name: 'postId',
-                columnName: 'post_id',
-                type: 'int',
+                'postId',
+                'post_id',
+                'int',
             ),
             'tagId' => new PropertyMetadata(
-                name: 'tagId',
-                columnName: 'tag_id',
-                type: 'int',
+                'tagId',
+                'tag_id',
+                'int',
             ),
             'role' => new PropertyMetadata(
-                name: 'role',
-                columnName: 'role',
-                type: 'string',
+                'role',
+                'role',
+                'string',
             ),
         ],
     );
@@ -913,9 +913,9 @@ function makeBtmLoader(
     EntityMetadataFactory $metadataFactory,
 ): RelationshipLoader {
     return new RelationshipLoader(
-        entityMetadataFactory: $metadataFactory,
-        entityHydrator: new EntityHydrator(),
-        queryBuilderFactory: $factory,
+        $metadataFactory,
+        new EntityHydrator(),
+        $factory,
     );
 }
 
@@ -927,12 +927,12 @@ it('loads BelongsToMany relationship for a single entity', function (): void {
     $post->title = 'Hello';
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'tags',
-        type: RelationshipType::BelongsToMany,
-        relatedClass: BtmTag::class,
-        foreignKey: 'postId',
-        relatedKey: 'tagId',
-        pivotClass: BtmPostTag::class,
+        'tags',
+        RelationshipType::BelongsToMany,
+        BtmTag::class,
+        'postId',
+        'tagId',
+        BtmPostTag::class,
     );
 
     $postMeta = makeBtmPostMetadata();
@@ -967,12 +967,12 @@ it('batch loads BelongsToMany relationship for multiple entities', function (): 
     $post2->id = 2;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'tags',
-        type: RelationshipType::BelongsToMany,
-        relatedClass: BtmTag::class,
-        foreignKey: 'postId',
-        relatedKey: 'tagId',
-        pivotClass: BtmPostTag::class,
+        'tags',
+        RelationshipType::BelongsToMany,
+        BtmTag::class,
+        'postId',
+        'tagId',
+        BtmPostTag::class,
     );
 
     $postMeta = makeBtmPostMetadata();
@@ -1010,12 +1010,12 @@ it('sets BelongsToMany property to empty array when no related entities found', 
     $post->id = 1;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'tags',
-        type: RelationshipType::BelongsToMany,
-        relatedClass: BtmTag::class,
-        foreignKey: 'postId',
-        relatedKey: 'tagId',
-        pivotClass: BtmPostTag::class,
+        'tags',
+        RelationshipType::BelongsToMany,
+        BtmTag::class,
+        'postId',
+        'tagId',
+        BtmPostTag::class,
     );
 
     $postMeta = makeBtmPostMetadata();
@@ -1041,12 +1041,12 @@ it('resolves through pivot table using two queries', function (): void {
     $post->id = 1;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'tags',
-        type: RelationshipType::BelongsToMany,
-        relatedClass: BtmTag::class,
-        foreignKey: 'postId',
-        relatedKey: 'tagId',
-        pivotClass: BtmPostTag::class,
+        'tags',
+        RelationshipType::BelongsToMany,
+        BtmTag::class,
+        'postId',
+        'tagId',
+        BtmPostTag::class,
     );
 
     $postMeta = makeBtmPostMetadata();
@@ -1082,12 +1082,12 @@ it('correctly maps related entities back to parent entities', function (): void 
     $post2->id = 2;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'tags',
-        type: RelationshipType::BelongsToMany,
-        relatedClass: BtmTag::class,
-        foreignKey: 'postId',
-        relatedKey: 'tagId',
-        pivotClass: BtmPostTag::class,
+        'tags',
+        RelationshipType::BelongsToMany,
+        BtmTag::class,
+        'postId',
+        'tagId',
+        BtmPostTag::class,
     );
 
     $postMeta = makeBtmPostMetadata();
@@ -1130,12 +1130,12 @@ it('reads pivot table name from pivot entity metadata', function (): void {
     $post->id = 1;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'tags',
-        type: RelationshipType::BelongsToMany,
-        relatedClass: BtmTag::class,
-        foreignKey: 'postId',
-        relatedKey: 'tagId',
-        pivotClass: BtmPostTag::class,
+        'tags',
+        RelationshipType::BelongsToMany,
+        BtmTag::class,
+        'postId',
+        'tagId',
+        BtmPostTag::class,
     );
 
     $postMeta = makeBtmPostMetadata();
@@ -1168,12 +1168,12 @@ it('uses foreign key column to query pivot table', function (): void {
     $post->id = 1;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'tags',
-        type: RelationshipType::BelongsToMany,
-        relatedClass: BtmTag::class,
-        foreignKey: 'postId',
-        relatedKey: 'tagId',
-        pivotClass: BtmPostTag::class,
+        'tags',
+        RelationshipType::BelongsToMany,
+        BtmTag::class,
+        'postId',
+        'tagId',
+        BtmPostTag::class,
     );
 
     $postMeta = makeBtmPostMetadata();
@@ -1207,12 +1207,12 @@ it('uses related key column to query related table', function (): void {
     $post->id = 1;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'tags',
-        type: RelationshipType::BelongsToMany,
-        relatedClass: BtmTag::class,
-        foreignKey: 'postId',
-        relatedKey: 'tagId',
-        pivotClass: BtmPostTag::class,
+        'tags',
+        RelationshipType::BelongsToMany,
+        BtmTag::class,
+        'postId',
+        'tagId',
+        BtmPostTag::class,
     );
 
     $postMeta = makeBtmPostMetadata();
@@ -1247,12 +1247,12 @@ it('handles pivot entities with extra columns', function (): void {
     $post->id = 1;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'tags',
-        type: RelationshipType::BelongsToMany,
-        relatedClass: BtmTag::class,
-        foreignKey: 'postId',
-        relatedKey: 'tagId',
-        pivotClass: BtmPostTagExtra::class,
+        'tags',
+        RelationshipType::BelongsToMany,
+        BtmTag::class,
+        'postId',
+        'tagId',
+        BtmPostTagExtra::class,
     );
 
     $postMeta = makeBtmPostMetadata();
@@ -1287,12 +1287,12 @@ it('deduplicates related IDs across parents in batch query', function (): void {
     $post2->id = 2;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'tags',
-        type: RelationshipType::BelongsToMany,
-        relatedClass: BtmTag::class,
-        foreignKey: 'postId',
-        relatedKey: 'tagId',
-        pivotClass: BtmPostTag::class,
+        'tags',
+        RelationshipType::BelongsToMany,
+        BtmTag::class,
+        'postId',
+        'tagId',
+        BtmPostTag::class,
     );
 
     $postMeta = makeBtmPostMetadata();
@@ -1338,12 +1338,12 @@ it('handles parents with no pivot rows', function (): void {
     $post2->id = 2;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'tags',
-        type: RelationshipType::BelongsToMany,
-        relatedClass: BtmTag::class,
-        foreignKey: 'postId',
-        relatedKey: 'tagId',
-        pivotClass: BtmPostTag::class,
+        'tags',
+        RelationshipType::BelongsToMany,
+        BtmTag::class,
+        'postId',
+        'tagId',
+        BtmPostTag::class,
     );
 
     $postMeta = makeBtmPostMetadata();

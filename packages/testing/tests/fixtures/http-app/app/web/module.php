@@ -11,7 +11,7 @@ use Marko\Testing\Tests\HttpApp\RequestCounter;
 return [
     'bindings' => [
         UserProviderInterface::class => static fn (): UserProviderInterface => new FakeUserProvider(
-            users: [1 => new FakeAuthenticatable(id: 1)],
+            [1 => new FakeAuthenticatable(1)],
         ),
     ],
     'singletons' => [

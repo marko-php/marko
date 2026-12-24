@@ -118,8 +118,8 @@ readonly class GateHookDiscovery
 
         /** @var class-string<GateHookInterface> $className */
         return new GateHookDefinition(
-            className: $className,
-            priority: $attributes[0]->newInstance()->priority,
+            $className,
+            $attributes[0]->newInstance()->priority,
         );
     }
 }

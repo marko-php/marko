@@ -106,14 +106,17 @@ class EntityMetadataFactory
                 $isExtender
                 && $columnAttr->autoIncrement
             ) {
-                throw EntityException::extenderDeclaresAutoIncrement($entityClass, $propertyName);
+                throw EntityException::extenderDeclaresAutoIncrement(
+                    entityClass: $entityClass,
+                    property: $propertyName,
+                );
             }
 
             if (
                 $isExtender
                 && $columnAttr->primaryKey
             ) {
-                throw EntityException::extenderDeclaresPrimaryKey($entityClass, $propertyName);
+                throw EntityException::extenderDeclaresPrimaryKey(entityClass: $entityClass, property: $propertyName);
             }
 
             $columnName = $columnAttr->name ?? $this->camelToSnakeCase($propertyName);
@@ -128,14 +131,17 @@ class EntityMetadataFactory
                 // has no single reflection type to infer a database column type from, so
                 // an explicit #[Column(type: ...)] is required to resolve the ambiguity.
                 if ($columnAttr->type === null) {
-                    throw EntityException::unionTypeRequiresColumnType($entityClass, $propertyName);
+                    throw EntityException::unionTypeRequiresColumnType(
+                        entityClass: $entityClass,
+                        property: $propertyName,
+                    );
                 }
 
                 $phpType = (string) $type;
                 $dbType = $columnAttr->type;
                 $nullable = $type->allowsNull();
             } else {
-                throw EntityException::missingTypeDeclaration($entityClass, $propertyName);
+                throw EntityException::missingTypeDeclaration(entityClass: $entityClass, property: $propertyName);
             }
             $default = $property->hasDefaultValue() ? $property->getDefaultValue() : null;
 
@@ -151,7 +157,10 @@ class EntityMetadataFactory
                 $castClass = $castAttributes[0]->newInstance()->castClass;
 
                 if (!is_a($castClass, CastInterface::class, true)) {
-                    throw EntityException::castClassInvalid($castClass, "$entityClass::\$$propertyName");
+                    throw EntityException::castClassInvalid(
+                        castClass: $castClass,
+                        context: "$entityClass::\$$propertyName",
+                    );
                 }
             }
 
@@ -169,7 +178,11 @@ class EntityMetadataFactory
                 && $columnAttr->type === 'json'
                 && $phpType !== 'array'
             ) {
-                throw EntityException::jsonColumnTypeMismatch($entityClass, $propertyName, $phpType);
+                throw EntityException::jsonColumnTypeMismatch(
+                    entityClass: $entityClass,
+                    property: $propertyName,
+                    actualType: $phpType,
+                );
             }
 
             if (
@@ -177,10 +190,10 @@ class EntityMetadataFactory
                 && $columnAttr->nullable !== $nullable
             ) {
                 throw EntityException::columnNullableMismatch(
-                    $entityClass,
-                    $propertyName,
-                    $columnAttr->nullable,
-                    (string) $type,
+                    entityClass: $entityClass,
+                    property: $propertyName,
+                    nullableFlag: $columnAttr->nullable,
+                    phpType: (string) $type,
                 );
             }
 
@@ -188,7 +201,10 @@ class EntityMetadataFactory
                 $columnAttr->autoIncrement
                 && !$columnAttr->primaryKey
             ) {
-                throw EntityException::autoIncrementWithoutPrimaryKey($entityClass, $propertyName);
+                throw EntityException::autoIncrementWithoutPrimaryKey(
+                    entityClass: $entityClass,
+                    property: $propertyName,
+                );
             }
 
             if ($columnAttr->generated) {
@@ -200,22 +216,22 @@ class EntityMetadataFactory
             }
 
             if (is_array($columnAttr->default)) {
-                throw EntityException::arrayColumnDefault($entityClass, $propertyName);
+                throw EntityException::arrayColumnDefault(entityClass: $entityClass, property: $propertyName);
             }
 
             // An array initial value is PHP's starting value for new entities, never a SQL default
             $columns[] = new ColumnMetadata(
-                name: $columnName,
-                type: $dbType,
-                length: $columnAttr->length,
-                nullable: $nullable,
-                default: $columnAttr->default ?? (is_array($default) ? null : $default),
-                unique: $columnAttr->unique,
-                primaryKey: $columnAttr->primaryKey,
-                autoIncrement: $columnAttr->autoIncrement,
-                references: $columnAttr->references,
-                onDelete: $columnAttr->onDelete,
-                onUpdate: $columnAttr->onUpdate,
+                $columnName,
+                $dbType,
+                $columnAttr->length,
+                $nullable,
+                $columnAttr->default ?? (is_array($default) ? null : $default),
+                $columnAttr->unique,
+                $columnAttr->primaryKey,
+                $columnAttr->autoIncrement,
+                $columnAttr->references,
+                $columnAttr->onDelete,
+                $columnAttr->onUpdate,
             );
 
             // Detect if the type is a BackedEnum
@@ -228,19 +244,19 @@ class EntityMetadataFactory
             }
 
             $properties[$propertyName] = new PropertyMetadata(
-                name: $propertyName,
-                columnName: $columnName,
-                type: $phpType,
-                nullable: $nullable,
-                isPrimaryKey: $columnAttr->primaryKey,
-                isAutoIncrement: $columnAttr->autoIncrement,
-                enumClass: $enumClass,
-                default: $columnAttr->default ?? $default,
-                columnType: $columnAttr->type,
-                castClass: $castClass,
-                encrypted: $encrypted,
-                isGenerated: $columnAttr->generated,
-                tableName: $tableName,
+                $propertyName,
+                $columnName,
+                $phpType,
+                $nullable,
+                $columnAttr->primaryKey,
+                $columnAttr->autoIncrement,
+                $enumClass,
+                $columnAttr->default ?? $default,
+                $columnAttr->type,
+                $castClass,
+                $encrypted,
+                $columnAttr->generated,
+                $tableName,
             );
         }
 
@@ -274,14 +290,17 @@ class EntityMetadataFactory
                         || in_array($propertyName, $index->columns, true))
 
                 ) {
-                    throw EntityException::encryptedUniqueOrIndexed($entityClass, $propertyName);
+                    throw EntityException::encryptedUniqueOrIndexed(
+                        entityClass: $entityClass,
+                        property: $propertyName,
+                    );
                 }
             }
             $indexes[] = new IndexMetadata(
-                columns: $index->columns,
-                unique: $index->unique,
-                where: $index->where,
-                name: $index->name,
+                $index->columns,
+                $index->unique,
+                $index->where,
+                $index->name,
             );
         }
 
@@ -290,12 +309,12 @@ class EntityMetadataFactory
             $foreignKey = $foreignKeyAttr->newInstance();
             $this->validateForeignKey($foreignKey, $entityClass, $isExtender, $columns, $properties);
             $foreignKeys[] = new ForeignKeyMetadata(
-                columns: $foreignKey->columns,
-                referencedTable: $foreignKey->references,
-                referencedColumns: $foreignKey->referencedColumns,
-                onDelete: $foreignKey->onDelete,
-                onUpdate: $foreignKey->onUpdate,
-                name: $foreignKey->name,
+                $foreignKey->columns,
+                $foreignKey->references,
+                $foreignKey->referencedColumns,
+                $foreignKey->onDelete,
+                $foreignKey->onUpdate,
+                $foreignKey->name,
             );
         }
 
@@ -307,14 +326,14 @@ class EntityMetadataFactory
         );
 
         $metadata = new EntityMetadata(
-            entityClass: $entityClass,
-            tableName: $tableName,
-            primaryKey: $primaryKey ?? '',
-            properties: $properties,
-            columns: $columns,
-            indexes: $indexes,
-            relationships: $relationships,
-            extends: $tableAttr->extends,
+            $entityClass,
+            $tableName,
+            $primaryKey ?? '',
+            $properties,
+            $columns,
+            $indexes,
+            $relationships,
+            $tableAttr->extends,
             createdAtProperty: $createdAtProperty,
             updatedAtProperty: $updatedAtProperty,
             unmanagedIndexes: $tableAttr->unmanagedIndexes,
@@ -345,7 +364,10 @@ class EntityMetadataFactory
         array $properties,
     ): void {
         if ($foreignKey->columns === []) {
-            throw EntityException::foreignKeyWithoutColumns($entityClass, $foreignKey->references);
+            throw EntityException::foreignKeyWithoutColumns(
+                entityClass: $entityClass,
+                referencedTable: $foreignKey->references,
+            );
         }
 
         $description = $foreignKey->name !== null
@@ -354,10 +376,10 @@ class EntityMetadataFactory
 
         if (count($foreignKey->columns) !== count($foreignKey->referencedColumns)) {
             throw EntityException::foreignKeyColumnCountMismatch(
-                $entityClass,
-                $description,
-                count($foreignKey->columns),
-                count($foreignKey->referencedColumns),
+                entityClass: $entityClass,
+                foreignKeyName: $description,
+                columnCount: count($foreignKey->columns),
+                referencedColumnCount: count($foreignKey->referencedColumns),
             );
         }
 
@@ -406,11 +428,11 @@ class EntityMetadataFactory
 
         if ($missingColumn !== null) {
             throw EntityException::unknownAttributeColumn(
-                $entityClass,
-                $attribute,
-                $declarationName,
-                $missingColumn,
-                isset($properties[$missingColumn]) ? $properties[$missingColumn]->columnName : null,
+                entityClass: $entityClass,
+                attribute: $attribute,
+                declarationName: $declarationName,
+                column: $missingColumn,
+                suggestedColumn: isset($properties[$missingColumn]) ? $properties[$missingColumn]->columnName : null,
             );
         }
     }
@@ -454,7 +476,11 @@ class EntityMetadataFactory
                 $name !== null
                 && ($properties[$name] ?? null)?->type !== DateTimeImmutable::class
             ) {
-                throw EntityException::invalidTimestampProperty($entityClass, $name, $role);
+                throw EntityException::invalidTimestampProperty(
+                    entityClass: $entityClass,
+                    property: $name,
+                    role: $role,
+                );
             }
         }
 
@@ -475,15 +501,15 @@ class EntityMetadataFactory
         Column $columnAttr,
     ): void {
         if (!$columnAttr->primaryKey) {
-            throw EntityException::generatedWithoutPrimaryKey($entityClass, $propertyName);
+            throw EntityException::generatedWithoutPrimaryKey(entityClass: $entityClass, property: $propertyName);
         }
 
         if ($columnAttr->autoIncrement) {
-            throw EntityException::generatedWithAutoIncrement($entityClass, $propertyName);
+            throw EntityException::generatedWithAutoIncrement(entityClass: $entityClass, property: $propertyName);
         }
 
         if ($columnAttr->default === null) {
-            throw EntityException::generatedWithoutDefault($entityClass, $propertyName);
+            throw EntityException::generatedWithoutDefault(entityClass: $entityClass, property: $propertyName);
         }
     }
 
@@ -501,30 +527,34 @@ class EntityMetadataFactory
         bool $hasCast,
     ): void {
         if ($hasCast) {
-            throw EntityException::castAndEncryptedConflict($entityClass, $propertyName);
+            throw EntityException::castAndEncryptedConflict(entityClass: $entityClass, property: $propertyName);
         }
 
         if ($columnAttr->primaryKey) {
-            throw EntityException::encryptedPrimaryKey($entityClass, $propertyName);
+            throw EntityException::encryptedPrimaryKey(entityClass: $entityClass, property: $propertyName);
         }
 
         if ($columnAttr->unique) {
-            throw EntityException::encryptedUniqueOrIndexed($entityClass, $propertyName);
+            throw EntityException::encryptedUniqueOrIndexed(entityClass: $entityClass, property: $propertyName);
         }
 
         if (
             $columnAttr->type !== null
             && $columnAttr->type !== 'text'
         ) {
-            throw EntityException::encryptedColumnTypeMismatch($entityClass, $propertyName, $columnAttr->type);
+            throw EntityException::encryptedColumnTypeMismatch(
+                entityClass: $entityClass,
+                property: $propertyName,
+                columnType: $columnAttr->type,
+            );
         }
 
         if (!interface_exists(EncryptorInterface::class)) {
-            throw EntityException::encryptionNotInstalled($entityClass, $propertyName);
+            throw EntityException::encryptionNotInstalled(entityClass: $entityClass, property: $propertyName);
         }
 
         if (!$this->hasEncryptor()) {
-            throw EntityException::encryptorNotBound($entityClass, $propertyName);
+            throw EntityException::encryptorNotBound(entityClass: $entityClass, property: $propertyName);
         }
     }
 
@@ -587,7 +617,10 @@ class EntityMetadataFactory
 
         foreach ($extenders as $parentClass => $extenderClasses) {
             if (!class_exists($parentClass, true)) {
-                throw EntityException::extenderParentClassNotFound($extenderClasses[0], $parentClass);
+                throw EntityException::extenderParentClassNotFound(
+                    entityClass: $extenderClasses[0],
+                    parentClass: $parentClass,
+                );
             }
 
             $this->linkExtenders($parentClass, $extenderClasses);
@@ -640,11 +673,14 @@ class EntityMetadataFactory
             $parentClass = $tableAttr->extends;
 
             if (!class_exists($parentClass)) {
-                throw EntityException::extenderParentClassNotFound($entityClass, $parentClass);
+                throw EntityException::extenderParentClassNotFound(
+                    entityClass: $entityClass,
+                    parentClass: $parentClass,
+                );
             }
 
             if (!is_a($parentClass, Entity::class, true)) {
-                throw EntityException::extenderParentNotEntity($entityClass, $parentClass);
+                throw EntityException::extenderParentNotEntity(entityClass: $entityClass, parentClass: $parentClass);
             }
 
             $parentReflection = new ReflectionClass($parentClass);
@@ -652,7 +688,10 @@ class EntityMetadataFactory
             if (count($parentTableAttrs) > 0) {
                 $parentTableAttr = $parentTableAttrs[0]->newInstance();
                 if ($parentTableAttr->extends !== null) {
-                    throw EntityException::chainedExtensionNotSupported($entityClass, $parentClass);
+                    throw EntityException::chainedExtensionNotSupported(
+                        entityClass: $entityClass,
+                        parentClass: $parentClass,
+                    );
                 }
             }
         }
@@ -716,7 +755,7 @@ class EntityMetadataFactory
         }
 
         if (count($property->getAttributes(Column::class)) > 0) {
-            throw EntityException::columnAndRelationshipConflict($entityClass, $propertyName);
+            throw EntityException::columnAndRelationshipConflict(entityClass: $entityClass, property: $propertyName);
         }
 
         if (count($hasOneAttrs) > 0) {
@@ -725,10 +764,10 @@ class EntityMetadataFactory
             $this->validateSingularPropertyType($property, $entityClass, $propertyName);
 
             return new RelationshipMetadata(
-                propertyName: $propertyName,
-                type: RelationshipType::HasOne,
-                relatedClass: $attr->entityClass,
-                foreignKey: $attr->foreignKey,
+                $propertyName,
+                RelationshipType::HasOne,
+                $attr->entityClass,
+                $attr->foreignKey,
             );
         }
 
@@ -738,10 +777,10 @@ class EntityMetadataFactory
             $this->validateCollectionPropertyType($property, $entityClass, $propertyName);
 
             return new RelationshipMetadata(
-                propertyName: $propertyName,
-                type: RelationshipType::HasMany,
-                relatedClass: $attr->entityClass,
-                foreignKey: $attr->foreignKey,
+                $propertyName,
+                RelationshipType::HasMany,
+                $attr->entityClass,
+                $attr->foreignKey,
             );
         }
 
@@ -751,10 +790,10 @@ class EntityMetadataFactory
             $this->validateSingularPropertyType($property, $entityClass, $propertyName);
 
             return new RelationshipMetadata(
-                propertyName: $propertyName,
-                type: RelationshipType::BelongsTo,
-                relatedClass: $attr->entityClass,
-                foreignKey: $attr->foreignKey,
+                $propertyName,
+                RelationshipType::BelongsTo,
+                $attr->entityClass,
+                $attr->foreignKey,
             );
         }
 
@@ -764,12 +803,12 @@ class EntityMetadataFactory
             $this->validateCollectionPropertyType($property, $entityClass, $propertyName);
 
             return new RelationshipMetadata(
-                propertyName: $propertyName,
-                type: RelationshipType::BelongsToMany,
-                relatedClass: $attr->entityClass,
-                foreignKey: $attr->foreignKey,
-                relatedKey: $attr->relatedKey,
-                pivotClass: $attr->pivotClass,
+                $propertyName,
+                RelationshipType::BelongsToMany,
+                $attr->entityClass,
+                $attr->foreignKey,
+                $attr->relatedKey,
+                $attr->pivotClass,
             );
         }
 
@@ -789,7 +828,11 @@ class EntityMetadataFactory
         string $propertyName,
     ): void {
         if (!is_a($relatedClass, Entity::class, true)) {
-            throw EntityException::relationshipEntityNotEntity($entityClass, $propertyName, $relatedClass);
+            throw EntityException::relationshipEntityNotEntity(
+                entityClass: $entityClass,
+                property: $propertyName,
+                relatedClass: $relatedClass,
+            );
         }
     }
 
@@ -807,7 +850,10 @@ class EntityMetadataFactory
         $type = $property->getType();
 
         if (!$type instanceof ReflectionNamedType) {
-            throw EntityException::singularRelationshipTypeMismatch($entityClass, $propertyName);
+            throw EntityException::singularRelationshipTypeMismatch(
+                entityClass: $entityClass,
+                property: $propertyName,
+            );
         }
 
         $typeName = $type->getName();
@@ -815,7 +861,10 @@ class EntityMetadataFactory
             !$type->allowsNull()
             || !is_a($typeName, Entity::class, true)
         ) {
-            throw EntityException::singularRelationshipTypeMismatch($entityClass, $propertyName);
+            throw EntityException::singularRelationshipTypeMismatch(
+                entityClass: $entityClass,
+                property: $propertyName,
+            );
         }
     }
 
@@ -839,7 +888,10 @@ class EntityMetadataFactory
                 && !is_a($type->getName(), EntityCollection::class, true)
             )
         ) {
-            throw EntityException::collectionRelationshipTypeMismatch($entityClass, $propertyName);
+            throw EntityException::collectionRelationshipTypeMismatch(
+                entityClass: $entityClass,
+                property: $propertyName,
+            );
         }
     }
 
@@ -874,6 +926,10 @@ class EntityMetadataFactory
             return new ReflectionEnum($phpType)->getBackingType()?->getName() === 'int' ? 'integer' : 'varchar';
         }
 
-        throw EntityException::columnTypeNotInferable($entityClass, $propertyName, $phpType);
+        throw EntityException::columnTypeNotInferable(
+            entityClass: $entityClass,
+            property: $propertyName,
+            phpType: $phpType,
+        );
     }
 }

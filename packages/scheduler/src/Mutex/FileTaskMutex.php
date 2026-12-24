@@ -183,9 +183,9 @@ class FileTaskMutex implements TaskMutexInterface
             // Another process may have created the directory first.
             if (!is_dir($this->directory)) {
                 throw SchedulerException::mutexDirectoryNotWritable(
-                    $this->directory,
-                    StreamContext::reason($exception),
-                    $exception,
+                    directory: $this->directory,
+                    reason: StreamContext::reason($exception),
+                    previous: $exception,
                 );
             }
         }
@@ -203,14 +203,14 @@ class FileTaskMutex implements TaskMutexInterface
             $handle = fopen($path, $mode, context: StreamContext::throwing());
         } catch (StreamException $exception) {
             throw SchedulerException::mutexFileNotOpenable(
-                $path,
-                StreamContext::reason($exception),
-                $exception,
+                path: $path,
+                reason: StreamContext::reason($exception),
+                previous: $exception,
             );
         }
 
         if ($handle === false) {
-            throw SchedulerException::mutexFileNotOpenable($path, StreamContext::lastReason());
+            throw SchedulerException::mutexFileNotOpenable(path: $path, reason: StreamContext::lastReason());
         }
 
         return $handle;

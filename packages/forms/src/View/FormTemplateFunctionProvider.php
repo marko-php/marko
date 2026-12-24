@@ -30,7 +30,7 @@ readonly class FormTemplateFunctionProvider implements TemplateFunctionProviderI
     public function functions(): array
     {
         return [
-            new TemplateFunction('csrf_field', $this->csrfField(...), isSafeHtml: true),
+            new TemplateFunction('csrf_field', $this->csrfField(...), true),
             new TemplateFunction('csrf_token', $this->csrfTokenManager->get(...)),
             new TemplateFunction('old', $this->formState->old(...)),
             new TemplateFunction('errors', $this->formState->errors(...)),

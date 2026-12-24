@@ -11,7 +11,7 @@ function streamFactoryFor(
     string $target,
 ): StreamLogHandlerFactory {
     return new StreamLogHandlerFactory(
-        config: new FakeConfigRepository(['log.stream.target' => $target]),
+        new FakeConfigRepository(['log.stream.target' => $target]),
     );
 }
 
@@ -61,7 +61,7 @@ it('allows php://stderr under RoadRunner', function (): void {
 
 it('throws when the target is not configured', function (): void {
     $factory = new StreamLogHandlerFactory(
-        config: new FakeConfigRepository(),
+        new FakeConfigRepository(),
     );
 
     expect(fn () => $factory->open())->toThrow(ConfigNotFoundException::class);

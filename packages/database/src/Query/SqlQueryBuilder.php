@@ -201,7 +201,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         $rightCount = $other->getColumnCount();
 
         if ($leftCount !== $rightCount) {
-            throw UnionShapeMismatchException::columnCountMismatch($leftCount, $rightCount);
+            throw UnionShapeMismatchException::columnCountMismatch(leftCount: $leftCount, rightCount: $rightCount);
         }
 
         $this->unions[] = ['type' => 'UNION', 'builder' => $other];
@@ -219,7 +219,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         $rightCount = $other->getColumnCount();
 
         if ($leftCount !== $rightCount) {
-            throw UnionShapeMismatchException::columnCountMismatch($leftCount, $rightCount);
+            throw UnionShapeMismatchException::columnCountMismatch(leftCount: $leftCount, rightCount: $rightCount);
         }
 
         $this->unions[] = ['type' => 'UNION ALL', 'builder' => $other];
@@ -1064,7 +1064,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         }
 
         if ($value instanceof UnitEnum) {
-            throw InvalidBindingException::pureEnum($parameter, $value);
+            throw InvalidBindingException::pureEnum(parameter: $parameter, value: $value);
         }
 
         return $value;
@@ -1736,7 +1736,7 @@ abstract class SqlQueryBuilder implements QueryBuilderInterface
         };
 
         if ($clause !== null) {
-            throw InvalidAggregateException::cannotCombine($aggregate, $clause);
+            throw InvalidAggregateException::cannotCombine(aggregate: $aggregate, clause: $clause);
         }
     }
 }

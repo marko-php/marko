@@ -38,7 +38,7 @@ function rebuildGenerator(): SqliteGenerator
 function rebuildCreate(
     Table $table,
 ): array {
-    return rebuildGenerator()->generateUp(new SchemaDiff(tablesToCreate: [$table]));
+    return rebuildGenerator()->generateUp(new SchemaDiff([$table]));
 }
 
 function rebuildDatabase(): PDO
@@ -80,26 +80,26 @@ function rebuildPostsTable(
     array $indexes = [],
 ): Table {
     return new Table(
-        name: 'posts',
-        columns: [
+        'posts',
+        [
             new Column('id', 'integer', primaryKey: true, autoIncrement: true),
-            new Column('title', 'string', length: 100),
-            new Column('views', 'string', length: 20, default: '0'),
+            new Column('title', 'string', 100),
+            new Column('views', 'string', 20, default: '0'),
             ...$extraColumns,
         ],
-        indexes: $indexes,
+        $indexes,
     );
 }
 
 function rebuildCommentsTable(): Table
 {
     return new Table(
-        name: 'comments',
-        columns: [
+        'comments',
+        [
             new Column('id', 'integer', primaryKey: true, autoIncrement: true),
             new Column('post_id', 'integer'),
         ],
-        foreignKeys: [new ForeignKey('fk_comments_post', ['post_id'], 'posts', ['id'], onDelete: 'CASCADE')],
+        foreignKeys: [new ForeignKey('fk_comments_post', ['post_id'], 'posts', ['id'], 'CASCADE')],
     );
 }
 
@@ -134,7 +134,7 @@ describe('SqliteGenerator table rebuild', function (): void {
         $pdo = rebuildDatabase();
         rebuildSeed($pdo);
         $diff = new TableDiff(
-            tableName: 'posts',
+            'posts',
             columnsToModify: ['views' => new Column('views', 'integer', default: 0)],
             currentTable: rebuildCurrent(),
         );
@@ -169,7 +169,7 @@ describe('SqliteGenerator table rebuild', function (): void {
         $pdo = rebuildDatabase();
         rebuildSeed($pdo);
         $diff = new TableDiff(
-            tableName: 'comments',
+            'comments',
             columnsToDrop: [new Column('post_id', 'integer')],
             foreignKeysToDrop: [rebuildCommentsTable()->foreignKeys[0]],
             currentTable: rebuildCommentsTable(),
@@ -197,13 +197,13 @@ describe('SqliteGenerator table rebuild', function (): void {
             'INSERT INTO "books" ("author_id") VALUES (1)',
         ]);
         $current = new Table(
-            name: 'books',
-            columns: [
+            'books',
+            [
                 new Column('id', 'integer', primaryKey: true, autoIncrement: true),
                 new Column('author_id', 'integer'),
             ],
         );
-        $foreignKey = new ForeignKey('fk_books_author', ['author_id'], 'authors', ['id'], onDelete: 'CASCADE');
+        $foreignKey = new ForeignKey('fk_books_author', ['author_id'], 'authors', ['id'], 'CASCADE');
 
         rebuildRun(
             $pdo,
@@ -233,7 +233,7 @@ describe('SqliteGenerator table rebuild', function (): void {
         rebuildRun($pdo, rebuildCreate($current));
         $pdo->exec("INSERT INTO posts (title, views) VALUES ('One', '10')");
         $diff = new TableDiff(
-            tableName: 'posts',
+            'posts',
             columnsToModify: ['views' => new Column('views', 'integer', default: 0)],
             currentTable: $current,
         );
@@ -284,7 +284,7 @@ describe('SqliteGenerator table rebuild', function (): void {
         rebuildSeed($pdo);
         $file = rebuildFile();
         $statements = rebuildDiffUp(new TableDiff(
-            tableName: 'posts',
+            'posts',
             columnsToModify: ['views' => new Column('views', 'integer', default: 0)],
             currentTable: rebuildCurrent(),
         ));
@@ -315,13 +315,13 @@ describe('SqliteGenerator table rebuild', function (): void {
         $pdo = rebuildDatabase();
         rebuildSeed($pdo);
         $diff = new TableDiff(
-            tableName: 'posts',
+            'posts',
             columnsToModify: ['views' => new Column('views', 'integer', default: 0)],
             currentTable: rebuildCurrent(),
         );
 
         rebuildRun($pdo, rebuildDiffUp($diff));
-        rebuildRun($pdo, rebuildDiffUp($diff, reverse: true));
+        rebuildRun($pdo, rebuildDiffUp($diff, true));
 
         $type = $pdo->query("SELECT type FROM pragma_table_info('posts') WHERE name = 'views'")->fetchColumn();
         $indexes = $pdo->query("SELECT name FROM sqlite_schema WHERE type = 'index' AND tbl_name = 'posts'")

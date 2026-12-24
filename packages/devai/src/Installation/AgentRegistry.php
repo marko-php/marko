@@ -65,9 +65,9 @@ class AgentRegistry
                 || trim($configured) === ''
             ) {
                 throw DevAiInstallException::invalidConfig(
-                    self::MARKETPLACE_REF_KEY,
-                    'a non-empty git tag or commit',
-                    $configured,
+                    key: self::MARKETPLACE_REF_KEY,
+                    expected: 'a non-empty git tag or commit',
+                    value: $configured,
                 );
             }
 

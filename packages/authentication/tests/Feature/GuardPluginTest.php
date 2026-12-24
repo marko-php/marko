@@ -149,7 +149,7 @@ describe('A plugin on GuardInterface', function (): void {
         $container = Application::boot($this->base)->container;
         $container->get(SessionInterface::class)->start();
         $guard = $container->get(GuardInterface::class);
-        $user = new FakeAuthenticatable(id: 7);
+        $user = new FakeAuthenticatable(7);
 
         $guard->provider = new FakeUserProvider([7 => $user]);
 

@@ -52,7 +52,7 @@ class SendShippingEmail
 function createAsyncDispatchEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: 'async-dispatch-key'),
+        EncryptionConfigs::create('async-dispatch-key'),
     );
 }
 
@@ -73,8 +73,8 @@ function createAsyncDispatchRegistry(): ObserverRegistry
 {
     $registry = new ObserverRegistry();
     $registry->register(new ObserverDefinition(
-        observerClass: SendShippingEmail::class,
-        eventClass: OrderShipped::class,
+        SendShippingEmail::class,
+        OrderShipped::class,
         async: true,
     ));
 
@@ -161,14 +161,14 @@ describe('async observer dispatch through marko/queue', function (): void {
                 new JobRunner($container, new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             $config,
             new JobRunner($container, new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         )->work(
             once: true,
         );

@@ -136,7 +136,11 @@ readonly class DataMigrationDiscovery
             $name = pathinfo($file, PATHINFO_FILENAME);
 
             if (isset($migrations[$name])) {
-                throw MigrationException::duplicateDataMigration($name, $migrations[$name]['path'], $file);
+                throw MigrationException::duplicateDataMigration(
+                    migrationName: $name,
+                    firstPath: $migrations[$name]['path'],
+                    secondPath: $file,
+                );
             }
 
             $migrations[$name] = [

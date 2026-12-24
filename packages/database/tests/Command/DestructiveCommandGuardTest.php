@@ -19,8 +19,8 @@ function checkDestructiveCommand(
     ?ConfirmationPrompterInterface $prompter = null,
 ): array {
     $guard = new DestructiveCommandGuard(
-        appEnvironment: new AppEnvironment(['APP_ENV' => $environment]),
-        confirmationPrompter: $prompter ?? new FakeConfirmationPrompter(interactive: false),
+        new AppEnvironment(['APP_ENV' => $environment]),
+        $prompter ?? new FakeConfirmationPrompter(interactive: false),
     );
     ['stream' => $stream, 'output' => $output] = Helpers::createOutputStream();
 
@@ -52,8 +52,8 @@ it('refuses production even with --force', function (string $environment): void 
 
 it('refuses production when no environment is set', function (): void {
     $guard = new DestructiveCommandGuard(
-        appEnvironment: new AppEnvironment([]),
-        confirmationPrompter: new FakeConfirmationPrompter(interactive: false),
+        new AppEnvironment([]),
+        new FakeConfirmationPrompter(interactive: false),
     );
     ['stream' => $stream, 'output' => $output] = Helpers::createOutputStream();
 
@@ -87,7 +87,7 @@ it('allows a non-production environment with --force when nobody can answer', fu
 });
 
 it('asks for confirmation with --force when interactive and proceeds on yes', function (): void {
-    $prompter = new FakeConfirmationPrompter(answers: [true]);
+    $prompter = new FakeConfirmationPrompter([true]);
 
     $check = checkDestructiveCommand('staging', ['marko', 'db:rebuild', '--force'], $prompter);
 
@@ -96,7 +96,7 @@ it('asks for confirmation with --force when interactive and proceeds on yes', fu
 });
 
 it('cancels with exit code 0 when the confirmation is declined', function (): void {
-    $prompter = new FakeConfirmationPrompter(answers: [false]);
+    $prompter = new FakeConfirmationPrompter([false]);
 
     $check = checkDestructiveCommand('staging', ['marko', 'db:rebuild', '--force'], $prompter);
 
@@ -134,8 +134,8 @@ function checkOptedInDestructiveCommand(
         'deletes stale permissions',
         new Input($arguments),
         $output,
-        allowInProduction: $allowInProduction,
-        confirmInDevelopment: true,
+        $allowInProduction,
+        true,
     );
 
     return ['result' => $result, 'output' => Helpers::getOutputContent($stream)];
@@ -167,7 +167,7 @@ it('runs in production with --force when production is allowed and nobody can an
 it(
     'asks for confirmation in production with --force when production is allowed and interactive',
     function (): void {
-        $prompter = new FakeConfirmationPrompter(answers: [false]);
+        $prompter = new FakeConfirmationPrompter([false]);
 
         $check = checkOptedInDestructiveCommand('production', ['marko', 'perms:prune', '--force'], $prompter);
 
@@ -191,7 +191,7 @@ it('treats an unset environment as production when production is allowed', funct
 it(
     'asks for confirmation in development when confirmInDevelopment is set and interactive',
     function (string $environment): void {
-        $prompter = new FakeConfirmationPrompter(answers: [true]);
+        $prompter = new FakeConfirmationPrompter([true]);
 
         $check = checkOptedInDestructiveCommand($environment, ['marko', 'perms:prune'], $prompter);
 
@@ -213,7 +213,7 @@ it(
 );
 
 it('cancels in development when confirmInDevelopment is set and the answer is no', function (): void {
-    $prompter = new FakeConfirmationPrompter(answers: [false]);
+    $prompter = new FakeConfirmationPrompter([false]);
 
     $check = checkOptedInDestructiveCommand('local', ['marko', 'perms:prune'], $prompter);
 
@@ -228,7 +228,7 @@ it('still refuses production with --force when only confirmInDevelopment is set'
         'production',
         ['marko', 'perms:prune', '--force'],
         $prompter,
-        allowInProduction: false,
+        false,
     );
 
     expect($check['result'])->toBe(1)

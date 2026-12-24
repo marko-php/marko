@@ -112,7 +112,7 @@ readonly class TwoFactorConfig
         $value = $this->config->getInt($key);
 
         if ($value < 1) {
-            throw TwoFactorException::invalidSetting($key, $value);
+            throw TwoFactorException::invalidSetting(key: $key, value: $value);
         }
 
         return $value;

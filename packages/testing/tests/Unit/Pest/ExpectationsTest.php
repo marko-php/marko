@@ -143,7 +143,7 @@ it('throws clear error when toHaveRun is used on wrong type', function () {
 });
 
 it('registers toHaveStored expectation for FakeFilesystem', function () {
-    $filesystem = new FakeFilesystem(clock: new FakeClock(), public: false);
+    $filesystem = new FakeFilesystem(new FakeClock(), false);
 
     $filesystem->write('avatars/1.png', 'png-bytes');
 
@@ -155,14 +155,14 @@ it('registers toHaveStored expectation for FakeFilesystem', function () {
 });
 
 it('fails toHaveStored when nothing is stored at the path', function () {
-    $filesystem = new FakeFilesystem(clock: new FakeClock(), public: false);
+    $filesystem = new FakeFilesystem(new FakeClock(), false);
 
     expect(fn () => expect($filesystem)->toHaveStored('avatars/1.png'))
         ->toThrow(ExpectationFailedException::class, "Expected a file to be stored at 'avatars/1.png' but none was.");
 });
 
 it('fails toHaveStored when the stored contents differ', function () {
-    $filesystem = new FakeFilesystem(clock: new FakeClock(), public: false);
+    $filesystem = new FakeFilesystem(new FakeClock(), false);
     $filesystem->write('a.txt', 'actual');
 
     expect(fn () => expect($filesystem)->toHaveStored('a.txt', 'expected'))
@@ -216,17 +216,17 @@ it('registers toHavePersisted expectation for FakeUserPersister', function () {
 
     expect($persister)->not->toHavePersisted();
 
-    $persister->persist(new FakeAuthenticatable(id: 1));
+    $persister->persist(new FakeAuthenticatable(1));
 
     expect($persister)->toHavePersisted()
-        ->toHavePersisted(new FakeAuthenticatable(id: 1))
-        ->not->toHavePersisted(new FakeAuthenticatable(id: 2));
+        ->toHavePersisted(new FakeAuthenticatable(1))
+        ->not->toHavePersisted(new FakeAuthenticatable(2));
 });
 
 it('fails toHavePersisted with the missing user in the message', function () {
     $persister = new FakeUserPersister();
 
-    expect(fn () => expect($persister)->toHavePersisted(new FakeAuthenticatable(id: 3)))
+    expect(fn () => expect($persister)->toHavePersisted(new FakeAuthenticatable(3)))
         ->toThrow(ExpectationFailedException::class, FakeAuthenticatable::class . '#3] to be persisted');
 });
 

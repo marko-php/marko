@@ -64,7 +64,7 @@ class FakeRateLimiter implements RateLimiterInterface
         Duration $decay,
     ): RateLimitResult {
         $result = array_key_exists($key, $this->limited)
-            ? new RateLimitResult(allowed: false, remaining: 0, retryAfter: $this->limited[$key] ?? $decay)
+            ? new RateLimitResult(false, 0, $this->limited[$key] ?? $decay)
             : $this->limiter->attempt($key, $maxAttempts, $decay);
 
         $this->attempts[] = new RecordedAttempt($key, $maxAttempts, $decay, $result->allowed());
@@ -108,7 +108,12 @@ class FakeRateLimiter implements RateLimiterInterface
             : $actual !== $times;
 
         if ($failed) {
-            throw AssertionFailedException::expectedRateLimitAttempt($key, $times, $actual, $this->attemptedKeys());
+            throw AssertionFailedException::expectedRateLimitAttempt(
+                key: $key,
+                expected: $times,
+                actual: $actual,
+                attempted: $this->attemptedKeys(),
+            );
         }
 
         AssertionCounter::passed();
@@ -123,7 +128,11 @@ class FakeRateLimiter implements RateLimiterInterface
         $actual = $this->attemptCount($key);
 
         if ($actual > 0) {
-            throw AssertionFailedException::unexpectedRateLimitAttempt($key, $actual, $this->attemptedKeys());
+            throw AssertionFailedException::unexpectedRateLimitAttempt(
+                key: $key,
+                actual: $actual,
+                attempted: $this->attemptedKeys(),
+            );
         }
 
         AssertionCounter::passed();

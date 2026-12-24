@@ -71,11 +71,11 @@ class FakeProcessRunner implements ProcessRunnerInterface
         }
 
         return new ProcessResult(
-            exitCode: $result->exitCode,
-            stdout: $result->stdout,
-            stderr: $result->stderr,
-            timedOut: $result->timedOut,
-            command: $command,
+            $result->exitCode,
+            $result->stdout,
+            $result->stderr,
+            $result->timedOut,
+            $command,
         );
     }
 
@@ -103,8 +103,8 @@ class FakeProcessRunner implements ProcessRunnerInterface
     ): void {
         if (!$this->hasRun($command)) {
             throw AssertionFailedException::expectedProcess(
-                $command,
-                array_map(fn (RecordedProcess $process): array => $process->command, $this->processes),
+                command: $command,
+                ran: array_map(fn (RecordedProcess $process): array => $process->command, $this->processes),
             );
         }
 
@@ -135,7 +135,7 @@ class FakeProcessRunner implements ProcessRunnerInterface
         $actual = count($this->processes);
 
         if ($actual !== $expected) {
-            throw AssertionFailedException::expectedCount('processes', $expected, $actual);
+            throw AssertionFailedException::expectedCount(type: 'processes', expected: $expected, actual: $actual);
         }
 
         AssertionCounter::passed();

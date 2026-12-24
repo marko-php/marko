@@ -55,8 +55,8 @@ readonly class BroadcastChannelDiscovery
                     && $existing->authorizerClass !== $definition->authorizerClass
                 ) {
                     throw ChannelAuthorizationException::duplicatePattern(
-                        $definition->pattern,
-                        [$existing->authorizerClass, $definition->authorizerClass],
+                        pattern: $definition->pattern,
+                        classNames: [$existing->authorizerClass, $definition->authorizerClass],
                     );
                 }
 
@@ -99,8 +99,8 @@ readonly class BroadcastChannelDiscovery
 
         /** @var class-string<ChannelAuthorizerInterface|PresenceChannelAuthorizerInterface> $className */
         return new ChannelDefinition(
-            pattern: $attributes[0]->newInstance()->pattern,
-            authorizerClass: $className,
+            $attributes[0]->newInstance()->pattern,
+            $className,
         );
     }
 }

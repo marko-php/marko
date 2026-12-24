@@ -17,7 +17,7 @@ use Marko\Sse\SseStream;
 use Marko\Sse\StreamingResponse;
 
 it('maps the status code to the psr7 response', function (): void {
-    $response = new Response(body: '', statusCode: 201);
+    $response = new Response('', 201);
     $bridge = new Psr7ResponseBridge();
 
     $psr7Response = $bridge->bridge($response);
@@ -26,7 +26,7 @@ it('maps the status code to the psr7 response', function (): void {
 });
 
 it('maps the body to the psr7 response', function (): void {
-    $response = new Response(body: 'hello world', statusCode: 200);
+    $response = new Response('hello world', 200);
     $bridge = new Psr7ResponseBridge();
 
     $psr7Response = $bridge->bridge($response);
@@ -36,9 +36,9 @@ it('maps the body to the psr7 response', function (): void {
 
 it('maps regular headers to the psr7 response', function (): void {
     $response = new Response(
-        body: '',
-        statusCode: 200,
-        headers: ['Content-Type' => 'application/json', 'X-Request-Id' => 'abc123'],
+        '',
+        200,
+        ['Content-Type' => 'application/json', 'X-Request-Id' => 'abc123'],
     );
     $bridge = new Psr7ResponseBridge();
 
@@ -49,8 +49,8 @@ it('maps regular headers to the psr7 response', function (): void {
 });
 
 it('emits a distinct set cookie header for each cookie on the response', function (): void {
-    $cookie = new Cookie(name: 'session', value: 'abc123');
-    $response = (new Response(body: '', statusCode: 200))->withCookie($cookie);
+    $cookie = new Cookie('session', 'abc123');
+    $response = (new Response('', 200))->withCookie($cookie);
     $bridge = new Psr7ResponseBridge();
 
     $psr7Response = $bridge->bridge($response);
@@ -59,9 +59,9 @@ it('emits a distinct set cookie header for each cookie on the response', functio
 });
 
 it('preserves multiple cookies rather than collapsing them', function (): void {
-    $sessionCookie = new Cookie(name: 'session', value: 'abc123');
-    $preferencesCookie = new Cookie(name: 'preferences', value: 'dark-mode');
-    $response = (new Response(body: '', statusCode: 200))
+    $sessionCookie = new Cookie('session', 'abc123');
+    $preferencesCookie = new Cookie('preferences', 'dark-mode');
+    $response = (new Response('', 200))
         ->withCookie($sessionCookie)
         ->withCookie($preferencesCookie);
     $bridge = new Psr7ResponseBridge();
@@ -76,9 +76,9 @@ it('preserves multiple cookies rather than collapsing them', function (): void {
 
 it('preserves a header value containing a colon', function (): void {
     $response = new Response(
-        body: '',
-        statusCode: 302,
-        headers: ['Location' => 'https://example.test/path'],
+        '',
+        302,
+        ['Location' => 'https://example.test/path'],
     );
     $bridge = new Psr7ResponseBridge();
 
@@ -88,7 +88,7 @@ it('preserves a header value containing a colon', function (): void {
 });
 
 it('rejects a server-sent events response with a specific message', function (): void {
-    $stream = new SseStream(dataProvider: fn (): array => []);
+    $stream = new SseStream(fn (): array => []);
     $response = new StreamingResponse($stream);
     $bridge = new Psr7ResponseBridge();
 
@@ -115,8 +115,8 @@ it('writes a streamed response body into the psr7 stream', function (): void {
             $outputStreamer->write("id,name\n");
             $outputStreamer->write("1,Ada\n");
         },
-        statusCode: 201,
-        headers: ['Content-Type' => 'text/csv'],
+        201,
+        ['Content-Type' => 'text/csv'],
     );
     $bridge = new Psr7ResponseBridge();
 
@@ -167,7 +167,7 @@ it('streams a whole file response into the psr7 body', function (): void {
 
     try {
         $response = FileResponse::fromSource(
-            new Request(server: ['REQUEST_METHOD' => 'GET']),
+            new Request(['REQUEST_METHOD' => 'GET']),
             new LocalFileSource($path),
         );
 
@@ -188,7 +188,7 @@ it('streams only the requested range of a file response', function (): void {
 
     try {
         $response = FileResponse::fromSource(
-            new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTP_RANGE' => 'bytes=2-5']),
+            new Request(['REQUEST_METHOD' => 'GET', 'HTTP_RANGE' => 'bytes=2-5']),
             new LocalFileSource($path),
         );
 
@@ -209,9 +209,9 @@ it('sends an empty body for a not modified file response', function (): void {
 
     try {
         $source = new LocalFileSource($path);
-        $etag = FileResponse::fromSource(new Request(server: ['REQUEST_METHOD' => 'GET']), $source)->headers()['ETag'];
+        $etag = FileResponse::fromSource(new Request(['REQUEST_METHOD' => 'GET']), $source)->headers()['ETag'];
         $response = FileResponse::fromSource(
-            new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTP_IF_NONE_MATCH' => $etag]),
+            new Request(['REQUEST_METHOD' => 'GET', 'HTTP_IF_NONE_MATCH' => $etag]),
             $source,
         );
 

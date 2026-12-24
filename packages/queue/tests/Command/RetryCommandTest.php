@@ -72,7 +72,7 @@ function createRetryCommandEnvelope(
     array $previousKeys = [],
 ): JobEnvelope {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: $key, previousKeys: $previousKeys),
+        EncryptionConfigs::create($key, $previousKeys),
     );
 }
 
@@ -88,11 +88,11 @@ function createFailedJob(
     $job = new TestRetryJob('test-data');
 
     return new FailedJob(
-        id: $id,
-        queue: $queue,
-        payload: $envelope->wrap($job->serialize()),
-        exception: 'Test exception',
-        failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
+        $id,
+        $queue,
+        $envelope->wrap($job->serialize()),
+        'Test exception',
+        new DateTimeImmutable('2024-01-01 12:00:00'),
     );
 }
 
@@ -256,11 +256,11 @@ it('resets a retried job\'s attempts to zero before re-queuing', function (): vo
     $job->incrementAttempts();
 
     $failedJob = new FailedJob(
-        id: 'failed-job-001',
-        queue: 'default',
-        payload: $envelope->wrap($job->serialize()),
-        exception: 'Test exception',
-        failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
+        'failed-job-001',
+        'default',
+        $envelope->wrap($job->serialize()),
+        'Test exception',
+        new DateTimeImmutable('2024-01-01 12:00:00'),
     );
 
     $repository = Helpers::createStubFailedJobRepository([$failedJob]);
@@ -289,11 +289,11 @@ it(
         $job->setRetryDeadline(new DateTimeImmutable('2024-01-01 11:00:00'));
         $job->release(Duration::fromSeconds(30));
         $failedJob = new FailedJob(
-            id: 'failed-job-002',
-            queue: 'default',
-            payload: $envelope->wrap($job->serialize()),
-            exception: 'Test exception',
-            failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
+            'failed-job-002',
+            'default',
+            $envelope->wrap($job->serialize()),
+            'Test exception',
+            new DateTimeImmutable('2024-01-01 12:00:00'),
         );
         $queue = Helpers::createStubQueue();
         $command = new RetryCommand(Helpers::createStubFailedJobRepository([$failedJob]), $queue, $envelope);
@@ -328,11 +328,11 @@ class RetryFailableJob extends Job implements FailableJobInterface
 it('does not call failed() on a job it retries', function (string $mode): void {
     $envelope = createRetryCommandEnvelope();
     $failedJob = new FailedJob(
-        id: 'failable-001',
-        queue: 'default',
-        payload: $envelope->wrap(new RetryFailableJob()->serialize()),
-        exception: 'Test exception',
-        failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
+        'failable-001',
+        'default',
+        $envelope->wrap(new RetryFailableJob()->serialize()),
+        'Test exception',
+        new DateTimeImmutable('2024-01-01 12:00:00'),
     );
     $queue = Helpers::createStubQueue();
     $command = new RetryCommand(Helpers::createStubFailedJobRepository([$failedJob]), $queue, $envelope);
@@ -361,18 +361,18 @@ it('resets attempts when retrying all failed jobs', function (): void {
 
     $failedJobs = [
         new FailedJob(
-            id: 'bulk-job-001',
-            queue: 'default',
-            payload: $envelope->wrap($job1->serialize()),
-            exception: 'Exception 1',
-            failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
+            'bulk-job-001',
+            'default',
+            $envelope->wrap($job1->serialize()),
+            'Exception 1',
+            new DateTimeImmutable('2024-01-01 12:00:00'),
         ),
         new FailedJob(
-            id: 'bulk-job-002',
-            queue: 'emails',
-            payload: $envelope->wrap($job2->serialize()),
-            exception: 'Exception 2',
-            failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
+            'bulk-job-002',
+            'emails',
+            $envelope->wrap($job2->serialize()),
+            'Exception 2',
+            new DateTimeImmutable('2024-01-01 12:00:00'),
         ),
     ];
 
@@ -399,11 +399,11 @@ it('resets attempts when retrying all failed jobs', function (): void {
 it('re-pushes the retried job to its original queue', function (): void {
     $envelope = createRetryCommandEnvelope();
     $failedJob = new FailedJob(
-        id: 'queue-test-job',
-        queue: 'notifications',
-        payload: $envelope->wrap((new TestRetryJob('data'))->serialize()),
-        exception: 'Test exception',
-        failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
+        'queue-test-job',
+        'notifications',
+        $envelope->wrap((new TestRetryJob('data'))->serialize()),
+        'Test exception',
+        new DateTimeImmutable('2024-01-01 12:00:00'),
     );
 
     $repository = Helpers::createStubFailedJobRepository([$failedJob]);
@@ -423,11 +423,11 @@ it('re-pushes the retried job to its original queue', function (): void {
 it('deletes the failed-job record after retrying', function (): void {
     $envelope = createRetryCommandEnvelope();
     $failedJob = new FailedJob(
-        id: 'delete-test-job',
-        queue: 'default',
-        payload: $envelope->wrap((new TestRetryJob('data'))->serialize()),
-        exception: 'Test exception',
-        failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
+        'delete-test-job',
+        'default',
+        $envelope->wrap((new TestRetryJob('data'))->serialize()),
+        'Test exception',
+        new DateTimeImmutable('2024-01-01 12:00:00'),
     );
 
     $repository = Helpers::createStubFailedJobRepository([$failedJob]);
@@ -450,11 +450,11 @@ it('rejects a tampered failed-job payload in the retry command', function (): vo
     $tamperedPayload = $fakeHmac . '.O:8:"EvilJob":0:{}';
 
     $failedJob = new FailedJob(
-        id: 'tampered-job-id',
-        queue: 'default',
-        payload: $tamperedPayload,
-        exception: 'Test exception',
-        failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
+        'tampered-job-id',
+        'default',
+        $tamperedPayload,
+        'Test exception',
+        new DateTimeImmutable('2024-01-01 12:00:00'),
     );
 
     $repository = Helpers::createStubFailedJobRepository([$failedJob]);
@@ -476,14 +476,14 @@ function createUnserializableFailedJob(
     string $id,
 ): FailedJob {
     return new FailedJob(
-        id: $id,
-        queue: 'default',
-        payload: createRetryCommandEnvelope()->wrap(serialize([
+        $id,
+        'default',
+        createRetryCommandEnvelope()->wrap(serialize([
             'class' => 'App\Jobs\ClosureJob',
             'serialization_error' => "Serialization of 'Closure' is not allowed",
         ])),
-        exception: 'Closure job failed',
-        failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
+        'Closure job failed',
+        new DateTimeImmutable('2024-01-01 12:00:00'),
     );
 }
 
@@ -527,11 +527,11 @@ it('skips failed jobs whose payload could not be serialized when retrying all', 
 
 it('refuses to retry a failed job whose payload is not a job', function (): void {
     $failedJob = new FailedJob(
-        id: 'not-a-job',
-        queue: 'default',
-        payload: createRetryCommandEnvelope()->wrap(serialize('just a string')),
-        exception: 'Test exception',
-        failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
+        'not-a-job',
+        'default',
+        createRetryCommandEnvelope()->wrap(serialize('just a string')),
+        'Test exception',
+        new DateTimeImmutable('2024-01-01 12:00:00'),
     );
     $repository = Helpers::createStubFailedJobRepository([$failedJob]);
     $queue = Helpers::createStubQueue();
@@ -659,7 +659,7 @@ function createRetryWorker(
             new JobRunner($container, new FakeEventDispatcher()),
             new FakeEventDispatcher(),
             new FakeClock(),
-            logger: new FakeLogger(),
+            new FakeLogger(),
         ),
         new QueueConfig(new FakeConfigRepository([
             'queue.queue' => 'default',
@@ -670,9 +670,9 @@ function createRetryWorker(
             'queue.queue' => 'default',
             'queue.max_attempts' => 1,
         ])), new FakeClock()),
-        clock: new FakeClock(),
-        logger: new FakeLogger(),
-        requestStateResetter: new RequestStateResetter(new Container()),
+        new FakeClock(),
+        new FakeLogger(),
+        new RequestStateResetter(new Container()),
     );
 }
 
@@ -828,11 +828,11 @@ function createRetryAllFailedJob(
     JobInterface $job,
 ): FailedJob {
     return new FailedJob(
-        id: $id,
-        queue: 'default',
-        payload: createRetryCommandEnvelope()->wrap($job->serialize()),
-        exception: 'Test exception',
-        failedAt: new DateTimeImmutable('2024-01-01 12:00:00'),
+        $id,
+        'default',
+        createRetryCommandEnvelope()->wrap($job->serialize()),
+        'Test exception',
+        new DateTimeImmutable('2024-01-01 12:00:00'),
     );
 }
 

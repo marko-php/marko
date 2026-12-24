@@ -29,7 +29,7 @@ class SessionStore
         string $token,
         array $data,
     ): void {
-        $this->cache->set("session.$token", $data, ttl: Duration::fromMinutes(30));
+        $this->cache->set("session.$token", $data, Duration::fromMinutes(30));
     }
 }
 ```

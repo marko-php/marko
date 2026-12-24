@@ -47,7 +47,11 @@ readonly class AmphpSignature
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
             );
         } catch (JsonException $e) {
-            throw BroadcastException::unencodablePayload('subscriber token', $e->getMessage(), $e);
+            throw BroadcastException::unencodablePayload(
+                event: 'subscriber token',
+                reason: $e->getMessage(),
+                previous: $e,
+            );
         }
 
         $segment = $this->base64UrlEncode($payload);

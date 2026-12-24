@@ -36,11 +36,11 @@ function makeUploadedFile(
     string $extension = 'jpg',
 ): UploadedFile {
     return new UploadedFile(
-        name: $name,
-        tmpPath: $tmpPath !== '' ? $tmpPath : createTempFile(makeJpegContent()),
-        mimeType: $mimeType,
-        size: $size,
-        extension: $extension,
+        $name,
+        $tmpPath !== '' ? $tmpPath : createTempFile(makeJpegContent()),
+        $mimeType,
+        $size,
+        $extension,
     );
 }
 
@@ -61,11 +61,11 @@ function makeMediaConfig(
     array $mimeExtensionMap = ['image/jpeg' => ['jpg', 'jpeg'], 'image/png' => ['png'], 'image/gif' => ['gif'], 'image/webp' => ['webp']],
 ): MediaConfig {
     return new MediaConfig(
-        disk: $disk,
-        maxFileSize: $maxFileSize,
-        allowedMimeTypes: $allowedMimeTypes,
-        allowedExtensions: $allowedExtensions,
-        mimeExtensionMap: $mimeExtensionMap,
+        $disk,
+        $maxFileSize,
+        $allowedMimeTypes,
+        $allowedExtensions,
+        $mimeExtensionMap,
     );
 }
 
@@ -111,12 +111,12 @@ function makeFilesystem(): FilesystemInterface
             string $path,
         ): FileInfo {
             return new FileInfo(
-                path: $path,
-                size: strlen($this->written[$path] ?? ''),
-                lastModified: time(),
-                mimeType: 'application/octet-stream',
-                isDirectory: false,
-                visibility: 'public',
+                $path,
+                strlen($this->written[$path] ?? ''),
+                time(),
+                'application/octet-stream',
+                false,
+                'public',
             );
         }
 
@@ -362,16 +362,16 @@ function makeRepository(): MediaRepositoryInterface
 
 it('validates file size against configured maximum and throws UploadException', function (): void {
     $filesystem = makeFilesystem();
-    $config = makeMediaConfig(maxFileSize: 1000);
+    $config = makeMediaConfig(1000);
     $repository = makeRepository();
     $file = makeUploadedFile(size: 2000);
 
     $manager = new MediaManager(
-        filesystemManager: makeFilesystemManager(['public' => $filesystem]),
-        config: $config,
-        repository: $repository,
-        clock: new FakeClock(),
-        uploadedFileChecker: makeUploadedFileChecker(),
+        makeFilesystemManager(['public' => $filesystem]),
+        $config,
+        $repository,
+        new FakeClock(),
+        makeUploadedFileChecker(),
     );
 
     expect(fn () => $manager->upload($file))
@@ -384,19 +384,19 @@ it('validates MIME type against configured whitelist and throws UploadException'
     $repository = makeRepository();
     // File content is plain text — finfo detects text/plain, which is not in the allowlist
     $file = new UploadedFile(
-        name: 'document.txt',
-        tmpPath: createTempFile('plain text content'),
-        mimeType: 'text/plain',
-        size: 100,
-        extension: 'txt',
+        'document.txt',
+        createTempFile('plain text content'),
+        'text/plain',
+        100,
+        'txt',
     );
 
     $manager = new MediaManager(
-        filesystemManager: makeFilesystemManager(['public' => $filesystem]),
-        config: $config,
-        repository: $repository,
-        clock: new FakeClock(),
-        uploadedFileChecker: makeUploadedFileChecker(),
+        makeFilesystemManager(['public' => $filesystem]),
+        $config,
+        $repository,
+        new FakeClock(),
+        makeUploadedFileChecker(),
     );
 
     expect(fn () => $manager->upload($file))
@@ -410,11 +410,11 @@ it('validates file extension against configured whitelist and throws UploadExcep
     $file = makeUploadedFile(mimeType: 'image/gif', extension: 'gif');
 
     $manager = new MediaManager(
-        filesystemManager: makeFilesystemManager(['public' => $filesystem]),
-        config: $config,
-        repository: $repository,
-        clock: new FakeClock(),
-        uploadedFileChecker: makeUploadedFileChecker(),
+        makeFilesystemManager(['public' => $filesystem]),
+        $config,
+        $repository,
+        new FakeClock(),
+        makeUploadedFileChecker(),
     );
 
     expect(fn () => $manager->upload($file))
@@ -425,14 +425,14 @@ it('creates Media entity record after successful upload', function (): void {
     $filesystem = makeFilesystem();
     $config = makeMediaConfig();
     $repository = makeRepository();
-    $file = makeUploadedFile(name: 'image.jpg', mimeType: 'image/jpeg', size: 2048, extension: 'jpg');
+    $file = makeUploadedFile('image.jpg', mimeType: 'image/jpeg', size: 2048, extension: 'jpg');
 
     $manager = new MediaManager(
-        filesystemManager: makeFilesystemManager(['public' => $filesystem]),
-        config: $config,
-        repository: $repository,
-        clock: new FakeClock(),
-        uploadedFileChecker: makeUploadedFileChecker(),
+        makeFilesystemManager(['public' => $filesystem]),
+        $config,
+        $repository,
+        new FakeClock(),
+        makeUploadedFileChecker(),
     );
 
     $media = $manager->upload($file);
@@ -453,11 +453,11 @@ it('deletes file from storage and removes entity record on delete', function ():
     $file = makeUploadedFile();
 
     $manager = new MediaManager(
-        filesystemManager: makeFilesystemManager(['public' => $filesystem]),
-        config: $config,
-        repository: $repository,
-        clock: new FakeClock(),
-        uploadedFileChecker: makeUploadedFileChecker(),
+        makeFilesystemManager(['public' => $filesystem]),
+        $config,
+        $repository,
+        new FakeClock(),
+        makeUploadedFileChecker(),
     );
 
     $media = $manager->upload($file);
@@ -482,11 +482,11 @@ it('retrieves file contents from storage via Media entity path and disk', functi
     $file = makeUploadedFile(tmpPath: $tmpPath);
 
     $manager = new MediaManager(
-        filesystemManager: makeFilesystemManager(['public' => $filesystem]),
-        config: $config,
-        repository: $repository,
-        clock: new FakeClock(),
-        uploadedFileChecker: makeUploadedFileChecker(),
+        makeFilesystemManager(['public' => $filesystem]),
+        $config,
+        $repository,
+        new FakeClock(),
+        makeUploadedFileChecker(),
     );
 
     $media = $manager->upload($file);
@@ -503,11 +503,11 @@ it('uploads a file to the configured disk via filesystem interface', function ()
     $file = makeUploadedFile();
 
     $manager = new MediaManager(
-        filesystemManager: makeFilesystemManager(['public' => $filesystem]),
-        config: $config,
-        repository: $repository,
-        clock: new FakeClock(),
-        uploadedFileChecker: makeUploadedFileChecker(),
+        makeFilesystemManager(['public' => $filesystem]),
+        $config,
+        $repository,
+        new FakeClock(),
+        makeUploadedFileChecker(),
     );
 
     $media = $manager->upload($file);
@@ -526,19 +526,19 @@ it(
 
         // Caller supplies wrong mimeType — but file content is JPEG
         $file = new UploadedFile(
-            name: 'photo.jpg',
-            tmpPath: $tmpPath,
-            mimeType: 'image/png',
-            size: 1024,
-            extension: 'jpg',
+            'photo.jpg',
+            $tmpPath,
+            'image/png',
+            1024,
+            'jpg',
         );
 
         $manager = new MediaManager(
-            filesystemManager: makeFilesystemManager(['public' => $filesystem]),
-            config: $config,
-            repository: $repository,
-            clock: new FakeClock(),
-            uploadedFileChecker: makeUploadedFileChecker(),
+            makeFilesystemManager(['public' => $filesystem]),
+            $config,
+            $repository,
+            new FakeClock(),
+            makeUploadedFileChecker(),
         );
 
         $media = $manager->upload($file);
@@ -558,19 +558,19 @@ it('rejects an upload loudly when the content-derived MIME type is not in the al
 
     // Content is JPEG — finfo will derive image/jpeg, which is not in the allowlist
     $file = new UploadedFile(
-        name: 'photo.jpg',
-        tmpPath: $tmpPath,
-        mimeType: 'image/png',
-        size: 1024,
-        extension: 'jpg',
+        'photo.jpg',
+        $tmpPath,
+        'image/png',
+        1024,
+        'jpg',
     );
 
     $manager = new MediaManager(
-        filesystemManager: makeFilesystemManager(['public' => $filesystem]),
-        config: $config,
-        repository: $repository,
-        clock: new FakeClock(),
-        uploadedFileChecker: makeUploadedFileChecker(),
+        makeFilesystemManager(['public' => $filesystem]),
+        $config,
+        $repository,
+        new FakeClock(),
+        makeUploadedFileChecker(),
     );
 
     expect(fn () => $manager->upload($file))
@@ -589,19 +589,19 @@ it(
 
         // Content is JPEG (image/jpeg), but extension declares it as PNG
         $file = new UploadedFile(
-            name: 'photo.png',
-            tmpPath: $tmpPath,
-            mimeType: 'image/jpeg',
-            size: 1024,
-            extension: 'png',
+            'photo.png',
+            $tmpPath,
+            'image/jpeg',
+            1024,
+            'png',
         );
 
         $manager = new MediaManager(
-            filesystemManager: makeFilesystemManager(['public' => $filesystem]),
-            config: $config,
-            repository: $repository,
-            clock: new FakeClock(),
-            uploadedFileChecker: makeUploadedFileChecker(),
+            makeFilesystemManager(['public' => $filesystem]),
+            $config,
+            $repository,
+            new FakeClock(),
+            makeUploadedFileChecker(),
         );
 
         expect(fn () => $manager->upload($file))
@@ -618,19 +618,19 @@ it('accepts an upload whose content-derived MIME type is in the allowed list', f
     $tmpPath = createJpegTempFile();
 
     $file = new UploadedFile(
-        name: 'photo.jpg',
-        tmpPath: $tmpPath,
-        mimeType: 'image/jpeg',
-        size: 1024,
-        extension: 'jpg',
+        'photo.jpg',
+        $tmpPath,
+        'image/jpeg',
+        1024,
+        'jpg',
     );
 
     $manager = new MediaManager(
-        filesystemManager: makeFilesystemManager(['public' => $filesystem]),
-        config: $config,
-        repository: $repository,
-        clock: new FakeClock(),
-        uploadedFileChecker: makeUploadedFileChecker(),
+        makeFilesystemManager(['public' => $filesystem]),
+        $config,
+        $repository,
+        new FakeClock(),
+        makeUploadedFileChecker(),
     );
 
     $media = $manager->upload($file);
@@ -646,19 +646,19 @@ it('stores uploads under the year and month of the injected clock', function ():
     $tmpPath = createJpegTempFile();
 
     $file = new UploadedFile(
-        name: 'photo.jpg',
-        tmpPath: $tmpPath,
-        mimeType: 'image/jpeg',
-        size: 1024,
-        extension: 'jpg',
+        'photo.jpg',
+        $tmpPath,
+        'image/jpeg',
+        1024,
+        'jpg',
     );
 
     $manager = new MediaManager(
-        filesystemManager: makeFilesystemManager(['public' => $filesystem]),
-        config: makeMediaConfig(),
-        repository: makeRepository(),
-        clock: new FakeClock('2031-02-28 23:59:59'),
-        uploadedFileChecker: makeUploadedFileChecker(),
+        makeFilesystemManager(['public' => $filesystem]),
+        makeMediaConfig(),
+        makeRepository(),
+        new FakeClock('2031-02-28 23:59:59'),
+        makeUploadedFileChecker(),
     );
 
     $media = $manager->upload($file);
@@ -675,11 +675,11 @@ it('writes the upload to the configured media disk, not the default filesystem d
     $filesystemManager = makeFilesystemManager(['local' => $defaultDisk, 'public' => $publicDisk]);
 
     $manager = new MediaManager(
-        filesystemManager: $filesystemManager,
-        config: makeMediaConfig(disk: 'public'),
-        repository: makeRepository(),
-        clock: new FakeClock(),
-        uploadedFileChecker: makeUploadedFileChecker(),
+        $filesystemManager,
+        makeMediaConfig(disk: 'public'),
+        makeRepository(),
+        new FakeClock(),
+        makeUploadedFileChecker(),
     );
 
     $media = $manager->upload(makeUploadedFile());
@@ -695,11 +695,11 @@ it('reads, checks and deletes media on the disk recorded on the entity', functio
     $oldDisk->write('2024/01/old.jpg', 'old-bytes');
 
     $manager = new MediaManager(
-        filesystemManager: makeFilesystemManager(['local' => $oldDisk, 'public' => makeFilesystem()]),
-        config: makeMediaConfig(disk: 'public'),
-        repository: makeRepository(),
-        clock: new FakeClock(),
-        uploadedFileChecker: makeUploadedFileChecker(),
+        makeFilesystemManager(['local' => $oldDisk, 'public' => makeFilesystem()]),
+        makeMediaConfig(disk: 'public'),
+        makeRepository(),
+        new FakeClock(),
+        makeUploadedFileChecker(),
     );
 
     $media = new Media();
@@ -721,11 +721,11 @@ it('rejects a tmpPath the uploaded file checker does not trust before storing an
     $tmpPath = createJpegTempFile();
 
     $manager = new MediaManager(
-        filesystemManager: makeFilesystemManager(['public' => $filesystem]),
-        config: makeMediaConfig(),
-        repository: $repository,
-        clock: new FakeClock(),
-        uploadedFileChecker: makeUploadedFileChecker(trusted: false),
+        makeFilesystemManager(['public' => $filesystem]),
+        makeMediaConfig(),
+        $repository,
+        new FakeClock(),
+        makeUploadedFileChecker(false),
     );
 
     expect(fn () => $manager->upload(makeUploadedFile(tmpPath: $tmpPath)))
@@ -742,11 +742,11 @@ it('throws the media FileNotFoundException when the stored file is gone', functi
     $disk->method('read')->willThrowException($filesystemException);
 
     $manager = new MediaManager(
-        filesystemManager: makeFilesystemManager(['public' => $disk]),
-        config: makeMediaConfig(),
-        repository: makeRepository(),
-        clock: new FakeClock(),
-        uploadedFileChecker: makeUploadedFileChecker(),
+        makeFilesystemManager(['public' => $disk]),
+        makeMediaConfig(),
+        makeRepository(),
+        new FakeClock(),
+        makeUploadedFileChecker(),
     );
 
     $media = new Media();
@@ -767,14 +767,14 @@ it('throws the media FileNotFoundException when the stored file is gone', functi
 it('accepts an upper-case extension and stores a lower-case one', function (): void {
     $filesystem = makeFilesystem();
     $manager = new MediaManager(
-        filesystemManager: makeFilesystemManager(['public' => $filesystem]),
-        config: makeMediaConfig(),
-        repository: makeRepository(),
-        clock: new FakeClock(),
-        uploadedFileChecker: makeUploadedFileChecker(),
+        makeFilesystemManager(['public' => $filesystem]),
+        makeMediaConfig(),
+        makeRepository(),
+        new FakeClock(),
+        makeUploadedFileChecker(),
     );
 
-    $media = $manager->upload(makeUploadedFile(name: 'PHOTO.JPG', extension: 'JPG'));
+    $media = $manager->upload(makeUploadedFile('PHOTO.JPG', extension: 'JPG'));
 
     expect($media->path)->toEndWith('.jpg')
         ->and($media->filename)->toEndWith('.jpg')

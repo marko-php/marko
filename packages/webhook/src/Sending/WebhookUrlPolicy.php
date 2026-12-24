@@ -98,7 +98,7 @@ readonly class WebhookUrlPolicy implements WebhookUrlPolicyInterface
                 && $this->allowHttp
             )
         ) {
-            throw UnsafeWebhookUrlException::disallowedScheme($url, $scheme, $this->allowHttp);
+            throw UnsafeWebhookUrlException::disallowedScheme(url: $url, scheme: $scheme, allowHttp: $this->allowHttp);
         }
 
         $host = $this->checkedHost($url, $uri->getHostType(), strtolower($rawHost));
@@ -106,20 +106,25 @@ readonly class WebhookUrlPolicy implements WebhookUrlPolicyInterface
         $addresses = $this->resolver->resolve($host);
 
         if ($addresses === []) {
-            throw UnsafeWebhookUrlException::unresolvableHost($url, $host);
+            throw UnsafeWebhookUrlException::unresolvableHost(url: $url, host: $host);
         }
 
         foreach ($addresses as $address) {
             $binary = filter_var($address, FILTER_VALIDATE_IP) !== false ? inet_pton($address) : false;
 
             if ($binary === false) {
-                throw UnsafeWebhookUrlException::unresolvableHost($url, $host);
+                throw UnsafeWebhookUrlException::unresolvableHost(url: $url, host: $host);
             }
 
             $range = $this->blockedRange($binary);
 
             if ($range !== null) {
-                throw UnsafeWebhookUrlException::disallowedAddress($url, $host, $address, $range);
+                throw UnsafeWebhookUrlException::disallowedAddress(
+                    url: $url,
+                    host: $host,
+                    address: $address,
+                    range: $range,
+                );
             }
         }
 
@@ -170,7 +175,7 @@ readonly class WebhookUrlPolicy implements WebhookUrlPolicyInterface
             $whatWg?->getHostType() === UrlHostType::IpV4
             || $this->hasIpv4Error($errors)
         ) {
-            throw UnsafeWebhookUrlException::ambiguousNumericHost($url, rtrim($host, '.'));
+            throw UnsafeWebhookUrlException::ambiguousNumericHost(url: $url, host: rtrim($host, '.'));
         }
 
         if (

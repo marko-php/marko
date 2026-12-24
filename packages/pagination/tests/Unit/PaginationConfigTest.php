@@ -22,7 +22,7 @@ it('hydrates PaginationConfig from the shipped config file', function (): void {
 });
 
 it('clamps requested perPage to max_per_page', function (): void {
-    $config = new PaginationConfig(perPage: 15, maxPerPage: 100);
+    $config = new PaginationConfig(15, 100);
 
     expect($config->clampPerPage(200))->toBe(100)
         ->and($config->clampPerPage(50))->toBe(50)
@@ -30,7 +30,7 @@ it('clamps requested perPage to max_per_page', function (): void {
 });
 
 it('clamps perPage to 1 minimum', function (): void {
-    $config = new PaginationConfig(perPage: 15, maxPerPage: 100);
+    $config = new PaginationConfig(15, 100);
 
     expect($config->clampPerPage(0))->toBe(1)
         ->and($config->clampPerPage(-5))->toBe(1);

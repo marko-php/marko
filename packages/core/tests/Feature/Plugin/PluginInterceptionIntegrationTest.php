@@ -237,9 +237,9 @@ it('intercepts interface method calls when plugin targets the interface via clos
     ['container' => $container, 'registry' => $registry] = makeIntegrationContainer();
 
     $registry->register(new PluginDefinition(
-        pluginClass: PIIT_HasherPlugin::class,
-        targetClass: PIIT_HasherInterface::class,
-        beforeMethods: ['hash' => ['pluginMethod' => 'hash']],
+        PIIT_HasherPlugin::class,
+        PIIT_HasherInterface::class,
+        ['hash' => ['pluginMethod' => 'hash']],
     ));
 
     $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());
@@ -256,9 +256,9 @@ it('intercepts interface method calls when plugin targets an interface bound to 
     $container->bind(PIIT_HasherInterface::class, PIIT_BcryptHasher::class);
 
     $registry->register(new PluginDefinition(
-        pluginClass: PIIT_HasherPlugin::class,
-        targetClass: PIIT_HasherInterface::class,
-        beforeMethods: ['hash' => ['pluginMethod' => 'hash']],
+        PIIT_HasherPlugin::class,
+        PIIT_HasherInterface::class,
+        ['hash' => ['pluginMethod' => 'hash']],
     ));
 
     $hasher = $container->get(PIIT_HasherInterface::class);
@@ -272,9 +272,9 @@ it('returns object that passes instanceof check for target interface', function 
     ['container' => $container, 'registry' => $registry] = makeIntegrationContainer();
 
     $registry->register(new PluginDefinition(
-        pluginClass: PIIT_HasherPlugin::class,
-        targetClass: PIIT_HasherInterface::class,
-        beforeMethods: ['hash' => ['pluginMethod' => 'hash']],
+        PIIT_HasherPlugin::class,
+        PIIT_HasherInterface::class,
+        ['hash' => ['pluginMethod' => 'hash']],
     ));
 
     $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());
@@ -288,10 +288,10 @@ it('executes before plugin then target method then after plugin in correct order
     ['container' => $container, 'registry' => $registry] = makeIntegrationContainer();
 
     $registry->register(new PluginDefinition(
-        pluginClass: PIIT_LoggingPlugin::class,
-        targetClass: PIIT_HasherInterface::class,
-        beforeMethods: ['hash' => ['pluginMethod' => 'hash']],
-        afterMethods: ['hash' => ['pluginMethod' => 'hashAfter']],
+        PIIT_LoggingPlugin::class,
+        PIIT_HasherInterface::class,
+        ['hash' => ['pluginMethod' => 'hash']],
+        ['hash' => ['pluginMethod' => 'hashAfter']],
     ));
 
     $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());
@@ -307,9 +307,9 @@ it('short-circuits target method when before plugin returns non-null', function 
     ['container' => $container, 'registry' => $registry] = makeIntegrationContainer();
 
     $registry->register(new PluginDefinition(
-        pluginClass: PIIT_ShortCircuitPlugin::class,
-        targetClass: PIIT_HasherInterface::class,
-        beforeMethods: ['hash' => ['pluginMethod' => 'hash']],
+        PIIT_ShortCircuitPlugin::class,
+        PIIT_HasherInterface::class,
+        ['hash' => ['pluginMethod' => 'hash']],
     ));
 
     $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());
@@ -324,9 +324,9 @@ it('modifies arguments via before plugin array return', function (): void {
     ['container' => $container, 'registry' => $registry] = makeIntegrationContainer();
 
     $registry->register(new PluginDefinition(
-        pluginClass: PIIT_ArgModifyingPlugin::class,
-        targetClass: PIIT_HasherInterface::class,
-        beforeMethods: ['hash' => ['pluginMethod' => 'hash']],
+        PIIT_ArgModifyingPlugin::class,
+        PIIT_HasherInterface::class,
+        ['hash' => ['pluginMethod' => 'hash']],
     ));
 
     $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());
@@ -341,14 +341,14 @@ it('chains after plugin results', function (): void {
     ['container' => $container, 'registry' => $registry] = makeIntegrationContainer();
 
     $registry->register(new PluginDefinition(
-        pluginClass: PIIT_FirstAfterPlugin::class,
-        targetClass: PIIT_HasherInterface::class,
+        PIIT_FirstAfterPlugin::class,
+        PIIT_HasherInterface::class,
         afterMethods: ['hash' => ['pluginMethod' => 'hash']],
     ));
 
     $registry->register(new PluginDefinition(
-        pluginClass: PIIT_SecondAfterPlugin::class,
-        targetClass: PIIT_HasherInterface::class,
+        PIIT_SecondAfterPlugin::class,
+        PIIT_HasherInterface::class,
         afterMethods: ['hash' => ['pluginMethod' => 'hash']],
     ));
 
@@ -366,9 +366,9 @@ it('works when plugin targets concrete class that is not readonly', function ():
     ['container' => $container, 'registry' => $registry] = makeIntegrationContainer();
 
     $registry->register(new PluginDefinition(
-        pluginClass: PIIT_ConcretePlugin::class,
-        targetClass: PIIT_ConcreteService::class,
-        beforeMethods: ['compute' => ['pluginMethod' => 'compute']],
+        PIIT_ConcretePlugin::class,
+        PIIT_ConcreteService::class,
+        ['compute' => ['pluginMethod' => 'compute']],
     ));
 
     $service = $container->get(PIIT_ConcreteService::class);
@@ -382,9 +382,9 @@ it('runs a plugin that targets a readonly concrete class directly', function ():
     ['container' => $container, 'registry' => $registry] = makeIntegrationContainer();
 
     $registry->register(new PluginDefinition(
-        pluginClass: PIIT_ReadonlyPlugin::class,
-        targetClass: PIIT_ReadonlyService::class,
-        beforeMethods: ['work' => ['pluginMethod' => 'work']],
+        PIIT_ReadonlyPlugin::class,
+        PIIT_ReadonlyService::class,
+        ['work' => ['pluginMethod' => 'work']],
     ));
 
     $service = $container->get(PIIT_ReadonlyService::class);
@@ -397,9 +397,9 @@ it('injects intercepted service into another service constructor without TypeErr
     ['container' => $container, 'registry' => $registry] = makeIntegrationContainer();
 
     $registry->register(new PluginDefinition(
-        pluginClass: PIIT_HasherPlugin::class,
-        targetClass: PIIT_HasherInterface::class,
-        beforeMethods: ['hash' => ['pluginMethod' => 'hash']],
+        PIIT_HasherPlugin::class,
+        PIIT_HasherInterface::class,
+        ['hash' => ['pluginMethod' => 'hash']],
     ));
 
     $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());
@@ -416,9 +416,9 @@ it('works with singleton services that have plugins', function (): void {
     ['container' => $container, 'registry' => $registry] = makeIntegrationContainer();
 
     $registry->register(new PluginDefinition(
-        pluginClass: PIIT_SingletonPlugin::class,
-        targetClass: PIIT_SingletonService::class,
-        beforeMethods: ['getValue' => ['pluginMethod' => 'getValue']],
+        PIIT_SingletonPlugin::class,
+        PIIT_SingletonService::class,
+        ['getValue' => ['pluginMethod' => 'getValue']],
     ));
 
     $container->singleton(PIIT_SingletonService::class);
@@ -443,9 +443,9 @@ it('exposes original target via getPluginTarget on intercepted instance', functi
     ['container' => $container, 'registry' => $registry] = makeIntegrationContainer();
 
     $registry->register(new PluginDefinition(
-        pluginClass: PIIT_HasherPlugin::class,
-        targetClass: PIIT_HasherInterface::class,
-        beforeMethods: ['hash' => ['pluginMethod' => 'hash']],
+        PIIT_HasherPlugin::class,
+        PIIT_HasherInterface::class,
+        ['hash' => ['pluginMethod' => 'hash']],
     ));
 
     $container->bind(PIIT_HasherInterface::class, fn () => new PIIT_BcryptHasher());

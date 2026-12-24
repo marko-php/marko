@@ -59,9 +59,11 @@ function makeRetryMySqlConnection(
 function mysqlDeadlock(): DeadlockException
 {
     return DeadlockException::fromDriverError(
-        new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock'),
-        'UPDATE items SET name = ?',
-        [],
+        previous: new PDOException(
+            'SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock',
+        ),
+        sql: 'UPDATE items SET name = ?',
+        bindings: [],
     );
 }
 
@@ -91,7 +93,7 @@ describe('MySqlConnection::transaction() retries', function (): void {
             }
 
             return 'done';
-        }, attempts: 3);
+        }, 3);
 
         expect($result)->toBe('done')
             ->and($calls)->toBe(3)
@@ -109,7 +111,7 @@ describe('MySqlConnection::transaction() retries', function (): void {
                 $thrown[] = $conflict = mysqlDeadlock();
 
                 throw $conflict;
-            }, attempts: 3);
+            }, 3);
         } catch (DeadlockException $e) {
             $caught = $e;
         }
@@ -128,7 +130,7 @@ describe('MySqlConnection::transaction() retries', function (): void {
                 $calls++;
 
                 throw new RuntimeException('Not a conflict');
-            }, attempts: 3);
+            }, 3);
         };
 
         expect($run)->toThrow(RuntimeException::class, 'Not a conflict')
@@ -166,7 +168,7 @@ describe('MySqlConnection::transaction() retries', function (): void {
             if ($attempt === 1) {
                 throw mysqlDeadlock();
             }
-        }, attempts: 2);
+        }, 2);
 
         expect($log)->toBe(['committed attempt 2']);
     });
@@ -186,7 +188,7 @@ describe('MySqlConnection::transaction() retries', function (): void {
             if ($attempt < 3) {
                 throw mysqlDeadlock();
             }
-        }, attempts: 3);
+        }, 3);
 
         expect($log)->toBe(['rolled back attempt 1', 'rolled back attempt 2']);
     });
@@ -201,7 +203,7 @@ describe('MySqlConnection::transaction() retries', function (): void {
             if (count($levels) < 3) {
                 throw mysqlDeadlock();
             }
-        }, attempts: 3);
+        }, 3);
 
         expect($levels)->toBe([1, 1, 1])
             ->and($connection->transactionLevel())->toBe(0);
@@ -218,7 +220,7 @@ describe('MySqlConnection::transaction() retries', function (): void {
                     $innerCalls++;
 
                     throw mysqlDeadlock();
-                }, attempts: 3);
+                }, 3);
             });
         };
 
@@ -246,7 +248,7 @@ describe('MySqlConnection::transaction() retries', function (): void {
                     throw mysqlDeadlock();
                 }
             });
-        }, attempts: 2);
+        }, 2);
 
         expect($outerCalls)->toBe(2)
             ->and($innerCalls)->toBe(2);
@@ -265,7 +267,7 @@ describe('MySqlConnection::transaction() retries', function (): void {
                     throw mysqlDeadlock();
                 }
             });
-        }, attempts: 2);
+        }, 2);
 
         expect($outerCalls)->toBe(2)
             ->and($connection->transactionLevel())->toBe(0);
@@ -291,7 +293,7 @@ describe('MySqlConnection::transaction() retries', function (): void {
             }
 
             return $attempt;
-        }, attempts: 2);
+        }, 2);
 
         expect($result)->toBe(2)
             ->and($log)->toBe(['rolled back attempt 1'])
@@ -319,7 +321,7 @@ describe('MySqlConnection::transaction() retries', function (): void {
                     throw mysqlDeadlock();
                 }
             });
-        }, attempts: 2);
+        }, 2);
 
         expect($outerCalls)->toBe(2)
             ->and($log)->toBe(['inner rolled back attempt 1'])
@@ -345,7 +347,7 @@ describe('MySqlConnection::transaction() retries', function (): void {
 
         $result = $connection->transaction(function () use (&$calls): int {
             return ++$calls;
-        }, attempts: 2);
+        }, 2);
 
         expect($result)->toBe(2)
             ->and($pdo->statements)->toBe(['BEGIN', 'COMMIT', 'ROLLBACK', 'BEGIN', 'COMMIT']);
@@ -361,7 +363,7 @@ describe('MySqlConnection::transaction() retries', function (): void {
                 $connection->afterCommit(function (): void {
                     throw mysqlDeadlock();
                 });
-            }, attempts: 3);
+            }, 3);
         };
 
         expect($run)->toThrow(DeadlockException::class)
@@ -373,13 +375,13 @@ describe('MySqlConnection::transaction() retries', function (): void {
         $connection = makeRetryMySqlConnection($pdo);
         $levelAfterNested = null;
 
-        expect(fn () => $connection->transaction(fn () => null, attempts: 0))
+        expect(fn () => $connection->transaction(fn () => null, 0))
             ->toThrow(TransactionException::class, 'at least 1 attempt')
             ->and($pdo->statements)->toBeEmpty();
 
         $connection->transaction(function () use ($connection, &$levelAfterNested): void {
             try {
-                $connection->transaction(fn () => null, attempts: -1);
+                $connection->transaction(fn () => null, -1);
             } catch (TransactionException) {
                 $levelAfterNested = $connection->transactionLevel();
             }
@@ -431,7 +433,7 @@ function runMySqlConflictingTransaction(
         }
 
         return $calls;
-    }, attempts: $attempts, backoff: $backoff);
+    }, $attempts, $backoff);
 }
 
 describe('MySqlConnection::transaction() backoff', function (): void {
@@ -443,7 +445,7 @@ describe('MySqlConnection::transaction() backoff', function (): void {
         );
         $reference = new Randomizer(new Mt19937(11));
 
-        $result = runMySqlConflictingTransaction($connection, conflicts: 3, attempts: 4);
+        $result = runMySqlConflictingTransaction($connection, 3, 4);
 
         expect($result)->toBe(4)
             ->and($sleeper->sleeps)->toBe(
@@ -455,7 +457,7 @@ describe('MySqlConnection::transaction() backoff', function (): void {
         $sleeper = new FakeSleeper();
         $connection = makeRetryMySqlConnection(new ScriptedPdo(), new TransactionBackoff($sleeper));
 
-        $result = runMySqlConflictingTransaction($connection, conflicts: 2, attempts: 3, backoff: 0);
+        $result = runMySqlConflictingTransaction($connection, 2, 3, 0);
 
         expect($result)->toBe(3)
             ->and($sleeper->sleeps)->toBe([0, 0]);
@@ -465,7 +467,7 @@ describe('MySqlConnection::transaction() backoff', function (): void {
         $sleeper = new FakeSleeper();
         $connection = makeRetryMySqlConnection(new ScriptedPdo(), new TransactionBackoff($sleeper));
 
-        runMySqlConflictingTransaction($connection, conflicts: 2, attempts: 3, backoff: 75);
+        runMySqlConflictingTransaction($connection, 2, 3, 75);
 
         expect($sleeper->sleeps)->toBe([75, 75]);
     });
@@ -477,9 +479,9 @@ describe('MySqlConnection::transaction() backoff', function (): void {
 
         runMySqlConflictingTransaction(
             $connection,
-            conflicts: 2,
-            attempts: 3,
-            backoff: function (int $attempt, TransactionConflictException $conflict) use (&$seen): int {
+            2,
+            3,
+            function (int $attempt, TransactionConflictException $conflict) use (&$seen): int {
                 $seen[] = $conflict::class;
 
                 return $attempt * 30;
@@ -496,7 +498,7 @@ describe('MySqlConnection::transaction() backoff', function (): void {
         $sleeper = new FakeSleeper();
         $connection = makeRetryMySqlConnection($pdo, new TransactionBackoff($sleeper));
 
-        $connection->transaction(fn (): bool => true, attempts: 2, backoff: 15);
+        $connection->transaction(fn (): bool => true, 2, 15);
 
         expect($sleeper->sleeps)->toBe([15])
             ->and($pdo->statements)->toBe(['BEGIN', 'COMMIT', 'ROLLBACK', 'BEGIN', 'COMMIT']);
@@ -506,7 +508,7 @@ describe('MySqlConnection::transaction() backoff', function (): void {
         $sleeper = new FakeSleeper();
         $connection = makeRetryMySqlConnection(new ScriptedPdo(), new TransactionBackoff($sleeper));
 
-        expect(fn () => runMySqlConflictingTransaction($connection, conflicts: 1, attempts: 1, backoff: 50))
+        expect(fn () => runMySqlConflictingTransaction($connection, 1, 1, 50))
             ->toThrow(DeadlockException::class)
             ->and($sleeper->sleeps)->toBe([]);
     });
@@ -518,11 +520,11 @@ describe('MySqlConnection::transaction() backoff', function (): void {
 
         $connection->transaction(function () use ($connection, $sleeper, &$innerSleeps): void {
             try {
-                runMySqlConflictingTransaction($connection, conflicts: 1, attempts: 5, backoff: 40);
+                runMySqlConflictingTransaction($connection, 1, 5, 40);
             } catch (DeadlockException) {
                 $innerSleeps = $sleeper->sleeps;
             }
-        }, attempts: 3, backoff: 40);
+        }, 3, 40);
 
         expect($innerSleeps)->toBe([])
             ->and($sleeper->sleeps)->toBe([]);
@@ -532,7 +534,7 @@ describe('MySqlConnection::transaction() backoff', function (): void {
         $sleeper = new FakeSleeper();
         $connection = makeRetryMySqlConnection(new ScriptedPdo(), new TransactionBackoff($sleeper));
 
-        expect(fn () => runMySqlConflictingTransaction($connection, conflicts: 3, attempts: 3, backoff: 20))
+        expect(fn () => runMySqlConflictingTransaction($connection, 3, 3, 20))
             ->toThrow(DeadlockException::class)
             ->and($sleeper->sleeps)->toBe([20, 20]);
     });
@@ -545,7 +547,7 @@ describe('MySqlConnection::transaction() backoff', function (): void {
         $run = function () use ($connection, &$calls): void {
             $connection->transaction(function () use (&$calls): void {
                 $calls++;
-            }, attempts: 3, backoff: -10);
+            }, 3, -10);
         };
 
         expect($run)->toThrow(TransactionException::class, 'A transaction backoff cannot be negative')
@@ -570,7 +572,7 @@ describe('MySqlConnection::transaction() backoff', function (): void {
             }
 
             return 'done';
-        }, attempts: 2, backoff: 5);
+        }, 2, 5);
 
         expect($result)->toBe('done')
             ->and($calls)->toBe(2)
@@ -589,7 +591,7 @@ describe('MySqlConnection::transaction() backoff', function (): void {
 
         $result = $connection->transaction(function () use (&$calls): int {
             return ++$calls;
-        }, attempts: 2);
+        }, 2);
 
         expect($result)->toBe(2)
             ->and($pdo->statements)->toBe(['BEGIN', 'COMMIT', 'ROLLBACK', 'BEGIN', 'COMMIT']);

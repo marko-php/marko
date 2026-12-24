@@ -197,8 +197,8 @@ class UniqExplicitFk extends Entity
 
 beforeEach(function (): void {
     $this->registry = new SchemaRegistry(
-        metadataFactory: new EntityMetadataFactory(),
-        schemaBuilder: new SchemaBuilder(),
+        new EntityMetadataFactory(),
+        new SchemaBuilder(),
     );
 });
 

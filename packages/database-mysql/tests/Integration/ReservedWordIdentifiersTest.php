@@ -146,7 +146,7 @@ beforeEach(function (): void {
     foreach ([MySqlReservedWordSetting::class, MySqlDelimiterNamedRow::class] as $entityClass) {
         $table = new SchemaBuilder()->build($metadataFactory->parse($entityClass));
 
-        foreach ($generator->generateUp(new SchemaDiff(tablesToCreate: [$table->name => $table])) as $statement) {
+        foreach ($generator->generateUp(new SchemaDiff([$table->name => $table])) as $statement) {
             $this->connection->execute($statement);
         }
     }

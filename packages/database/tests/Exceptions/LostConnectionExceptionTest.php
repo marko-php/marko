@@ -18,7 +18,11 @@ function lostConnectionPdoError(
 
 describe('LostConnectionException', function (): void {
     it('is a QueryException', function (): void {
-        $exception = LostConnectionException::fromDriverError(lostConnectionPdoError(), 'SELECT 1', []);
+        $exception = LostConnectionException::fromDriverError(
+            previous: lostConnectionPdoError(),
+            sql: 'SELECT 1',
+            bindings: [],
+        );
 
         expect($exception)->toBeInstanceOf(QueryException::class);
     });
@@ -26,7 +30,11 @@ describe('LostConnectionException', function (): void {
     it('keeps the sql, bindings, sqlstate and previous PDOException from the driver error', function (): void {
         $pdoException = lostConnectionPdoError();
 
-        $exception = LostConnectionException::fromDriverError($pdoException, 'SELECT * FROM t WHERE id = ?', [5]);
+        $exception = LostConnectionException::fromDriverError(
+            previous: $pdoException,
+            sql: 'SELECT * FROM t WHERE id = ?',
+            bindings: [5],
+        );
 
         expect($exception->sql())->toBe('SELECT * FROM t WHERE id = ?')
             ->and($exception->bindings())->toBe([5])
@@ -41,9 +49,13 @@ describe('LostConnectionException', function (): void {
                 . 'server closed the connection unexpectedly',
         );
 
-        $exception = LostConnectionException::fromDriverError($pdoException, 'SELECT * FROM t WHERE a = ?', [
-            's3cret-token',
-        ]);
+        $exception = LostConnectionException::fromDriverError(
+            previous: $pdoException,
+            sql: 'SELECT * FROM t WHERE a = ?',
+            bindings: [
+                's3cret-token',
+            ],
+        );
 
         expect($exception->getMessage())
             ->toStartWith('Database connection lost: ')
@@ -55,9 +67,9 @@ describe('LostConnectionException', function (): void {
 
     it('includes the sql in the context without binding values', function (): void {
         $exception = LostConnectionException::fromDriverError(
-            lostConnectionPdoError(),
-            'SELECT * FROM t WHERE a = ?',
-            ['s3cret-token'],
+            previous: lostConnectionPdoError(),
+            sql: 'SELECT * FROM t WHERE a = ?',
+            bindings: ['s3cret-token'],
         );
 
         expect($exception->getContext())
@@ -71,7 +83,11 @@ describe('LostConnectionException', function (): void {
         'builds a transaction variant that keeps the sql, bindings, sqlstate and previous exception',
         function (): void {
             $pdoException = lostConnectionPdoError();
-            $lost = LostConnectionException::fromDriverError($pdoException, 'UPDATE t SET a = ?', ['s3cret-token']);
+            $lost = LostConnectionException::fromDriverError(
+                previous: $pdoException,
+                sql: 'UPDATE t SET a = ?',
+                bindings: ['s3cret-token'],
+            );
 
             $exception = LostConnectionException::duringTransaction($lost);
 
@@ -91,7 +107,11 @@ describe('LostConnectionException', function (): void {
     it(
         'says in the transaction variant that the transaction must be rolled back and retried and that a lost commit has an unknown outcome',
         function (): void {
-            $lost = LostConnectionException::fromDriverError(lostConnectionPdoError(), 'COMMIT', []);
+            $lost = LostConnectionException::fromDriverError(
+                previous: lostConnectionPdoError(),
+                sql: 'COMMIT',
+                bindings: [],
+            );
 
             $suggestion = LostConnectionException::duringTransaction($lost)->getSuggestion();
 

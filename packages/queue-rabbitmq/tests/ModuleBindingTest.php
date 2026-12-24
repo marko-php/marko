@@ -64,8 +64,8 @@ function createRabbitmqContainer(
 
     foreach ($modules as $index => $module) {
         $registry->registerModule(new ModuleManifest(
-            name: "module-$index",
-            version: '1.0.0',
+            "module-$index",
+            '1.0.0',
             bindings: $module['bindings'],
             singletons: $module['singletons'] ?? [],
             arguments: $module['arguments'] ?? [],

@@ -59,7 +59,7 @@ class NotificationManager
             $this->batchChannels[$name]
             && !$channel instanceof BatchChannelInterface
         ) {
-            throw NotificationException::notABatchChannel($name, $channel::class);
+            throw NotificationException::notABatchChannel(channel: $name, class: $channel::class);
         }
 
         return $channel;

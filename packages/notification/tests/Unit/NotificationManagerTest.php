@@ -118,7 +118,7 @@ test('it takes the batch flag of a channel registered as a closure without calli
 
         throw new RuntimeException('The closure must not be called');
     };
-    $manager->register('batched', $closure, batch: true);
+    $manager->register('batched', $closure, true);
     $manager->register('single', $closure);
 
     expect($manager->isBatchChannel('batched'))->toBeTrue()
@@ -128,7 +128,7 @@ test('it takes the batch flag of a channel registered as a closure without calli
 
 test('it throws when a channel registered as batch does not implement BatchChannelInterface', function (): void {
     $manager = new NotificationManager();
-    $manager->register('flagged', $this->createStub(ChannelInterface::class), batch: true);
+    $manager->register('flagged', $this->createStub(ChannelInterface::class), true);
 
     $exception = null;
 

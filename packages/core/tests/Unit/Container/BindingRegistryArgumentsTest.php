@@ -16,8 +16,8 @@ it('registers a module\'s arguments when registering the module\'s bindings', fu
     $registry = new BindingRegistry($container);
 
     $registry->registerModule(new ModuleManifest(
-        name: 'vendor/a',
-        version: '1.0.0',
+        'vendor/a',
+        '1.0.0',
         source: 'vendor',
         arguments: [T003Subject::class => ['label' => 'from-a']],
     ));
@@ -30,8 +30,8 @@ it('keeps working when constructed with only a container', function (): void {
     $registry = new BindingRegistry($container);
 
     $registry->registerModule(new ModuleManifest(
-        name: 'vendor/a',
-        version: '1.0.0',
+        'vendor/a',
+        '1.0.0',
         source: 'vendor',
         bindings: [T017Contract::class => T017Impl::class],
     ));
@@ -44,14 +44,14 @@ it('drops a vendor module\'s arguments when an app module closure-binds the clas
     $registry = new BindingRegistry($container);
 
     $registry->registerModule(new ModuleManifest(
-        name: 'vendor/a',
-        version: '1.0.0',
+        'vendor/a',
+        '1.0.0',
         source: 'vendor',
         arguments: [T003Subject::class => ['label' => 'from-vendor']],
     ));
     $registry->registerModule(new ModuleManifest(
-        name: 'app/b',
-        version: '1.0.0',
+        'app/b',
+        '1.0.0',
         source: 'app',
         bindings: [T003Subject::class => fn (): T003Subject => new T003Subject('from-closure')],
     ));
@@ -66,14 +66,14 @@ it('keeps arguments when a lower-priority module closure-binds the class', funct
     $registry = new BindingRegistry($container);
 
     $registry->registerModule(new ModuleManifest(
-        name: 'app/a',
-        version: '1.0.0',
+        'app/a',
+        '1.0.0',
         source: 'app',
         arguments: [T003Subject::class => ['label' => 'from-app']],
     ));
     $registry->registerModule(new ModuleManifest(
-        name: 'vendor/b',
-        version: '1.0.0',
+        'vendor/b',
+        '1.0.0',
         source: 'vendor',
         bindings: [T003Subject::class => fn (): T003Subject => new T003Subject('from-closure')],
     ));
@@ -86,14 +86,14 @@ it('keeps arguments when a same-priority module closure-binds the class', functi
     $registry = new BindingRegistry($container);
 
     $registry->registerModule(new ModuleManifest(
-        name: 'vendor/a',
-        version: '1.0.0',
+        'vendor/a',
+        '1.0.0',
         source: 'vendor',
         arguments: [T003Subject::class => ['label' => 'from-a']],
     ));
     $registry->registerModule(new ModuleManifest(
-        name: 'vendor/b',
-        version: '1.0.0',
+        'vendor/b',
+        '1.0.0',
         source: 'vendor',
         bindings: [T003Subject::class => fn (): T003Subject => new T003Subject('from-closure')],
     ));
@@ -106,8 +106,8 @@ it('keeps a vendor module\'s arguments for other classes when one class is taken
     $registry = new BindingRegistry($container);
 
     $registry->registerModule(new ModuleManifest(
-        name: 'vendor/a',
-        version: '1.0.0',
+        'vendor/a',
+        '1.0.0',
         source: 'vendor',
         arguments: [
             T003Subject::class => ['label' => 'from-vendor'],
@@ -115,8 +115,8 @@ it('keeps a vendor module\'s arguments for other classes when one class is taken
         ],
     ));
     $registry->registerModule(new ModuleManifest(
-        name: 'app/b',
-        version: '1.0.0',
+        'app/b',
+        '1.0.0',
         source: 'app',
         bindings: [T003Subject::class => fn (): T003Subject => new T003Subject('from-closure')],
     ));
@@ -129,20 +129,20 @@ it('restores arguments when a higher-priority class binding replaces a closure b
     $registry = new BindingRegistry($container);
 
     $registry->registerModule(new ModuleManifest(
-        name: 'vendor/a',
-        version: '1.0.0',
+        'vendor/a',
+        '1.0.0',
         source: 'vendor',
         arguments: [T003Subject::class => ['label' => 'from-vendor']],
     ));
     $registry->registerModule(new ModuleManifest(
-        name: 'modules/b',
-        version: '1.0.0',
+        'modules/b',
+        '1.0.0',
         source: 'modules',
         bindings: [T003Subject::class => fn (): T003Subject => new T003Subject('from-closure')],
     ));
     $registry->registerModule(new ModuleManifest(
-        name: 'app/c',
-        version: '1.0.0',
+        'app/c',
+        '1.0.0',
         source: 'app',
         bindings: [T003Subject::class => T003Subject::class],
     ));
@@ -157,20 +157,20 @@ it('applies later lower-priority arguments once the closure binding is replaced'
     $registry = new BindingRegistry($container);
 
     $registry->registerModule(new ModuleManifest(
-        name: 'modules/b',
-        version: '1.0.0',
+        'modules/b',
+        '1.0.0',
         source: 'modules',
         bindings: [T003Subject::class => fn (): T003Subject => new T003Subject('from-closure')],
     ));
     $registry->registerModule(new ModuleManifest(
-        name: 'vendor/a',
-        version: '1.0.0',
+        'vendor/a',
+        '1.0.0',
         source: 'vendor',
         arguments: [T003Subject::class => ['label' => 'from-vendor']],
     ));
     $registry->registerModule(new ModuleManifest(
-        name: 'app/c',
-        version: '1.0.0',
+        'app/c',
+        '1.0.0',
         source: 'app',
         bindings: [T003Subject::class => T003Subject::class],
     ));
@@ -185,14 +185,14 @@ it('drops the arguments regardless of which module registers first', function ()
     $registry = new BindingRegistry($container);
 
     $registry->registerModule(new ModuleManifest(
-        name: 'app/b',
-        version: '1.0.0',
+        'app/b',
+        '1.0.0',
         source: 'app',
         bindings: [T003Subject::class => fn (): T003Subject => new T003Subject('from-closure')],
     ));
     $registry->registerModule(new ModuleManifest(
-        name: 'vendor/a',
-        version: '1.0.0',
+        'vendor/a',
+        '1.0.0',
         source: 'vendor',
         arguments: [T003Subject::class => ['label' => 'from-vendor']],
     ));

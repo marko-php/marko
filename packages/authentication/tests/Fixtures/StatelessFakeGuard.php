@@ -29,7 +29,7 @@ class StatelessFakeGuard extends FakeGuard implements StatelessGuardInterface
         $registry = new GuardDriverRegistry();
         $registry->extend(
             'token',
-            fn (string $name): GuardInterface => new self(name: $name),
+            fn (string $name): GuardInterface => new self($name),
         );
 
         return $registry;

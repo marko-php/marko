@@ -34,7 +34,7 @@ readonly class ConfigLoader
                 previous: $e,
             );
         } catch (MarkoException $e) {
-            throw ConfigLoadException::fromFileFailure($filePath, $e);
+            throw ConfigLoadException::fromFileFailure(filePath: $filePath, previous: $e);
         }
 
         if (!is_array($config)) {

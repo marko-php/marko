@@ -37,10 +37,10 @@ function latteRouteExtension(): TemplateFunctionExtension
 {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/shows/{id:\d+}',
-        controller: 'C',
-        action: 'show',
+        'GET',
+        '/shows/{id:\d+}',
+        'C',
+        'show',
         name: 'shows.show',
     ));
     $container = ViewProviders::container([RouteFunctionProvider::class]);
@@ -108,7 +108,7 @@ describe('TemplateFunctionExtension', function (): void {
         $viewConfig = $this->createStub(ViewConfig::class);
         $viewConfig->method('cacheDirectory')->willReturn($cacheDir);
         $viewConfig->method('autoRefresh')->willReturn(true);
-        $latteViewConfig = new LatteViewConfig(strictTypes: true);
+        $latteViewConfig = new LatteViewConfig(true);
 
         $engine = new LatteEngineFactory(
             $viewConfig,

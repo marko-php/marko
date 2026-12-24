@@ -167,7 +167,7 @@ describe('ValidationErrorResponder', function (): void {
     it('redirects to the fallback when the request has no Host', function (): void {
         $harness = new FormsHarness();
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'POST', 'HTTP_REFERER' => 'https://example.com/register'],
+            ['REQUEST_METHOD' => 'POST', 'HTTP_REFERER' => 'https://example.com/register'],
         );
 
         $response = $harness->failValidation($request);
@@ -206,7 +206,7 @@ describe('ValidationErrorResponder', function (): void {
 
     it('redirects to the fallback when the request has a server name but no Host', function (): void {
         $harness = new FormsHarness();
-        $request = new Request(server: [
+        $request = new Request([
             'REQUEST_METHOD' => 'POST',
             'SERVER_NAME' => 'example.com',
             'HTTP_REFERER' => 'https://example.com/register',

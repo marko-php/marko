@@ -94,9 +94,9 @@ readonly class TrustedProxies
 
         return match ($this->headers) {
             ForwardedHeaders::XForwarded => new ForwardedOrigin(
-                ip: $this->visitorAddress(self::value($server, 'HTTP_X_FORWARDED_FOR')),
-                scheme: self::validScheme(self::lastValue(self::value($server, 'HTTP_X_FORWARDED_PROTO'))),
-                host: self::validHost(self::lastValue(self::value($server, 'HTTP_X_FORWARDED_HOST'))),
+                $this->visitorAddress(self::value($server, 'HTTP_X_FORWARDED_FOR')),
+                self::validScheme(self::lastValue(self::value($server, 'HTTP_X_FORWARDED_PROTO'))),
+                self::validHost(self::lastValue(self::value($server, 'HTTP_X_FORWARDED_HOST'))),
             ),
             ForwardedHeaders::Forwarded => $this->fromForwarded(self::value($server, 'HTTP_FORWARDED')),
         };
@@ -142,9 +142,9 @@ readonly class TrustedProxies
         array $parameters,
     ): ForwardedOrigin {
         return new ForwardedOrigin(
-            ip: $ip,
-            scheme: self::validScheme($parameters['proto'] ?? null),
-            host: self::validHost($parameters['host'] ?? null),
+            $ip,
+            self::validScheme($parameters['proto'] ?? null),
+            self::validHost($parameters['host'] ?? null),
         );
     }
 

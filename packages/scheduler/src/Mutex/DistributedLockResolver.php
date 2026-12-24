@@ -47,13 +47,13 @@ class DistributedLockResolver
         try {
             $factory = $this->container->get(LockFactoryInterface::class);
         } catch (Throwable $e) {
-            throw SchedulerException::lockFactoryUnavailable($requester, $e);
+            throw SchedulerException::lockFactoryUnavailable(requester: $requester, previous: $e);
         }
 
         $scope = $factory->scope();
 
         if ($scope !== LockScope::Distributed) {
-            throw SchedulerException::lockStoreNotDistributed($requester, $scope->value);
+            throw SchedulerException::lockStoreNotDistributed(requester: $requester, scope: $scope->value);
         }
 
         return $this->factory = $factory;

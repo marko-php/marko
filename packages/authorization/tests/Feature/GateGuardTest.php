@@ -208,9 +208,9 @@ describe('Gate guard wiring', function (): void {
 
     it('can define abilities and register policies without a session driver', function (): void {
         $project = $this->projects[] = gateGuardProject(
-            packages: ['core', 'routing', 'config', 'clock', 'session', 'authentication', 'authorization'],
-            bindUserProvider: false,
-            boot: <<<'PHP'
+            ['core', 'routing', 'config', 'clock', 'session', 'authentication', 'authorization'],
+            false,
+            <<<'PHP'
                 $gate->define('view-stats', fn ($user): bool => $user !== null);
                 $gate->policy(\stdClass::class, \stdClass::class);
                 PHP,
@@ -228,10 +228,10 @@ describe('Gate guard wiring', function (): void {
 
     it('honours actingAs() when a boot callback injected the Gate', function (): void {
         $project = $this->projects[] = gateGuardProject(
-            packages: gateGuardRequestPackages(),
-            bindUserProvider: true,
-            boot: '$gate->define(\'view-stats\', fn ($user): bool => $user !== null);',
-            classes: ['StatsController' => gateGuardStatsController()],
+            gateGuardRequestPackages(),
+            true,
+            '$gate->define(\'view-stats\', fn ($user): bool => $user !== null);',
+            ['StatsController' => gateGuardStatsController()],
         );
 
         $response = TestClient::boot($project['base'])
@@ -243,8 +243,8 @@ describe('Gate guard wiring', function (): void {
 
     it('honours actingAs() after an earlier guest request to a Can route', function (): void {
         $project = $this->projects[] = gateGuardProject(
-            packages: gateGuardRequestPackages(),
-            bindUserProvider: true,
+            gateGuardRequestPackages(),
+            true,
             classes: [
                 'StatsController' => gateGuardStatsController(),
                 'SignedInHook' => <<<'PHP'
@@ -277,8 +277,8 @@ describe('Gate guard wiring', function (): void {
 
     it('builds neither the Gate nor the guard for a route without #[Can]', function (): void {
         $project = $this->projects[] = gateGuardProject(
-            packages: gateGuardRequestPackages(),
-            bindUserProvider: true,
+            gateGuardRequestPackages(),
+            true,
             classes: [
                 'HomeController' => <<<'PHP'
                     use Marko\Routing\Attributes\Get;

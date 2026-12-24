@@ -253,7 +253,7 @@ describe('TestClient cookie jar scoping', function (): void {
     });
 
     it('scopes a cookie added with withCookie to a path', function (): void {
-        $client = TestClient::boot(httpAppPath())->withCookie('token', 't', path: '/jar/admin');
+        $client = TestClient::boot(httpAppPath())->withCookie('token', 't', '/jar/admin');
 
         $client->get('/jar/admin/x')->assertJsonPath('cookies', ['token' => 't']);
         $client->get('/jar/api')->assertJsonPath('cookies', []);

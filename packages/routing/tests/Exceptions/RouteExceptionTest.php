@@ -80,9 +80,9 @@ it('RouteException::methodNotFound provides helpful message when method missing'
 
 it('suggests the base package when a controller file needs a missing class', function () {
     $exception = RouteException::classNotFoundDuringDiscovery(
-        '/app/Controllers/FooController.php',
-        'Marko\Nope\Middleware\FooInterface',
-        new Error('Interface not found'),
+        filePath: '/app/Controllers/FooController.php',
+        missingClass: 'Marko\Nope\Middleware\FooInterface',
+        previous: new Error('Interface not found'),
     );
 
     expect($exception->getSuggestion())->toBe('Run: composer require marko/nope');

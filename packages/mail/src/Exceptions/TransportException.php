@@ -16,7 +16,7 @@ class TransportException extends MailException
     ): self {
         return new self(
             message: 'Failed to connect to mail server.',
-            context: self::withReason("Could not establish connection to $host:$port", $reason),
+            context: self::withReason(context: "Could not establish connection to $host:$port", reason: $reason),
             suggestion: 'Verify the server address and port are correct and the server is reachable.',
         );
     }
@@ -27,7 +27,7 @@ class TransportException extends MailException
     ): self {
         return new self(
             message: 'TLS negotiation failed.',
-            context: self::withReason("Could not establish secure connection to $host", $reason),
+            context: self::withReason(context: "Could not establish secure connection to $host", reason: $reason),
             suggestion: 'Check server TLS configuration or try disabling TLS verification for testing.',
         );
     }

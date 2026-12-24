@@ -209,7 +209,10 @@ class FakeHttpClient implements HttpClientInterface
         callable $callback,
     ): void {
         if (array_any($this->requests, fn (RecordedRequest $request): bool => (bool) $callback($request))) {
-            throw AssertionFailedException::unexpectedContains('requests', 'a request matching the callback');
+            throw AssertionFailedException::unexpectedContains(
+                type: 'requests',
+                needle: 'a request matching the callback',
+            );
         }
 
         AssertionCounter::passed();
@@ -224,7 +227,7 @@ class FakeHttpClient implements HttpClientInterface
         $actual = count($this->requests);
 
         if ($actual !== $expected) {
-            throw AssertionFailedException::expectedCount('requests', $expected, $actual);
+            throw AssertionFailedException::expectedCount(type: 'requests', expected: $expected, actual: $actual);
         }
 
         AssertionCounter::passed();
@@ -267,7 +270,7 @@ class FakeHttpClient implements HttpClientInterface
         }
 
         if ($this->preventStrayRequests) {
-            throw AssertionFailedException::strayRequest($method, $url);
+            throw AssertionFailedException::strayRequest(method: $method, url: $url);
         }
 
         return new HttpResponse(200, '');

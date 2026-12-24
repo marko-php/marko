@@ -591,10 +591,12 @@
             "@test",
             "@cs:check",
             "php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff",
+            "@rector:check",
             "@phpstan",
             "@docs:lint"
         ],
         "rector": "rector process",
+        "rector:check": "rector process --dry-run --clear-cache --no-progress-bar --only=PositionalArgumentsRector",
         "post-install-cmd": "@php tools/install-git-hooks.php",
         "post-update-cmd": "@php tools/install-git-hooks.php"
     },

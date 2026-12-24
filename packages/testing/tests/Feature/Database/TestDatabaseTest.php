@@ -93,7 +93,7 @@ describe('TestDatabase', function (): void {
     it('throws when the same base path is booted with a different fresh value', function (): void {
         withAppEnv('testing', fn () => TestDatabase::boot(databaseAppPath()));
 
-        withAppEnv('testing', fn () => TestDatabase::boot(databaseAppPath(), fresh: true));
+        withAppEnv('testing', fn () => TestDatabase::boot(databaseAppPath(), true));
     })->throws(DatabaseTestException::class, 'fresh: true');
 
     it('allows destructive operations in the testing environments', function (string $environment): void {
@@ -130,7 +130,7 @@ describe('TestDatabase', function (): void {
         RecordingConnection::$allStatements = [];
 
         try {
-            expect(fn () => withAppEnv('staging', fn () => TestDatabase::boot(databaseAppPath(), fresh: true)))
+            expect(fn () => withAppEnv('staging', fn () => TestDatabase::boot(databaseAppPath(), true)))
                 ->toThrow(
                     DatabaseTestException::class,
                     "Refusing to rebuild the database (fresh: true) in the 'staging' environment",

@@ -9,14 +9,14 @@ use Marko\Authorization\Attributes\Can;
 use ReflectionClass;
 
 it('creates Can attribute with ability name', function (): void {
-    $can = new Can(ability: 'view');
+    $can = new Can('view');
 
     expect($can->ability)->toBe('view')
         ->and($can->entityClass)->toBeNull();
 });
 
 it('creates Can attribute with ability and entity class', function (): void {
-    $can = new Can(ability: 'update', entityClass: 'App\\Entity\\Post');
+    $can = new Can('update', 'App\\Entity\\Post');
 
     expect($can->ability)->toBe('update')
         ->and($can->entityClass)->toBe('App\\Entity\\Post');

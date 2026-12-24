@@ -7,7 +7,7 @@ use Marko\ErrorsAdvanced\RequestDataCollector;
 describe('RequestDataCollector', function () {
     it('collects request method', function () {
         $collector = new RequestDataCollector(
-            server: ['REQUEST_METHOD' => 'POST'],
+            ['REQUEST_METHOD' => 'POST'],
         );
         $data = $collector->collect();
 
@@ -16,7 +16,7 @@ describe('RequestDataCollector', function () {
 
     it('collects request URI', function () {
         $collector = new RequestDataCollector(
-            server: ['REQUEST_URI' => '/api/users?page=1'],
+            ['REQUEST_URI' => '/api/users?page=1'],
         );
         $data = $collector->collect();
 
@@ -25,7 +25,7 @@ describe('RequestDataCollector', function () {
 
     it('collects headers', function () {
         $collector = new RequestDataCollector(
-            server: [
+            [
                 'HTTP_CONTENT_TYPE' => 'application/json',
                 'HTTP_ACCEPT' => 'text/html',
             ],
@@ -71,7 +71,7 @@ describe('RequestDataCollector', function () {
 
     it('masks authorization headers', function () {
         $collector = new RequestDataCollector(
-            server: [
+            [
                 'HTTP_AUTHORIZATION' => 'Bearer token123',
                 'HTTP_ACCEPT' => 'text/html',
             ],
@@ -103,7 +103,7 @@ describe('RequestDataCollector', function () {
 
     it('collects server information', function () {
         $collector = new RequestDataCollector(
-            server: [
+            [
                 'SERVER_SOFTWARE' => 'Apache/2.4.41',
                 'SERVER_NAME' => 'example.com',
             ],
@@ -141,10 +141,10 @@ describe('RequestDataCollector', function () {
 
     it('handles empty request data', function () {
         $collector = new RequestDataCollector(
-            server: [],
-            get: [],
-            post: [],
-            cookie: [],
+            [],
+            [],
+            [],
+            [],
         );
         $data = $collector->collect();
 
@@ -191,7 +191,7 @@ describe('RequestDataCollector', function () {
 
     it('masks credential-bearing headers beyond Authorization', function () {
         $collector = new RequestDataCollector(
-            server: [
+            [
                 'HTTP_COOKIE' => 'PHPSESSID=live-session-id',
                 'HTTP_X_API_KEY' => 'live-api-key',
                 'HTTP_X_AUTH_TOKEN' => 'live-auth-token',
@@ -214,7 +214,7 @@ describe('RequestDataCollector', function () {
 
     it('masks headers whose names match sensitive field patterns', function () {
         $collector = new RequestDataCollector(
-            server: [
+            [
                 'HTTP_X_SESSION_ID' => 'live-session',
                 'HTTP_X_CUSTOM_SECRET' => 'shh',
                 'HTTP_USER_AGENT' => 'Pest',

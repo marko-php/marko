@@ -6,12 +6,12 @@ use Marko\Filesystem\Values\FileInfo;
 
 it('stores path correctly', function () {
     $info = new FileInfo(
-        path: 'uploads/file.txt',
-        size: 1024,
-        lastModified: 1234567890,
-        mimeType: 'text/plain',
-        isDirectory: false,
-        visibility: 'public',
+        'uploads/file.txt',
+        1024,
+        1234567890,
+        'text/plain',
+        false,
+        'public',
     );
 
     expect($info->path)->toBe('uploads/file.txt');
@@ -19,12 +19,12 @@ it('stores path correctly', function () {
 
 it('stores size correctly', function () {
     $info = new FileInfo(
-        path: 'file.txt',
-        size: 2048,
-        lastModified: 1234567890,
-        mimeType: 'text/plain',
-        isDirectory: false,
-        visibility: 'public',
+        'file.txt',
+        2048,
+        1234567890,
+        'text/plain',
+        false,
+        'public',
     );
 
     expect($info->size)->toBe(2048);
@@ -32,12 +32,12 @@ it('stores size correctly', function () {
 
 it('stores lastModified correctly', function () {
     $info = new FileInfo(
-        path: 'file.txt',
-        size: 1024,
-        lastModified: 1234567890,
-        mimeType: 'text/plain',
-        isDirectory: false,
-        visibility: 'public',
+        'file.txt',
+        1024,
+        1234567890,
+        'text/plain',
+        false,
+        'public',
     );
 
     expect($info->lastModified)->toBe(1234567890);
@@ -45,12 +45,12 @@ it('stores lastModified correctly', function () {
 
 it('stores mimeType correctly', function () {
     $info = new FileInfo(
-        path: 'image.png',
-        size: 1024,
-        lastModified: 1234567890,
-        mimeType: 'image/png',
-        isDirectory: false,
-        visibility: 'public',
+        'image.png',
+        1024,
+        1234567890,
+        'image/png',
+        false,
+        'public',
     );
 
     expect($info->mimeType)->toBe('image/png');
@@ -58,12 +58,12 @@ it('stores mimeType correctly', function () {
 
 it('identifies files correctly', function () {
     $info = new FileInfo(
-        path: 'file.txt',
-        size: 1024,
-        lastModified: 1234567890,
-        mimeType: 'text/plain',
-        isDirectory: false,
-        visibility: 'public',
+        'file.txt',
+        1024,
+        1234567890,
+        'text/plain',
+        false,
+        'public',
     );
 
     expect($info->isFile())->toBeTrue()
@@ -72,12 +72,12 @@ it('identifies files correctly', function () {
 
 it('identifies directories correctly', function () {
     $info = new FileInfo(
-        path: 'uploads',
-        size: 0,
-        lastModified: 1234567890,
-        mimeType: 'directory',
-        isDirectory: true,
-        visibility: 'public',
+        'uploads',
+        0,
+        1234567890,
+        'directory',
+        true,
+        'public',
     );
 
     expect($info->isDirectory)->toBeTrue()
@@ -86,12 +86,12 @@ it('identifies directories correctly', function () {
 
 it('identifies public visibility', function () {
     $info = new FileInfo(
-        path: 'file.txt',
-        size: 1024,
-        lastModified: 1234567890,
-        mimeType: 'text/plain',
-        isDirectory: false,
-        visibility: 'public',
+        'file.txt',
+        1024,
+        1234567890,
+        'text/plain',
+        false,
+        'public',
     );
 
     expect($info->isPublic())->toBeTrue()
@@ -100,12 +100,12 @@ it('identifies public visibility', function () {
 
 it('identifies private visibility', function () {
     $info = new FileInfo(
-        path: 'file.txt',
-        size: 1024,
-        lastModified: 1234567890,
-        mimeType: 'text/plain',
-        isDirectory: false,
-        visibility: 'private',
+        'file.txt',
+        1024,
+        1234567890,
+        'text/plain',
+        false,
+        'private',
     );
 
     expect($info->isPrivate())->toBeTrue()
@@ -114,12 +114,12 @@ it('identifies private visibility', function () {
 
 it('returns basename correctly', function () {
     $info = new FileInfo(
-        path: 'uploads/documents/report.pdf',
-        size: 1024,
-        lastModified: 1234567890,
-        mimeType: 'application/pdf',
-        isDirectory: false,
-        visibility: 'public',
+        'uploads/documents/report.pdf',
+        1024,
+        1234567890,
+        'application/pdf',
+        false,
+        'public',
     );
 
     expect($info->basename())->toBe('report.pdf');
@@ -127,12 +127,12 @@ it('returns basename correctly', function () {
 
 it('returns extension correctly', function () {
     $info = new FileInfo(
-        path: 'uploads/image.jpeg',
-        size: 1024,
-        lastModified: 1234567890,
-        mimeType: 'image/jpeg',
-        isDirectory: false,
-        visibility: 'public',
+        'uploads/image.jpeg',
+        1024,
+        1234567890,
+        'image/jpeg',
+        false,
+        'public',
     );
 
     expect($info->extension())->toBe('jpeg');
@@ -140,12 +140,12 @@ it('returns extension correctly', function () {
 
 it('returns directory correctly', function () {
     $info = new FileInfo(
-        path: 'uploads/documents/report.pdf',
-        size: 1024,
-        lastModified: 1234567890,
-        mimeType: 'application/pdf',
-        isDirectory: false,
-        visibility: 'public',
+        'uploads/documents/report.pdf',
+        1024,
+        1234567890,
+        'application/pdf',
+        false,
+        'public',
     );
 
     expect($info->directory())->toBe('uploads/documents');
@@ -153,12 +153,12 @@ it('returns directory correctly', function () {
 
 it('is neither public nor private when the visibility is not known', function () {
     $info = new FileInfo(
-        path: 'file.txt',
-        size: 1024,
-        lastModified: 1234567890,
-        mimeType: 'text/plain',
-        isDirectory: false,
-        visibility: null,
+        'file.txt',
+        1024,
+        1234567890,
+        'text/plain',
+        false,
+        null,
     );
 
     expect($info->visibility)->toBeNull()

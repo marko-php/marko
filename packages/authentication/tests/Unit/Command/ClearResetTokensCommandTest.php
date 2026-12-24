@@ -30,11 +30,11 @@ function clearResetTokensCommand(
     int $expireSeconds = 3600,
 ): ClearResetTokensCommand {
     return new ClearResetTokensCommand(
-        passwordResetTokenRepository: $repository,
-        authConfig: new AuthConfig(new FakeConfigRepository([
+        $repository,
+        new AuthConfig(new FakeConfigRepository([
             'authentication.password_reset.expire_seconds' => $expireSeconds,
         ])),
-        clock: $clock,
+        $clock,
     );
 }
 
@@ -94,7 +94,7 @@ it('measures the expiry in exact elapsed seconds across the autumn clock change'
     $repository->store(1, 'expired', $clock->now()->setTimestamp($clock->now()->getTimestamp() - 7201));
     $repository->store(2, 'on the line', $clock->now()->setTimestamp($clock->now()->getTimestamp() - 7200));
 
-    runClearResetTokens(clearResetTokensCommand($repository, $clock, expireSeconds: 7200));
+    runClearResetTokens(clearResetTokensCommand($repository, $clock, 7200));
 
     expect(array_keys($repository->records))->toBe([2]);
 });

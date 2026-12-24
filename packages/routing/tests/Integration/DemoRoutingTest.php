@@ -41,10 +41,10 @@ it('demo index.php routes request through Router', function (): void {
 
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/blog',
-        controller: $controller::class,
-        action: 'index',
+        'GET',
+        '/blog',
+        $controller::class,
+        'index',
     ));
 
     $preferenceRegistry = new PreferenceRegistry();
@@ -52,11 +52,11 @@ it('demo index.php routes request through Router', function (): void {
     $container->instance($controller::class, $controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/blog',
     ]);
@@ -87,21 +87,21 @@ it('demo index.php returns 404 for unmatched routes', function (): void {
 
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/blog',
-        controller: $controller::class,
-        action: 'index',
+        'GET',
+        '/blog',
+        $controller::class,
+        'index',
     ));
 
     $preferenceRegistry = new PreferenceRegistry();
     $container = new Container($preferenceRegistry);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/nonexistent',
     ]);

@@ -92,7 +92,7 @@ function preferenceThroughBindingCleanup(
 function preferenceThroughBindingCompile(
     string $base,
 ): void {
-    $live = new Application(vendorPath: "$base/vendor", modulesPath: "$base/modules", appPath: "$base/app");
+    $live = new Application("$base/vendor", "$base/modules", "$base/app");
     $live->initialize(false);
     $payload = new DiscoveryCompiler($live->container)->compile($live->modules);
     $payload['sections']['routes'] = [];
@@ -149,7 +149,7 @@ function preferenceThroughBindingPluginProject(
 function preferenceThroughBindingBootFailure(
     string $base,
 ): ?Throwable {
-    $app = new Application(vendorPath: "$base/vendor", modulesPath: "$base/modules", appPath: "$base/app");
+    $app = new Application("$base/vendor", "$base/modules", "$base/app");
 
     try {
         $app->initialize(false);

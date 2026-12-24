@@ -57,7 +57,7 @@ describe('lazy session start in a long-running worker', function (): void {
         $sessionId = (string) lazySessionCookie($tokenResponse);
 
         $submit = $harness->handle(new Request(
-            server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/csrf/submit'],
+            ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/csrf/submit'],
             post: ['_token' => $tokenResponse->body()],
             cookies: [inProcessHarnessSessionCookieName() => $sessionId],
         ));
@@ -81,13 +81,13 @@ describe('lazy session start in a long-running worker', function (): void {
         }
 
         $rejected = $harness->handle(new Request(
-            server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/csrf/submit', 'HTTP_ACCEPT' => 'application/json'],
+            ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/csrf/submit', 'HTTP_ACCEPT' => 'application/json'],
             cookies: [inProcessHarnessSessionCookieName() => $sessionId],
         ));
         $harness->reset();
 
         $accepted = $harness->handle(new Request(
-            server: [
+            [
                 'REQUEST_METHOD' => 'POST',
                 'REQUEST_URI' => '/csrf/submit',
                 'HTTP_X_XSRF_TOKEN' => (string) $xsrfCookie,

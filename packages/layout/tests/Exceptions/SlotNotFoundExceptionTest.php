@@ -8,7 +8,7 @@ use Marko\Layout\Exceptions\SlotNotFoundException;
 it(
     'has a SlotNotFoundException with a static factory method providing message, context, and suggestion',
     function (): void {
-        $exception = SlotNotFoundException::forSlot('sidebar', 'main-layout');
+        $exception = SlotNotFoundException::forSlot(slot: 'sidebar', layout: 'main-layout');
 
         expect($exception)->toBeInstanceOf(LayoutException::class)
             ->and($exception->getMessage())->toContain('sidebar')

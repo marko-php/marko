@@ -61,8 +61,8 @@ it('returns the permissions it removed with their role counts', function (): voi
     $removed = $this->repository->pruneUnregistered($this->registry);
 
     expect($removed)->toEqual([
-        new UnregisteredPermission(id: 2, key: 'legacy.export', label: 'Export', group: 'legacy', roleCount: 2),
-        new UnregisteredPermission(id: 3, key: 'legacy.import', label: 'Import', group: 'legacy', roleCount: 0),
+        new UnregisteredPermission(2, 'legacy.export', 'Export', 'legacy', 2),
+        new UnregisteredPermission(3, 'legacy.import', 'Import', 'legacy', 0),
     ]);
 });
 

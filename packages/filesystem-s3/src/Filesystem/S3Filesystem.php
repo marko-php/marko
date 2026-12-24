@@ -175,12 +175,12 @@ readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterfac
         $head = $this->head($path);
 
         return new FileInfo(
-            path: $path,
-            size: $head['size'],
-            lastModified: $head['lastModified'],
-            mimeType: $head['mimeType'],
-            isDirectory: str_ends_with($path, '/'),
-            visibility: $this->visibilityOrNull($path),
+            $path,
+            $head['size'],
+            $head['lastModified'],
+            $head['mimeType'],
+            str_ends_with($path, '/'),
+            $this->visibilityOrNull($path),
         );
     }
 
@@ -305,7 +305,7 @@ readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterfac
                 && $length < 1
             )
         ) {
-            throw FileRangeException::invalid($path, $offset, $length);
+            throw FileRangeException::invalid(path: $path, offset: $offset, length: $length);
         }
 
         // A last byte beyond PHP_INT_MAX would turn into a float: ask for the rest of the file instead.
@@ -323,7 +323,7 @@ readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterfac
             ]);
         } catch (S3Exception $e) {
             if ($e->getStatusCode() === 416) {
-                throw FileRangeException::outsideFile($path, $offset, null);
+                throw FileRangeException::outsideFile(path: $path, offset: $offset, size: null);
             }
 
             if ($this->isNotFoundException($e)) {
@@ -637,10 +637,10 @@ readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterfac
                         : 0;
 
                     $entries[] = new DirectoryEntry(
-                        path: $key,
-                        isDirectory: false,
-                        size: (int) ($object['Size'] ?? 0),
-                        lastModified: $timestamp,
+                        $key,
+                        false,
+                        (int) ($object['Size'] ?? 0),
+                        $timestamp,
                     );
                 }
 
@@ -654,10 +654,10 @@ readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterfac
                     }
 
                     $entries[] = new DirectoryEntry(
-                        path: $dirPath,
-                        isDirectory: true,
-                        size: 0,
-                        lastModified: 0,
+                        $dirPath,
+                        true,
+                        0,
+                        0,
                     );
                 }
 
@@ -978,21 +978,24 @@ readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterfac
         int $partSize,
     ): UploadSession {
         if ($this->pathNormalizer->normalize($path) === '') {
-            throw PathException::invalidPath($path, 'An upload needs the path of a file, not the disk root');
+            throw PathException::invalidPath(
+                path: $path,
+                reason: 'An upload needs the path of a file, not the disk root',
+            );
         }
 
         if (str_ends_with($path, '/')) {
             throw PathException::invalidPath(
-                $path,
-                'An upload needs the path of a file, not a directory: remove the trailing slash',
+                path: $path,
+                reason: 'An upload needs the path of a file, not a directory: remove the trailing slash',
             );
         }
 
         $layout = new UploadSession(
-            path: $path,
-            id: '',
-            size: $size,
-            partSize: $partSize,
+            $path,
+            '',
+            $size,
+            $partSize,
         );
 
         if ($partSize > self::MAX_PART_SIZE) {
@@ -1051,10 +1054,10 @@ readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterfac
         }
 
         return new UploadSession(
-            path: $path,
-            id: $uploadId,
-            size: $size,
-            partSize: $partSize,
+            $path,
+            $uploadId,
+            $size,
+            $partSize,
         );
     }
 
@@ -1104,16 +1107,16 @@ readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterfac
         try {
             $head = $this->head($session->path);
         } catch (FilesystemException $e) {
-            throw UploadStoredException::infoUnavailable($session, $e);
+            throw UploadStoredException::infoUnavailable(session: $session, previous: $e);
         }
 
         return new FileInfo(
-            path: $session->path,
-            size: $head['size'],
-            lastModified: $head['lastModified'],
-            mimeType: $head['mimeType'],
-            isDirectory: false,
-            visibility: null,
+            $session->path,
+            $head['size'],
+            $head['lastModified'],
+            $head['mimeType'],
+            false,
+            null,
         );
     }
 
@@ -1157,7 +1160,7 @@ readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterfac
         ));
 
         if ($missing !== []) {
-            throw UploadException::partsMissing($session, $missing);
+            throw UploadException::partsMissing(session: $session, missingParts: $missing);
         }
 
         $extra = array_filter(
@@ -1166,16 +1169,16 @@ readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterfac
         );
 
         if ($extra !== []) {
-            throw UploadException::invalidPartNumber(min($extra), $session->partCount());
+            throw UploadException::invalidPartNumber(partNumber: min($extra), partCount: $session->partCount());
         }
 
         foreach ($parts as $number => $part) {
             if ($part['size'] !== $session->partLength($number)) {
                 throw UploadException::partSizeMismatch(
-                    $session,
-                    $number,
-                    $session->partLength($number),
-                    $part['size'],
+                    session: $session,
+                    partNumber: $number,
+                    expected: $session->partLength($number),
+                    actual: $part['size'],
                 );
             }
         }

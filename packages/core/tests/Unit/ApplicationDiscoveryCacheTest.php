@@ -204,28 +204,28 @@ it(
 
             // Use real Application class as a plugin target (it definitely exists)
             $prefRecord = new PreferenceRecord(
-                replacement: 'Acme\\Replacement',
-                replaces: 'Acme\\Original',
+                'Acme\\Replacement',
+                'Acme\\Original',
             );
             $observerDef = new ObserverDefinition(
-                observerClass: 'Acme\\Observer',
-                eventClass: 'Acme\\Event',
-                priority: 0,
-                async: false,
+                'Acme\\Observer',
+                'Acme\\Event',
+                0,
+                false,
             );
             $commandDef = new CommandDefinition(
-                commandClass: 'Acme\\Cmd',
-                name: 'acme:hydrate-cmd',
-                description: 'Test',
-                aliases: [],
+                'Acme\\Cmd',
+                'acme:hydrate-cmd',
+                'Test',
+                [],
             );
 
             // Use Application as a real target class for the plugin (so ReflectionClass succeeds)
             $pluginDef = new PluginDefinition(
-                pluginClass: Application::class,
-                targetClass: Application::class,
-                beforeMethods: [],
-                afterMethods: [],
+                Application::class,
+                Application::class,
+                [],
+                [],
             );
 
             $payload = [
@@ -241,9 +241,9 @@ it(
             $_ENV['DISCOVERY_CACHE_ENABLED'] = '1';
 
             $app = new Application(
-                vendorPath: $vendorDir,
-                modulesPath: '',
-                appPath: '',
+                $vendorDir,
+                '',
+                '',
             );
             $app->initialize();
 
@@ -282,9 +282,9 @@ it(
             $_ENV['DISCOVERY_CACHE_ENABLED'] = '1';
 
             $app = new Application(
-                vendorPath: $vendorDir,
-                modulesPath: '',
-                appPath: '',
+                $vendorDir,
+                '',
+                '',
             );
             $app->initialize();
 
@@ -325,10 +325,10 @@ it(
                 'observers' => [],
                 'commands' => [
                     new CommandDefinition(
-                        commandClass: $info['class'],
-                        name: $info['commandName'],
-                        description: 'Cache test command',
-                        aliases: [],
+                        $info['class'],
+                        $info['commandName'],
+                        'Cache test command',
+                        [],
                     ),
                 ],
             ];
@@ -338,9 +338,9 @@ it(
             $_ENV['DISCOVERY_CACHE_ENABLED'] = '1';
 
             $app = new Application(
-                vendorPath: $vendorDir,
-                modulesPath: '',
-                appPath: '',
+                $vendorDir,
+                '',
+                '',
             );
 
             // Must not throw CommandException::duplicateCommandName
@@ -370,16 +370,16 @@ it(
             cacheTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
             $observerDef = new ObserverDefinition(
-                observerClass: 'Acme\\Observer',
-                eventClass: 'Acme\\Event',
-                priority: 0,
-                async: false,
+                'Acme\\Observer',
+                'Acme\\Event',
+                0,
+                false,
             );
             $commandDef = new CommandDefinition(
-                commandClass: 'Acme\\Cmd',
-                name: 'acme:order-cmd',
-                description: 'Test',
-                aliases: [],
+                'Acme\\Cmd',
+                'acme:order-cmd',
+                'Test',
+                [],
             );
 
             cacheTestWriteCache($baseDir, [
@@ -393,9 +393,9 @@ it(
             $_ENV['DISCOVERY_CACHE_ENABLED'] = '1';
 
             $app = new Application(
-                vendorPath: $vendorDir,
-                modulesPath: '',
-                appPath: '',
+                $vendorDir,
+                '',
+                '',
             );
             $app->initialize();
 
@@ -436,9 +436,9 @@ it(
             $_ENV['DISCOVERY_CACHE_ENABLED'] = '1';
 
             $app = new Application(
-                vendorPath: $vendorDir,
-                modulesPath: '',
-                appPath: '',
+                $vendorDir,
+                '',
+                '',
             );
             $app->initialize();
 
@@ -476,9 +476,9 @@ it(
             $_ENV['DISCOVERY_CACHE_ENABLED'] = '1';
 
             $app = new Application(
-                vendorPath: $vendorDir,
-                modulesPath: '',
-                appPath: '',
+                $vendorDir,
+                '',
+                '',
             );
             $app->initialize();
 
@@ -515,9 +515,9 @@ it(
             $_ENV['DISCOVERY_CACHE_ENABLED'] = '1';
 
             $app = new Application(
-                vendorPath: $vendorDir,
-                modulesPath: '',
-                appPath: '',
+                $vendorDir,
+                '',
+                '',
             );
             $app->initialize();
 
@@ -553,9 +553,9 @@ it(
             $_ENV['DISCOVERY_CACHE_ENABLED'] = '1';
 
             $app = new Application(
-                vendorPath: $vendorDir,
-                modulesPath: '',
-                appPath: '',
+                $vendorDir,
+                '',
+                '',
             );
             $app->initialize();
 
@@ -583,9 +583,9 @@ it(
             $_ENV['APP_ENV'] = 'local';
 
             $app = new Application(
-                vendorPath: $vendorDir,
-                modulesPath: '',
-                appPath: '',
+                $vendorDir,
+                '',
+                '',
             );
             $app->initialize();
 
@@ -623,9 +623,9 @@ it(
             $_ENV['DISCOVERY_CACHE_ENABLED'] = '1';
 
             $app = new Application(
-                vendorPath: $vendorDir,
-                modulesPath: '',
-                appPath: '',
+                $vendorDir,
+                '',
+                '',
             );
             $app->initialize();
 
@@ -662,9 +662,9 @@ it(
             $_ENV['DISCOVERY_CACHE_ENABLED'] = 'false';
 
             $app = new Application(
-                vendorPath: $vendorDir,
-                modulesPath: '',
-                appPath: '',
+                $vendorDir,
+                '',
+                '',
             );
             $app->initialize();
 
@@ -694,9 +694,9 @@ it(
             $_ENV['DISCOVERY_CACHE_ENABLED'] = '1';
 
             $app = new Application(
-                vendorPath: $vendorDir,
-                modulesPath: '',
-                appPath: '',
+                $vendorDir,
+                '',
+                '',
             );
 
             expect(fn () => $app->initialize())->toThrow(DiscoveryCacheException::class);
@@ -734,9 +734,9 @@ it(
             $_ENV['DISCOVERY_CACHE_ENABLED'] = '1';
 
             $app = new Application(
-                vendorPath: $vendorDir,
-                modulesPath: '',
-                appPath: '',
+                $vendorDir,
+                '',
+                '',
             );
             $app->initialize();
 
@@ -770,9 +770,9 @@ it(
             $_ENV['DISCOVERY_CACHE_ENABLED'] = '1';
 
             $scanApp = new Application(
-                vendorPath: $scanVendorDir,
-                modulesPath: '',
-                appPath: '',
+                $scanVendorDir,
+                '',
+                '',
             );
             $scanApp->initialize();
 
@@ -785,10 +785,10 @@ it(
 
             // Build cache payload mirroring what scan would produce
             $commandDef = new CommandDefinition(
-                commandClass: $scanInfo['class'],
-                name: $scanInfo['commandName'],
-                description: 'Cache test command',
-                aliases: [],
+                $scanInfo['class'],
+                $scanInfo['commandName'],
+                'Cache test command',
+                [],
             );
             cacheTestWriteCache($cacheBaseDir, [
                 'preferences' => [],
@@ -801,9 +801,9 @@ it(
             $_ENV['DISCOVERY_CACHE_ENABLED'] = '1';
 
             $cacheApp = new Application(
-                vendorPath: $cacheVendorDir,
-                modulesPath: '',
-                appPath: '',
+                $cacheVendorDir,
+                '',
+                '',
             );
             $cacheApp->initialize();
 
@@ -845,9 +845,9 @@ it(
             unset($_ENV['APP_ENV'], $_ENV['DISCOVERY_CACHE_ENABLED'], $_ENV['DISCOVERY_CACHE_PATH']);
 
             $app = new Application(
-                vendorPath: $vendorDir,
-                modulesPath: '',
-                appPath: '',
+                $vendorDir,
+                '',
+                '',
             );
             $app->initialize();
 

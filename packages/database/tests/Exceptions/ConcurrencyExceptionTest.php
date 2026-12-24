@@ -32,9 +32,9 @@ describe('concurrency exceptions', function (): void {
             );
 
             $exception = DeadlockException::fromDriverError(
-                $pdoException,
-                'UPDATE accounts SET balance = ? WHERE id = ?',
-                [10, 2],
+                previous: $pdoException,
+                sql: 'UPDATE accounts SET balance = ? WHERE id = ?',
+                bindings: [10, 2],
             );
 
             expect($exception)->toBeInstanceOf(DeadlockException::class)
@@ -57,7 +57,11 @@ describe('concurrency exceptions', function (): void {
             'ERROR:  could not serialize access due to concurrent update',
         );
 
-        $exception = SerializationFailureException::fromDriverError($pdoException, 'UPDATE items SET n = 1', []);
+        $exception = SerializationFailureException::fromDriverError(
+            previous: $pdoException,
+            sql: 'UPDATE items SET n = 1',
+            bindings: [],
+        );
 
         expect($exception)->toBeInstanceOf(SerializationFailureException::class)
             ->and($exception->sqlState())->toBe('40001')
@@ -73,7 +77,11 @@ describe('concurrency exceptions', function (): void {
             'ERROR:  could not obtain lock on row in relation "jobs"',
         );
 
-        $exception = LockTimeoutException::fromDriverError($pdoException, 'SELECT * FROM jobs FOR UPDATE NOWAIT', []);
+        $exception = LockTimeoutException::fromDriverError(
+            previous: $pdoException,
+            sql: 'SELECT * FROM jobs FOR UPDATE NOWAIT',
+            bindings: [],
+        );
 
         expect($exception)->toBeInstanceOf(LockTimeoutException::class)
             ->and($exception)->toBeInstanceOf(QueryException::class)
@@ -85,14 +93,14 @@ describe('concurrency exceptions', function (): void {
 
     it('marks deadlocks and serialization failures as retryable transaction conflicts', function (): void {
         $deadlock = DeadlockException::fromDriverError(
-            concurrencyPdoError('40001', 1213, 'Deadlock found'),
-            'UPDATE t SET a = 1',
-            [],
+            previous: concurrencyPdoError('40001', 1213, 'Deadlock found'),
+            sql: 'UPDATE t SET a = 1',
+            bindings: [],
         );
         $serialization = SerializationFailureException::fromDriverError(
-            concurrencyPdoError('40001', 7, 'ERROR:  could not serialize access'),
-            'UPDATE t SET a = 1',
-            [],
+            previous: concurrencyPdoError('40001', 7, 'ERROR:  could not serialize access'),
+            sql: 'UPDATE t SET a = 1',
+            bindings: [],
         );
 
         expect($deadlock)->toBeInstanceOf(TransactionConflictException::class)
@@ -105,9 +113,9 @@ describe('concurrency exceptions', function (): void {
 
     it('does not make LockTimeoutException a TransactionConflictException', function (): void {
         $exception = LockTimeoutException::fromDriverError(
-            concurrencyPdoError('HY000', 1205, 'Lock wait timeout exceeded; try restarting transaction'),
-            'UPDATE t SET a = 1',
-            [],
+            previous: concurrencyPdoError('HY000', 1205, 'Lock wait timeout exceeded; try restarting transaction'),
+            sql: 'UPDATE t SET a = 1',
+            bindings: [],
         );
 
         expect($exception)->not->toBeInstanceOf(TransactionConflictException::class);
@@ -127,9 +135,9 @@ describe('concurrency exceptions', function (): void {
         );
 
         $exception = DeadlockException::fromDriverError(
-            $pdoException,
-            'UPDATE accounts SET owner = ? WHERE name = ?',
-            ['alice@example.com', 'secret-account-name'],
+            previous: $pdoException,
+            sql: 'UPDATE accounts SET owner = ? WHERE name = ?',
+            bindings: ['alice@example.com', 'secret-account-name'],
         );
 
         expect($exception->getMessage())->not->toContain('secret-account-name')

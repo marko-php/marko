@@ -22,13 +22,13 @@ class WebhookConfigs
         bool $replayProtection = false,
     ): WebhookConfig {
         return new WebhookConfig(
-            timeout: Duration::fromSeconds($timeout),
-            maxRetries: $maxRetries,
-            retryDelay: Duration::fromSeconds($retryDelay),
-            timestampTolerance: Duration::fromSeconds($timestampTolerance),
-            maxBodyBytes: $maxBodyBytes,
-            maxResponseBytes: $maxResponseBytes,
-            replayProtection: $replayProtection,
+            Duration::fromSeconds($timeout),
+            $maxRetries,
+            Duration::fromSeconds($retryDelay),
+            Duration::fromSeconds($timestampTolerance),
+            $maxBodyBytes,
+            $maxResponseBytes,
+            $replayProtection,
         );
     }
 }

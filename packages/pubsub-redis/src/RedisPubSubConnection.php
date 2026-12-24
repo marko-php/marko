@@ -44,7 +44,11 @@ class RedisPubSubConnection
         public readonly string $scheme = 'tcp',
     ) {
         if (!in_array($scheme, self::SCHEMES, true)) {
-            throw PubSubException::invalidConnectionOption('pubsub-redis.scheme', $scheme, self::SCHEMES);
+            throw PubSubException::invalidConnectionOption(
+                configKey: 'pubsub-redis.scheme',
+                value: $scheme,
+                validValues: self::SCHEMES,
+            );
         }
     }
 
@@ -79,9 +83,9 @@ class RedisPubSubConnection
         RedisConnectionException $exception,
     ): PubSubException {
         return PubSubException::connectionFailed(
-            'redis',
-            "$this->host:$this->port: {$exception->getMessage()}",
-            $exception,
+            driver: 'redis',
+            reason: "$this->host:$this->port: {$exception->getMessage()}",
+            previous: $exception,
         );
     }
 

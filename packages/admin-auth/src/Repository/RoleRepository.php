@@ -70,7 +70,7 @@ class RoleRepository extends Repository implements RoleRepositoryInterface
             return false;
         }
 
-        $this->dispatchSaveEvent($entity, isNew: false);
+        $this->dispatchSaveEvent($entity, false);
 
         return true;
     }
@@ -121,8 +121,8 @@ class RoleRepository extends Repository implements RoleRepositoryInterface
         parent::delete($entity);
 
         $this->eventDispatcher?->dispatch(new RoleDeleted(
-            role: $entity,
-            timestamp: $this->now(),
+            $entity,
+            $this->now(),
         ));
     }
 
@@ -136,13 +136,13 @@ class RoleRepository extends Repository implements RoleRepositoryInterface
 
         if ($isNew) {
             $this->eventDispatcher->dispatch(new RoleCreated(
-                role: $role,
-                timestamp: $this->now(),
+                $role,
+                $this->now(),
             ));
         } else {
             $this->eventDispatcher->dispatch(new RoleUpdated(
-                role: $role,
-                timestamp: $this->now(),
+                $role,
+                $this->now(),
             ));
         }
     }
@@ -248,11 +248,11 @@ class RoleRepository extends Repository implements RoleRepositoryInterface
         array $permissionIds,
     ): void {
         new PivotSync($this->connection)->replace(
-            table: 'role_permissions',
-            ownerColumn: 'role_id',
-            ownerId: $roleId,
-            relatedColumn: 'permission_id',
-            relatedIds: $permissionIds,
+            'role_permissions',
+            'role_id',
+            $roleId,
+            'permission_id',
+            $permissionIds,
         );
     }
 

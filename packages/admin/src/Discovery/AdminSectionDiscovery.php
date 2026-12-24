@@ -39,7 +39,11 @@ readonly class AdminSectionDiscovery
                 $existing = $definitions[$definition->id] ?? null;
 
                 if ($existing !== null) {
-                    throw AdminException::duplicateSection($definition->id, $existing->className, $className);
+                    throw AdminException::duplicateSection(
+                        id: $definition->id,
+                        existingClass: $existing->className,
+                        duplicateClass: $className,
+                    );
                 }
 
                 $definitions[$definition->id] = $definition;
@@ -132,18 +136,18 @@ readonly class AdminSectionDiscovery
         foreach ($permissionAttributes as $permissionAttribute) {
             $permission = $permissionAttribute->newInstance();
             $permissions[] = new AdminPermissionDefinition(
-                id: $permission->id,
-                label: $permission->label,
+                $permission->id,
+                $permission->label,
             );
         }
 
         return new AdminSectionDefinition(
-            className: $className,
-            id: $sectionAttribute->id,
-            label: $sectionAttribute->label,
-            icon: $sectionAttribute->icon,
-            sortOrder: $sectionAttribute->sortOrder,
-            permissions: $permissions,
+            $className,
+            $sectionAttribute->id,
+            $sectionAttribute->label,
+            $sectionAttribute->icon,
+            $sectionAttribute->sortOrder,
+            $permissions,
         );
     }
 }

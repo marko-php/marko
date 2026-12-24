@@ -51,13 +51,13 @@ readonly class InstallCommand implements CommandInterface
 
         if ($agentsArg !== null) {
             $context = new InstallationContext(
-                selectedAgents: array_values(array_filter(
+                array_values(array_filter(
                     array_map(trim(...), explode(',', $agentsArg)),
                     static fn (string $name): bool => $name !== '',
                 )),
-                force: $force,
-                updateGitignore: $gitignoreArg,
-                skipLspDeps: $skipLspDeps,
+                $force,
+                $gitignoreArg,
+                $skipLspDeps,
             );
         } else {
             $detected = [];
@@ -74,16 +74,16 @@ readonly class InstallCommand implements CommandInterface
         if (
             !$context->skipLspDeps
             && new GlobalLspInstallConsent($this->confirmationPrompter, $this->commandRunner)->declines(
-                selectedAgents: $context->selectedAgents,
-                assumeYes: $input->hasOption('yes'),
-                output: $output,
+                $context->selectedAgents,
+                $input->hasOption('yes'),
+                $output,
             )
         ) {
             $context = new InstallationContext(
-                selectedAgents: $context->selectedAgents,
-                force: $context->force,
-                updateGitignore: $context->updateGitignore,
-                skipLspDeps: true,
+                $context->selectedAgents,
+                $context->force,
+                $context->updateGitignore,
+                true,
             );
         }
 
@@ -168,7 +168,7 @@ readonly class InstallCommand implements CommandInterface
         }
 
         $question = "No docs search driver installed. Install $pkg to enable search_docs?";
-        $confirmed = $this->confirmationPrompter->confirm($question, default: true);
+        $confirmed = $this->confirmationPrompter->confirm($question, true);
 
         if (!$confirmed) {
             return;
@@ -214,10 +214,10 @@ readonly class InstallCommand implements CommandInterface
         }
 
         return new InstallationContext(
-            selectedAgents: $detectedAgents,
-            force: $force,
-            updateGitignore: $updateGitignore,
-            skipLspDeps: $skipLspDeps,
+            $detectedAgents,
+            $force,
+            $updateGitignore,
+            $skipLspDeps,
         );
     }
 }

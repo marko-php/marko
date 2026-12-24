@@ -38,8 +38,8 @@ beforeEach(function (): void {
         $store = new RedisLockStore(
             IntegrationRedis::connectionFactory(),
             new RedisCacheConfig(
-                connection: IntegrationRedis::CONNECTION,
-                prefix: $this->prefix,
+                IntegrationRedis::CONNECTION,
+                $this->prefix,
             ),
         );
 

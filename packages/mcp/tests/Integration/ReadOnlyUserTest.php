@@ -117,7 +117,7 @@ function readOnlyUserSetup(
     return [
         'admin' => $admin,
         'restricted' => $connection,
-        'tool' => QueryDatabaseTool::definition(new MarkoQueryConnection($connection), writesEnabled: true)->handler,
+        'tool' => QueryDatabaseTool::definition(new MarkoQueryConnection($connection), true)->handler,
         'skipReason' => null,
     ];
 }

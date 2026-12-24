@@ -89,7 +89,7 @@ it('calls the policy method with user and entity', function (): void {
     $registry->register(TestPost::class, TestPostPolicy::class);
 
     $policy = new TestPostPolicy();
-    $post = new TestPost(id: 1, authorId: 1);
+    $post = new TestPost(1, 1);
 
     // Simulate a user that matches post author
     $user = new class () implements AuthorizableInterface

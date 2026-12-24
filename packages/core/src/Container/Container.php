@@ -107,7 +107,7 @@ class Container implements ContainerInterface, ObjectFactoryInterface
             $binding !== null
             && $binding !== $class
         ) {
-            throw ArgumentException::reboundClass($class, $binding);
+            throw ArgumentException::reboundClass(class: $class, boundTo: $binding);
         }
 
         $replacement = $this->preferenceRegistry?->getPreference($class);
@@ -134,7 +134,7 @@ class Container implements ContainerInterface, ObjectFactoryInterface
         $builder = $this->buildingAttribute($built);
 
         if ($builder !== null) {
-            throw ArgumentException::builtByAttribute($built->getName(), $builder->getName());
+            throw ArgumentException::builtByAttribute(class: $built->getName(), attribute: $builder->getName());
         }
 
         if ($this->buildingAttribute($reflection) === null) {
@@ -313,8 +313,8 @@ class Container implements ContainerInterface, ObjectFactoryInterface
                     continue;
                 }
                 throw BindingException::unresolvableCallableParameter(
-                    $parameter->getName(),
-                    $this->callableName($reflection),
+                    parameter: $parameter->getName(),
+                    callable: $this->callableName($reflection),
                 );
             }
 
@@ -358,9 +358,9 @@ class Container implements ContainerInterface, ObjectFactoryInterface
         foreach (array_keys($arguments) as $name) {
             if (!in_array($name, $parameterNames, true)) {
                 throw BindingException::unknownCallableArgument(
-                    (string) $name,
-                    $this->callableName($reflection),
-                    $parameterNames,
+                    argument: (string) $name,
+                    callable: $this->callableName($reflection),
+                    parameters: $parameterNames,
                 );
             }
         }
@@ -521,7 +521,7 @@ class Container implements ContainerInterface, ObjectFactoryInterface
             )
             || $this->effectiveArguments($id) !== []
         ) {
-            throw ArgumentException::builtByAttribute($id, $builder->getName());
+            throw ArgumentException::builtByAttribute(class: $id, attribute: $builder->getName());
         }
 
         if ($runtimeArguments === null) {
@@ -636,13 +636,19 @@ class Container implements ContainerInterface, ObjectFactoryInterface
         $requiredBy = array_key_last($this->resolving);
 
         if (!class_exists($id)) {
-            throw BindingException::classNotFound($id, $requiredBy !== null ? (string) $requiredBy : null);
+            throw BindingException::classNotFound(
+                class: $id,
+                requiredBy: $requiredBy !== null ? (string) $requiredBy : null,
+            );
         }
 
         $reflectionClass = new ReflectionClass($id);
 
         if ($reflectionClass->isEnum()) {
-            throw BindingException::enumCannotBeBuilt($id, $requiredBy !== null ? (string) $requiredBy : null);
+            throw BindingException::enumCannotBeBuilt(
+                enum: $id,
+                requiredBy: $requiredBy !== null ? (string) $requiredBy : null,
+            );
         }
 
         $builder = $this->buildingAttribute($reflectionClass);
@@ -688,7 +694,7 @@ class Container implements ContainerInterface, ObjectFactoryInterface
                             $runtimeArguments[$parameter->getName()],
                             $id,
                             $this,
-                            acceptObjects: true,
+                            true,
                         );
                         continue;
                     }
@@ -714,7 +720,7 @@ class Container implements ContainerInterface, ObjectFactoryInterface
                             $dependencies[] = $parameter->getDefaultValue();
                             continue;
                         }
-                        throw BindingException::unresolvableParameter($parameter->getName(), $id);
+                        throw BindingException::unresolvableParameter(parameter: $parameter->getName(), class: $id);
                     }
 
                     $typeName = $type->getName();
@@ -728,7 +734,7 @@ class Container implements ContainerInterface, ObjectFactoryInterface
                             $dependencies[] = $parameter->getDefaultValue();
                             continue;
                         }
-                        throw BindingException::unresolvableParameter($parameter->getName(), $id);
+                        throw BindingException::unresolvableParameter(parameter: $parameter->getName(), class: $id);
                     }
 
                     // An enum or a class built through named constructors can never be autowired - use the default

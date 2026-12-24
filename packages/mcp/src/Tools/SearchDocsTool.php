@@ -18,9 +18,9 @@ readonly class SearchDocsTool implements ToolHandlerInterface
         DocsSearchInterface $search,
     ): ToolDefinition {
         return new ToolDefinition(
-            name: 'search_docs',
-            description: 'Search Marko Framework documentation. Returns ranked results with excerpts.',
-            inputSchema: [
+            'search_docs',
+            'Search Marko Framework documentation. Returns ranked results with excerpts.',
+            [
                 'type' => 'object',
                 'properties' => [
                     'query' => ['type' => 'string', 'description' => 'Search query'],
@@ -33,7 +33,7 @@ readonly class SearchDocsTool implements ToolHandlerInterface
                 ],
                 'required' => ['query'],
             ],
-            handler: new self($search),
+            new self($search),
         );
     }
 
@@ -56,8 +56,8 @@ readonly class SearchDocsTool implements ToolHandlerInterface
 
         try {
             $results = $this->search->search(new DocsQuery(
-                query: (string) $arguments['query'],
-                limit: $limit,
+                (string) $arguments['query'],
+                $limit,
             ));
 
             if ($results === []) {

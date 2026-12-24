@@ -17,7 +17,7 @@ test(
 );
 
 test('it creates ChannelException with context and suggestion via routeMissing factory', function (): void {
-    $exception = ChannelException::routeMissing('mail', 'App\\Entity\\User');
+    $exception = ChannelException::routeMissing(channel: 'mail', notifiableType: 'App\\Entity\\User');
 
     expect($exception)
         ->toBeInstanceOf(ChannelException::class)
@@ -29,7 +29,7 @@ test('it creates ChannelException with context and suggestion via routeMissing f
 });
 
 test('deliveryFailed factory creates exception with channel and error', function (): void {
-    $exception = ChannelException::deliveryFailed('database', 'Connection lost');
+    $exception = ChannelException::deliveryFailed(channel: 'database', error: 'Connection lost');
 
     expect($exception)
         ->toBeInstanceOf(ChannelException::class)

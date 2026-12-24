@@ -23,10 +23,10 @@ describe('Error Handler Chain Integration', function () {
 
         // Test handler processes report and produces output
         $environment = new Environment(
-            sapi: 'cli',
-            envVars: ['MARKO_ENV' => 'development'],
+            'cli',
+            ['MARKO_ENV' => 'development'],
         );
-        $handler = new OutputSafeAdvancedErrorHandler(clock: new FakeClock(), environment: $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), $environment);
 
         ob_start();
         $handler->handle($report);
@@ -50,14 +50,14 @@ describe('Error Handler Chain Integration', function () {
         };
 
         $environment = new Environment(
-            sapi: 'apache',
-            envVars: ['MARKO_ENV' => 'development'],
+            'apache',
+            ['MARKO_ENV' => 'development'],
         );
 
         $handler = new OutputSafeAdvancedErrorHandler(
-            clock: new FakeClock(),
-            environment: $environment,
-            prettyHtmlFormatter: $failingFormatter,
+            new FakeClock(),
+            $environment,
+            $failingFormatter,
         );
 
         $report = ErrorReport::fromThrowable(
@@ -78,11 +78,11 @@ describe('Error Handler Chain Integration', function () {
 
     it('CLI uses TextFormatter', function () {
         $environment = new Environment(
-            sapi: 'cli',
-            envVars: ['MARKO_ENV' => 'development'],
+            'cli',
+            ['MARKO_ENV' => 'development'],
         );
 
-        $handler = new OutputSafeAdvancedErrorHandler(clock: new FakeClock(), environment: $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), $environment);
 
         $report = ErrorReport::fromThrowable(
             new Exception('CLI environment test'),
@@ -104,11 +104,11 @@ describe('Error Handler Chain Integration', function () {
 
     it('web uses PrettyHtmlFormatter', function () {
         $environment = new Environment(
-            sapi: 'apache',
-            envVars: ['MARKO_ENV' => 'development'],
+            'apache',
+            ['MARKO_ENV' => 'development'],
         );
 
-        $handler = new OutputSafeAdvancedErrorHandler(clock: new FakeClock(), environment: $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), $environment);
 
         $report = ErrorReport::fromThrowable(
             new Exception('Web environment test'),

@@ -8,7 +8,15 @@ if [ -z "$STAGED_FILES" ]; then
 fi
 
 # Run Rector (auto-fixes code quality)
-./vendor/bin/rector process --no-progress-bar $STAGED_FILES 2>/dev/null
+# Its stdout goes straight to the terminal (fd 3); stderr is kept, to be shown only if Rector fails
+{ RECTOR_ERRORS=$(./vendor/bin/rector process --no-progress-bar $STAGED_FILES 2>&1 1>&3); } 3>&1
+RECTOR_EXIT=$?
+
+if [ $RECTOR_EXIT -ne 0 ]; then
+    echo "$RECTOR_ERRORS"
+    echo "Commit stopped: Rector failed. Run 'vendor/bin/rector process <file>' to see the error."
+    exit 1
+fi
 
 # Re-stage fixed files
 echo "$STAGED_FILES" | xargs git add

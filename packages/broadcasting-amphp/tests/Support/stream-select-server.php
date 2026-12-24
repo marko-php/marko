@@ -21,8 +21,8 @@ use Time\Duration;
 require dirname(__DIR__, 4) . '/vendor/autoload.php';
 
 $config = new AmphpBroadcastingConfig(
-    host: '127.0.0.1',
-    port: 0,
+    '127.0.0.1',
+    0,
     channelPrefix: 'b.',
     appKey: 'app-secret',
     heartbeat: Duration::fromSeconds(30),

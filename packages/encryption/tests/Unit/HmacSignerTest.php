@@ -25,10 +25,10 @@ function hmacSigner(
 ): HmacSigner {
     return new HmacSigner(
         new EncryptionConfig(
-            key: $key,
-            cipher: 'aes-256-gcm',
-            previousKeys: $previousKeys,
-            aadFallback: true,
+            $key,
+            'aes-256-gcm',
+            $previousKeys,
+            true,
         ),
         $purpose,
     );

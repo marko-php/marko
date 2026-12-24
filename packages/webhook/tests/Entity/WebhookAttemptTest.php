@@ -54,9 +54,9 @@ describe('WebhookAttempt', function (): void {
 
         // Verify nullable columns
         $attempt = new WebhookAttempt(
-            webhookUrl: 'https://example.com/webhook',
-            event: 'order.created',
-            attemptNumber: 1,
+            'https://example.com/webhook',
+            'order.created',
+            1,
         );
 
         expect($attempt->id)->toBeNull()

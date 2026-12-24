@@ -51,8 +51,8 @@ class CollectionTestConditionalResource extends JsonResource
 
 it('wraps an array of items using specified resource class', function (): void {
     $items = [
-        new CollectionTestEntity(id: 1, name: 'Alice'),
-        new CollectionTestEntity(id: 2, name: 'Bob'),
+        new CollectionTestEntity(1, 'Alice'),
+        new CollectionTestEntity(2, 'Bob'),
     ];
 
     $collection = new ResourceCollection($items, CollectionTestResource::class);
@@ -62,8 +62,8 @@ it('wraps an array of items using specified resource class', function (): void {
 
 it('serializes all items via their resource toArray method', function (): void {
     $items = [
-        new CollectionTestEntity(id: 1, name: 'Alice'),
-        new CollectionTestEntity(id: 2, name: 'Bob'),
+        new CollectionTestEntity(1, 'Alice'),
+        new CollectionTestEntity(2, 'Bob'),
     ];
 
     $collection = new ResourceCollection($items, CollectionTestResource::class);
@@ -76,8 +76,8 @@ it('serializes all items via their resource toArray method', function (): void {
 
 it('returns JSON response with data and meta keys via toResponse', function (): void {
     $items = [
-        new CollectionTestEntity(id: 1, name: 'Alice'),
-        new CollectionTestEntity(id: 2, name: 'Bob'),
+        new CollectionTestEntity(1, 'Alice'),
+        new CollectionTestEntity(2, 'Bob'),
     ];
 
     $paginator = new class () implements PaginatorInterface
@@ -151,7 +151,7 @@ it('returns JSON response with data and meta keys via toResponse', function (): 
 
 it('supports additional meta data via additional method', function (): void {
     $items = [
-        new CollectionTestEntity(id: 1, name: 'Alice'),
+        new CollectionTestEntity(1, 'Alice'),
     ];
 
     $paginator = new class () implements PaginatorInterface
@@ -221,7 +221,7 @@ it('supports additional meta data via additional method', function (): void {
 
 it('includes pagination metadata when paginator is provided', function (): void {
     $items = [
-        new CollectionTestEntity(id: 1, name: 'Alice'),
+        new CollectionTestEntity(1, 'Alice'),
     ];
 
     $paginator = new class () implements PaginatorInterface
@@ -288,8 +288,8 @@ it('includes pagination metadata when paginator is provided', function (): void 
 
 it('omits when(false) fields from every collection item in toArray', function (): void {
     $items = [
-        new CollectionTestSecretEntity(id: 1, token: 'SECRET-1', isOwner: false),
-        new CollectionTestSecretEntity(id: 2, token: 'SECRET-2', isOwner: true),
+        new CollectionTestSecretEntity(1, 'SECRET-1', false),
+        new CollectionTestSecretEntity(2, 'SECRET-2', true),
     ];
 
     $collection = new ResourceCollection($items, CollectionTestConditionalResource::class);
@@ -302,7 +302,7 @@ it('omits when(false) fields from every collection item in toArray', function ()
 
 it('omits when(false) fields from every collection item in toResponse', function (): void {
     $items = [
-        new CollectionTestSecretEntity(id: 1, token: 'SECRET', isOwner: false),
+        new CollectionTestSecretEntity(1, 'SECRET', false),
     ];
 
     $collection = new ResourceCollection($items, CollectionTestConditionalResource::class);
@@ -315,7 +315,7 @@ it('omits when(false) fields from every collection item in toResponse', function
 
 it('omits missing() fields from every collection item', function (): void {
     $items = [
-        new CollectionTestSecretEntity(id: 1, token: 'SECRET', isOwner: true),
+        new CollectionTestSecretEntity(1, 'SECRET', true),
     ];
 
     $collection = new ResourceCollection($items, CollectionTestConditionalResource::class);
@@ -331,7 +331,7 @@ it('filters collection items nested inside a resource', function (): void {
         {
             return [
                 'users' => new ResourceCollection(
-                    [new CollectionTestSecretEntity(id: 1, token: 'SECRET', isOwner: false)],
+                    [new CollectionTestSecretEntity(1, 'SECRET', false)],
                     CollectionTestConditionalResource::class,
                 ),
             ];
@@ -343,7 +343,7 @@ it('filters collection items nested inside a resource', function (): void {
 
 it('never exposes ConditionalValue internals in collection output', function (): void {
     $items = [
-        new CollectionTestSecretEntity(id: 1, token: 'SECRET', isOwner: false),
+        new CollectionTestSecretEntity(1, 'SECRET', false),
     ];
 
     $collection = new ResourceCollection($items, CollectionTestConditionalResource::class);
@@ -357,8 +357,8 @@ it('never exposes ConditionalValue internals in collection output', function ():
 
 it('encodes a resource collection as a json list of its resolved resources', function (): void {
     $collection = new ResourceCollection([
-        new CollectionTestSecretEntity(id: 1, token: 'abc', isOwner: false),
-        new CollectionTestSecretEntity(id: 2, token: 'def', isOwner: false),
+        new CollectionTestSecretEntity(1, 'abc', false),
+        new CollectionTestSecretEntity(2, 'def', false),
     ], CollectionTestConditionalResource::class);
 
     expect(json_encode($collection, JSON_THROW_ON_ERROR))->toBe('[{"id":1},{"id":2}]')

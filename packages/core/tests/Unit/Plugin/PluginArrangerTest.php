@@ -130,8 +130,8 @@ function arrangerModule(
     array $disabledPlugins = [],
 ): ModuleManifest {
     return new ModuleManifest(
-        name: $name,
-        version: '1.0.0',
+        $name,
+        '1.0.0',
         source: $source,
         plugins: $plugins,
         disabledPlugins: $disabledPlugins,
@@ -197,7 +197,7 @@ it('orders plugins without a list by tier, module load order, then class name', 
         ->toBe(array_flip($expected))
         ->and(array_column($arrangement->definitions, 'pluginClass'))->toBe($expected)
         ->and($arrangement->chains[ArrangerOrderService::class]['place']['before'][0])
-        ->toEqual(new PluginChainEntry(ArrangerReserveStockPlugin::class, 'acme/checkout', enabled: true));
+        ->toEqual(new PluginChainEntry(ArrangerReserveStockPlugin::class, 'acme/checkout', true));
 });
 
 it('runs unnamed plugins at the marker and named ones where the list puts them', function (): void {
@@ -205,7 +205,7 @@ it('runs unnamed plugins at the marker and named ones where the list puts them',
         [
             arrangerModule('acme/checkout', 'vendor'),
             arrangerModule('acme/gifts', 'vendor'),
-            arrangerModule('app/store', 'app', plugins: [
+            arrangerModule('app/store', 'app', [
                 ArrangerOrderService::class => [
                     'place' => [
                         'before' => [ArrangerReserveStockPlugin::class, OtherPlugins::class, ArrangerFraudPlugin::class],
@@ -220,10 +220,10 @@ it('runs unnamed plugins at the marker and named ones where the list puts them',
     );
 
     expect($arrangement->chains[ArrangerOrderService::class]['place']['before'])->toEqual([
-        new PluginChainEntry(ArrangerReserveStockPlugin::class, 'acme/checkout', true, placedBy: 'app/store'),
+        new PluginChainEntry(ArrangerReserveStockPlugin::class, 'acme/checkout', true, 'app/store'),
         new PluginChainEntry(ArrangerGiftNotePlugin::class, 'acme/gifts', true),
         new PluginChainEntry(ArrangerLoyaltyPlugin::class, 'acme/gifts', true),
-        new PluginChainEntry(ArrangerFraudPlugin::class, 'acme/checkout', true, placedBy: 'app/store'),
+        new PluginChainEntry(ArrangerFraudPlugin::class, 'acme/checkout', true, 'app/store'),
     ])->and($arrangement->orderSetBy)->toBe([
         ArrangerOrderService::class => ['place' => ['before' => 'app/store']],
     ]);
@@ -232,7 +232,7 @@ it('runs unnamed plugins at the marker and named ones where the list puts them',
 it('applies the same rules to after plugins', function (): void {
     $arrangement = arrange(
         [
-            arrangerModule('app/store', 'app', plugins: [
+            arrangerModule('app/store', 'app', [
                 ArrangerOrderService::class => [
                     'place' => ['after' => [OtherPlugins::class, ArrangerAuditPlugin::class]],
                 ],
@@ -248,7 +248,7 @@ it('applies the same rules to after plugins', function (): void {
     expect($arrangement->chains[ArrangerOrderService::class]['place']['after'] ?? [])->toEqual([
         new PluginChainEntry(ArrangerReceiptPlugin::class, 'acme/checkout', true),
         new PluginChainEntry(ArrangerMailPlugin::class, 'app/store', true),
-        new PluginChainEntry(ArrangerAuditPlugin::class, 'acme/checkout', true, placedBy: 'app/store'),
+        new PluginChainEntry(ArrangerAuditPlugin::class, 'acme/checkout', true, 'app/store'),
     ]);
 });
 
@@ -259,12 +259,12 @@ it('skips a listed plugin that is off and keeps it in the chain as disabled', fu
             arrangerModule(
                 'app/store',
                 'app',
-                plugins: [
+                [
                     ArrangerOrderService::class => [
                         'place' => ['before' => [ArrangerGiftNotePlugin::class, OtherPlugins::class]],
                     ],
                 ],
-                disabledPlugins: [ArrangerGiftNotePlugin::class, ArrangerLoyaltyPlugin::class],
+                [ArrangerGiftNotePlugin::class, ArrangerLoyaltyPlugin::class],
             ),
         ],
         [
@@ -281,8 +281,8 @@ it('skips a listed plugin that is off and keeps it in the chain as disabled', fu
             ArrangerGiftNotePlugin::class,
             'acme/checkout',
             false,
-            placedBy: 'app/store',
-            switchedBy: 'app/store',
+            'app/store',
+            'app/store',
         ),
         new PluginChainEntry(ArrangerFraudPlugin::class, 'acme/checkout', true),
         new PluginChainEntry(ArrangerLoyaltyPlugin::class, 'acme/checkout', false, switchedBy: 'app/store'),
@@ -295,10 +295,10 @@ it('runs a plugin that only a replaced list names at the marker of the winning l
     $replaced = [ArrangerReserveStockPlugin::class, 'Acme\\Checkout\\RenamedPlugin'];
     $arrangement = arrange(
         [
-            arrangerModule('acme/checkout', 'vendor', plugins: [
+            arrangerModule('acme/checkout', 'vendor', [
                 ArrangerOrderService::class => ['place' => ['before' => $replaced]],
             ]),
-            arrangerModule('app/store', 'app', plugins: [
+            arrangerModule('app/store', 'app', [
                 ArrangerOrderService::class => [
                     'place' => ['before' => [ArrangerFraudPlugin::class, OtherPlugins::class]],
                 ],
@@ -308,7 +308,7 @@ it('runs a plugin that only a replaced list names at the marker of the winning l
     );
 
     expect($arrangement->chains[ArrangerOrderService::class]['place']['before'])->toEqual([
-        new PluginChainEntry(ArrangerFraudPlugin::class, 'acme/checkout', true, placedBy: 'app/store'),
+        new PluginChainEntry(ArrangerFraudPlugin::class, 'acme/checkout', true, 'app/store'),
         new PluginChainEntry(ArrangerReserveStockPlugin::class, 'acme/checkout', true),
     ])->and($arrangement->replacedLists)->toBe([
         ArrangerOrderService::class => [
@@ -326,7 +326,7 @@ it(
         $arrangement = arrange(
             [
                 arrangerModule('acme/checkout', 'vendor'),
-                arrangerModule('app/store', 'app', plugins: [
+                arrangerModule('app/store', 'app', [
                     // Under the old class name, naming plugins of both classes
                     ArrangerOrderService::class => [
                         'place' => [
@@ -343,14 +343,14 @@ it(
         );
 
         $gift = new PluginChainEntry(ArrangerGiftNotePlugin::class, 'acme/checkout', true);
-        $fraud = new PluginChainEntry(ArrangerFraudPlugin::class, 'acme/checkout', true, placedBy: 'app/store');
+        $fraud = new PluginChainEntry(ArrangerFraudPlugin::class, 'acme/checkout', true, 'app/store');
         $registered = array_map(
             fn (PluginDefinition $definition): array => [$definition->pluginClass, $definition->targetClass],
             $arrangement->definitions,
         );
 
         expect($arrangement->chains[ArrangerPriorityOrderService::class]['place']['before'])->toEqual([
-            new PluginChainEntry(ArrangerPriorityPlugin::class, 'app/store', true, placedBy: 'app/store'),
+            new PluginChainEntry(ArrangerPriorityPlugin::class, 'app/store', true, 'app/store'),
             $gift,
             $fraud,
         ])->and($arrangement->chains[ArrangerOrderService::class]['place']['before'])->toEqual([$gift, $fraud])
@@ -373,7 +373,7 @@ it(
         $arrangement = arrange(
             [
                 arrangerModule('acme/checkout', 'vendor'),
-                arrangerModule('app/store', 'app', plugins: [
+                arrangerModule('app/store', 'app', [
                     ArrangerOrderService::class => [
                         'place' => ['disabled' => [ArrangerTrackingPlugin::class, ArrangerTwoMethodPlugin::class]],
                     ],
@@ -435,10 +435,10 @@ it('checks the winning list of a method on which no plugin is left on', function
             arrangerModule(
                 'app/store',
                 'app',
-                plugins: [
+                [
                     ArrangerOrderService::class => ['place' => ['before' => [ArrangerFraudPlugin::class]]],
                 ],
-                disabledPlugins: [ArrangerFraudPlugin::class],
+                [ArrangerFraudPlugin::class],
             ),
         ],
         ['app/store' => [ArrangerFraudPlugin::class]],
@@ -459,18 +459,18 @@ it('keeps a definition that never had a before or after method, so the registry 
 it('converts to plain arrays and back', function (): void {
     $arrangement = arrange(
         [
-            arrangerModule('acme/checkout', 'vendor', plugins: [
+            arrangerModule('acme/checkout', 'vendor', [
                 ArrangerOrderService::class => ['place' => ['before' => [OtherPlugins::class]]],
             ]),
             arrangerModule(
                 'app/store',
                 'app',
-                plugins: [
+                [
                     ArrangerOrderService::class => [
                         'place' => ['before' => [ArrangerFraudPlugin::class, OtherPlugins::class]],
                     ],
                 ],
-                disabledPlugins: [ArrangerGiftNotePlugin::class],
+                [ArrangerGiftNotePlugin::class],
             ),
         ],
         ['acme/checkout' => [ArrangerFraudPlugin::class, ArrangerGiftNotePlugin::class]],

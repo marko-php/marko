@@ -54,11 +54,11 @@ readonly class FileLogHandler implements LogHandlerInterface
                 ),
             );
         } catch (StreamException $e) {
-            throw LogWriteException::forPath($filePath, StreamContext::reason($e), $e);
+            throw LogWriteException::forPath(path: $filePath, reason: StreamContext::reason($e), previous: $e);
         }
 
         if ($result === false) {
-            throw LogWriteException::forPath($filePath, StreamContext::lastReason() ?? $warning ?? '');
+            throw LogWriteException::forPath(path: $filePath, reason: StreamContext::lastReason() ?? $warning ?? '');
         }
     }
 
@@ -77,11 +77,14 @@ readonly class FileLogHandler implements LogHandlerInterface
         }
 
         if (!touch($filePath)) {
-            throw LogWriteException::forPath($filePath, 'could not create the log file');
+            throw LogWriteException::forPath(path: $filePath, reason: 'could not create the log file');
         }
 
         if (!chmod($filePath, $this->fileMode)) {
-            throw LogWriteException::forPath($filePath, sprintf('could not set mode 0%o', $this->fileMode));
+            throw LogWriteException::forPath(
+                path: $filePath,
+                reason: sprintf('could not set mode 0%o', $this->fileMode),
+            );
         }
 
         $this->deleteExpiredFiles($filePath, $channel);
@@ -170,7 +173,11 @@ readonly class FileLogHandler implements LogHandlerInterface
         } catch (StreamException $e) {
             // Another process may have created the directory first.
             if (!is_dir($this->path)) {
-                throw LogWriteException::directoryNotWritable($this->path, StreamContext::reason($e), $e);
+                throw LogWriteException::directoryNotWritable(
+                    path: $this->path,
+                    reason: StreamContext::reason($e),
+                    previous: $e,
+                );
             }
         }
 

@@ -59,11 +59,11 @@ function gateHookRegistry(
     $discovery = new GateHookDiscovery();
 
     return new GateHookRegistry(
-        cachedDiscovery: $cachedDiscovery,
-        gateHookCacheContributor: new GateHookCacheContributor($discovery),
-        gateHookDiscovery: $discovery,
-        moduleRepository: new ModuleRepository($modules),
-        container: new Container(),
+        $cachedDiscovery,
+        new GateHookCacheContributor($discovery),
+        $discovery,
+        new ModuleRepository($modules),
+        new Container(),
     );
 }
 
@@ -165,7 +165,7 @@ class ScannedAdminHook implements GateHookInterface
     }
 }
 PHP);
-        $module = new ModuleManifest(name: 'test/scan', version: '1.0.0', path: $path);
+        $module = new ModuleManifest('test/scan', '1.0.0', path: $path);
 
         try {
             $hooks = gateHookRegistry(new CachedDiscovery(), $module)->hooks();

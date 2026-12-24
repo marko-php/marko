@@ -13,37 +13,37 @@ it('FakeUserProvider implements UserProviderInterface', function () {
 });
 
 it('FakeUserProvider returns configured user by ID', function () {
-    $user = new FakeAuthenticatable(id: 42);
-    $provider = new FakeUserProvider(users: [42 => $user]);
+    $user = new FakeAuthenticatable(42);
+    $provider = new FakeUserProvider([42 => $user]);
 
     expect($provider->retrieveById(42))->toBe($user);
 });
 
 it('FakeUserProvider returns null when user not found by ID', function () {
-    $provider = new FakeUserProvider(users: []);
+    $provider = new FakeUserProvider([]);
 
     expect($provider->retrieveById(99))->toBeNull();
 });
 
 it('FakeUserProvider validates credentials using configurable callback', function () {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
 
     $providerWithValidator = new FakeUserProvider(
-        users: [1 => $user],
-        credentialValidator: fn ($u, $creds) => $creds['password'] === 'correct',
+        [1 => $user],
+        fn ($u, $creds) => $creds['password'] === 'correct',
     );
 
     expect($providerWithValidator->validateCredentials($user, ['password' => 'correct']))->toBeTrue()
         ->and($providerWithValidator->validateCredentials($user, ['password' => 'wrong']))->toBeFalse();
 
-    $providerDefault = new FakeUserProvider(users: [1 => $user]);
+    $providerDefault = new FakeUserProvider([1 => $user]);
 
     expect($providerDefault->validateCredentials($user, ['password' => 'anything']))->toBeTrue();
 });
 
 it('FakeUserProvider retrieves user by remember token', function () {
-    $user = new FakeAuthenticatable(id: 1, rememberToken: 'valid-token');
-    $provider = new FakeUserProvider(users: [1 => $user]);
+    $user = new FakeAuthenticatable(1, rememberToken: 'valid-token');
+    $provider = new FakeUserProvider([1 => $user]);
 
     expect($provider->retrieveByRememberToken(1, 'valid-token'))->toBe($user)
         ->and($provider->retrieveByRememberToken(1, 'wrong-token'))->toBeNull()
@@ -51,8 +51,8 @@ it('FakeUserProvider retrieves user by remember token', function () {
 });
 
 it('FakeUserProvider tracks remember token updates', function () {
-    $user = new FakeAuthenticatable(id: 1);
-    $provider = new FakeUserProvider(users: [1 => $user]);
+    $user = new FakeAuthenticatable(1);
+    $provider = new FakeUserProvider([1 => $user]);
 
     expect($provider->lastRememberTokenUpdate)->toBeNull();
 
@@ -73,8 +73,8 @@ it('FakeUserProvider tracks remember token updates', function () {
 });
 
 it('records each password rehash check', function () {
-    $user = new FakeAuthenticatable(id: 1);
-    $provider = new FakeUserProvider(users: [1 => $user]);
+    $user = new FakeAuthenticatable(1);
+    $provider = new FakeUserProvider([1 => $user]);
 
     expect($provider->rehashChecks)->toBe([]);
 

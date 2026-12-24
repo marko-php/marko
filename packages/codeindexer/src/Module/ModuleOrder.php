@@ -84,12 +84,12 @@ readonly class ModuleOrder
         $sequence = $module->manifest['sequence'] ?? [];
 
         return new ModuleManifest(
-            name: $module->name,
-            version: '0',
-            enabled: ($module->manifest['enabled'] ?? true) !== false,
-            require: $module->require,
-            after: $this->names($sequence['after'] ?? null),
-            before: $this->names($sequence['before'] ?? null),
+            $module->name,
+            '0',
+            ($module->manifest['enabled'] ?? true) !== false,
+            $module->require,
+            $this->names($sequence['after'] ?? null),
+            $this->names($sequence['before'] ?? null),
             path: $module->path,
             source: $module->source,
         );

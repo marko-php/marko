@@ -141,7 +141,7 @@ describe('JobMethodsPlugin', function (): void {
         $container->instance(JobMethodsPluginEarlyVendorPlugin::class, $earlyPlugin);
         $queue = createJobMethodsInterceptedQueue(
             $container,
-            ShippedPluginOrder::registry(earlyVendorPlugins: [JobMethodsPluginEarlyVendorPlugin::class]),
+            ShippedPluginOrder::registry([JobMethodsPluginEarlyVendorPlugin::class]),
         );
         $job = new JobMethodsPluginUniqueNoHandleJob();
 

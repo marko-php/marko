@@ -41,8 +41,8 @@ class WarehouseSection implements AdminSectionInterface
 PHP);
 
     return new ModuleManifest(
-        name: 'test/warehouse',
-        version: '1.0.0',
+        'test/warehouse',
+        '1.0.0',
         path: $tempDir,
     );
 }

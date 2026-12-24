@@ -42,7 +42,7 @@ readonly class LogConfig
             }
 
             if (!isset($map[$name])) {
-                throw InvalidLogConfigException::unknownHandler($name, $installed);
+                throw InvalidLogConfigException::unknownHandler(name: $name, installed: $installed);
             }
 
             if (isset($handlers[$name])) {
@@ -80,8 +80,8 @@ readonly class LogConfig
 
         if ($this->paths->isInsidePublicDirectory($path)) {
             throw InsecureLogPathException::insidePublicDirectory(
-                ProjectPaths::normalize($resolved),
-                $this->paths->publicDirectory(),
+                path: ProjectPaths::normalize($resolved),
+                publicDirectory: $this->paths->publicDirectory(),
             );
         }
 
@@ -221,7 +221,7 @@ readonly class LogConfig
                 !is_string($class)
                 || !is_subclass_of($class, LogHandlerInterface::class)
             ) {
-                throw InvalidLogConfigException::invalidHandlerClass((string) $name, $class);
+                throw InvalidLogConfigException::invalidHandlerClass(name: (string) $name, class: $class);
             }
 
             $map[(string) $name] = $class;
@@ -246,7 +246,7 @@ readonly class LogConfig
             $mode < 0
             || $mode > 0777
         ) {
-            throw InvalidLogConfigException::invalidMode($key, $mode);
+            throw InvalidLogConfigException::invalidMode(key: $key, mode: $mode);
         }
 
         return $mode;

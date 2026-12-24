@@ -42,13 +42,13 @@ function pgsqlCastDefaultTable(
     Column $id,
     Column ...$columns,
 ): Table {
-    return new Table(name: 'cast_default_items', columns: [$id, ...$columns]);
+    return new Table('cast_default_items', [$id, ...$columns]);
 }
 
 function pgsqlSerialId(
     string $type = 'integer',
 ): Column {
-    return new Column(name: 'id', type: $type, primaryKey: true, autoIncrement: true);
+    return new Column('id', $type, primaryKey: true, autoIncrement: true);
 }
 
 pest()->group('integration-services');
@@ -101,12 +101,12 @@ describe('PostgreSQL type-change casts', function (): void {
     it('applies and rolls back a varchar to integer change on a populated table', function (): void {
         $original = pgsqlCastDefaultTable(
             pgsqlSerialId(),
-            new Column(name: 'quantity', type: 'varchar', length: 20),
+            new Column('quantity', 'varchar', 20),
         );
         ($this->create)($original);
         $this->connection->execute("INSERT INTO cast_default_items (quantity) VALUES ('7'), ('42')");
 
-        $entityTable = pgsqlCastDefaultTable(pgsqlSerialId(), new Column(name: 'quantity', type: 'integer'));
+        $entityTable = pgsqlCastDefaultTable(pgsqlSerialId(), new Column('quantity', 'integer'));
         $diff = ($this->diffAgainst)($entityTable);
         ($this->run)($this->generator->generateUp($diff));
 
@@ -130,14 +130,14 @@ describe('PostgreSQL type-change casts', function (): void {
     it('changes the type of a column whose default cannot be cast implicitly', function (): void {
         $original = pgsqlCastDefaultTable(
             pgsqlSerialId(),
-            new Column(name: 'quantity', type: 'varchar', length: 20, default: '0'),
+            new Column('quantity', 'varchar', 20, default: '0'),
         );
         ($this->create)($original);
         $this->connection->execute("INSERT INTO cast_default_items (quantity) VALUES ('3')");
 
         $entityTable = pgsqlCastDefaultTable(
             pgsqlSerialId(),
-            new Column(name: 'quantity', type: 'integer', default: 5),
+            new Column('quantity', 'integer', default: 5),
         );
         $diff = ($this->diffAgainst)($entityTable);
         ($this->run)($this->generator->generateUp($diff));
@@ -157,13 +157,13 @@ describe('PostgreSQL type-change casts', function (): void {
     });
 
     it('widens an auto-increment integer key to bigint and keeps the sequence default', function (): void {
-        $original = pgsqlCastDefaultTable(pgsqlSerialId(), new Column(name: 'label', type: 'varchar', length: 20));
+        $original = pgsqlCastDefaultTable(pgsqlSerialId(), new Column('label', 'varchar', 20));
         ($this->create)($original);
         $this->connection->execute("INSERT INTO cast_default_items (label) VALUES ('first')");
 
         $entityTable = pgsqlCastDefaultTable(
             pgsqlSerialId('bigint'),
-            new Column(name: 'label', type: 'varchar', length: 20),
+            new Column('label', 'varchar', 20),
         );
         $diff = ($this->diffAgainst)($entityTable);
         ($this->run)($this->generator->generateUp($diff));
@@ -181,7 +181,7 @@ describe('PostgreSQL type-change casts', function (): void {
 
 describe('PostgreSQL auto-increment sequence type changes', function (): void {
     beforeEach(function (): void {
-        $this->label = new Column(name: 'label', type: 'varchar', length: 20);
+        $this->label = new Column('label', 'varchar', 20);
 
         // The data type and maximum of the sequence that feeds cast_default_items.id
         $this->sequence = function (): array {
@@ -326,8 +326,8 @@ describe('PostgreSQL auto-increment sequence type changes', function (): void {
     });
 
     it('finds the sequence of a mixed-case table', function (): void {
-        $original = new Table(name: 'CastDefaultItems', columns: [pgsqlSerialId(), $this->label]);
-        $entityTable = new Table(name: 'CastDefaultItems', columns: [pgsqlSerialId('bigint'), $this->label]);
+        $original = new Table('CastDefaultItems', [pgsqlSerialId(), $this->label]);
+        $entityTable = new Table('CastDefaultItems', [pgsqlSerialId('bigint'), $this->label]);
         ($this->create)($original);
         $diff = $this->calculator->calculate(
             ['CastDefaultItems' => $entityTable],
@@ -382,9 +382,9 @@ describe('PostgreSQL auto-increment sequence type changes', function (): void {
 describe('PostgreSQL expression defaults', function (): void {
     it('creates a uuid primary key defaulting to gen_random_uuid() and diffs clean', function (): void {
         $entityTable = pgsqlCastDefaultTable(
-            new Column(name: 'id', type: 'uuid', primaryKey: true, default: 'gen_random_uuid()'),
-            new Column(name: 'label', type: 'varchar', length: 20),
-            new Column(name: 'created_at', type: 'timestamp', default: new Expression('CURRENT_TIMESTAMP')),
+            new Column('id', 'uuid', primaryKey: true, default: 'gen_random_uuid()'),
+            new Column('label', 'varchar', 20),
+            new Column('created_at', 'timestamp', default: new Expression('CURRENT_TIMESTAMP')),
         );
         ($this->create)($entityTable);
         $this->connection->execute("INSERT INTO cast_default_items (label) VALUES ('first')");
@@ -401,7 +401,7 @@ describe('PostgreSQL expression defaults', function (): void {
     it('stores a function-looking literal default as a string', function (): void {
         $entityTable = pgsqlCastDefaultTable(
             pgsqlSerialId(),
-            new Column(name: 'label', type: 'varchar', length: 20, default: new Literal('now()')),
+            new Column('label', 'varchar', 20, default: new Literal('now()')),
         );
         ($this->create)($entityTable);
         $this->connection->execute('INSERT INTO cast_default_items DEFAULT VALUES');
@@ -415,11 +415,11 @@ describe('PostgreSQL expression defaults', function (): void {
     it('restores an expression default unquoted in a down migration', function (): void {
         $original = pgsqlCastDefaultTable(
             pgsqlSerialId(),
-            new Column(name: 'ref', type: 'uuid', default: new Expression('gen_random_uuid()')),
+            new Column('ref', 'uuid', default: new Expression('gen_random_uuid()')),
         );
         ($this->create)($original);
 
-        $entityTable = pgsqlCastDefaultTable(pgsqlSerialId(), new Column(name: 'ref', type: 'uuid', nullable: true));
+        $entityTable = pgsqlCastDefaultTable(pgsqlSerialId(), new Column('ref', 'uuid', nullable: true));
         $diff = ($this->diffAgainst)($entityTable);
         ($this->run)($this->generator->generateUp($diff));
         ($this->run)($this->generator->generateDown($diff));
@@ -433,8 +433,8 @@ describe('PostgreSQL expression defaults', function (): void {
     it('diffs an interval arithmetic expression default as empty right after creation', function (): void {
         $entityTable = pgsqlCastDefaultTable(
             pgsqlSerialId(),
-            new Column(name: 'expires_at', type: 'timestamp', default: new Expression("now() + interval '1 day'")),
-            new Column(name: 'label', type: 'text', default: new Expression("'a' || 'b'")),
+            new Column('expires_at', 'timestamp', default: new Expression("now() + interval '1 day'")),
+            new Column('label', 'text', default: new Expression("'a' || 'b'")),
         );
         ($this->create)($entityTable);
 
@@ -446,12 +446,12 @@ describe('PostgreSQL expression defaults', function (): void {
     it('still diffs a changed interval expression and sets the new default', function (): void {
         ($this->create)(pgsqlCastDefaultTable(
             pgsqlSerialId(),
-            new Column(name: 'expires_at', type: 'timestamp', default: new Expression("now() + interval '1 day'")),
+            new Column('expires_at', 'timestamp', default: new Expression("now() + interval '1 day'")),
         ));
 
         $entityTable = pgsqlCastDefaultTable(
             pgsqlSerialId(),
-            new Column(name: 'expires_at', type: 'timestamp', default: new Expression("now() + interval '7 days'")),
+            new Column('expires_at', 'timestamp', default: new Expression("now() + interval '7 days'")),
         );
         $diff = ($this->diffAgainst)($entityTable);
         $statements = $this->generator->generateUp($diff);
@@ -468,12 +468,12 @@ describe('PostgreSQL expression defaults', function (): void {
     it('fails at diff time for an expression PostgreSQL rejects', function (): void {
         ($this->create)(pgsqlCastDefaultTable(
             pgsqlSerialId(),
-            new Column(name: 'expires_at', type: 'timestamp', default: new Expression("now() + interval '1 day'")),
+            new Column('expires_at', 'timestamp', default: new Expression("now() + interval '1 day'")),
         ));
 
         $entityTable = pgsqlCastDefaultTable(
             pgsqlSerialId(),
-            new Column(name: 'expires_at', type: 'timestamp', default: new Expression("now() + 'tomorrow'")),
+            new Column('expires_at', 'timestamp', default: new Expression("now() + 'tomorrow'")),
         );
 
         expect(fn () => ($this->diffAgainst)($entityTable))->toThrow(
@@ -488,11 +488,11 @@ describe('PostgreSQL expression defaults', function (): void {
         function (): void {
             ($this->create)(pgsqlCastDefaultTable(
                 pgsqlSerialId(),
-                new Column(name: 'expires_at', type: 'timestamp', default: new Expression("now() + interval '1 day'")),
+                new Column('expires_at', 'timestamp', default: new Expression("now() + interval '1 day'")),
             ));
             $rejected = pgsqlCastDefaultTable(
                 pgsqlSerialId(),
-                new Column(name: 'expires_at', type: 'timestamp', default: new Expression('now() +')),
+                new Column('expires_at', 'timestamp', default: new Expression('now() +')),
             );
 
             try {

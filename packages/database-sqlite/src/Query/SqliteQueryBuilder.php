@@ -71,7 +71,7 @@ class SqliteQueryBuilder extends SqlQueryBuilder
         );
 
         if (!isset($result[0][$primaryKey])) {
-            throw InsertReturningException::missingPrimaryKeyColumn($table, $primaryKey);
+            throw InsertReturningException::missingPrimaryKeyColumn(table: $table, primaryKey: $primaryKey);
         }
 
         return (int) $result[0][$primaryKey];

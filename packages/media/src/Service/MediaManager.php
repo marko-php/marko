@@ -41,13 +41,16 @@ readonly class MediaManager implements MediaManagerInterface
         }
 
         if ($file->size > $this->config->maxFileSize) {
-            throw UploadException::fileTooLarge($file->size, $this->config->maxFileSize);
+            throw UploadException::fileTooLarge(size: $file->size, maxSize: $this->config->maxFileSize);
         }
 
         $derivedMimeType = $this->deriveContentMimeType($file->tmpPath);
 
         if (!in_array($derivedMimeType, $this->config->allowedMimeTypes, true)) {
-            throw UploadException::invalidMimeType($derivedMimeType, $this->config->allowedMimeTypes);
+            throw UploadException::invalidMimeType(
+                mimeType: $derivedMimeType,
+                allowed: $this->config->allowedMimeTypes,
+            );
         }
 
         $mimeExtensionMap = $this->config->mimeExtensionMap;
@@ -61,14 +64,14 @@ readonly class MediaManager implements MediaManagerInterface
             )
         ) {
             throw UploadException::mimeExtensionMismatch(
-                $derivedMimeType,
-                $extension,
-                $mimeExtensionMap[$derivedMimeType],
+                derivedMimeType: $derivedMimeType,
+                declaredExtension: $extension,
+                expectedExtensions: $mimeExtensionMap[$derivedMimeType],
             );
         }
 
         if (!in_array($extension, $this->config->allowedExtensions, true)) {
-            throw UploadException::invalidExtension($extension, $this->config->allowedExtensions);
+            throw UploadException::invalidExtension(extension: $extension, allowed: $this->config->allowedExtensions);
         }
 
         $path = $this->clock->now()->format('Y/m') . '/' . uniqid() . '.' . $extension;
@@ -118,7 +121,7 @@ readonly class MediaManager implements MediaManagerInterface
         try {
             return $this->filesystemManager->disk($media->disk)->read($media->path);
         } catch (FilesystemFileNotFoundException $e) {
-            throw FileNotFoundException::forPath($media->path, $media->disk, $e);
+            throw FileNotFoundException::forPath(path: $media->path, disk: $media->disk, previous: $e);
         }
     }
 

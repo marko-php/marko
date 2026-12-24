@@ -26,7 +26,7 @@ describe('ServeCommand', function (): void {
     it('fails with installation guidance when the roadrunner binary is missing', function (): void {
         $tempDir = Helpers::tempProjectDir();
         $command = Helpers::serveCommand(
-            binaryLocator: new FakeBinaryLocator(null),
+            new FakeBinaryLocator(null),
             paths: new ProjectPaths($tempDir),
         );
 

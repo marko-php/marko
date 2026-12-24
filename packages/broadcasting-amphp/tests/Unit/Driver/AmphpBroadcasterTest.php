@@ -24,9 +24,9 @@ function amphpBroadcaster(
     ?FakeClock $clock = null,
 ): AmphpBroadcaster {
     return new AmphpBroadcaster(
-        publisher: $publisher,
-        amphpBroadcastingConfig: new AmphpBroadcastingConfig(channelPrefix: $channelPrefix),
-        clock: $clock ?? new FakeClock(),
+        $publisher,
+        new AmphpBroadcastingConfig(channelPrefix: $channelPrefix),
+        $clock ?? new FakeClock(),
     );
 }
 
@@ -130,7 +130,7 @@ describe('AmphpBroadcaster', function (): void {
                 string $channel,
                 Message $message,
             ): void {
-                throw PubSubException::publishFailed($channel, 'connection refused');
+                throw PubSubException::publishFailed(channel: $channel, reason: 'connection refused');
             }
         };
 
@@ -139,8 +139,8 @@ describe('AmphpBroadcaster', function (): void {
 
     it('throws when the payload exceeds the PostgreSQL NOTIFY limit', function (): void {
         $publisher = new PgSqlPublisher(
-            connection: new PgSqlPubSubConnection(),
-            config: new PubSubConfig(prefix: 'marko:'),
+            new PgSqlPubSubConnection(),
+            new PubSubConfig('marko:'),
         );
 
         amphpBroadcaster($publisher)->broadcast('shows.42', 'seat.sold', ['blob' => str_repeat('x', 8000)]);

@@ -106,8 +106,8 @@ function bootAuthContainer(
 
     foreach ([LoginEvent::class, LogoutEvent::class, FailedLoginEvent::class] as $eventClass) {
         $registry->register(new ObserverDefinition(
-            observerClass: RecordingAuthObserver::class,
-            eventClass: $eventClass,
+            RecordingAuthObserver::class,
+            $eventClass,
         ));
     }
 
@@ -116,8 +116,8 @@ function bootAuthContainer(
     $module = require $packageRoot . '/module.php';
 
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/authentication',
-        version: '1.0.0',
+        'marko/authentication',
+        '1.0.0',
         bindings: $module['bindings'],
         singletons: $module['singletons'],
         arguments: $module['arguments'] ?? [],
@@ -221,17 +221,17 @@ describe('booted container', function (): void {
 
 describe('remember-me through the middleware pipeline', function (): void {
     it('emits a remember cookie with the configured attributes on login with remember', function (): void {
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $container = bootAuthContainer(
-            userProvider: new FakeUserProvider([42 => $user]),
+            new FakeUserProvider([42 => $user]),
             rememberCookieOverrides: ['domain' => 'example.com', 'same_site' => 'Strict'],
         );
 
         $response = handleAuthRequest(
             $container,
-            new Request(server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/login']),
+            new Request(['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/login']),
             function (GuardInterface $guard) use ($user): Response {
-                $guard->login($user, remember: true);
+                $guard->login($user, true);
 
                 return new Response('logged in');
             },
@@ -254,14 +254,14 @@ describe('remember-me through the middleware pipeline', function (): void {
     });
 
     it('authenticates a new request carrying the remember cookie and no session', function (): void {
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $provider = new FakeUserProvider([42 => $user]);
 
         $loginResponse = handleAuthRequest(
             bootAuthContainer($provider),
             new Request(),
             function (GuardInterface $guard) use ($user): Response {
-                $guard->login($user, remember: true);
+                $guard->login($user, true);
 
                 return new Response('logged in');
             },
@@ -290,7 +290,7 @@ describe('remember-me through the middleware pipeline', function (): void {
     });
 
     it('does not authenticate a request carrying a forged remember cookie', function (): void {
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $user->setRememberToken(new RememberTokenManager(new FakeClock())->hash('real'));
 
         $seenUser = 'unset';
@@ -308,7 +308,7 @@ describe('remember-me through the middleware pipeline', function (): void {
     });
 
     it('emits an expired remember cookie and clears the stored token on logout', function (): void {
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $provider = new FakeUserProvider([42 => $user]);
         $tokenManager = new RememberTokenManager(new FakeClock());
         $user->setRememberToken($tokenManager->hash('plain'));
@@ -335,7 +335,7 @@ describe('remember-me through the middleware pipeline', function (): void {
 
 describe('auth events through AuthManager', function (): void {
     it('delivers LoginEvent, LogoutEvent and FailedLoginEvent to registered observers', function (): void {
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $observer = new RecordingAuthObserver();
         $provider = new FakeUserProvider(
             [42 => $user],
@@ -365,13 +365,13 @@ describe('auth events through AuthManager', function (): void {
 describe('login throttling through the booted container', function (): void {
     it('renders a locked-out login attempt as 429 with Retry-After', function (): void {
         $provider = new FakeUserProvider(
-            [42 => new FakeAuthenticatable(id: 42)],
+            [42 => new FakeAuthenticatable(42)],
             fn ($user, array $credentials): bool => ($credentials['password'] ?? null) === 'secret',
         );
         $container = bootAuthContainer($provider, clock: new FakeClock('2026-01-01 12:00:00 UTC'));
         $login = fn (string $password): Response => handleAuthRequest(
             $container,
-            new Request(server: ['REMOTE_ADDR' => '203.0.113.7']),
+            new Request(['REMOTE_ADDR' => '203.0.113.7']),
             fn (GuardInterface $guard): Response => new Response(
                 $guard->attempt(['identifier' => 42, 'password' => $password]) ? 'in' : 'denied',
             ),

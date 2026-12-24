@@ -58,7 +58,10 @@ readonly class GateHookCacheContributor implements DiscoveryCacheContributorInte
 
         foreach ($section as $index => $record) {
             if (!is_array($record)) {
-                throw DiscoveryCacheException::malformedSection(self::KEY, "gate hook $index must be an array");
+                throw DiscoveryCacheException::malformedSection(
+                    key: self::KEY,
+                    reason: "gate hook $index must be an array",
+                );
             }
 
             $className = $record['className'] ?? null;
@@ -66,22 +69,22 @@ readonly class GateHookCacheContributor implements DiscoveryCacheContributorInte
 
             if (!is_string($className)) {
                 throw DiscoveryCacheException::malformedSection(
-                    self::KEY,
-                    "gate hook $index.className must be a string",
+                    key: self::KEY,
+                    reason: "gate hook $index.className must be a string",
                 );
             }
 
             if (!is_int($priority)) {
                 throw DiscoveryCacheException::malformedSection(
-                    self::KEY,
-                    "gate hook $index.priority must be an int",
+                    key: self::KEY,
+                    reason: "gate hook $index.priority must be an int",
                 );
             }
 
             /** @var class-string<GateHookInterface> $className */
             $definitions[] = new GateHookDefinition(
-                className: $className,
-                priority: $priority,
+                $className,
+                $priority,
             );
         }
 

@@ -10,7 +10,7 @@ describe('UnsupportedBroadcastFeatureException', function (): void {
     it(
         'makes the presence channels exception a BroadcastException and an UnsupportedFeatureExceptionInterface',
         function (): void {
-            $exception = BroadcastException::presenceChannelsUnsupported('Amphp', 'room.1');
+            $exception = BroadcastException::presenceChannelsUnsupported(driver: 'Amphp', channel: 'room.1');
 
             expect($exception)
                 ->toBeInstanceOf(UnsupportedBroadcastFeatureException::class)
@@ -20,14 +20,14 @@ describe('UnsupportedBroadcastFeatureException', function (): void {
     );
 
     it('reports the feature and driver of each capability exception', function (): void {
-        $exception = BroadcastException::presenceChannelsUnsupported('Mercure', 'room.1');
+        $exception = BroadcastException::presenceChannelsUnsupported(driver: 'Mercure', channel: 'room.1');
 
         expect($exception->getFeature())->toBe('presence channels')
             ->and($exception->getDriver())->toBe('Mercure');
     });
 
     it('keeps the existing exception messages, contexts and suggestions', function (): void {
-        $exception = BroadcastException::presenceChannelsUnsupported('Mercure', 'room.1');
+        $exception = BroadcastException::presenceChannelsUnsupported(driver: 'Mercure', channel: 'room.1');
 
         expect($exception->getMessage())->toBe("Presence channel 'room.1' is not supported by Mercure.")
             ->and($exception->getContext())->toBe('The Mercure driver cannot track presence channel members')

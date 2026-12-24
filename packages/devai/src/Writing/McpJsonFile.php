@@ -33,7 +33,11 @@ class McpJsonFile
         }
 
         $entry = self::entry($registration);
-        $suggestion = UnreadableConfigException::mcpJsonSuggestion($serversKey, $registration->serverName, $entry);
+        $suggestion = UnreadableConfigException::mcpJsonSuggestion(
+            serversKey: $serversKey,
+            serverName: $registration->serverName,
+            entry: $entry,
+        );
         $config = json_decode(JsonConfigFile::read($projectRoot, $relativePath, $suggestion));
 
         $path = $projectRoot . '/' . $relativePath;

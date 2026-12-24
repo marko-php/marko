@@ -58,9 +58,9 @@ class DiffCalculator
         }
 
         return new SchemaDiff(
-            tablesToCreate: $tablesToCreate,
-            tablesToDrop: $tablesToDrop,
-            tablesToAlter: $tablesToAlter,
+            $tablesToCreate,
+            $tablesToDrop,
+            $tablesToAlter,
         );
     }
 
@@ -76,11 +76,11 @@ class DiffCalculator
         $indexesToDrop = $this->findIndexesToDrop($entityTable, $databaseTable->indexes);
 
         return new TableDiff(
-            tableName: $entityTable->name,
-            columnsToAdd: $columnsToAdd,
-            columnsToDrop: $this->findColumnsToDrop($entityTable->columns, $databaseTable->columns),
-            columnsToModify: $columnsToModify,
-            indexesToAdd: [
+            $entityTable->name,
+            $columnsToAdd,
+            $this->findColumnsToDrop($entityTable->columns, $databaseTable->columns),
+            $columnsToModify,
+            [
                 ...$indexesToAdd,
                 ...$this->foreignKeyReplacementIndexes(
                     $entityTable,
@@ -89,14 +89,14 @@ class DiffCalculator
                     $indexesToDrop,
                 ),
             ],
-            indexesToDrop: $indexesToDrop,
-            foreignKeysToAdd: $this->findForeignKeysToAdd($entityTable->foreignKeys, $databaseTable->foreignKeys),
-            foreignKeysToDrop: $this->findForeignKeysToDrop($entityTable->foreignKeys, $databaseTable->foreignKeys),
-            columnsToModifyFrom: array_intersect_key($databaseColumns, $columnsToModify),
-            currentPrimaryKey: array_values($this->getColumnNames(
+            $indexesToDrop,
+            $this->findForeignKeysToAdd($entityTable->foreignKeys, $databaseTable->foreignKeys),
+            $this->findForeignKeysToDrop($entityTable->foreignKeys, $databaseTable->foreignKeys),
+            array_intersect_key($databaseColumns, $columnsToModify),
+            array_values($this->getColumnNames(
                 array_filter($databaseTable->columns, static fn (Column $column): bool => $column->primaryKey),
             )),
-            currentTable: $databaseTable,
+            $databaseTable,
         );
     }
 
@@ -209,9 +209,9 @@ class DiffCalculator
             }
 
             $indexes[] = new Index(
-                name: IdentifierName::derive("{$entityTable->name}_$column->name", suffix: '_unique'),
-                columns: [$column->name],
-                type: IndexType::Unique,
+                IdentifierName::derive("{$entityTable->name}_$column->name", suffix: '_unique'),
+                [$column->name],
+                IndexType::Unique,
             );
         }
 
@@ -383,11 +383,11 @@ class DiffCalculator
                 }
 
                 $replacement = new Index(
-                    name: IdentifierName::derive(
+                    IdentifierName::derive(
                         $entityTable->name . '_' . implode('_', $foreignKeyColumns),
                         suffix: '_index',
                     ),
-                    columns: $foreignKeyColumns,
+                    $foreignKeyColumns,
                 );
                 $replacements[] = $replacement;
                 $remainingIndexes[] = $replacement;

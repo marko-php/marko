@@ -135,17 +135,17 @@ final class Helpers
             tokenManager: $tokenManager,
             session: $session ?? self::createResumedSession(),
             sessionConfig: new SessionConfig(
-                lifetime: Durations::ofMinutes(120, 'session.lifetime'),
-                expireOnClose: false,
-                path: 'storage/sessions',
-                cookieName: self::SESSION_COOKIE,
-                cookiePath: '/',
-                cookieDomain: '',
-                cookieSecure: $sessionCookieSecure,
-                cookieHttpOnly: true,
-                cookieSameSite: 'lax',
-                gcProbability: 2,
-                gcDivisor: 100,
+                Durations::ofMinutes(120, 'session.lifetime'),
+                false,
+                'storage/sessions',
+                self::SESSION_COOKIE,
+                '/',
+                '',
+                $sessionCookieSecure,
+                true,
+                'lax',
+                2,
+                100,
             ),
         );
     }
@@ -172,13 +172,13 @@ final class Helpers
         string $headerContentSecurityPolicy = "default-src 'self'",
     ): SecurityConfig {
         return new SecurityConfig(
-            csrfSessionKey: $csrfSessionKey,
-            headerXContentTypeOptions: $headerXContentTypeOptions,
-            headerXFrameOptions: $headerXFrameOptions,
-            headerXXssProtection: $headerXXssProtection,
-            headerStrictTransportSecurity: $headerStrictTransportSecurity,
-            headerReferrerPolicy: $headerReferrerPolicy,
-            headerContentSecurityPolicy: $headerContentSecurityPolicy,
+            $csrfSessionKey,
+            $headerXContentTypeOptions,
+            $headerXFrameOptions,
+            $headerXXssProtection,
+            $headerStrictTransportSecurity,
+            $headerReferrerPolicy,
+            $headerContentSecurityPolicy,
         );
     }
 }

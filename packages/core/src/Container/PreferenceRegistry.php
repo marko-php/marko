@@ -47,7 +47,7 @@ class PreferenceRegistry
             $current = $this->replaced[$current];
 
             if (isset($visited[$current])) {
-                throw PreferenceConflictException::circularPreference($replacement, $current);
+                throw PreferenceConflictException::circularPreference(original: $replacement, cycleTarget: $current);
             }
 
             $visited[$current] = true;
@@ -83,8 +83,8 @@ class PreferenceRegistry
             // Same priority = conflict
             if ($newPriority === $existingPriority) {
                 throw PreferenceConflictException::multiplePreferences(
-                    $original,
-                    [$existing['module'], $moduleName],
+                    original: $original,
+                    modules: [$existing['module'], $moduleName],
                 );
             }
 
@@ -125,7 +125,7 @@ class PreferenceRegistry
 
         while (isset($this->preferences[$current])) {
             if (isset($visited[$current])) {
-                throw PreferenceConflictException::circularPreference($original, $current);
+                throw PreferenceConflictException::circularPreference(original: $original, cycleTarget: $current);
             }
             $visited[$current] = true;
             $current = $this->preferences[$current];

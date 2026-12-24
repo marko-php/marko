@@ -206,7 +206,7 @@ function removeBinMarkoTree(
 }
 
 it('loads only the autoloader of the project when Composer names it', function (): void {
-    $run = runBinMarko(throughProxy: true);
+    $run = runBinMarko(true);
     $repositoryAutoloader = realpath(dirname(__DIR__, 3) . '/vendor/autoload.php');
 
     expect(in_array($run['project'] . '/vendor/autoload.php', $run['files'], true))->toBeTrue($run['output'])
@@ -214,13 +214,13 @@ it('loads only the autoloader of the project when Composer names it', function (
 });
 
 it('does not find a class of a package the project does not have', function (): void {
-    $run = runBinMarko(throughProxy: true);
+    $run = runBinMarko(true);
 
     expect($run['routingFound'])->toBeFalse($run['output']);
 });
 
 it('finds an autoloader when started without Composer\'s proxy', function (): void {
-    $run = runBinMarko(throughProxy: false);
+    $run = runBinMarko(false);
     $repositoryAutoloader = realpath(dirname(__DIR__, 3) . '/vendor/autoload.php');
 
     expect(in_array($repositoryAutoloader, $run['files'], true))->toBeTrue($run['output']);

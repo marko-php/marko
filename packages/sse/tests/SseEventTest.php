@@ -7,10 +7,10 @@ use Marko\Sse\SseEvent;
 
 it('formats event with all fields (event, id, retry, data)', function (): void {
     $event = new SseEvent(
-        data: '{"user":"mark","text":"Hello"}',
-        event: 'message',
-        id: 42,
-        retry: 3000,
+        '{"user":"mark","text":"Hello"}',
+        'message',
+        42,
+        3000,
     );
 
     expect($event->format())->toBe(
@@ -19,31 +19,31 @@ it('formats event with all fields (event, id, retry, data)', function (): void {
 });
 
 it('formats event with only string data', function (): void {
-    $event = new SseEvent(data: 'hello world');
+    $event = new SseEvent('hello world');
 
     expect($event->format())->toBe("data: hello world\n\n");
 });
 
 it('JSON-encodes array data', function (): void {
-    $event = new SseEvent(data: ['user' => 'mark', 'text' => 'Hello']);
+    $event = new SseEvent(['user' => 'mark', 'text' => 'Hello']);
 
     expect($event->format())->toBe("data: {\"user\":\"mark\",\"text\":\"Hello\"}\n\n");
 });
 
 it('splits multi-line data into multiple data lines', function (): void {
-    $event = new SseEvent(data: "line one\nline two");
+    $event = new SseEvent("line one\nline two");
 
     expect($event->format())->toBe("data: line one\ndata: line two\n\n");
 });
 
 it('includes retry field in milliseconds', function (): void {
-    $event = new SseEvent(data: 'ping', retry: 5000);
+    $event = new SseEvent('ping', retry: 5000);
 
     expect($event->format())->toBe("retry: 5000\ndata: ping\n\n");
 });
 
 it('omits null fields from output', function (): void {
-    $event = new SseEvent(data: 'only data');
+    $event = new SseEvent('only data');
 
     expect($event->format())
         ->not->toContain('event:')
@@ -53,46 +53,46 @@ it('omits null fields from output', function (): void {
 });
 
 it('terminates frame with double newline', function (): void {
-    $event = new SseEvent(data: 'test');
+    $event = new SseEvent('test');
 
     expect($event->format())->toEndWith("\n\n");
 });
 
 it('throws SseException when event contains a line feed', function (): void {
-    expect(fn () => new SseEvent(data: 'hello', event: "bad\nevent"))
+    expect(fn () => new SseEvent('hello', "bad\nevent"))
         ->toThrow(SseException::class);
 });
 
 it('throws SseException when event contains a carriage return', function (): void {
-    expect(fn () => new SseEvent(data: 'hello', event: "bad\revent"))
+    expect(fn () => new SseEvent('hello', "bad\revent"))
         ->toThrow(SseException::class);
 });
 
 it('throws SseException when a string id contains a line feed', function (): void {
-    expect(fn () => new SseEvent(data: 'hello', id: "bad\nid"))
+    expect(fn () => new SseEvent('hello', id: "bad\nid"))
         ->toThrow(SseException::class);
 });
 
 it('allows a normal event and id without CRLF', function (): void {
-    $event = new SseEvent(data: 'hello', event: 'message', id: 'abc-123');
+    $event = new SseEvent('hello', 'message', 'abc-123');
 
     expect($event->format())->toBe("event: message\nid: abc-123\ndata: hello\n\n");
 });
 
 it('still splits multi-line data into multiple data fields', function (): void {
-    $event = new SseEvent(data: "line one\nline two");
+    $event = new SseEvent("line one\nline two");
 
     expect($event->format())->toBe("data: line one\ndata: line two\n\n");
 });
 
 it('allows an integer id unchanged', function (): void {
-    $event = new SseEvent(data: 'hello', id: 42);
+    $event = new SseEvent('hello', id: 42);
 
     expect($event->format())->toBe("id: 42\ndata: hello\n\n");
 });
 
 it('renders lone-CR injected fields as data lines of a single event', function (): void {
-    $event = new SseEvent(data: "hi\r\revent: admin\rid: 999\rdata: forged");
+    $event = new SseEvent("hi\r\revent: admin\rid: 999\rdata: forged");
 
     $output = $event->format();
 
@@ -108,35 +108,35 @@ it('renders lone-CR injected fields as data lines of a single event', function (
 });
 
 it('splits CRLF data into separate data lines', function (): void {
-    $event = new SseEvent(data: "line one\r\nline two");
+    $event = new SseEvent("line one\r\nline two");
 
     expect($event->format())->toBe("data: line one\ndata: line two\n\n");
 });
 
 it('splits lone-CR data into separate data lines', function (): void {
-    $event = new SseEvent(data: "line one\rline two");
+    $event = new SseEvent("line one\rline two");
 
     expect($event->format())->toBe("data: line one\ndata: line two\n\n");
 });
 
 it('throws SseException when a string id contains a carriage return', function (): void {
-    expect(fn () => new SseEvent(data: 'hello', id: "bad\rid"))
+    expect(fn () => new SseEvent('hello', id: "bad\rid"))
         ->toThrow(SseException::class);
 });
 
 it('throws SseException when a string id contains a NUL character', function (): void {
-    expect(fn () => new SseEvent(data: 'hello', id: "bad\0id"))
+    expect(fn () => new SseEvent('hello', id: "bad\0id"))
         ->toThrow(SseException::class, "SSE field 'id' must not contain CR, LF or NUL characters.");
 });
 
 it('throws SseException when event contains a NUL character', function (): void {
-    expect(fn () => new SseEvent(data: 'hello', event: "bad\0event"))
+    expect(fn () => new SseEvent('hello', "bad\0event"))
         ->toThrow(SseException::class, "SSE field 'event' must not contain CR, LF or NUL characters.");
 });
 
 it('writes dates in array data as RFC 3339 strings', function (): void {
     $event = new SseEvent(
-        data: ['at' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York'))],
+        ['at' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York'))],
     );
 
     expect($event->format())->toBe("data: {\"at\":\"2026-12-18T09:30:00-05:00\"}\n\n");

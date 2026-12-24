@@ -83,7 +83,7 @@ function createTestEnvelope(
     array $previousKeys = [],
 ): JobEnvelope {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: $key, previousKeys: $previousKeys),
+        EncryptionConfigs::create($key, $previousKeys),
     );
 }
 
@@ -1163,17 +1163,17 @@ test('it gives a pushed job the id from the injected JobIdGenerator', function (
     $connection = SqliteConnection::withQueueTables();
     $clock = new FakeClock('2026-10-05 12:00:00');
     $queue = new DatabaseQueue(
-        connection: $connection,
-        jobEnvelope: createTestEnvelope(),
-        failedJobHandler: TestFailedJobHandler::create(
+        $connection,
+        createTestEnvelope(),
+        TestFailedJobHandler::create(
             new InMemoryFailedJobRepository(),
             createTestEnvelope(),
             $clock,
         ),
-        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection, new Container()),
-        clock: $clock,
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-        retryPolicy: TestRetryPolicy::create(3, $clock),
+        new PgSqlQueryBuilderFactory($connection, new Container()),
+        $clock,
+        DatabaseTimezoneConfig::fromName('UTC'),
+        TestRetryPolicy::create(3, $clock),
         jobIdGenerator: new FixedJobIdGenerator(),
     );
 

@@ -51,7 +51,7 @@ readonly class SyncQueue implements QueueInterface
         } catch (Throwable $e) {
             $this->failedJobHandler->handle($job, $queue, $e);
 
-            $jobFailed = JobFailedException::fromException($job::class, $e);
+            $jobFailed = JobFailedException::fromException(jobClass: $job::class, exception: $e);
 
             if ($this->loggedExceptions->has($e)) {
                 $this->loggedExceptions->add($jobFailed);

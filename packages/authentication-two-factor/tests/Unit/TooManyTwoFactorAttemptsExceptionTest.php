@@ -10,7 +10,7 @@ describe('TooManyTwoFactorAttemptsException', function (): void {
         Duration $retryAfter,
         int $seconds,
     ): void {
-        $exception = TooManyTwoFactorAttemptsException::lockedOut('web', $retryAfter);
+        $exception = TooManyTwoFactorAttemptsException::lockedOut(guard: 'web', retryAfter: $retryAfter);
 
         expect($exception->getRetryAfter())->toEqual(Duration::fromSeconds($seconds))
             ->and($exception->getHeaders()['Retry-After'])->toBe((string) $seconds)

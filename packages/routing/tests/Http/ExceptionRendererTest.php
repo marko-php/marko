@@ -21,7 +21,7 @@ class ExceptionRendererMisplacedHidden
 function exceptionRendererJsonRequest(
     string $accept = 'application/json',
 ): Request {
-    return new Request(server: ['HTTP_ACCEPT' => $accept]);
+    return new Request(['HTTP_ACCEPT' => $accept]);
 }
 
 /**
@@ -75,7 +75,7 @@ describe('ExceptionRenderer', function (): void {
     it('renders JSON when Content-Type is JSON and Accept is absent', function (): void {
         $response = (new ExceptionRenderer())->render(
             HttpException::badRequest(),
-            new Request(server: ['CONTENT_TYPE' => 'application/json; charset=utf-8']),
+            new Request(['CONTENT_TYPE' => 'application/json; charset=utf-8']),
         );
 
         expect($response->headers()['Content-Type'])->toBe('application/json');
@@ -84,7 +84,7 @@ describe('ExceptionRenderer', function (): void {
     it('renders JSON for a JSON body with Accept */*', function (): void {
         $response = (new ExceptionRenderer())->render(
             HttpException::notFound(),
-            new Request(server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => '*/*']),
+            new Request(['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => '*/*']),
         );
 
         expect($response->headers()['Content-Type'])->toBe('application/json');
@@ -102,7 +102,7 @@ describe('ExceptionRenderer', function (): void {
     it('renders a minimal escaped HTML page otherwise', function (): void {
         $response = (new ExceptionRenderer())->render(
             HttpException::notFound('<script>alert(1)</script>'),
-            new Request(server: ['HTTP_ACCEPT' => 'text/html', 'CONTENT_TYPE' => 'application/json']),
+            new Request(['HTTP_ACCEPT' => 'text/html', 'CONTENT_TYPE' => 'application/json']),
         );
 
         expect($response->statusCode())->toBe(404)

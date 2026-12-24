@@ -197,10 +197,10 @@ function makeRegistryWith(
 
     foreach ($definitions as $definition) {
         $registry->register(new PluginDefinition(
-            pluginClass: $definition['pluginClass'],
-            targetClass: $definition['targetClass'] ?? InterceptionTestTarget::class,
-            beforeMethods: $definition['beforeMethods'] ?? [],
-            afterMethods: $definition['afterMethods'] ?? [],
+            $definition['pluginClass'],
+            $definition['targetClass'] ?? InterceptionTestTarget::class,
+            $definition['beforeMethods'] ?? [],
+            $definition['afterMethods'] ?? [],
         ));
     }
 
@@ -269,10 +269,10 @@ function makeInterceptor(
 ): ConcreteInterceptor {
     $interceptor = new ConcreteInterceptor();
     $interceptor->initInterception(
-        pluginTarget: $target ?? new InterceptionTestTarget(),
-        pluginTargetClasses: [InterceptionTestTarget::class],
-        pluginContainer: $container ?? makeContainer(),
-        pluginRegistry: $registry ?? new PluginRegistry(),
+        $target ?? new InterceptionTestTarget(),
+        [InterceptionTestTarget::class],
+        $container ?? makeContainer(),
+        $registry ?? new PluginRegistry(),
     );
 
     return $interceptor;
@@ -294,10 +294,10 @@ it('initializes interception state via initInterception', function (): void {
 
     $interceptor = new ConcreteInterceptor();
     $interceptor->initInterception(
-        pluginTarget: $target,
-        pluginTargetClasses: [InterceptionTestTarget::class],
-        pluginContainer: $container,
-        pluginRegistry: $registry,
+        $target,
+        [InterceptionTestTarget::class],
+        $container,
+        $registry,
     );
 
     expect($interceptor->getPluginTarget())->toBe($target);
@@ -567,7 +567,7 @@ it('executes complete flow of before plugins then target then after plugins', fu
 
 it('returns target instance via getPluginTarget', function (): void {
     $target = new InterceptionTestTarget();
-    $interceptor = makeInterceptor(target: $target);
+    $interceptor = makeInterceptor($target);
 
     expect($interceptor->getPluginTarget())->toBe($target);
 });
@@ -575,10 +575,10 @@ it('returns target instance via getPluginTarget', function (): void {
 it('returns the targets of its plugins', function (): void {
     $interceptor = new ConcreteInterceptor();
     $interceptor->initInterception(
-        pluginTarget: new InterceptionTestTarget(),
-        pluginTargetClasses: ['FirstTarget', InterceptionTestTarget::class],
-        pluginContainer: makeContainer(),
-        pluginRegistry: new PluginRegistry(),
+        new InterceptionTestTarget(),
+        ['FirstTarget', InterceptionTestTarget::class],
+        makeContainer(),
+        new PluginRegistry(),
     );
 
     expect($interceptor->getPluginTargetClasses())->toBe(['FirstTarget', InterceptionTestTarget::class]);
@@ -634,10 +634,10 @@ it('runs the plugins of all targets, in the order of the targets', function (): 
     ]);
     $interceptor = new ConcreteInterceptor();
     $interceptor->initInterception(
-        pluginTarget: new InterceptionTestTarget(),
-        pluginTargetClasses: [PI_HashingInterface::class, InterceptionTestTarget::class],
-        pluginContainer: makeContainer(),
-        pluginRegistry: $registry,
+        new InterceptionTestTarget(),
+        [PI_HashingInterface::class, InterceptionTestTarget::class],
+        makeContainer(),
+        $registry,
     );
 
     $interceptor->callIntercept('hash', ['value']);
@@ -663,10 +663,10 @@ it('names the target a plugin is registered under when it returns the wrong argu
     ]);
     $interceptor = new ConcreteInterceptor();
     $interceptor->initInterception(
-        pluginTarget: new InterceptionTestTarget(),
-        pluginTargetClasses: [PI_HashingInterface::class, InterceptionTestTarget::class],
-        pluginContainer: makeContainer(),
-        pluginRegistry: $registry,
+        new InterceptionTestTarget(),
+        [PI_HashingInterface::class, InterceptionTestTarget::class],
+        makeContainer(),
+        $registry,
     );
 
     expect(fn () => $interceptor->callIntercept('hash', ['value']))

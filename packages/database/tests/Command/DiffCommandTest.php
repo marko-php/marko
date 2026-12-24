@@ -54,12 +54,12 @@ it('builds schema from entity metadata', function (): void {
 
 it('introspects current database state', function (): void {
     $existingTable = new Table(
-        name: 'users',
-        columns: [
-            new Column(name: 'id', type: 'INT', primaryKey: true, autoIncrement: true),
-            new Column(name: 'name', type: 'VARCHAR', length: 255),
+        'users',
+        [
+            new Column('id', 'INT', primaryKey: true, autoIncrement: true),
+            new Column('name', 'VARCHAR', 255),
         ],
-        indexes: [],
+        [],
     );
 
     // Non-entity tables in the database are left alone (not dropped)
@@ -71,12 +71,12 @@ it('introspects current database state', function (): void {
 
 it('calculates diff between entities and database', function (): void {
     $dbTable = new Table(
-        name: 'posts',
-        columns: [
-            new Column(name: 'id', type: 'INT', primaryKey: true, autoIncrement: true),
-            new Column(name: 'title', type: 'VARCHAR', length: 255),
+        'posts',
+        [
+            new Column('id', 'INT', primaryKey: true, autoIncrement: true),
+            new Column('title', 'VARCHAR', 255),
         ],
-        indexes: [],
+        [],
     );
 
     // Non-entity tables are left alone, so no diff detected
@@ -94,21 +94,21 @@ it('displays tables to be created', function (): void {
             array $databaseSchema,
         ): SchemaDiff {
             return new SchemaDiff(
-                tablesToCreate: [
+                [
                     new Table(
-                        name: 'posts',
-                        columns: [
-                            new Column(name: 'id', type: 'INT', primaryKey: true),
-                            new Column(name: 'title', type: 'VARCHAR', length: 255),
+                        'posts',
+                        [
+                            new Column('id', 'INT', primaryKey: true),
+                            new Column('title', 'VARCHAR', 255),
                         ],
-                        indexes: [],
+                        [],
                     ),
                 ],
             );
         }
     };
 
-    $command = Helpers::createDiffCommand(diffCalculator: $diffCalculator);
+    $command = Helpers::createDiffCommand($diffCalculator);
     ['output' => $output] = Helpers::executeDiffCommand($command);
 
     expect($output)->toContain('Create table: posts');
@@ -124,18 +124,18 @@ it('displays tables to be dropped (flagged as destructive)', function (): void {
             return new SchemaDiff(
                 tablesToDrop: [
                     new Table(
-                        name: 'old_users',
-                        columns: [
-                            new Column(name: 'id', type: 'INT', primaryKey: true),
+                        'old_users',
+                        [
+                            new Column('id', 'INT', primaryKey: true),
                         ],
-                        indexes: [],
+                        [],
                     ),
                 ],
             );
         }
     };
 
-    $command = Helpers::createDiffCommand(diffCalculator: $diffCalculator);
+    $command = Helpers::createDiffCommand($diffCalculator);
     ['output' => $output] = Helpers::executeDiffCommand($command);
 
     expect($output)->toContain('Drop table: old_users')
@@ -152,9 +152,9 @@ it('displays columns to be added', function (): void {
             return new SchemaDiff(
                 tablesToAlter: [
                     'users' => new TableDiff(
-                        tableName: 'users',
-                        columnsToAdd: [
-                            new Column(name: 'email', type: 'VARCHAR', length: 255),
+                        'users',
+                        [
+                            new Column('email', 'VARCHAR', 255),
                         ],
                     ),
                 ],
@@ -162,7 +162,7 @@ it('displays columns to be added', function (): void {
         }
     };
 
-    $command = Helpers::createDiffCommand(diffCalculator: $diffCalculator);
+    $command = Helpers::createDiffCommand($diffCalculator);
     ['output' => $output] = Helpers::executeDiffCommand($command);
 
     expect($output)->toContain('Alter table: users')
@@ -179,9 +179,9 @@ it('displays columns to be dropped (flagged as destructive)', function (): void 
             return new SchemaDiff(
                 tablesToAlter: [
                     'users' => new TableDiff(
-                        tableName: 'users',
+                        'users',
                         columnsToDrop: [
-                            new Column(name: 'legacy_field', type: 'VARCHAR'),
+                            new Column('legacy_field', 'VARCHAR'),
                         ],
                     ),
                 ],
@@ -189,7 +189,7 @@ it('displays columns to be dropped (flagged as destructive)', function (): void 
         }
     };
 
-    $command = Helpers::createDiffCommand(diffCalculator: $diffCalculator);
+    $command = Helpers::createDiffCommand($diffCalculator);
     ['output' => $output] = Helpers::executeDiffCommand($command);
 
     expect($output)->toContain('Drop column: legacy_field')
@@ -206,9 +206,9 @@ it('displays columns to be modified', function (): void {
             return new SchemaDiff(
                 tablesToAlter: [
                     'users' => new TableDiff(
-                        tableName: 'users',
+                        'users',
                         columnsToModify: [
-                            'name' => new Column(name: 'name', type: 'VARCHAR', length: 500),
+                            'name' => new Column('name', 'VARCHAR', 500),
                         ],
                     ),
                 ],
@@ -216,7 +216,7 @@ it('displays columns to be modified', function (): void {
         }
     };
 
-    $command = Helpers::createDiffCommand(diffCalculator: $diffCalculator);
+    $command = Helpers::createDiffCommand($diffCalculator);
     ['output' => $output] = Helpers::executeDiffCommand($command);
 
     expect($output)->toContain('Modify column: name');
@@ -232,12 +232,12 @@ it('displays indexes to be added or dropped', function (): void {
             return new SchemaDiff(
                 tablesToAlter: [
                     'users' => new TableDiff(
-                        tableName: 'users',
+                        'users',
                         indexesToAdd: [
-                            new Index(name: 'idx_email', columns: ['email'], type: IndexType::Btree),
+                            new Index('idx_email', ['email'], IndexType::Btree),
                         ],
                         indexesToDrop: [
-                            new Index(name: 'idx_old', columns: ['old_field'], type: IndexType::Btree),
+                            new Index('idx_old', ['old_field'], IndexType::Btree),
                         ],
                     ),
                 ],
@@ -245,7 +245,7 @@ it('displays indexes to be added or dropped', function (): void {
         }
     };
 
-    $command = Helpers::createDiffCommand(diffCalculator: $diffCalculator);
+    $command = Helpers::createDiffCommand($diffCalculator);
     ['output' => $output] = Helpers::executeDiffCommand($command);
 
     expect($output)->toContain('Add index: idx_email')
@@ -263,7 +263,7 @@ it('displays "No changes detected" when in sync', function (): void {
         }
     };
 
-    $command = Helpers::createDiffCommand(diffCalculator: $diffCalculator);
+    $command = Helpers::createDiffCommand($diffCalculator);
     ['output' => $output] = Helpers::executeDiffCommand($command);
 
     expect($output)->toContain('No changes detected');
@@ -272,12 +272,12 @@ it('displays "No changes detected" when in sync', function (): void {
 it('excludes migrations table from database schema comparison', function (): void {
     // Simulate a database that has the migrations table (framework table)
     $migrationsTable = new Table(
-        name: 'migrations',
-        columns: [
-            new Column(name: 'name', type: 'VARCHAR', length: 255),
-            new Column(name: 'batch', type: 'INT'),
+        'migrations',
+        [
+            new Column('name', 'VARCHAR', 255),
+            new Column('batch', 'INT'),
         ],
-        indexes: [],
+        [],
     );
 
     $command = Helpers::createDiffCommand(tables: ['migrations' => $migrationsTable]);
@@ -291,20 +291,20 @@ it('excludes migrations table from database schema comparison', function (): voi
 it('excludes migrations table even when other tables need changes', function (): void {
     // Simulate a database with migrations table and another user table
     $migrationsTable = new Table(
-        name: 'migrations',
-        columns: [
-            new Column(name: 'name', type: 'VARCHAR', length: 255),
-            new Column(name: 'batch', type: 'INT'),
+        'migrations',
+        [
+            new Column('name', 'VARCHAR', 255),
+            new Column('batch', 'INT'),
         ],
-        indexes: [],
+        [],
     );
 
     $usersTable = new Table(
-        name: 'users',
-        columns: [
-            new Column(name: 'id', type: 'INT', primaryKey: true),
+        'users',
+        [
+            new Column('id', 'INT', primaryKey: true),
         ],
-        indexes: [],
+        [],
     );
 
     $command = Helpers::createDiffCommand(tables: [
@@ -331,7 +331,7 @@ it('returns 0 when no changes, 1 when changes exist', function (): void {
         }
     };
 
-    $commandNoChanges = Helpers::createDiffCommand(diffCalculator: $noDiffCalculator);
+    $commandNoChanges = Helpers::createDiffCommand($noDiffCalculator);
     ['exitCode' => $exitCode1] = Helpers::executeDiffCommand($commandNoChanges);
 
     expect($exitCode1)->toBe(0);
@@ -344,18 +344,18 @@ it('returns 0 when no changes, 1 when changes exist', function (): void {
             array $databaseSchema,
         ): SchemaDiff {
             return new SchemaDiff(
-                tablesToCreate: [
+                [
                     new Table(
-                        name: 'new_table',
-                        columns: [new Column(name: 'id', type: 'INT', primaryKey: true)],
-                        indexes: [],
+                        'new_table',
+                        [new Column('id', 'INT', primaryKey: true)],
+                        [],
                     ),
                 ],
             );
         }
     };
 
-    $commandWithChanges = Helpers::createDiffCommand(diffCalculator: $hasDiffCalculator);
+    $commandWithChanges = Helpers::createDiffCommand($hasDiffCalculator);
     ['exitCode' => $exitCode2] = Helpers::executeDiffCommand($commandWithChanges);
 
     expect($exitCode2)->toBe(1);
@@ -393,9 +393,9 @@ it('merges extender columns into parent table schema (regression for #66)', func
 function storedTokensTable(
     Expression $expiresAtDefault,
 ): Table {
-    return new Table(name: 'tokens', columns: [
-        new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-        new Column(name: 'expires_at', type: 'timestamp', default: $expiresAtDefault),
+    return new Table('tokens', [
+        new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+        new Column('expires_at', 'timestamp', default: $expiresAtDefault),
     ]);
 }
 
@@ -433,7 +433,12 @@ it(
     function (): void {
         $introspector = new CountingMatcherIntrospector(
             function (string $table, string $column, Expression $expression): bool {
-                throw ExpressionDefaultProbeException::rejected($table, $column, $expression->sql, 'syntax error');
+                throw ExpressionDefaultProbeException::rejected(
+                    table: $table,
+                    column: $column,
+                    expression: $expression->sql,
+                    reason: 'syntax error',
+                );
             },
             ['tokens' => storedTokensTable(new Expression("(now() + '7 days'::interval)"))],
         );

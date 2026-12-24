@@ -46,11 +46,11 @@ function storageWithTokens(
 
     foreach (range(1, $expired + $live) as $i) {
         $storage->store(new RememberTokenRecord(
-            guard: 'session',
-            userId: $i,
-            selector: "selector-$i",
-            validatorHash: hash('sha256', "validator-$i"),
-            expiresAt: $clock->now()->modify($i <= $expired ? '-1 minute' : '+1 day'),
+            'session',
+            $i,
+            "selector-$i",
+            hash('sha256', "validator-$i"),
+            $clock->now()->modify($i <= $expired ? '-1 minute' : '+1 day'),
         ));
     }
 
@@ -72,7 +72,7 @@ function runClearTokens(
 }
 
 it('clears expired tokens and keeps unexpired ones', function (): void {
-    $storage = storageWithTokens(expired: 3, live: 2);
+    $storage = storageWithTokens(3, 2);
 
     [$result, $content] = runClearTokens(new ClearTokensCommand($storage));
 
@@ -84,7 +84,7 @@ it('clears expired tokens and keeps unexpired ones', function (): void {
 });
 
 it('handles no expired tokens gracefully', function (): void {
-    $storage = storageWithTokens(expired: 0, live: 2);
+    $storage = storageWithTokens(0, 2);
 
     [$result, $content] = runClearTokens(new ClearTokensCommand($storage));
 
@@ -94,7 +94,7 @@ it('handles no expired tokens gracefully', function (): void {
 });
 
 it('supports --force flag for all tokens', function (): void {
-    $storage = storageWithTokens(expired: 2, live: 8);
+    $storage = storageWithTokens(2, 8);
 
     [$result, $content] = runClearTokens(new ClearTokensCommand($storage), '--force');
 

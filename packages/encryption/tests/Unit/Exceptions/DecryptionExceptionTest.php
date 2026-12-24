@@ -33,7 +33,7 @@ describe('DecryptionException', function (): void {
     });
 
     it('creates invalidTagLength exception naming the expected and actual lengths', function (): void {
-        $exception = DecryptionException::invalidTagLength(1, 16);
+        $exception = DecryptionException::invalidTagLength(actual: 1, expected: 16);
 
         expect($exception->getMessage())->toBe('Authentication tag must be 16 bytes, got 1')
             ->and($exception->getContext())->toBe('Decrypting data that may be corrupted or tampered with')
@@ -43,7 +43,7 @@ describe('DecryptionException', function (): void {
     });
 
     it('creates invalidIvLength exception naming the expected and actual lengths', function (): void {
-        $exception = DecryptionException::invalidIvLength(8, 12);
+        $exception = DecryptionException::invalidIvLength(actual: 8, expected: 12);
 
         expect($exception->getMessage())->toBe('Initialization vector must be 12 bytes, got 8')
             ->and($exception->getContext())->toBe('Decrypting data that may be corrupted or tampered with')

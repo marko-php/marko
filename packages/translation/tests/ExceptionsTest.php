@@ -22,7 +22,7 @@ it('defines TranslationException extending MarkoException with context and sugge
 it(
     'defines MissingTranslationException extending TranslationException with factory method for missing key',
     function () {
-        $exception = MissingTranslationException::forKey('messages.welcome', 'fr');
+        $exception = MissingTranslationException::forKey(key: 'messages.welcome', locale: 'fr');
 
         expect($exception)->toBeInstanceOf(TranslationException::class)
             ->and($exception)->toBeInstanceOf(MissingTranslationException::class);
@@ -30,7 +30,7 @@ it(
 );
 
 it('includes key, locale, and resolution path in MissingTranslationException context', function () {
-    $exception = MissingTranslationException::forKey('messages.welcome', 'fr');
+    $exception = MissingTranslationException::forKey(key: 'messages.welcome', locale: 'fr');
 
     $context = $exception->getContext();
 
@@ -39,7 +39,7 @@ it('includes key, locale, and resolution path in MissingTranslationException con
 });
 
 it('suggests creating the translation file in MissingTranslationException suggestion', function () {
-    $exception = MissingTranslationException::forKey('messages.welcome', 'fr');
+    $exception = MissingTranslationException::forKey(key: 'messages.welcome', locale: 'fr');
 
     $suggestion = $exception->getSuggestion();
 

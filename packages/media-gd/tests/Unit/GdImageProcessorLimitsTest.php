@@ -74,7 +74,7 @@ it('rejects a source wider than the max dimension even when under the pixel limi
 })->skip(!extension_loaded('gd'), 'GD extension not available');
 
 it('applies configured limits instead of the defaults', function (): void {
-    $processor = new GdImageProcessor(maxPixels: 2_500, maxDimension: 16384);
+    $processor = new GdImageProcessor(2_500, 16384);
     $sourcePath = createSolidPng(100, 100);
 
     expect(fn () => $processor->convert($sourcePath, 'png'))
@@ -160,7 +160,7 @@ it('keeps aspect-ratio resize results at least 1px on each side', function (): v
 })->skip(!extension_loaded('gd'), 'GD extension not available');
 
 it('throws GdProcessingException when a limit is not positive', function (): void {
-    expect(fn () => new GdImageProcessor(maxPixels: 0))
+    expect(fn () => new GdImageProcessor(0))
         ->toThrow(GdProcessingException::class, "Invalid GD image limit 'max_pixels': 0")
         ->and(fn () => new GdImageProcessor(maxDimension: -1))
         ->toThrow(GdProcessingException::class, "Invalid GD image limit 'max_dimension': -1");

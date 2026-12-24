@@ -7,11 +7,11 @@ use Marko\Health\Value\HealthStatus;
 
 it('defines HealthResult value object properties', function () {
     $result = new HealthResult(
-        name: 'database',
-        status: HealthStatus::Healthy,
-        message: 'Connection OK',
-        metadata: ['connection_time_ms' => 5.2],
-        duration: 5.2,
+        'database',
+        HealthStatus::Healthy,
+        'Connection OK',
+        ['connection_time_ms' => 5.2],
+        5.2,
     );
 
     expect($result->name)->toBe('database')
@@ -23,11 +23,11 @@ it('defines HealthResult value object properties', function () {
 
 it('returns isHealthy true when status is Healthy', function () {
     $result = new HealthResult(
-        name: 'test',
-        status: HealthStatus::Healthy,
-        message: 'OK',
-        metadata: [],
-        duration: 1.0,
+        'test',
+        HealthStatus::Healthy,
+        'OK',
+        [],
+        1.0,
     );
 
     expect($result->isHealthy())->toBeTrue()
@@ -37,11 +37,11 @@ it('returns isHealthy true when status is Healthy', function () {
 
 it('returns isDegraded true when status is Degraded', function () {
     $result = new HealthResult(
-        name: 'test',
-        status: HealthStatus::Degraded,
-        message: 'Slow response',
-        metadata: [],
-        duration: 500.0,
+        'test',
+        HealthStatus::Degraded,
+        'Slow response',
+        [],
+        500.0,
     );
 
     expect($result->isDegraded())->toBeTrue()
@@ -51,11 +51,11 @@ it('returns isDegraded true when status is Degraded', function () {
 
 it('returns isUnhealthy true when status is Unhealthy', function () {
     $result = new HealthResult(
-        name: 'test',
-        status: HealthStatus::Unhealthy,
-        message: 'Connection failed',
-        metadata: [],
-        duration: 0.0,
+        'test',
+        HealthStatus::Unhealthy,
+        'Connection failed',
+        [],
+        0.0,
     );
 
     expect($result->isUnhealthy())->toBeTrue()

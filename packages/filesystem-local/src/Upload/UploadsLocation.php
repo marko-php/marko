@@ -44,13 +44,13 @@ readonly class UploadsLocation
         $normalized = $this->pathNormalizer->normalize($path);
 
         if ($normalized === '') {
-            throw PathException::invalidPath($path, "$use needs the path of a file, not the disk root");
+            throw PathException::invalidPath(path: $path, reason: "$use needs the path of a file, not the disk root");
         }
 
         if ($this->contains($diskName, $path)) {
             throw PathException::invalidPath(
-                $path,
-                "$use cannot use a path inside the uploads directory of disk '$diskName'",
+                path: $path,
+                reason: "$use cannot use a path inside the uploads directory of disk '$diskName'",
             );
         }
 

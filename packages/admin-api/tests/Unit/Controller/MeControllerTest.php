@@ -29,13 +29,13 @@ function createMeTestAdminUser(
     $user->email = 'admin@example.com';
     $user->password = 'hashed';
     $user->name = 'Admin User';
-    $user->setRoles(roles: $roles, permissionKeys: $permissionKeys);
+    $user->setRoles($roles, $permissionKeys);
 
     return $user;
 }
 
 it('returns current user info with roles and permissions on GET /admin/api/v1/me', function (): void {
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
 
     $editorRole = new Role();
     $editorRole->id = 1;
@@ -43,13 +43,13 @@ it('returns current user info with roles and permissions on GET /admin/api/v1/me
     $editorRole->slug = 'editor';
 
     $user = createMeTestAdminUser(
-        roles: [$editorRole],
-        permissionKeys: ['posts.create', 'posts.edit', 'posts.view'],
+        [$editorRole],
+        ['posts.create', 'posts.edit', 'posts.view'],
     );
     $guard->setUser($user);
 
     $controller = new MeController(
-        adminGuard: new FixedAdminGuardResolver($guard),
+        new FixedAdminGuardResolver($guard),
     );
 
     $response = $controller->me();
@@ -83,7 +83,7 @@ function catchMeHttpException(
 
 it('throws a 401 UnauthenticatedException when no user is authenticated', function (): void {
     $controller = new MeController(
-        adminGuard: new FixedAdminGuardResolver(new FakeGuard(name: 'admin-api', attemptResult: false)),
+        new FixedAdminGuardResolver(new FakeGuard('admin-api', false)),
     );
 
     $exception = catchMeHttpException(fn () => $controller->me());
@@ -94,11 +94,11 @@ it('throws a 401 UnauthenticatedException when no user is authenticated', functi
 });
 
 it('throws a 403 HttpException when the authenticated user is not an admin user', function (): void {
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
-    $guard->setUser(new FakeAuthenticatable(id: 7));
+    $guard = new FakeGuard('admin-api', false);
+    $guard->setUser(new FakeAuthenticatable(7));
 
     $controller = new MeController(
-        adminGuard: new FixedAdminGuardResolver($guard),
+        new FixedAdminGuardResolver($guard),
     );
 
     $exception = catchMeHttpException(fn () => $controller->me());
@@ -108,7 +108,7 @@ it('throws a 403 HttpException when the authenticated user is not an admin user'
 });
 
 it('uses the ApiResponse envelope for the successful response', function (): void {
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
 
     $editorRole = new Role();
     $editorRole->id = 1;
@@ -116,12 +116,12 @@ it('uses the ApiResponse envelope for the successful response', function (): voi
     $editorRole->slug = 'editor';
 
     $guard->setUser(createMeTestAdminUser(
-        roles: [$editorRole],
-        permissionKeys: ['posts.view'],
+        [$editorRole],
+        ['posts.view'],
     ));
 
     $controller = new MeController(
-        adminGuard: new FixedAdminGuardResolver($guard),
+        new FixedAdminGuardResolver($guard),
     );
 
     $body = json_decode($controller->me()->body(), true);

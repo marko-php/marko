@@ -238,7 +238,7 @@ class Worker implements WorkerInterface
 
         // A timed-out attempt ended in an exception, so it counts toward maxExceptions like one that threw
         $job->incrementExceptions();
-        $exception = JobTimedOutException::exceeded($job::class, Durations::toSeconds($timeout));
+        $exception = JobTimedOutException::exceeded(jobClass: $job::class, seconds: Durations::toSeconds($timeout));
 
         try {
             $this->handleFailedJob($job, $exception, $queue);
@@ -282,11 +282,11 @@ class Worker implements WorkerInterface
             $this->failJob(
                 $job,
                 QueueException::jobTimeoutNotBelowRetryAfter(
-                    $job::class,
-                    $timeout,
-                    $retryAfter,
-                    $queue,
-                    $this->config->retryAfterKey($queue),
+                    jobClass: $job::class,
+                    timeoutSeconds: $timeout,
+                    retryAfter: $retryAfter,
+                    queue: $queue,
+                    retryAfterKey: $this->config->retryAfterKey($queue),
                 ),
                 $queue,
             );

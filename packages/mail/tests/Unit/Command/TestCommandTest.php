@@ -108,7 +108,7 @@ it('mail:test command shows success message', function (): void {
 it('mail:test command shows failure message on error', function (): void {
     $mailer = $this->createStub(MailerInterface::class);
     $mailer->method('send')
-        ->willThrowException(TransportException::connectionFailed('smtp.example.com', 587));
+        ->willThrowException(TransportException::connectionFailed(host: 'smtp.example.com', port: 587));
 
     $command = new TestCommand($mailer);
     $input = new Input(['marko', 'mail:test', 'recipient@example.com']);

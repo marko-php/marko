@@ -38,7 +38,7 @@ test('NotificationException::noQueueAvailable() is NOT removed', function (): vo
 });
 
 test('sendFailed factory creates exception with channel and reason', function (): void {
-    $exception = NotificationException::sendFailed('mail', 'Connection refused');
+    $exception = NotificationException::sendFailed(channel: 'mail', reason: 'Connection refused');
 
     expect($exception)
         ->toBeInstanceOf(NotificationException::class)

@@ -90,8 +90,8 @@ function loadMissingAttributeArgumentModule(
     string $module,
 ): ModuleManifest {
     $manifest = new ModuleManifest(
-        name: 'test/missing-attribute-argument',
-        version: '1.0.0',
+        'test/missing-attribute-argument',
+        '1.0.0',
         path: __DIR__ . "/Fixtures/MissingAttributeArgumentModules/$module",
     );
 

@@ -84,7 +84,7 @@ describe('RestartSignalFactory', function (): void {
     });
 
     it('throws a queue exception wrapping the cache error when no cache driver is bound', function (): void {
-        $container = createRestartSignalContainer('cache', withCache: false);
+        $container = createRestartSignalContainer('cache', false);
 
         try {
             $container->get(RestartSignalFactory::class)->create();

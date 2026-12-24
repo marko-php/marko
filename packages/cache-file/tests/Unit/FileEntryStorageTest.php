@@ -26,7 +26,7 @@ function fileEntryStorageTestConfig(
 function fileEntryStorageTestSigner(
     string $path,
 ): CacheValueSigner {
-    return new CacheValueSigner(EncryptionConfigs::create(key: FILE_ENTRY_STORAGE_TEST_SIGNING_KEY));
+    return new CacheValueSigner(EncryptionConfigs::create(FILE_ENTRY_STORAGE_TEST_SIGNING_KEY));
 }
 
 function fileEntryStorageTestStorage(

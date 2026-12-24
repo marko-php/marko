@@ -63,19 +63,19 @@ readonly class CachedModule
         ModuleManifest $manifest,
     ): self {
         return new self(
-            name: $manifest->name,
-            version: $manifest->version,
-            path: $manifest->path,
-            source: $manifest->source,
-            require: $manifest->require,
-            autoload: $manifest->autoload,
-            extra: $manifest->extra,
-            after: $manifest->after,
-            before: $manifest->before,
-            globalMiddleware: $manifest->globalMiddleware,
-            plugins: $manifest->plugins,
-            disabledPlugins: $manifest->disabledPlugins,
-            enabledPlugins: $manifest->enabledPlugins,
+            $manifest->name,
+            $manifest->version,
+            $manifest->path,
+            $manifest->source,
+            $manifest->require,
+            $manifest->autoload,
+            $manifest->extra,
+            $manifest->after,
+            $manifest->before,
+            $manifest->globalMiddleware,
+            $manifest->plugins,
+            $manifest->disabledPlugins,
+            $manifest->enabledPlugins,
         );
     }
 }

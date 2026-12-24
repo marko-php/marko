@@ -79,11 +79,11 @@ function storeRedisFailedJob(
     string $queue = 'default',
 ): FailedJob {
     $failedJob = new FailedJob(
-        id: $id,
-        queue: $queue,
-        payload: "payload-$id",
-        exception: "exception-$id",
-        failedAt: new DateTimeImmutable($failedAt),
+        $id,
+        $queue,
+        "payload-$id",
+        "exception-$id",
+        new DateTimeImmutable($failedAt),
     );
     $harness->failedJobs()->store($failedJob);
 
@@ -117,7 +117,7 @@ describe('RedisQueue with the worker', function (): void {
 
     it('fails a job once its exceptions reach maxExceptions', function (): void {
         $harness = ($this->harness)();
-        $id = $harness->queue()->push(new AlwaysFailingJob(maxAttempts: 10, maxExceptions: 2))->id;
+        $id = $harness->queue()->push(new AlwaysFailingJob(10, 2))->id;
         $worker = $harness->container->get(WorkerInterface::class);
 
         foreach (range(1, 4) as $ignored) {
@@ -192,7 +192,7 @@ describe('queue commands on Redis', function (): void {
     it('lists failed jobs with queue:failed and pushes one back with queue:retry', function (): void {
         $harness = ($this->harness)(['queue.max_attempts' => 1]);
         $id = $harness->queue()->push(new AlwaysFailingJob(), 'emails')->id;
-        $harness->container->get(WorkerInterface::class)->work(queues: ['emails'], once: true);
+        $harness->container->get(WorkerInterface::class)->work(['emails'], true);
 
         [, $listed] = runRedisQueueCommand($harness, FailedCommand::class, 'queue:failed');
         [$exitCode, $retried] = runRedisQueueCommand($harness, RetryCommand::class, 'queue:retry', [$id]);
@@ -254,7 +254,7 @@ describe('RedisQueue with a blocking worker', function (): void {
         $harness = ($this->harness)(['queue-redis.block_for' => 1]);
 
         $start = microtime(true);
-        $harness->container->get(WorkerInterface::class)->work(queues: ['default'], once: true);
+        $harness->container->get(WorkerInterface::class)->work(['default'], true);
 
         expect(microtime(true) - $start)->toBeGreaterThanOrEqual(0.9);
     });
@@ -263,7 +263,7 @@ describe('RedisQueue with a blocking worker', function (): void {
         $harness = ($this->harness)(['queue-redis.block_for' => 50]);
 
         $start = microtime(true);
-        $harness->container->get(WorkerInterface::class)->work(queues: ['high', 'default', 'low'], once: true);
+        $harness->container->get(WorkerInterface::class)->work(['high', 'default', 'low'], true);
 
         expect(microtime(true) - $start)->toBeLessThan(30.0);
     });

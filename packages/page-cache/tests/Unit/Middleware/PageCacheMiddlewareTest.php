@@ -234,10 +234,10 @@ function makeMatcherForController(
             string $path,
         ): ?MatchedRoute {
             $route = new RouteDefinition(
-                method: $method,
-                path: $path,
-                controller: MiddlewareCacheableController::class,
-                action: $this->action,
+                $method,
+                $path,
+                MiddlewareCacheableController::class,
+                $this->action,
             );
 
             return new MatchedRoute($route);
@@ -249,7 +249,7 @@ function makeMiddlewareRequest(
     string $method = 'GET',
     string $uri = '/',
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => $method, 'REQUEST_URI' => $uri]);
+    return new Request(['REQUEST_METHOD' => $method, 'REQUEST_URI' => $uri]);
 }
 
 function makeMiddlewareResponse(
@@ -257,7 +257,7 @@ function makeMiddlewareResponse(
     array $headers = [],
     string $body = 'body',
 ): Response {
-    return new Response(body: $body, statusCode: $statusCode, headers: $headers);
+    return new Response($body, $statusCode, $headers);
 }
 
 function makeMiddlewareContainer(): FakeContainer
@@ -274,7 +274,7 @@ it('neither looks up nor stores a page for a request carrying the session cookie
     $middleware = new PageCacheMiddleware($cache, $checker, makeMiddlewareContainer());
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/account/orders'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/account/orders'],
         cookies: ['marko_session' => 'alice-session-id'],
     );
     $fresh = makeMiddlewareResponse(body: "Alice's orders");
@@ -291,7 +291,7 @@ it('neither looks up nor stores a page for a request carrying an Authorization h
     $cache = new FakePageCache();
     $middleware = new PageCacheMiddleware($cache, $checker, makeMiddlewareContainer());
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/account/orders',
         'HTTP_AUTHORIZATION' => 'Bearer secret-token',
@@ -311,7 +311,7 @@ it('neither looks up nor stores a page for a request carrying a configured auth 
     $middleware = new PageCacheMiddleware($cache, $checker, makeMiddlewareContainer());
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/account/orders'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/account/orders'],
         cookies: ['remember_web' => '1|token'],
     );
     $fresh = makeMiddlewareResponse();
@@ -344,7 +344,7 @@ it('still serves and stores pages for anonymous requests with unrelated cookies'
     $middleware = new PageCacheMiddleware($cache, $checker, makeMiddlewareContainer());
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products'],
         cookies: ['_ga' => 'GA1.2.3'],
     );
 
@@ -355,7 +355,7 @@ it('still serves and stores pages for anonymous requests with unrelated cookies'
 });
 
 it('passes through when the request is not cacheable by HTTP method', function (): void {
-    $checker = makeMiddlewareChecker(makeNullRouteMatcher(), methods: ['GET', 'HEAD']);
+    $checker = makeMiddlewareChecker(makeNullRouteMatcher(), ['GET', 'HEAD']);
     $cache = new FakePageCache();
     $container = makeMiddlewareContainer();
     $middleware = new PageCacheMiddleware($cache, $checker, $container);
@@ -438,7 +438,7 @@ it('stores the response when the response is cacheable', function (): void {
     $middleware = new PageCacheMiddleware($cache, $checker, $container);
 
     $request = makeMiddlewareRequest('GET', '/products');
-    $freshResponse = makeMiddlewareResponse(statusCode: 200);
+    $freshResponse = makeMiddlewareResponse(200);
     $next = fn (Request $r): Response => $freshResponse;
 
     $middleware->handle($request, $next);
@@ -454,7 +454,7 @@ it('does not store responses that are not cacheable', function (): void {
     $middleware = new PageCacheMiddleware($cache, $checker, $container);
 
     $request = makeMiddlewareRequest('GET', '/products');
-    $errorResponse = makeMiddlewareResponse(statusCode: 500);
+    $errorResponse = makeMiddlewareResponse(500);
     $next = fn (Request $r): Response => $errorResponse;
 
     $result = $middleware->handle($request, $next);
@@ -471,7 +471,7 @@ it('builds the cache policy with the attribute\'s ttlSeconds as a Duration', fun
     $middleware = new PageCacheMiddleware($cache, $checker, $container);
 
     $request = makeMiddlewareRequest('GET', '/products');
-    $freshResponse = makeMiddlewareResponse(statusCode: 200);
+    $freshResponse = makeMiddlewareResponse(200);
     $next = fn (Request $r): Response => $freshResponse;
 
     $middleware->handle($request, $next);
@@ -488,7 +488,7 @@ it('builds a policy with a zero Duration when ttlSeconds is 0', function (): voi
 
     $middleware->handle(
         makeMiddlewareRequest('GET', '/products'),
-        fn (Request $r): Response => makeMiddlewareResponse(statusCode: 200),
+        fn (Request $r): Response => makeMiddlewareResponse(200),
     );
 
     expect($cache->storedPolicy->ttl)->toEqual(Duration::fromSeconds(0));
@@ -506,7 +506,7 @@ it(
         $middleware = new PageCacheMiddleware($cache, $checker, $container);
 
         $request = makeMiddlewareRequest('GET', '/products');
-        $freshResponse = makeMiddlewareResponse(statusCode: 200, body: 'fresh');
+        $freshResponse = makeMiddlewareResponse(200, body: 'fresh');
         $next = fn (Request $r): Response => $freshResponse;
 
         $result = $middleware->handle($request, $next);
@@ -523,7 +523,7 @@ it('stores cached response with only static tags when no provider is configured'
     $middleware = new PageCacheMiddleware($cache, $checker, $container);
 
     $request = makeMiddlewareRequest('GET', '/products');
-    $freshResponse = makeMiddlewareResponse(statusCode: 200);
+    $freshResponse = makeMiddlewareResponse(200);
     $next = fn (Request $r): Response => $freshResponse;
 
     $middleware->handle($request, $next);
@@ -544,7 +544,7 @@ it('stores cached response with merged static and provider tags when provider is
     $middleware = new PageCacheMiddleware($cache, $checker, $container);
 
     $request = makeMiddlewareRequest('GET', '/products');
-    $freshResponse = makeMiddlewareResponse(statusCode: 200);
+    $freshResponse = makeMiddlewareResponse(200);
     $next = fn (Request $r): Response => $freshResponse;
 
     $middleware->handle($request, $next);
@@ -563,7 +563,7 @@ it('resolves the provider class from the container', function (): void {
     $middleware = new PageCacheMiddleware($cache, $checker, $container);
 
     $request = makeMiddlewareRequest('GET', '/products');
-    $freshResponse = makeMiddlewareResponse(statusCode: 200);
+    $freshResponse = makeMiddlewareResponse(200);
     $next = fn (Request $r): Response => $freshResponse;
 
     $middleware->handle($request, $next);
@@ -583,7 +583,7 @@ it('deduplicates tags when provider returns tags already present in the static l
     $middleware = new PageCacheMiddleware($cache, $checker, $container);
 
     $request = makeMiddlewareRequest('GET', '/products');
-    $freshResponse = makeMiddlewareResponse(statusCode: 200);
+    $freshResponse = makeMiddlewareResponse(200);
     $next = fn (Request $r): Response => $freshResponse;
 
     $middleware->handle($request, $next);
@@ -603,7 +603,7 @@ it('preserves the order of static tags before provider tags after deduplication'
     $middleware = new PageCacheMiddleware($cache, $checker, $container);
 
     $request = makeMiddlewareRequest('GET', '/products');
-    $freshResponse = makeMiddlewareResponse(statusCode: 200);
+    $freshResponse = makeMiddlewareResponse(200);
     $next = fn (Request $r): Response => $freshResponse;
 
     $middleware->handle($request, $next);
@@ -623,7 +623,7 @@ it(
         $middleware = new PageCacheMiddleware($cache, $checker, $container);
 
         $request = makeMiddlewareRequest('GET', '/products');
-        $freshResponse = makeMiddlewareResponse(statusCode: 200);
+        $freshResponse = makeMiddlewareResponse(200);
         $next = fn (Request $r): Response => $freshResponse;
 
         expect(fn () => $middleware->handle($request, $next))->toThrow(PageCacheException::class);
@@ -654,7 +654,7 @@ it('does not invoke the provider when the response is not cacheable', function (
     $middleware = new PageCacheMiddleware($cache, $checker, $container);
 
     $request = makeMiddlewareRequest('GET', '/products');
-    $errorResponse = makeMiddlewareResponse(statusCode: 500);
+    $errorResponse = makeMiddlewareResponse(500);
     $next = fn (Request $r): Response => $errorResponse;
 
     $middleware->handle($request, $next);
@@ -681,7 +681,7 @@ it('does not store a response that varies on a header the request carries', func
         makeMiddlewareContainer(),
     );
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products', 'HTTP_ORIGIN' => 'https://a.test'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products', 'HTTP_ORIGIN' => 'https://a.test'],
     );
 
     $response = $middleware->handle($request, fn () => makeMiddlewareResponse(headers: ['Vary' => 'Origin']));
@@ -714,7 +714,7 @@ it('still stores a response that varies only on Accept-Encoding', function (): v
         makeMiddlewareContainer(),
     );
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products', 'HTTP_ACCEPT_ENCODING' => 'gzip'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products', 'HTTP_ACCEPT_ENCODING' => 'gzip'],
     );
 
     $middleware->handle($request, fn () => makeMiddlewareResponse(headers: ['Vary' => 'Accept-Encoding']));
@@ -731,8 +731,8 @@ it('does not serve a cached page to a request with an undeclared query parameter
         makeMiddlewareContainer(),
     );
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?evil=1'],
-        query: ['evil' => '1'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?evil=1'],
+        ['evil' => '1'],
     );
 
     $response = $middleware->handle($request, fn () => makeMiddlewareResponse(body: 'fresh'));
@@ -750,8 +750,8 @@ it('still caches a request whose query parameters are all declared', function ()
         makeMiddlewareContainer(),
     );
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?page=2'],
-        query: ['page' => '2'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?page=2'],
+        ['page' => '2'],
     );
 
     $middleware->handle($request, fn () => makeMiddlewareResponse());
@@ -768,7 +768,7 @@ it('bypasses the cache for a raw query pair PHP drops', function (string $uri): 
         makeMiddlewareContainer(),
     );
     parse_str(substr((string) strstr($uri, '?'), 1), $query);
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri], query: $query);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri], $query);
 
     $middleware->handle($request, fn () => makeMiddlewareResponse());
 

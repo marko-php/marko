@@ -45,9 +45,9 @@ function advancedWebEnvironment(
     array $server = ['HTTP_ACCEPT' => 'text/html'],
 ): Environment {
     return new Environment(
-        sapi: 'fpm-fcgi',
-        envVars: ['MARKO_ENV' => $production ? 'production' : 'development'],
-        server: $server,
+        'fpm-fcgi',
+        ['MARKO_ENV' => $production ? 'production' : 'development'],
+        $server,
     );
 }
 
@@ -58,7 +58,7 @@ function handleWithAdvanced(
     Environment $environment,
     Throwable $throwable,
 ): array {
-    $handler = new OutputSafeAdvancedErrorHandler(clock: new FakeClock(), environment: $environment);
+    $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), $environment);
 
     ob_start();
     $handler->handleException($throwable);
@@ -77,8 +77,8 @@ function registerAdvancedModule(
     array $module,
 ): void {
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/errors-advanced',
-        version: '1.0.0',
+        'marko/errors-advanced',
+        '1.0.0',
         arguments: $module['arguments'] ?? [],
         source: 'vendor',
     ));
@@ -115,7 +115,7 @@ describe('AdvancedErrorHandler container resolution', function (): void {
 
     it('renders the generic page when the environment is unset', function (): void {
         $environment = new Environment(
-            sapi: 'fpm-fcgi',
+            'fpm-fcgi',
             server: ['HTTP_ACCEPT' => 'text/html'],
             appEnvironment: new AppEnvironment([]),
         );
@@ -130,7 +130,7 @@ describe('AdvancedErrorHandler container resolution', function (): void {
 describe('AdvancedErrorHandler in web SAPI', function (): void {
     it('renders the generic page in production without paths, source or trace', function (): void {
         [$handler, $output] = handleWithAdvanced(
-            advancedWebEnvironment(production: true),
+            advancedWebEnvironment(true),
             new RuntimeException('SQLSTATE[42S02] secret table'),
         );
 
@@ -143,21 +143,21 @@ describe('AdvancedErrorHandler in web SAPI', function (): void {
     });
 
     it('sets status 500 in web SAPI', function (): void {
-        [$handler] = handleWithAdvanced(advancedWebEnvironment(production: false), new RuntimeException('Boom'));
+        [$handler] = handleWithAdvanced(advancedWebEnvironment(false), new RuntimeException('Boom'));
 
         expect($handler->statusCodeSet)->toBe(500)
             ->and($handler->headersSent['Content-Type'])->toBe('text/html; charset=UTF-8');
     });
 
     it('clears output buffers before rendering', function (): void {
-        [$handler] = handleWithAdvanced(advancedWebEnvironment(production: false), new RuntimeException('Boom'));
+        [$handler] = handleWithAdvanced(advancedWebEnvironment(false), new RuntimeException('Boom'));
 
         expect($handler->buffersClearedCount)->toBe(1);
     });
 
     it('renders JSON when the client accepts JSON', function (): void {
         [$handler, $output] = handleWithAdvanced(
-            advancedWebEnvironment(production: true, server: ['HTTP_ACCEPT' => 'application/json']),
+            advancedWebEnvironment(true, ['HTTP_ACCEPT' => 'application/json']),
             new RuntimeException('secret'),
         );
 
@@ -168,8 +168,8 @@ describe('AdvancedErrorHandler in web SAPI', function (): void {
     it('renders JSON for a JSON body with Accept */*', function (): void {
         [$handler, $output] = handleWithAdvanced(
             advancedWebEnvironment(
-                production: true,
-                server: ['HTTP_ACCEPT' => '*/*', 'CONTENT_TYPE' => 'application/json'],
+                true,
+                ['HTTP_ACCEPT' => '*/*', 'CONTENT_TYPE' => 'application/json'],
             ),
             new RuntimeException('secret'),
         );
@@ -180,7 +180,7 @@ describe('AdvancedErrorHandler in web SAPI', function (): void {
 
     it('renders HTML when Accept prefers HTML over JSON', function (): void {
         [$handler, $output] = handleWithAdvanced(
-            advancedWebEnvironment(production: true, server: ['HTTP_ACCEPT' => 'text/html, application/json;q=0.5']),
+            advancedWebEnvironment(true, ['HTTP_ACCEPT' => 'text/html, application/json;q=0.5']),
             new RuntimeException('secret'),
         );
 
@@ -190,7 +190,7 @@ describe('AdvancedErrorHandler in web SAPI', function (): void {
 
     it('uses the status of an HttpExceptionInterface that reaches the handler', function (): void {
         [$handler, $output] = handleWithAdvanced(
-            advancedWebEnvironment(production: true, server: ['HTTP_ACCEPT' => 'application/json']),
+            advancedWebEnvironment(true, ['HTTP_ACCEPT' => 'application/json']),
             new GoneException('internal'),
         );
 
@@ -201,7 +201,7 @@ describe('AdvancedErrorHandler in web SAPI', function (): void {
 
     it('does not set a status code in CLI', function (): void {
         [$handler] = handleWithAdvanced(
-            new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']),
+            new Environment('cli', ['MARKO_ENV' => 'development']),
             new RuntimeException('Boom'),
         );
 

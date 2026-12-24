@@ -102,7 +102,7 @@ describe('Application::shutdown()', function (): void {
         $_ENV['APP_ENV'] = 'production';
         $this->project = applicationShutdownProject();
         $base = $this->project['base'];
-        $this->app = new Application(vendorPath: "$base/vendor", modulesPath: "$base/modules", appPath: "$base/app");
+        $this->app = new Application("$base/vendor", "$base/modules", "$base/app");
     });
 
     afterEach(function (): void {

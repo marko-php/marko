@@ -174,7 +174,7 @@ describe('MySqlQueryBuilder security hardening', function (): void {
     );
 
     it('still allows count() with no column (COUNT(*))', function (): void {
-        $connection = new SecurityMockConnection(queryReturn: [['aggregate' => 5]]);
+        $connection = new SecurityMockConnection([['aggregate' => 5]]);
         $builder = new MySqlQueryBuilder($connection);
 
         $result = $builder->table('users')->count();

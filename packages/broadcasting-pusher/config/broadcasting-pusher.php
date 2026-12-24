@@ -12,7 +12,7 @@ return [
     'cluster' => Env::string('PUSHER_APP_CLUSTER', 'mt1'),
     // Set for self-hosted Pusher-protocol servers (Soketi, Laravel Reverb), e.g. 127.0.0.1.
     'host' => Env::string('PUSHER_HOST', ''),
-    'port' => Env::int('PUSHER_PORT', 443, min: 1, max: 65535),
+    'port' => Env::int('PUSHER_PORT', 443, 1, 65535),
     'scheme' => Env::string('PUSHER_SCHEME', 'https'),
     // Publish request timeout, in seconds.
     'timeout' => 5,

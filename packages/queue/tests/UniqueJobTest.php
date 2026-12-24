@@ -312,7 +312,7 @@ describe('unique job push gate', function (): void {
     });
 
     it('throws a clear exception naming LockFactoryInterface when no lock driver is bound', function (): void {
-        $stack = new UniqueJobStack(withLockDriver: false);
+        $stack = new UniqueJobStack(false);
         $queue = $stack->wrap(new InMemoryQueue());
 
         try {
@@ -327,7 +327,7 @@ describe('unique job push gate', function (): void {
     });
 
     it('pushes and runs jobs that are not unique without a lock driver', function (): void {
-        $stack = new UniqueJobStack(withLockDriver: false);
+        $stack = new UniqueJobStack(false);
         $queue = $stack->wrap(new InMemoryQueue());
 
         $result = $queue->push(new PlainUniqueTestJob());
@@ -410,7 +410,7 @@ describe('unique job lock release', function (): void {
         $queue->push($job);
 
         uniqueWorker($stack, $queue, $processControl)->work(
-            options: new WorkerOptions(timeout: Duration::fromSeconds(5)),
+            options: new WorkerOptions(Duration::fromSeconds(5)),
         );
 
         expect($processControl->terminatedWith)->toBe(Worker::EXIT_TIMED_OUT)

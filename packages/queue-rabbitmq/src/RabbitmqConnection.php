@@ -72,7 +72,7 @@ class RabbitmqConnection
             try {
                 $this->connection = $this->createConnection();
             } catch (AMQPExceptionInterface $e) {
-                throw RabbitmqException::connectionFailed($this->host, $this->port, $e);
+                throw RabbitmqException::connectionFailed(host: $this->host, port: $this->port, previous: $e);
             }
 
             $this->channel = $this->connection->channel();

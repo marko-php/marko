@@ -21,9 +21,9 @@ class SessionVersionUser extends FakeAuthenticatable implements HasSessionVersio
         ?DateTimeImmutable $rememberTokenExpiresAt = null,
     ) {
         parent::__construct(
-            id: $id,
-            password: $password,
-            rememberToken: $rememberToken,
+            $id,
+            $password,
+            $rememberToken,
             rememberTokenExpiresAt: $rememberTokenExpiresAt,
         );
     }

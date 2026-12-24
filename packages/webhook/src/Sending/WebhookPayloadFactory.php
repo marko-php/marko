@@ -31,11 +31,11 @@ readonly class WebhookPayloadFactory
         #[SensitiveParameter] string $secret,
     ): WebhookPayload {
         return new WebhookPayload(
-            url: $url,
-            event: $event,
-            data: $data,
-            secret: $secret,
-            id: $this->uuidGenerator->generate(),
+            $url,
+            $event,
+            $data,
+            $secret,
+            $this->uuidGenerator->generate(),
         );
     }
 }

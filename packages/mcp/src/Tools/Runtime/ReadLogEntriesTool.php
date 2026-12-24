@@ -21,9 +21,9 @@ readonly class ReadLogEntriesTool implements ToolHandlerInterface
         LogReaderInterface $reader,
     ): ToolDefinition {
         return new ToolDefinition(
-            name: 'read_log_entries',
-            description: 'Return the last N log entries from the application log',
-            inputSchema: [
+            'read_log_entries',
+            'Return the last N log entries from the application log',
+            [
                 'type' => 'object',
                 'properties' => [
                     'count' => [
@@ -35,7 +35,7 @@ readonly class ReadLogEntriesTool implements ToolHandlerInterface
                     ],
                 ],
             ],
-            handler: new self($reader),
+            new self($reader),
         );
     }
 

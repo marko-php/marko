@@ -42,7 +42,7 @@ class SessionTable
         ConnectionInterface $connection,
         SqlGeneratorInterface $generator,
     ): void {
-        foreach ($generator->generateUp(new SchemaDiff(tablesToCreate: ['sessions' => self::entityTable()])) as $sql) {
+        foreach ($generator->generateUp(new SchemaDiff(['sessions' => self::entityTable()])) as $sql) {
             $connection->execute($sql);
         }
     }
@@ -86,7 +86,7 @@ class SessionTable
 
     public static function sessionConfig(): SessionConfig
     {
-        return SessionConfigFactory::create(lifetimeMinutes: self::LIFETIME_MINUTES);
+        return SessionConfigFactory::create(self::LIFETIME_MINUTES);
     }
 
     public static function clock(): FakeClock

@@ -65,7 +65,7 @@ class SettingsService
         }
 
         $settings = $this->loadFromDatabase();
-        $this->cache->set($key, $settings, ttl: Duration::fromHours(2));
+        $this->cache->set($key, $settings, Duration::fromHours(2));
 
         return $settings;
     }

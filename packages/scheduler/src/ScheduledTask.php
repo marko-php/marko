@@ -150,7 +150,7 @@ class ScheduledTask
         $this->assertMinute('twiceDaily', $minute);
 
         if ($firstHour === $secondHour) {
-            throw SchedulerException::duplicateHour('twiceDaily', $firstHour);
+            throw SchedulerException::duplicateHour(method: 'twiceDaily', hour: $firstHour);
         }
 
         $this->expression = "$minute $firstHour,$secondHour * * *";
@@ -171,7 +171,7 @@ class ScheduledTask
             $dayOfWeek < 0
             || $dayOfWeek > 7
         ) {
-            throw SchedulerException::invalidDayOfWeek('weeklyOn', $dayOfWeek);
+            throw SchedulerException::invalidDayOfWeek(method: 'weeklyOn', dayOfWeek: $dayOfWeek);
         }
 
         [$hour, $minute] = $this->parseTime('weeklyOn', $time);
@@ -194,7 +194,7 @@ class ScheduledTask
             $dayOfMonth < 1
             || $dayOfMonth > 31
         ) {
-            throw SchedulerException::invalidDayOfMonth('monthlyOn', $dayOfMonth);
+            throw SchedulerException::invalidDayOfMonth(method: 'monthlyOn', dayOfMonth: $dayOfMonth);
         }
 
         [$hour, $minute] = $this->parseTime('monthlyOn', $time);
@@ -423,7 +423,7 @@ class ScheduledTask
     public function getCallback(): Closure
     {
         if (!$this->action instanceof Closure) {
-            throw SchedulerException::notAClosureTask('getCallback', $this->label());
+            throw SchedulerException::notAClosureTask(method: 'getCallback', taskLabel: $this->label());
         }
 
         return $this->action;
@@ -462,7 +462,7 @@ class ScheduledTask
         string $time,
     ): array {
         if (!preg_match('/^(\d{1,2}):(\d{2})$/', $time, $matches)) {
-            throw SchedulerException::invalidTime($method, $time);
+            throw SchedulerException::invalidTime(method: $method, time: $time);
         }
 
         $hour = (int) $matches[1];
@@ -472,7 +472,7 @@ class ScheduledTask
             $hour > 23
             || $minute > 59
         ) {
-            throw SchedulerException::invalidTime($method, $time);
+            throw SchedulerException::invalidTime(method: $method, time: $time);
         }
 
         return [$hour, $minute];
@@ -489,7 +489,7 @@ class ScheduledTask
             $hour < 0
             || $hour > 23
         ) {
-            throw SchedulerException::invalidHour($method, $hour);
+            throw SchedulerException::invalidHour(method: $method, hour: $hour);
         }
     }
 
@@ -504,7 +504,7 @@ class ScheduledTask
             $minute < 0
             || $minute > 59
         ) {
-            throw SchedulerException::invalidMinute($method, $minute);
+            throw SchedulerException::invalidMinute(method: $method, minute: $minute);
         }
     }
 
@@ -518,7 +518,11 @@ class ScheduledTask
         $result = $condition();
 
         if (!is_bool($result)) {
-            throw SchedulerException::conditionMustReturnBool($method, $this->label(), get_debug_type($result));
+            throw SchedulerException::conditionMustReturnBool(
+                method: $method,
+                taskLabel: $this->label(),
+                returnedType: get_debug_type($result),
+            );
         }
 
         return $result;

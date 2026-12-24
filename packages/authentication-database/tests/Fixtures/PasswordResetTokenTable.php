@@ -43,7 +43,7 @@ class PasswordResetTokenTable
         ConnectionInterface $connection,
         SqlGeneratorInterface $generator,
     ): void {
-        $diff = new SchemaDiff(tablesToCreate: [self::TABLE => self::entityTable()]);
+        $diff = new SchemaDiff([self::TABLE => self::entityTable()]);
 
         foreach ($generator->generateUp($diff) as $sql) {
             $connection->execute($sql);
@@ -74,12 +74,12 @@ class PasswordResetTokenTable
         string $timezone = 'UTC',
     ): DatabasePasswordResetTokenRepository {
         return new DatabasePasswordResetTokenRepository(
-            connection: $connection,
-            queryBuilderFactory: $queryBuilderFactory,
-            authConfig: new AuthConfig(new FakeConfigRepository([
+            $connection,
+            $queryBuilderFactory,
+            new AuthConfig(new FakeConfigRepository([
                 'authentication.password_reset.provider' => $provider,
             ])),
-            databaseTimezoneConfig: DatabaseTimezoneConfig::fromName($timezone),
+            DatabaseTimezoneConfig::fromName($timezone),
         );
     }
 

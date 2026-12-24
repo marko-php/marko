@@ -250,7 +250,7 @@ class MySqlGenerator implements SqlGeneratorInterface
         return sprintf(
             'ALTER TABLE %s MODIFY COLUMN %s',
             $this->quote($table),
-            $this->buildColumnDefinition($table, $column, inlineUnique: false),
+            $this->buildColumnDefinition($table, $column, false),
         );
     }
 
@@ -453,20 +453,20 @@ class MySqlGenerator implements SqlGeneratorInterface
             || !$this->baseTypeIn($type, self::NO_LITERAL_DEFAULT_TYPES);
 
         return new Column(
-            name: $resolved->name,
-            type: $resolved->type,
-            length: $length,
-            nullable: $resolved->nullable,
-            default: $keptDefaultFits ? $resolved->default : null,
-            unique: $resolved->unique,
-            primaryKey: $resolved->primaryKey,
-            autoIncrement: $resolved->autoIncrement,
-            references: $resolved->references,
-            onDelete: $resolved->onDelete,
-            onUpdate: $resolved->onUpdate,
-            nativeType: $nativeType,
-            collation: $this->baseTypeIn($type, self::COLLATED_TYPES) ? $resolved->collation : null,
-            onUpdateExpression: $this->baseTypeIn($type, self::ON_UPDATE_TYPES) ? $resolved->onUpdateExpression : null,
+            $resolved->name,
+            $resolved->type,
+            $length,
+            $resolved->nullable,
+            $keptDefaultFits ? $resolved->default : null,
+            $resolved->unique,
+            $resolved->primaryKey,
+            $resolved->autoIncrement,
+            $resolved->references,
+            $resolved->onDelete,
+            $resolved->onUpdate,
+            $nativeType,
+            $this->baseTypeIn($type, self::COLLATED_TYPES) ? $resolved->collation : null,
+            $this->baseTypeIn($type, self::ON_UPDATE_TYPES) ? $resolved->onUpdateExpression : null,
         );
     }
 
@@ -590,7 +590,7 @@ class MySqlGenerator implements SqlGeneratorInterface
             return 'NULL';
         }
 
-        throw MigrationException::unsupportedDefaultType($table, $column, $default);
+        throw MigrationException::unsupportedDefaultType(table: $table, column: $column, default: $default);
     }
 
     private function isExpressionDefault(
@@ -665,7 +665,7 @@ class MySqlGenerator implements SqlGeneratorInterface
         Index $index,
     ): void {
         if ($index->where !== null) {
-            throw MigrationException::partialIndexNotSupported($index->name, 'MySQL');
+            throw MigrationException::partialIndexNotSupported(indexName: $index->name, driver: 'MySQL');
         }
     }
 
@@ -762,7 +762,7 @@ class MySqlGenerator implements SqlGeneratorInterface
         $statements = [...$statements, ...$this->addColumnStatements($tableDiff->tableName, $tableDiff->columnsToAdd)];
 
         // Modify columns
-        $statements = [...$statements, ...$this->generateColumnModifications($tableDiff, reverse: false)];
+        $statements = [...$statements, ...$this->generateColumnModifications($tableDiff, false)];
 
         // Add indexes
         foreach ($tableDiff->indexesToAdd as $index) {
@@ -816,7 +816,7 @@ class MySqlGenerator implements SqlGeneratorInterface
         )];
 
         // Reverse: restore modified columns to their previous definition
-        $statements = [...$statements, ...$this->generateColumnModifications($tableDiff, reverse: true)];
+        $statements = [...$statements, ...$this->generateColumnModifications($tableDiff, true)];
 
         // Reverse: add indexes that were dropped
         foreach ($tableDiff->indexesToDrop as $index) {
@@ -932,15 +932,15 @@ class MySqlGenerator implements SqlGeneratorInterface
             // MODIFY COLUMN cannot add or remove a primary key, so the change would never apply
             if ($target->primaryKey !== $previous->primaryKey) {
                 throw MigrationException::columnChangeNotSupported(
-                    $tableDiff->tableName,
-                    $target->name,
-                    'MySQL',
-                    'primary key',
+                    table: $tableDiff->tableName,
+                    column: $target->name,
+                    driver: 'MySQL',
+                    change: 'primary key',
                 );
             }
 
-            if ($this->buildColumnDefinition($tableDiff->tableName, $target, inlineUnique: false)
-                === $this->buildColumnDefinition($tableDiff->tableName, $previous, inlineUnique: false)) {
+            if ($this->buildColumnDefinition($tableDiff->tableName, $target, false)
+                === $this->buildColumnDefinition($tableDiff->tableName, $previous, false)) {
                 continue;
             }
 

@@ -55,17 +55,17 @@ function challengeGuard(
 ): array {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $events = new FakeEventDispatcher();
     $cookies = new FakeCookieJar();
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: new FakeUserProvider([42 => $user]),
-        name: 'web',
-        cookieJar: $cookies,
-        tokenManager: new RememberTokenManager(new FakeClock()),
-        eventDispatcher: $events,
+        $session,
+        new FakeUserProvider([42 => $user]),
+        'web',
+        $cookies,
+        new RememberTokenManager(new FakeClock()),
+        $events,
         challenges: $challenges,
     );
 
@@ -104,7 +104,7 @@ test('no LoginEvent fires before the challenge is completed', function (): void 
 
     expect($events->dispatched)->toBeEmpty();
 
-    $guard->completeChallenge(remember: true);
+    $guard->completeChallenge(true);
 
     expect($events->dispatched)->toHaveCount(1)
         ->and($events->dispatched[0])->toBeInstanceOf(LoginEvent::class)
@@ -118,7 +118,7 @@ test('a remember cookie is only issued when the challenge is completed with reme
 
     expect($cookies->get('remember_web'))->toBeNull();
 
-    $guard->completeChallenge(remember: true);
+    $guard->completeChallenge(true);
 
     expect($cookies->get('remember_web'))->not->toBeNull();
 });
@@ -133,7 +133,7 @@ test('guards without challenges log in exactly as before', function (): void {
 });
 
 test('a challenge that does not require itself for the user lets the login through', function (): void {
-    ['guard' => $guard] = challengeGuard([loginChallenge('two_factor', required: false)]);
+    ['guard' => $guard] = challengeGuard([loginChallenge('two_factor', false)]);
 
     expect($guard->attempt(['email' => 'ada@example.com', 'password' => 'secret']))->toBeTrue()
         ->and($guard->hasPendingChallenge())->toBeFalse();
@@ -143,12 +143,12 @@ test('wrong credentials never start a challenge', function (): void {
     $session = new FakeSession();
     $session->start();
     $guard = new SessionGuard(
-        session: $session,
-        provider: new FakeUserProvider(
-            [42 => new FakeAuthenticatable(id: 42)],
+        $session,
+        new FakeUserProvider(
+            [42 => new FakeAuthenticatable(42)],
             fn (): bool => false,
         ),
-        name: 'web',
+        'web',
         challenges: [loginChallenge('two_factor')],
     );
 
@@ -179,7 +179,7 @@ test('completing without a pending challenge throws', function (): void {
 test('completing one challenge moves on to the next one that requires itself', function (): void {
     ['guard' => $guard, 'events' => $events] = challengeGuard([
         loginChallenge('two_factor'),
-        loginChallenge('skipped', required: false),
+        loginChallenge('skipped', false),
         loginChallenge('passkey'),
     ]);
 
@@ -202,9 +202,9 @@ test('a pending challenge whose user no longer exists is cleared and fails loudl
     $session->set('auth_web_challenge_user_id', 99);
     $session->set('auth_web_challenge_name', 'two_factor');
     $guard = new SessionGuard(
-        session: $session,
-        provider: new FakeUserProvider([]),
-        name: 'web',
+        $session,
+        new FakeUserProvider([]),
+        'web',
         challenges: [loginChallenge('two_factor')],
     );
 

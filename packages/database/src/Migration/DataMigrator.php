@@ -170,7 +170,7 @@ class DataMigrator
         try {
             $instance = require $migration['path'];
         } catch (Throwable $e) {
-            throw MigrationException::migrationFailed($name, $e->getMessage(), $e);
+            throw MigrationException::migrationFailed(migrationName: $name, error: $e->getMessage(), previous: $e);
         }
 
         if (!$instance instanceof DataMigration) {

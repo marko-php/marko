@@ -152,8 +152,8 @@ it('counts a launch failure as a failure and still runs the next task', function
     ]);
     $schedule = SchedulerFactory::schedule($registry);
     $launcher = new RecordingBackgroundCommandLauncher(
-        failFor: ['app:prune'],
-        failWith: SchedulerException::backgroundLaunchFailed('app:prune', 'proc_open() failed'),
+        ['app:prune'],
+        SchedulerException::backgroundLaunchFailed(command: 'app:prune', reason: 'proc_open() failed'),
     );
     $schedule->command('app:prune')->everyMinute()->runInBackground();
     $schedule->command('app:report')->everyMinute()->runInBackground();

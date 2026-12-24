@@ -77,7 +77,7 @@ class TestNotification implements NotificationInterface
 function createNotificationTestEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: 'notification-test-key'),
+        EncryptionConfigs::create('notification-test-key'),
     );
 }
 
@@ -318,14 +318,14 @@ describe('SendNotificationJob serialization', function (): void {
                     new JobRunner($container, new FakeEventDispatcher()),
                     new FakeEventDispatcher(),
                     new FakeClock(),
-                    logger: new FakeLogger(),
+                    new FakeLogger(),
                 ),
                 $queueConfig,
                 new JobRunner($container, new FakeEventDispatcher()),
                 new RetryPolicy($queueConfig, new FakeClock()),
-                clock: new FakeClock(),
-                logger: new FakeLogger(),
-                requestStateResetter: new RequestStateResetter(new Container()),
+                new FakeClock(),
+                new FakeLogger(),
+                new RequestStateResetter(new Container()),
             );
             $worker->work(once: true);
 
@@ -455,7 +455,7 @@ describe('SendNotificationJob final failure', function (): void {
                     ),
                     new FakeEventDispatcher(),
                     new FakeClock(),
-                    logger: new FakeLogger(),
+                    new FakeLogger(),
                 ),
                 createNotificationTestQueueConfig(),
                 new JobRunner(
@@ -463,9 +463,9 @@ describe('SendNotificationJob final failure', function (): void {
                     new FakeEventDispatcher(),
                 ),
                 new RetryPolicy(createNotificationTestQueueConfig(), new FakeClock()),
-                clock: new FakeClock(),
-                logger: new FakeLogger(),
-                requestStateResetter: new RequestStateResetter(new Container()),
+                new FakeClock(),
+                new FakeLogger(),
+                new RequestStateResetter(new Container()),
             );
             $stopJob->worker = $worker;
 
@@ -483,7 +483,7 @@ describe('SendNotificationJob final failure', function (): void {
 
 describe('SendNotificationJob stored by 0.16', function (): void {
     it('loads and runs a notification job stored by 0.16 without a notice', function (): void {
-        $envelope = new JobEnvelope(EncryptionConfigs::create(key: StoredNotificationJobPayloads::ENCRYPTION_KEY));
+        $envelope = new JobEnvelope(EncryptionConfigs::create(StoredNotificationJobPayloads::ENCRYPTION_KEY));
 
         $reason = null;
         /** @var SendNotificationJob $job */
@@ -526,7 +526,7 @@ describe('SendNotificationJob stored by 0.16', function (): void {
 
 describe('SendNotificationJob stored before jobs had a channel', function (): void {
     it('loads, runs and retries a notification job stored before jobs had a channel', function (): void {
-        $envelope = new JobEnvelope(EncryptionConfigs::create(key: StoredNotificationJobPayloads::ENCRYPTION_KEY));
+        $envelope = new JobEnvelope(EncryptionConfigs::create(StoredNotificationJobPayloads::ENCRYPTION_KEY));
 
         $reason = null;
         /** @var SendNotificationJob $job */

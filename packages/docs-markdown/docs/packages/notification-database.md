@@ -49,8 +49,8 @@ class NotificationController
         #[FromQuery] int $page = 1,
     ): array {
         return $this->notificationRepository->paginate(
-            notifiable: $user,
-            page: max(1, $page),
+            $user,
+            max(1, $page),
             readState: ReadState::Unread,
         )->toArray();
     }

@@ -36,10 +36,10 @@ function logErrorReporter(
     $container = new Container(new PreferenceRegistry());
     $container->instance(ContainerInterface::class, $container);
     $container->instance(LoggerInterface::class, new Logger(
-        handlers: [$handler],
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        clock: new FakeClock(),
+        [$handler],
+        'app',
+        LogLevel::Debug,
+        new FakeClock(),
     ));
     $loggedExceptions = new LoggedExceptions();
 
@@ -95,7 +95,7 @@ it('marks the exception as logged', function (): void {
         public function handle(
             LogRecord $record,
         ): void {
-            throw LogWriteException::forStream('php://stderr', 'closed pipe');
+            throw LogWriteException::forStream(stream: 'php://stderr', reason: 'closed pipe');
         }
     };
     $unwritten = new RuntimeException('Not written');

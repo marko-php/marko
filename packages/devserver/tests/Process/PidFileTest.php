@@ -30,11 +30,11 @@ it('writes process entries to JSON file', function (): void {
     $pidFile = new PidFile($tmpDir);
 
     $entry = new ProcessEntry(
-        name: 'php',
-        pid: 1234,
-        command: 'php -S localhost:8000',
-        port: 8000,
-        startedAt: '2026-02-25T00:00:00+00:00',
+        'php',
+        1234,
+        'php -S localhost:8000',
+        8000,
+        '2026-02-25T00:00:00+00:00',
     );
 
     $pidFile->write([$entry]);
@@ -60,11 +60,11 @@ it('creates .marko directory if it does not exist', function (): void {
     $pidFile = new PidFile($tmpDir);
 
     $entry = new ProcessEntry(
-        name: 'php',
-        pid: 1234,
-        command: 'php -S localhost:8000',
-        port: 8000,
-        startedAt: '2026-02-25T00:00:00+00:00',
+        'php',
+        1234,
+        'php -S localhost:8000',
+        8000,
+        '2026-02-25T00:00:00+00:00',
     );
 
     $pidFile->write([$entry]);
@@ -81,11 +81,11 @@ it('stores process name, pid, command, port, and start time', function (): void 
     $pidFile = new PidFile($tmpDir);
 
     $entry = new ProcessEntry(
-        name: 'vite',
-        pid: 5678,
-        command: 'npm run dev',
-        port: 5173,
-        startedAt: '2026-02-25T12:30:00+00:00',
+        'vite',
+        5678,
+        'npm run dev',
+        5173,
+        '2026-02-25T12:30:00+00:00',
     );
 
     $pidFile->write([$entry]);
@@ -118,11 +118,11 @@ it('removes the PID file via clear method', function (): void {
     $pidFile = new PidFile($tmpDir);
 
     $entry = new ProcessEntry(
-        name: 'php',
-        pid: 1234,
-        command: 'php -S localhost:8000',
-        port: 8000,
-        startedAt: '2026-02-25T00:00:00+00:00',
+        'php',
+        1234,
+        'php -S localhost:8000',
+        8000,
+        '2026-02-25T00:00:00+00:00',
     );
 
     $pidFile->write([$entry]);
@@ -205,11 +205,11 @@ it('reads process entries from JSON file', function (): void {
     $pidFile = new PidFile($tmpDir);
 
     $entry = new ProcessEntry(
-        name: 'php',
-        pid: 1234,
-        command: 'php -S localhost:8000',
-        port: 8000,
-        startedAt: '2026-02-25T00:00:00+00:00',
+        'php',
+        1234,
+        'php -S localhost:8000',
+        8000,
+        '2026-02-25T00:00:00+00:00',
     );
 
     $pidFile->write([$entry]);
@@ -267,7 +267,7 @@ it('sends process signals through the PidFile signal seam', function (): void {
     $childPid = proc_get_status($proc)['pid'];
 
     try {
-        $pidFile = new RecordingPidFile(sys_get_temp_dir(), processAlive: true, groupLeader: $childPid);
+        $pidFile = new RecordingPidFile(sys_get_temp_dir(), true, $childPid);
 
         $pidFile->killProcessGroup($childPid);
 

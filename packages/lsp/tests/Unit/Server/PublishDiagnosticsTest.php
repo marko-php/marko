@@ -107,7 +107,7 @@ function makeDiagnosticsNullIndexCache(
 function makeIndexCacheWithConfigKey(
     string $key,
 ): IndexCache {
-    $stubModule = new ModuleInfo(name: 'test', path: '/test', namespace: 'Test');
+    $stubModule = new ModuleInfo('test', '/test', 'Test');
     $walker = new class ($stubModule) extends ModuleWalker
     {
         public function __construct(private ModuleInfo $module) {}
@@ -157,12 +157,12 @@ function makeIndexCacheWithConfigKey(
             ModuleInfo $m,
         ): array {
             return [new ConfigKeyEntry(
-                key: $this->configKey,
-                type: 'string',
-                defaultValue: null,
-                module: 'test',
-                file: '/test/config.php',
-                line: 1,
+                $this->configKey,
+                'string',
+                null,
+                'test',
+                '/test/config.php',
+                1,
             )];
         }
     };
@@ -240,14 +240,14 @@ function makeServerWithNotifier(
     $protocol = new LspProtocol($in, $out);
     $notifier = new DiagnosticsNotifier($protocol);
     $server = new LspServer(
-        protocol: $protocol,
-        documents: new DocumentStore(),
-        attributes: new AttributeFeature($index),
-        codeLens: new CodeLensFeature($index),
-        configKeys: new ConfigKeyFeature($index),
-        templates: new TemplateFeature($index),
-        translations: new TranslationFeature($index),
-        notifier: $notifier,
+        $protocol,
+        new DocumentStore(),
+        new AttributeFeature($index),
+        new CodeLensFeature($index),
+        new ConfigKeyFeature($index),
+        new TemplateFeature($index),
+        new TranslationFeature($index),
+        $notifier,
     );
 
     return [$server, $protocol, $out];

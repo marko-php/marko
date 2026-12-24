@@ -61,10 +61,10 @@ class FtsSearch implements DocsSearchInterface
             $results = [];
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
                 $results[] = new DocsResult(
-                    pageId: $row['page_id'],
-                    title: $row['title'],
-                    excerpt: $row['excerpt'],
-                    score: -((float) $row['score']),
+                    $row['page_id'],
+                    $row['title'],
+                    $row['excerpt'],
+                    -((float) $row['score']),
                 );
             }
         } catch (PDOException $e) {
@@ -90,10 +90,10 @@ class FtsSearch implements DocsSearchInterface
         }
 
         return new DocsPage(
-            id: $meta['page_id'],
-            title: $meta['title'],
-            content: $this->repository->getRawMarkdown($id),
-            path: $meta['url'],
+            $meta['page_id'],
+            $meta['title'],
+            $this->repository->getRawMarkdown($id),
+            $meta['url'],
         );
     }
 
@@ -111,10 +111,10 @@ class FtsSearch implements DocsSearchInterface
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $depth = substr_count($row['page_id'], '/');
             $entries[] = new DocsNavEntry(
-                id: $row['page_id'],
-                title: $row['title'],
-                path: $row['url'],
-                depth: $depth,
+                $row['page_id'],
+                $row['title'],
+                $row['url'],
+                $depth,
             );
         }
 

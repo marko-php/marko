@@ -32,7 +32,7 @@ class CookieController
         string $locale,
     ): Response {
         return new Response('locale set')
-            ->withCookie(new Cookie(name: 'locale', value: $locale, path: '/'));
+            ->withCookie(new Cookie('locale', $locale, path: '/'));
     }
 
     /**
@@ -42,6 +42,6 @@ class CookieController
     public function forgetLocale(): Response
     {
         return new Response('locale forgotten')
-            ->withCookie(new Cookie(name: 'locale', value: '', expires: time() - 3600, path: '/'));
+            ->withCookie(new Cookie('locale', '', time() - 3600, '/'));
     }
 }

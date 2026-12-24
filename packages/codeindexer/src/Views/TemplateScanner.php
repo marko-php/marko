@@ -49,12 +49,12 @@ class TemplateScanner
             $templateName = str_replace(DIRECTORY_SEPARATOR, '/', $templateName);
 
             $entries[] = new TemplateEntry(
-                moduleName: $module->name,
-                templateName: $templateName,
-                absolutePath: $file->getPathname(),
-                extension: $ext,
-                templatesFor: $module->templatesFor,
-                source: $module->source,
+                $module->name,
+                $templateName,
+                $file->getPathname(),
+                $ext,
+                $module->templatesFor,
+                $module->source,
             );
         }
 

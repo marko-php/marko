@@ -36,7 +36,7 @@ it('constructs AdminUserRepository without explicit EventDispatcherInterface', f
 
 it('dispatches lifecycle events and AdminUserCreated domain event on new user save', function (): void {
     $eventDispatcher = new FakeEventDispatcher();
-    $connection = createConstructorMockConnection(lastInsertId: 1);
+    $connection = createConstructorMockConnection(1);
     $metadataFactory = new EntityMetadataFactory();
     $hydrator = new EntityHydrator();
 
@@ -58,7 +58,7 @@ it('dispatches lifecycle events and AdminUserCreated domain event on new user sa
 
 it('dispatches lifecycle events and AdminUserUpdated domain event on existing user save', function (): void {
     $eventDispatcher = new FakeEventDispatcher();
-    $connection = createConstructorMockConnection(lastInsertId: 0);
+    $connection = createConstructorMockConnection(0);
     $metadataFactory = new EntityMetadataFactory();
     $hydrator = new EntityHydrator();
 
@@ -91,7 +91,7 @@ it('constructs RoleRepository without explicit EventDispatcherInterface', functi
 
 it('dispatches lifecycle events and RoleCreated domain event on new role save', function (): void {
     $eventDispatcher = new FakeEventDispatcher();
-    $connection = createConstructorMockConnection(lastInsertId: 1);
+    $connection = createConstructorMockConnection(1);
     $metadataFactory = new EntityMetadataFactory();
     $hydrator = new EntityHydrator();
 
@@ -112,7 +112,7 @@ it('dispatches lifecycle events and RoleCreated domain event on new role save', 
 
 it('dispatches lifecycle events and RoleUpdated domain event on existing role save', function (): void {
     $eventDispatcher = new FakeEventDispatcher();
-    $connection = createConstructorMockConnection(lastInsertId: 0);
+    $connection = createConstructorMockConnection(0);
     $metadataFactory = new EntityMetadataFactory();
     $hydrator = new EntityHydrator();
 

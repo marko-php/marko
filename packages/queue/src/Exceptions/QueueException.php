@@ -94,7 +94,7 @@ class QueueException extends MarkoException
             context: 'A job still running when retry_after expires is reclaimed and handed to another worker,'
                 . ' so it would run twice at once.',
             suggestion: "Lower queue.timeout / --timeout, or raise $retryAfterKey above it"
-                . self::perQueueHint($queue, $retryAfterKey)
+                . self::perQueueHint(queue: $queue, retryAfterKey: $retryAfterKey)
                 . ' (leave a few seconds of margin).',
         );
     }
@@ -116,7 +116,7 @@ class QueueException extends MarkoException
             context: 'A job still running when retry_after expires is reclaimed and handed to another worker,'
                 . ' so it would run twice at once.',
             suggestion: "Raise $retryAfterKey above $timeoutSeconds seconds (leave a few seconds of margin)"
-                . self::perQueueHint($queue, $retryAfterKey)
+                . self::perQueueHint(queue: $queue, retryAfterKey: $retryAfterKey)
                 . ", or lower the job's \$timeout, then queue:retry the job.",
         );
     }

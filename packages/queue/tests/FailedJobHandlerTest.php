@@ -7,6 +7,7 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Error\LoggedExceptions;
 use Marko\Core\Event\Event;
 use Marko\Core\Event\EventDispatcherInterface;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Marko\Log\LogLevel;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Exceptions\FailedJobNotStoredException;
@@ -77,7 +78,7 @@ function failedJobTraceThrowMasked(
 function createFailedJobHandlerEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: 'failed-handler-key'),
+        EncryptionConfigs::create('failed-handler-key'),
     );
 }
 
@@ -219,6 +220,19 @@ class HandlerCleanupService
     ): void {
         $this->log?->append('failed:' . $exception->getMessage());
         $this->failures[] = $exception;
+    }
+}
+
+class HandlerDetailedException extends RuntimeException implements DetailedExceptionInterface
+{
+    public function getContext(): string
+    {
+        return 'While reading the payload envelope';
+    }
+
+    public function getSuggestion(): string
+    {
+        return 'Clear the queue';
     }
 }
 
@@ -665,13 +679,26 @@ describe('FailedJobHandler', function (): void {
             ->and($stored->exception)->toContain('never unserialized');
     })->issue(419);
 
+    it("stores the context of a failed job's exception that implements DetailedExceptionInterface", function (): void {
+        ['handler' => $handler, 'repository' => $repository] = createLoggingFailedJobHandler();
+
+        $handler->handleUndecodablePayload(
+            'job-detailed',
+            'emails',
+            'raw',
+            new HandlerDetailedException('bad payload'),
+        );
+
+        expect($repository->find('job-detailed')->exception)->toContain('While reading the payload envelope');
+    });
+
     it('calls failed() with the exception and its services after the job is stored', function (): void {
         $log = new ArrayObject();
         $service = new HandlerCleanupService();
         $service->log = $log;
         $container = new Container();
         $container->instance(HandlerCleanupService::class, $service);
-        ['handler' => $handler] = createLoggingFailedJobHandler($log, container: $container);
+        ['handler' => $handler] = createLoggingFailedJobHandler($log, $container);
         $job = new HandlerServiceFailableJob();
         $job->setId('with-service');
         $exception = new RuntimeException('boom');

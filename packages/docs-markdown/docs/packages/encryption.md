@@ -293,5 +293,5 @@ EncryptionException::nonAeadCipher('aes-256-cbc');                              
 use Marko\Encryption\Exceptions\EncryptionException;
 
 EncryptionException::emptySigningKey();                   // encryption.key is empty
-EncryptionException::malformedPreviousSigningKey(index: 0); // not base64 of at least 16 bytes; names the position, never the key
+EncryptionException::malformedPreviousSigningKey(0); // not base64 of at least 16 bytes; names the position, never the key
 ```

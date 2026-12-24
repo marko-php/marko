@@ -181,7 +181,7 @@ describe('PostgreSQL concurrency errors', function (): void {
             $this->connection->execute('UPDATE concurrency_items SET n = n + 1 WHERE id = 1');
 
             return (int) $this->connection->query('SELECT n FROM concurrency_items WHERE id = 1')[0]['n'];
-        }, attempts: 2);
+        }, 2);
 
         expect($attempts)->toBe(2)
             ->and($total)->toBe(11);

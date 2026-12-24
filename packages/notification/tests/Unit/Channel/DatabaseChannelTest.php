@@ -70,7 +70,7 @@ test('it takes the notification id from the injected UUID generator', function (
         $connection,
         new FakeClock(),
         DatabaseTimezoneConfig::fromName('UTC'),
-        new FakeUuidGenerator(uuids: ['33333333-3333-4333-8333-333333333333']),
+        new FakeUuidGenerator(['33333333-3333-4333-8333-333333333333']),
     );
     $channel->send($notifiable, $notification);
 

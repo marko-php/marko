@@ -35,7 +35,7 @@ beforeEach(function (): void {
 
 function storedRabbitmqJobEnvelope(): JobEnvelope
 {
-    return new JobEnvelope(EncryptionConfigs::create(key: StoredJobPayloads::ENCRYPTION_KEY));
+    return new JobEnvelope(EncryptionConfigs::create(StoredJobPayloads::ENCRYPTION_KEY));
 }
 
 /**
@@ -52,7 +52,7 @@ function storedRabbitmqJobQueue(
 
     return new RabbitmqQueue(
         $broker->connection(),
-        new ExchangeConfig(name: 'test-exchange', type: ExchangeType::Direct),
+        new ExchangeConfig('test-exchange', ExchangeType::Direct),
         storedRabbitmqJobEnvelope(),
     );
 }
@@ -164,15 +164,15 @@ test('it pushes a failed job stored before the upgrade back to the queue with qu
     $broker = new StoredJobBroker();
     $repository = new RabbitmqFailedJobRepository($broker->connection());
     $repository->store(new FailedJob(
-        id: StoredJobPayloads::ID,
-        queue: 'default',
-        payload: StoredJobPayloads::THROWS,
-        exception: 'Stored job failed',
-        failedAt: new DateTimeImmutable('2026-12-01T10:00:00Z'),
+        StoredJobPayloads::ID,
+        'default',
+        StoredJobPayloads::THROWS,
+        'Stored job failed',
+        new DateTimeImmutable('2026-12-01T10:00:00Z'),
     ));
     $queue = new RabbitmqQueue(
         $broker->connection(),
-        new ExchangeConfig(name: 'test-exchange', type: ExchangeType::Direct),
+        new ExchangeConfig('test-exchange', ExchangeType::Direct),
         storedRabbitmqJobEnvelope(),
     );
     $stream = fopen('php://memory', 'w+');

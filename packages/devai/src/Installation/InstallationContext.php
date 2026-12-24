@@ -60,14 +60,14 @@ readonly class InstallationContext
         McpRegistration $mcpRegistration,
     ): self {
         return new self(
-            selectedAgents: $this->selectedAgents,
-            force: $this->force,
-            updateGitignore: $this->updateGitignore,
-            skipLspDeps: $this->skipLspDeps,
-            guidelines: $guidelines,
-            skills: $skills,
-            previouslyShipped: $previouslyShipped,
-            mcpRegistration: $mcpRegistration,
+            $this->selectedAgents,
+            $this->force,
+            $this->updateGitignore,
+            $this->skipLspDeps,
+            $guidelines,
+            $skills,
+            $previouslyShipped,
+            $mcpRegistration,
         );
     }
 }

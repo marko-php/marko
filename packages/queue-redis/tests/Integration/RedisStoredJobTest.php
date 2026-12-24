@@ -123,11 +123,11 @@ describe('RedisQueue with jobs stored before the upgrade', function (): void {
 
     it('pushes a failed job stored before the upgrade back to the queue with queue:retry', function (): void {
         $this->harness->failedJobs()->store(new FailedJob(
-            id: StoredJobPayloads::ID,
-            queue: 'default',
-            payload: StoredJobPayloads::THROWS,
-            exception: 'Stored job failed',
-            failedAt: $this->harness->clock->now(),
+            StoredJobPayloads::ID,
+            'default',
+            StoredJobPayloads::THROWS,
+            'Stored job failed',
+            $this->harness->clock->now(),
         ));
         $stream = fopen('php://memory', 'r+');
 

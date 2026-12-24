@@ -199,7 +199,7 @@ test('it writes the same column data per row as the single-recipient send', func
     $channel = new DatabaseChannel($connection, new FakeClock(), DatabaseTimezoneConfig::fromName('UTC'));
     $notification = makeNotification(['key' => 'value', 'order_id' => 42]);
 
-    $notifiable = makeBatchNotifiable(type: 'App\\Entity\\User', id: 99);
+    $notifiable = makeBatchNotifiable('App\\Entity\\User', 99);
 
     $channel->sendMany([$notifiable, makeBatchNotifiable(id: 2)], $notification);
 
@@ -245,7 +245,7 @@ test('it gives every row of a batch its own id from the injected UUID generator'
         $connection,
         new FakeClock(),
         DatabaseTimezoneConfig::fromName('UTC'),
-        new FakeUuidGenerator(uuids: [
+        new FakeUuidGenerator([
             '44444444-4444-4444-8444-444444444444',
             '55555555-5555-4555-8555-555555555555',
         ]),

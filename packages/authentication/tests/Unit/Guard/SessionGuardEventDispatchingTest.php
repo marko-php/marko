@@ -21,12 +21,12 @@ test('it dispatches LoginEvent on successful login', function (): void {
     $session->start();
     $provider = new FakeUserProvider();
     $dispatcher = new FakeEventDispatcher();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
         eventDispatcher: $dispatcher,
     );
 
@@ -41,14 +41,14 @@ test('it dispatches LoginEvent on successful login', function (): void {
 test('it dispatches LoginEvent on successful attempt', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user]);
     $dispatcher = new FakeEventDispatcher();
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
         eventDispatcher: $dispatcher,
     );
 
@@ -62,7 +62,7 @@ test('it dispatches LoginEvent on successful attempt', function (): void {
 });
 
 test('it dispatches LogoutEvent on logout', function (): void {
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $session = new FakeSession();
     $session->start();
     $session->set('auth_web_user_id', 42);
@@ -70,9 +70,9 @@ test('it dispatches LogoutEvent on logout', function (): void {
     $dispatcher = new FakeEventDispatcher();
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
         eventDispatcher: $dispatcher,
     );
 
@@ -91,15 +91,15 @@ test('it dispatches LogoutEvent on logout', function (): void {
 test('it dispatches FailedLoginEvent on failed attempt', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     // User found but credentials invalid
     $provider = new FakeUserProvider([42 => $user], fn () => false);
     $dispatcher = new FakeEventDispatcher();
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
         eventDispatcher: $dispatcher,
     );
 
@@ -117,12 +117,12 @@ test('it includes guard name in events', function (): void {
     $session->start();
     $provider = new FakeUserProvider();
     $dispatcher = new FakeEventDispatcher();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'admin',
+        $session,
+        $provider,
+        'admin',
         eventDispatcher: $dispatcher,
     );
 
@@ -139,15 +139,15 @@ test('it includes remember flag in LoginEvent', function (): void {
     $session->start();
     $provider = new FakeUserProvider();
     $dispatcher = new FakeEventDispatcher();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: new FakeCookieJar(),
-        tokenManager: new RememberTokenManager(new FakeClock()),
-        eventDispatcher: $dispatcher,
+        $session,
+        $provider,
+        'web',
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        $dispatcher,
     );
 
     // Test with remember = false
@@ -166,7 +166,7 @@ test('it includes remember flag in LoginEvent', function (): void {
     $dispatcher->clear();
 
     // Test with remember = true
-    $guard->login($user, remember: true);
+    $guard->login($user, true);
 
     expect($dispatcher->dispatched)->toHaveCount(1);
     $event = $dispatcher->dispatched[0];
@@ -177,14 +177,14 @@ test('it includes remember flag in LoginEvent', function (): void {
 test('event dispatching is optional (no error if dispatcher missing)', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user]);
 
     // Create guard without event dispatcher
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
         // No eventDispatcher provided
     );
 
@@ -203,9 +203,9 @@ test('event dispatching is optional (no error if dispatcher missing)', function 
     $session2->start();
     $provider2 = new FakeUserProvider([42 => $user], fn () => false);
     $guard2 = new SessionGuard(
-        session: $session2,
-        provider: $provider2,
-        name: 'web',
+        $session2,
+        $provider2,
+        'web',
     );
 
     $result2 = $guard2->attempt(['email' => 'test@example.com', 'password' => 'wrong']);

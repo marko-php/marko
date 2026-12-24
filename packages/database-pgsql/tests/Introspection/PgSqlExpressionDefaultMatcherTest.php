@@ -99,7 +99,10 @@ describe('PgSqlIntrospector expression default matching', function (): void {
                 '',
                 function (string $sql): void {
                     if (str_starts_with($sql, 'CREATE')) {
-                        throw new QueryException('Query failed: syntax error at or near "intervall"', $sql);
+                        throw new QueryException(
+                            message: 'Query failed: syntax error at or near "intervall"',
+                            sql: $sql,
+                        );
                     }
                 },
             );
@@ -122,10 +125,10 @@ describe('PgSqlIntrospector expression default matching', function (): void {
             '',
             function (string $sql): void {
                 throw ConnectionException::connectionFailed(
-                    'localhost',
-                    5432,
-                    'marko',
-                    new PDOException('connection lost'),
+                    host: 'localhost',
+                    port: 5432,
+                    database: 'marko',
+                    previous: new PDOException('connection lost'),
                 );
             },
         );

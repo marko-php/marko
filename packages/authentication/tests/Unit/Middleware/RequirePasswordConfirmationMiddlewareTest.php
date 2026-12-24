@@ -44,8 +44,8 @@ class PasswordConfirmationMiddlewareHarness
         $this->clock = new FakeClock('2026-06-01 12:00:00');
         $this->session = new FakeSession();
         $this->session->start();
-        $hasher = new BcryptPasswordHasher(cost: 4);
-        $this->user = new FakeAuthenticatable(id: 1, password: $hasher->hash('secret'));
+        $hasher = new BcryptPasswordHasher(4);
+        $this->user = new FakeAuthenticatable(1, $hasher->hash('secret'));
         $this->authConfig = new AuthConfig(new FakeConfigRepository([
             'authentication.password_confirmation.timeout_seconds' => 10800,
             'authentication.password_confirmation.route' => '/confirm-password',
@@ -54,23 +54,23 @@ class PasswordConfirmationMiddlewareHarness
         ]));
         $cache = new FakeCache($this->clock);
         $this->confirmation = new PasswordConfirmation(
-            passwordVerifier: new PasswordVerifier($hasher),
-            session: $this->session,
-            clock: $this->clock,
-            rateLimiter: new RateLimiter($cache, $this->clock),
-            authConfig: $this->authConfig,
+            new PasswordVerifier($hasher),
+            $this->session,
+            $this->clock,
+            new RateLimiter($cache, $this->clock),
+            $this->authConfig,
         );
         $this->intendedUrl = new IntendedUrl($this->session);
     }
 
     public function middleware(
-        GuardInterface $guard = new FakeGuard(name: 'session'),
+        GuardInterface $guard = new FakeGuard('session'),
     ): RequirePasswordConfirmationMiddleware {
         return new RequirePasswordConfirmationMiddleware(
-            guard: $guard,
-            passwordConfirmation: $this->confirmation,
-            intendedUrl: $this->intendedUrl,
-            authConfig: $this->authConfig,
+            $guard,
+            $this->confirmation,
+            $this->intendedUrl,
+            $this->authConfig,
         );
     }
 
@@ -87,13 +87,13 @@ class PasswordConfirmationMiddlewareHarness
             $server['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $value;
         }
 
-        return new Request(server: $server);
+        return new Request($server);
     }
 }
 
 function passwordConfirmationNext(): Closure
 {
-    return fn (Request $request): Response => new Response(body: 'sensitive page');
+    return fn (Request $request): Response => new Response('sensitive page');
 }
 
 it('lets a recently confirmed user through', function (): void {
@@ -162,7 +162,7 @@ it('throws a configuration error on a stateless guard', function (): void {
     $harness = new PasswordConfirmationMiddlewareHarness();
     $harness->confirmation->markConfirmed();
 
-    expect(fn () => $harness->middleware(new StatelessFakeGuard(name: 'token'))
+    expect(fn () => $harness->middleware(new StatelessFakeGuard('token'))
         ->handle(PasswordConfirmationMiddlewareHarness::request(), passwordConfirmationNext()))
         ->toThrow(AuthException::class, "RequirePasswordConfirmationMiddleware cannot run on stateless guard 'token'");
 });

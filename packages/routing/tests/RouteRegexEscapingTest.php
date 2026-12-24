@@ -10,10 +10,10 @@ use Marko\Routing\RouteMatcher;
 it('matches a literal dot in a path segment only against a real dot', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/sitemap.xml',
-        controller: 'SitemapController',
-        action: 'index',
+        'GET',
+        '/sitemap.xml',
+        'SitemapController',
+        'index',
     );
     $collection->add($route);
 
@@ -25,10 +25,10 @@ it('matches a literal dot in a path segment only against a real dot', function (
 it('does not match a path where a literal dot position contains a different character', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/sitemap.xml',
-        controller: 'SitemapController',
-        action: 'index',
+        'GET',
+        '/sitemap.xml',
+        'SitemapController',
+        'index',
     );
     $collection->add($route);
 
@@ -40,10 +40,10 @@ it('does not match a path where a literal dot position contains a different char
 it('matches a path containing a hash character without breaking the regex delimiter', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/tags/c#sharp',
-        controller: 'TagController',
-        action: 'show',
+        'GET',
+        '/tags/c#sharp',
+        'TagController',
+        'show',
     );
     $collection->add($route);
 
@@ -55,10 +55,10 @@ it('matches a path containing a hash character without breaking the regex delimi
 it('still captures a named parameter for a route with a {param} placeholder', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/files/{name}.txt',
-        controller: 'FileController',
-        action: 'show',
+        'GET',
+        '/files/{name}.txt',
+        'FileController',
+        'show',
     );
     $collection->add($route);
 
@@ -72,10 +72,10 @@ it('still captures a named parameter for a route with a {param} placeholder', fu
 it('matches a path containing other regex metacharacters literally', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/api/v1+json/resource',
-        controller: 'ApiController',
-        action: 'index',
+        'GET',
+        '/api/v1+json/resource',
+        'ApiController',
+        'index',
     );
     $collection->add($route);
 
@@ -88,10 +88,10 @@ it('matches a path containing other regex metacharacters literally', function ()
 it('rawurldecodes a matched parameter value exactly once', function (): void {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/search/{query}',
-        controller: 'SearchController',
-        action: 'show',
+        'GET',
+        '/search/{query}',
+        'SearchController',
+        'show',
     );
     $collection->add($route);
 

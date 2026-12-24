@@ -14,7 +14,7 @@ it('processWaitUntil returns true as soon as the condition holds', function (): 
 });
 
 it('processWaitUntil returns false when the limit passes first', function (): void {
-    expect(processWaitUntil(fn (): bool => false, limitSeconds: 0.05))->toBeFalse();
+    expect(processWaitUntil(fn (): bool => false, 0.05))->toBeFalse();
 });
 
 it('processIsGone is false for a running process and true once it is gone', function (): void {

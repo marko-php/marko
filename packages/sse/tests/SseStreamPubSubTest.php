@@ -54,7 +54,7 @@ function ssePubSubDrain(
     $startedAt = microtime(true);
 
     try {
-        $chunks = iterator_to_array($stream, preserve_keys: false);
+        $chunks = iterator_to_array($stream, false);
     } finally {
         EventLoop::cancel($loopKeeper);
         EventLoop::cancel($late);
@@ -92,7 +92,7 @@ describe('SseStream over a pub/sub subscription', function (): void {
 
         // The late message only arrives if the stream did not end by itself at the timeout
         expect($result['elapsed'])->toBeGreaterThan(0.9)
-            ->and($result['chunks'])->not->toContain((new SseEvent(data: 'late', event: 'orders'))->format());
+            ->and($result['chunks'])->not->toContain((new SseEvent('late', 'orders'))->format());
     });
 
     it('delivers a message that arrives after several idle ticks', function (): void {
@@ -103,10 +103,10 @@ describe('SseStream over a pub/sub subscription', function (): void {
             timeout: Duration::fromSeconds(30),
         );
 
-        $result = ssePubSubDrain($queue, $stream, lateAfter: 1.0);
+        $result = ssePubSubDrain($queue, $stream, 1.0);
         $delivered = array_pop($result['chunks']);
 
-        expect($delivered)->toBe((new SseEvent(data: 'late', event: 'orders'))->format())
+        expect($delivered)->toBe((new SseEvent('late', 'orders'))->format())
             ->and(count($result['chunks']))->toBeGreaterThanOrEqual(2)
             ->and(array_unique($result['chunks']))->toBe([": keepalive\n\n"]);
     });
@@ -124,13 +124,13 @@ describe('SseStream over a pub/sub subscription', function (): void {
         $result = ssePubSubDrain(
             $queue,
             $stream,
-            lateAfter: 0.3,
-            beforeLate: static function () use ($clock): void {
+            0.3,
+            static function () use ($clock): void {
                 $clock->travel('+10 seconds');
             },
         );
 
-        expect($result['chunks'])->toBe([(new SseEvent(data: 'late', event: 'orders'))->format()]);
+        expect($result['chunks'])->toBe([(new SseEvent('late', 'orders'))->format()]);
     });
 
     it('sets the event id from the event factory', function (): void {
@@ -140,16 +140,16 @@ describe('SseStream over a pub/sub subscription', function (): void {
             heartbeatInterval: Duration::fromSeconds(9999),
             timeout: Duration::fromSeconds(30),
             eventFactory: static fn (Message $message): SseEvent => new SseEvent(
-                data: strtoupper($message->payload),
-                event: $message->channel,
-                id: 'id-' . $message->payload,
+                strtoupper($message->payload),
+                $message->channel,
+                'id-' . $message->payload,
             ),
         );
 
-        $result = ssePubSubDrain($queue, $stream, lateAfter: 0.3);
+        $result = ssePubSubDrain($queue, $stream, 0.3);
 
         expect($result['chunks'])->toBe([
-            (new SseEvent(data: 'LATE', event: 'orders', id: 'id-late'))->format(),
+            (new SseEvent('LATE', 'orders', 'id-late'))->format(),
         ]);
     });
 
@@ -161,17 +161,17 @@ describe('SseStream over a pub/sub subscription', function (): void {
             heartbeatInterval: Duration::fromSeconds(9999),
             timeout: Duration::fromSeconds(30),
             replay: static fn (): array => [
-                new SseEvent(data: 'old-1', id: '1'),
-                new SseEvent(data: 'old-2', id: '2'),
+                new SseEvent('old-1', id: '1'),
+                new SseEvent('old-2', id: '2'),
             ],
         );
 
-        $result = ssePubSubDrain($queue, $stream, lateAfter: 0.5, lateMessage: null);
+        $result = ssePubSubDrain($queue, $stream, 0.5, lateMessage: null);
 
         expect($result['chunks'])->toBe([
-            (new SseEvent(data: 'old-1', id: '1'))->format(),
-            (new SseEvent(data: 'old-2', id: '2'))->format(),
-            (new SseEvent(data: 'live', event: 'orders'))->format(),
+            (new SseEvent('old-1', id: '1'))->format(),
+            (new SseEvent('old-2', id: '2'))->format(),
+            (new SseEvent('live', 'orders'))->format(),
         ]);
     });
 
@@ -193,15 +193,15 @@ describe('SseStream over a pub/sub subscription', function (): void {
             },
         );
 
-        ssePubSubDrain($queue, $stream, lateAfter: 0.8, lateMessage: null);
+        ssePubSubDrain($queue, $stream, 0.8, lateMessage: null);
 
         expect($seenByReplay)->toBe([true]);
     });
 
     it('throws when an event factory is combined with a data provider', function (): void {
         $build = static fn (): SseStream => new SseStream(
-            dataProvider: static fn (): array => [],
-            eventFactory: static fn (Message $message): SseEvent => new SseEvent(data: $message->payload),
+            static fn (): array => [],
+            eventFactory: static fn (Message $message): SseEvent => new SseEvent($message->payload),
         );
 
         expect($build)->toThrow(SseException::class, 'eventFactory');
@@ -209,7 +209,7 @@ describe('SseStream over a pub/sub subscription', function (): void {
 
     it('throws when a replay is combined with a data provider', function (): void {
         $build = static fn (): SseStream => new SseStream(
-            dataProvider: static fn (): array => [],
+            static fn (): array => [],
             replay: static fn (): array => [],
         );
 

@@ -63,6 +63,39 @@ function combinedFixturePreCommitPass(): array
     }
 }
 
+/**
+ * Stages a clean file in a temp repository whose `rector.php` throws, and runs the hook once.
+ *
+ * Memoised like the run above. The staged file passes every other step, so only the Rector
+ * step can stop the commit. The working copy is changed after staging, standing in for a file
+ * Rector rewrote before it failed.
+ *
+ * @return array{exitCode: int, output: string, staged: string}
+ */
+function failingRectorPreCommitPass(): array
+{
+    static $result = null;
+
+    if ($result !== null) {
+        return $result;
+    }
+
+    $repository = PreCommitRepository::create();
+
+    try {
+        $repository->stage(PRE_COMMIT_FIXTURES . '/Clean.inc');
+        $repository->replace('rector.php', PRE_COMMIT_FIXTURES . '/BrokenRector.inc');
+        $repository->replace(PreCommitRepository::STAGED_PATH, PRE_COMMIT_FIXTURES . '/Unstaged.inc');
+
+        return $result = [
+            ...$repository->runHook(),
+            'staged' => $repository->stagedContents(),
+        ];
+    } finally {
+        $repository->remove();
+    }
+}
+
 describe('phpcs.xml', function (): void {
     $sources = fn (): array => array_values(array_unique(array_column(
         new PhpcsRunner()->sniff(PRE_COMMIT_FIXTURES . '/PhpcsXml.inc'),
@@ -126,6 +159,35 @@ describe('pre-commit hook', function (): void {
         expect($staged)
             ->toContain('$title = ($name === null || $name === \'\')')
             ->toContain('values: ($isNew || $isRequired)');
+    });
+
+    it('rewrites a named argument in a staged file through the pre-commit hook', function (): void {
+        $pass = combinedFixturePreCommitPass();
+
+        // toContain() takes no message argument, and the hook output explains a failure
+        expect(str_contains($pass['staged'], 'return $this->isActive($isNew, $isRequired);'))
+            ->toBeTrue($pass['hook']['output'] . $pass['staged']);
+    });
+
+    it('stops the commit when Rector fails', function (): void {
+        $hook = failingRectorPreCommitPass();
+
+        expect($hook['exitCode'])->toBe(1, $hook['output']);
+    });
+
+    it('shows Rector\'s error output when Rector fails', function (): void {
+        $output = failingRectorPreCommitPass()['output'];
+
+        expect(str_contains($output, 'The copied rector.php is broken on purpose'))->toBeTrue($output)
+            ->and(str_contains($output, 'rector-stderr-marker'))->toBeTrue($output)
+            ->and(str_contains($output, 'Commit stopped: Rector failed.'))->toBeTrue($output)
+            ->and(str_contains($output, 'vendor/bin/rector process <file>'))->toBeTrue($output);
+    });
+
+    it('leaves the staged file unchanged when Rector fails', function (): void {
+        $pass = failingRectorPreCommitPass();
+
+        expect($pass['staged'])->toBe(file_get_contents(PRE_COMMIT_FIXTURES . '/Clean.inc'), $pass['output']);
     });
 });
 

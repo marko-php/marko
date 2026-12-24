@@ -66,9 +66,17 @@ readonly class ComponentCollector
         } catch (Error $e) {
             $missingClass = MarkoException::extractMissingClass($e) ?? throw $e;
 
-            throw LayoutException::componentClassNotFound($className, $missingClass, $e);
+            throw LayoutException::componentClassNotFound(
+                component: $className,
+                missingClass: $missingClass,
+                previous: $e,
+            );
         } catch (ReflectionException $e) {
-            throw LayoutException::componentClassNotFound($className, $className, $e);
+            throw LayoutException::componentClassNotFound(
+                component: $className,
+                missingClass: $className,
+                previous: $e,
+            );
         }
 
         $attributes = $reflection->getAttributes(Component::class);
@@ -82,20 +90,24 @@ readonly class ComponentCollector
         } catch (Error $e) {
             $missingClass = MarkoException::extractMissingClass($e) ?? throw $e;
 
-            throw LayoutException::componentArgumentClassNotFound($className, $missingClass, $e);
+            throw LayoutException::componentArgumentClassNotFound(
+                component: $className,
+                missingClass: $missingClass,
+                previous: $e,
+            );
         }
 
         $handles = $this->resolveHandles($attribute->handle, $className);
 
         return new ComponentDefinition(
-            className: $className,
-            template: $attribute->template,
-            slot: $attribute->slot,
-            handles: $handles,
-            slots: $attribute->slots,
-            sortOrder: $attribute->sortOrder,
-            before: $attribute->before,
-            after: $attribute->after,
+            $className,
+            $attribute->template,
+            $attribute->slot,
+            $handles,
+            $attribute->slots,
+            $attribute->sortOrder,
+            $attribute->before,
+            $attribute->after,
         );
     }
 
@@ -126,7 +138,7 @@ readonly class ComponentCollector
                     return [$resolved];
                 }
             } elseif (str_contains($handle[0], '\\')) {
-                throw LayoutException::componentArgumentClassNotFound($component, $handle[0]);
+                throw LayoutException::componentArgumentClassNotFound(component: $component, missingClass: $handle[0]);
             }
         }
 

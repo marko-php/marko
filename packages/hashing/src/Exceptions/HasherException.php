@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Marko\Hashing\Exceptions;
 
 use Exception;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Throwable;
 
-class HasherException extends Exception
+class HasherException extends Exception implements DetailedExceptionInterface
 {
     public function __construct(
         string $message,

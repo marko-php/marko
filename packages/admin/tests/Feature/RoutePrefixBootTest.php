@@ -72,9 +72,9 @@ function routePrefixBootFailure(
     string $base,
 ): Throwable {
     $app = new Application(
-        vendorPath: "$base/vendor",
-        modulesPath: "$base/modules",
-        appPath: "$base/app",
+        "$base/vendor",
+        "$base/modules",
+        "$base/app",
     );
 
     try {

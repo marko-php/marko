@@ -46,7 +46,7 @@ function cleanupCacheTestPath(
 function createTestCacheSigner(
     string $key = 'file-cache-test-signing-key',
 ): CacheValueSigner {
-    return new CacheValueSigner(EncryptionConfigs::create(key: $key));
+    return new CacheValueSigner(EncryptionConfigs::create($key));
 }
 
 function createTestCacheConfig(
@@ -620,7 +620,7 @@ function createRotatedCacheDriver(
     string $key,
     array $previousKeys,
 ): FileCacheDriver {
-    $signer = new CacheValueSigner(EncryptionConfigs::create(key: $key, previousKeys: $previousKeys));
+    $signer = new CacheValueSigner(EncryptionConfigs::create($key, $previousKeys));
 
     return new FileCacheDriver(createTestCacheConfig($cachePath), $clock, $signer, new CacheOperations());
 }

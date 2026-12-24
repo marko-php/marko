@@ -890,7 +890,11 @@ class TestResponse
     private function fail(
         string $expectation,
     ): never {
-        throw AssertionFailedException::responseAssertion($expectation, $this->status(), $this->content());
+        throw AssertionFailedException::responseAssertion(
+            expectation: $expectation,
+            status: $this->status(),
+            body: $this->content(),
+        );
     }
 
     /**
@@ -911,7 +915,11 @@ class TestResponse
         try {
             return json_decode($this->content(), true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
-            throw AssertionFailedException::invalidJsonResponse($this->status(), $this->content(), $e->getMessage());
+            throw AssertionFailedException::invalidJsonResponse(
+                status: $this->status(),
+                body: $this->content(),
+                error: $e->getMessage(),
+            );
         }
     }
 

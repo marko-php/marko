@@ -45,7 +45,7 @@ readonly class MercureBroadcaster implements BroadcasterInterface
         $channel = Channel::from($channel);
 
         if ($channel->isPresence()) {
-            throw BroadcastException::presenceChannelsUnsupported(self::DRIVER, $channel->name);
+            throw BroadcastException::presenceChannelsUnsupported(driver: self::DRIVER, channel: $channel->name);
         }
 
         if ($event === '') {
@@ -104,15 +104,20 @@ readonly class MercureBroadcaster implements BroadcasterInterface
         } catch (HttpException $e) {
             // Transport failure (ConnectionException extends HttpException). The hub URL holds no
             // credentials and the publisher JWT travels in a header, so the message is safe to keep.
-            throw BroadcastException::publishFailed(self::DRIVER, $channel->name, $e->getMessage(), $e);
+            throw BroadcastException::publishFailed(
+                driver: self::DRIVER,
+                channel: $channel->name,
+                reason: $e->getMessage(),
+                previous: $e,
+            );
         }
 
         if (!$response->isSuccessful()) {
             throw BroadcastException::rejected(
-                self::DRIVER,
-                $channel->name,
-                $response->statusCode(),
-                $response->bodyExcerpt(),
+                driver: self::DRIVER,
+                channel: $channel->name,
+                status: $response->statusCode(),
+                body: $response->bodyExcerpt(),
             );
         }
     }
@@ -136,7 +141,11 @@ readonly class MercureBroadcaster implements BroadcasterInterface
                 $this->mercureConfig->publisherJwtKey,
             );
         } catch (JsonException $e) {
-            throw BroadcastException::unencodablePayload('publisher token', $e->getMessage(), $e);
+            throw BroadcastException::unencodablePayload(
+                event: 'publisher token',
+                reason: $e->getMessage(),
+                previous: $e,
+            );
         }
     }
 
@@ -151,7 +160,7 @@ readonly class MercureBroadcaster implements BroadcasterInterface
         try {
             return JsonEncoder::encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         } catch (JsonException $e) {
-            throw BroadcastException::unencodablePayload($event, $e->getMessage(), $e);
+            throw BroadcastException::unencodablePayload(event: $event, reason: $e->getMessage(), previous: $e);
         }
     }
 }

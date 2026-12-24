@@ -16,7 +16,7 @@ class FileCacheException extends CacheException
     ): self {
         return new self(
             message: "Cache directory could not be created: $path",
-            context: self::withReason("While creating the file cache directory '$path'", $reason),
+            context: self::withReason(context: "While creating the file cache directory '$path'", reason: $reason),
             suggestion: "Ensure the parent of '$path' exists and is writable by the web server or CLI user, or change cache.path in config/cache.php",
             previous: $previous,
         );
@@ -29,7 +29,7 @@ class FileCacheException extends CacheException
     ): self {
         return new self(
             message: "Cache entry could not be written: $path",
-            context: self::withReason("While writing the cache entry '$path'", $reason),
+            context: self::withReason(context: "While writing the cache entry '$path'", reason: $reason),
             suggestion: "Ensure the cache directory is writable by the web server or CLI user and that '$path' is not a directory",
             previous: $previous,
         );
@@ -42,7 +42,10 @@ class FileCacheException extends CacheException
     ): self {
         return new self(
             message: "Cache entry could not be deleted: $path",
-            context: self::withReason("While deleting the cache entry '$path' under its file lock", $reason),
+            context: self::withReason(
+                context: "While deleting the cache entry '$path' under its file lock",
+                reason: $reason,
+            ),
             suggestion: 'Ensure the cache directory is writable by the web server or CLI user',
             previous: $previous,
         );
@@ -55,7 +58,10 @@ class FileCacheException extends CacheException
     ): self {
         return new self(
             message: "Cache entry could not be opened: $path",
-            context: self::withReason("While opening the cache entry '$path' to update it atomically", $reason),
+            context: self::withReason(
+                context: "While opening the cache entry '$path' to update it atomically",
+                reason: $reason,
+            ),
             suggestion: "Ensure the cache directory is writable by the web server or CLI user, has free space, and that '$path' is not a directory",
             previous: $previous,
         );
@@ -67,7 +73,10 @@ class FileCacheException extends CacheException
     ): self {
         return new self(
             message: "Cache entry could not be locked: $path",
-            context: self::withReason("While locking the cache entry '$path' to update it atomically", $reason),
+            context: self::withReason(
+                context: "While locking the cache entry '$path' to update it atomically",
+                reason: $reason,
+            ),
             suggestion: 'Ensure the cache directory is on a filesystem that supports flock() (local disk rather than some network mounts), or use a cache driver with native atomic increments such as marko/cache-redis',
         );
     }

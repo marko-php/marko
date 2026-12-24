@@ -245,16 +245,16 @@ readonly class SessionMiddleware implements MiddlewareInterface
         string $id,
     ): Cookie {
         return new Cookie(
-            name: $this->sessionConfig->cookieName,
-            value: $id,
-            expires: $this->sessionConfig->expireOnClose
+            $this->sessionConfig->cookieName,
+            $id,
+            $this->sessionConfig->expireOnClose
                 ? null
                 : $this->clock->now()->getTimestamp() + Durations::toSeconds($this->sessionConfig->lifetime),
-            path: $this->sessionConfig->cookiePath,
-            domain: $this->sessionConfig->cookieDomain,
-            secure: $this->sessionConfig->cookieSecure,
-            httpOnly: $this->sessionConfig->cookieHttpOnly,
-            sameSite: ucfirst($this->sessionConfig->cookieSameSite),
+            $this->sessionConfig->cookiePath,
+            $this->sessionConfig->cookieDomain,
+            $this->sessionConfig->cookieSecure,
+            $this->sessionConfig->cookieHttpOnly,
+            ucfirst($this->sessionConfig->cookieSameSite),
         );
     }
 
@@ -264,13 +264,13 @@ readonly class SessionMiddleware implements MiddlewareInterface
     private function expiredCookie(): Cookie
     {
         return new Cookie(
-            name: $this->sessionConfig->cookieName,
-            value: '',
-            expires: $this->clock->now()->getTimestamp() - self::EXPIRED_COOKIE_OFFSET_SECONDS,
-            path: $this->sessionConfig->cookiePath,
-            domain: $this->sessionConfig->cookieDomain,
-            secure: $this->sessionConfig->cookieSecure,
-            httpOnly: $this->sessionConfig->cookieHttpOnly,
+            $this->sessionConfig->cookieName,
+            '',
+            $this->clock->now()->getTimestamp() - self::EXPIRED_COOKIE_OFFSET_SECONDS,
+            $this->sessionConfig->cookiePath,
+            $this->sessionConfig->cookieDomain,
+            $this->sessionConfig->cookieSecure,
+            $this->sessionConfig->cookieHttpOnly,
         );
     }
 }

@@ -26,7 +26,7 @@ function securityHeadersResolvedRequest(
         'routing.trusted_proxies' => ['10.0.0.1'],
         'routing.trusted_proxy_headers' => 'x-forwarded',
     ]);
-    $request = new Request(server: $server);
+    $request = new Request($server);
     $origin = new TrustedProxies(new RoutingConfig($config))->resolve($server);
 
     return $origin === null ? $request : $request->withForwardedOrigin($origin);
@@ -44,7 +44,7 @@ describe('SecurityHeadersMiddleware', function (): void {
         $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
         $next = fn (Request $r): Response => new Response('OK', 200);
 
         $response = $middleware->handle($request, $next);
@@ -72,7 +72,7 @@ describe('SecurityHeadersMiddleware', function (): void {
         );
         $middleware = new SecurityHeadersMiddleware($config);
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
         $next = fn (Request $r): Response => new Response('OK', 200);
 
         $response = $middleware->handle($request, $next);
@@ -90,7 +90,7 @@ describe('SecurityHeadersMiddleware', function (): void {
         );
         $middleware = new SecurityHeadersMiddleware($config);
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
         $next = fn (Request $r): Response => new Response('OK', 200);
 
         $response = $middleware->handle($request, $next);
@@ -109,7 +109,7 @@ describe('SecurityHeadersMiddleware', function (): void {
         $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
         $next = fn (Request $r): Response => new Response('OK', 200, [
             'Content-Type' => 'text/html',
             'X-Custom' => 'value',
@@ -130,7 +130,7 @@ describe('SecurityHeadersMiddleware', function (): void {
         $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
         $next = fn (Request $r): Response => new Response('Hello World', 201, [
             'Content-Type' => 'text/plain',
         ]);
@@ -145,8 +145,8 @@ describe('SecurityHeadersMiddleware', function (): void {
         $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
-        $next = fn (Request $r): TaggedResponse => Helpers::createTaggedResponse(tag: 'from-controller');
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
+        $next = fn (Request $r): TaggedResponse => Helpers::createTaggedResponse('from-controller');
 
         $response = $middleware->handle($request, $next);
 
@@ -163,7 +163,7 @@ describe('SecurityHeadersMiddleware', function (): void {
             $config = Helpers::createSecurityConfig();
             $middleware = new SecurityHeadersMiddleware($config);
 
-            $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
+            $request = new Request(['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
             $chunks = ['event: message', 'data: one', 'data: two'];
             $next = fn (Request $r): StreamingLikeResponse => Helpers::createStreamingLikeResponse($chunks);
 
@@ -181,7 +181,7 @@ describe('SecurityHeadersMiddleware', function (): void {
         $config = Helpers::createSecurityConfig(headerXFrameOptions: 'DENY');
         $middleware = new SecurityHeadersMiddleware($config);
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
         $next = fn (Request $r): Response => new Response('OK', 200, ['X-Custom' => 'value']);
 
         $response = $middleware->handle($request, $next);
@@ -201,7 +201,7 @@ describe('SecurityHeadersMiddleware', function (): void {
         $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
         $next = fn (Request $r): Response => new Response('OK', 200, [
             'Content-Security-Policy' => "default-src 'none'; img-src https://cdn.example.com",
             'X-Frame-Options' => 'DENY',
@@ -218,7 +218,7 @@ describe('SecurityHeadersMiddleware', function (): void {
         $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'HTTPS' => 'on']);
         $next = fn (Request $r): Response => new Response('OK', 200, [
             'content-security-policy' => "frame-ancestors 'none'",
         ]);
@@ -233,7 +233,7 @@ describe('SecurityHeadersMiddleware', function (): void {
         $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET']);
+        $request = new Request(['REQUEST_METHOD' => 'GET']);
         $next = fn (Request $r): Response => new Response('OK', 200);
 
         $headers = $middleware->handle($request, $next)->headers();
@@ -247,7 +247,7 @@ describe('SecurityHeadersMiddleware', function (): void {
         $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTPS' => 'off']);
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'HTTPS' => 'off']);
         $next = fn (Request $r): Response => new Response('OK', 200);
 
         expect($middleware->handle($request, $next)->headers())->not->toHaveKey('Strict-Transport-Security');
@@ -257,7 +257,7 @@ describe('SecurityHeadersMiddleware', function (): void {
         $config = Helpers::createSecurityConfig();
         $middleware = new SecurityHeadersMiddleware($config);
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_SCHEME' => 'https']);
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_SCHEME' => 'https']);
         $next = fn (Request $r): Response => new Response('OK', 200);
 
         expect($middleware->handle($request, $next)->headers())->toHaveKey('Strict-Transport-Security');

@@ -16,7 +16,7 @@ class ResettableUser extends FakeAuthenticatable implements CanResetPasswordInte
         int|string $id,
         private string $passwordHash = 'old-hash',
     ) {
-        parent::__construct(id: $id);
+        parent::__construct($id);
     }
 
     public function getAuthPassword(): string

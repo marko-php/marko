@@ -85,7 +85,7 @@ class MySqlMockConnection implements ConnectionInterface
 describe('MySqlQueryBuilder JSON operators', function (): void {
     it('filters rows by a nested JSON path value via where()', function (): void {
         $connection = new MySqlMockConnection(
-            queryReturn: [['id' => 1, 'name' => 'Bob']],
+            [['id' => 1, 'name' => 'Bob']],
         );
         $builder = new MySqlQueryBuilder($connection);
 
@@ -102,7 +102,7 @@ describe('MySqlQueryBuilder JSON operators', function (): void {
 
     it('selects a nested JSON path as an aliased column', function (): void {
         $connection = new MySqlMockConnection(
-            queryReturn: [['user_name' => 'Bob']],
+            [['user_name' => 'Bob']],
         );
         $builder = new MySqlQueryBuilder($connection);
 
@@ -119,7 +119,7 @@ describe('MySqlQueryBuilder JSON operators', function (): void {
 
     it('returns rows whose JSON array contains a value via whereJsonContains()', function (): void {
         $connection = new MySqlMockConnection(
-            queryReturn: [['id' => 1, 'tags' => '["premium","vip"]']],
+            [['id' => 1, 'tags' => '["premium","vip"]']],
         );
         $builder = new MySqlQueryBuilder($connection);
 
@@ -138,7 +138,7 @@ describe('MySqlQueryBuilder JSON operators', function (): void {
         'returns rows whose JSON object contains a nested value via whereJsonContains() with a path',
         function (): void {
             $connection = new MySqlMockConnection(
-                queryReturn: [['id' => 2]],
+                [['id' => 2]],
             );
             $builder = new MySqlQueryBuilder($connection);
 
@@ -156,7 +156,7 @@ describe('MySqlQueryBuilder JSON operators', function (): void {
 
     it('returns rows where a JSON path exists via whereJsonExists()', function (): void {
         $connection = new MySqlMockConnection(
-            queryReturn: [['id' => 1]],
+            [['id' => 1]],
         );
         $builder = new MySqlQueryBuilder($connection);
 
@@ -172,7 +172,7 @@ describe('MySqlQueryBuilder JSON operators', function (): void {
 
     it('returns rows where a JSON path does NOT exist via whereJsonMissing()', function (): void {
         $connection = new MySqlMockConnection(
-            queryReturn: [['id' => 2]],
+            [['id' => 2]],
         );
         $builder = new MySqlQueryBuilder($connection);
 

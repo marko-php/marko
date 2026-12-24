@@ -51,7 +51,7 @@ function createInertia(
 
 test('inertia returns json for inertia requests', function () {
     $inertia = createInertia();
-    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
+    $request = new Request(['HTTP_X_INERTIA' => 'true']);
 
     $response = $inertia->render($request, 'Dashboard', ['user' => ['name' => 'Test']]);
 
@@ -88,8 +88,8 @@ test('inertia html can target a custom vite asset entry', function () {
     $request = new Request();
 
     $response = $inertia->render(
-        request: $request,
-        component: 'ReactHome',
+        $request,
+        'ReactHome',
         assetEntry: 'app/react-web/resources/js/app.jsx',
     );
 
@@ -139,7 +139,7 @@ test('inertia merges shared data with page props', function () {
     $inertia = createInertia();
     $inertia->share('flash', ['message' => 'Hello']);
 
-    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
+    $request = new Request(['HTTP_X_INERTIA' => 'true']);
     $response = $inertia->render($request, 'Dashboard', ['user' => ['name' => 'Test']]);
 
     $data = json_decode($response->body(), true);
@@ -159,7 +159,7 @@ test('it clears shared props when reset', function () {
 
     $inertia->reset();
 
-    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
+    $request = new Request(['HTTP_X_INERTIA' => 'true']);
     $response = $inertia->render($request, 'Dashboard');
 
     $data = json_decode($response->body(), true);
@@ -170,7 +170,7 @@ test('it does not carry shared props into a later render after reset', function 
     $inertia = createInertia();
     $inertia->share('user', ['name' => 'Alice']);
 
-    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
+    $request = new Request(['HTTP_X_INERTIA' => 'true']);
     $firstResponse = $inertia->render($request, 'Dashboard');
     $firstData = json_decode($firstResponse->body(), true);
 
@@ -187,7 +187,7 @@ test('it leaves shared props intact when not reset', function () {
     $inertia = createInertia();
     $inertia->share('user', ['name' => 'Alice']);
 
-    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
+    $request = new Request(['HTTP_X_INERTIA' => 'true']);
     $response = $inertia->render($request, 'Dashboard');
 
     $data = json_decode($response->body(), true);
@@ -207,7 +207,7 @@ test('inertia resolves lazy props on full load', function () {
     $inertia = createInertia();
     $called = false;
 
-    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
+    $request = new Request(['HTTP_X_INERTIA' => 'true']);
     $response = $inertia->render($request, 'Dashboard', [
         'user' => ['name' => 'Test'],
         'expensive' => function () use (&$called) {
@@ -225,7 +225,7 @@ test('inertia resolves lazy props on full load', function () {
 
 it('writes dates in props as RFC 3339 strings in an Inertia response', function (): void {
     $inertia = createInertia();
-    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
+    $request = new Request(['HTTP_X_INERTIA' => 'true']);
 
     $response = $inertia->render($request, 'Posts', [
         'publishedAt' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('-05:00')),
@@ -253,7 +253,7 @@ test('inertia skips lazy props on partial reload when not requested', function (
     $inertia = createInertia();
     $called = false;
 
-    $request = new Request(server: [
+    $request = new Request([
         'HTTP_X_INERTIA' => 'true',
         'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'Dashboard',
         'HTTP_X_INERTIA_PARTIAL_DATA' => 'user',
@@ -279,7 +279,7 @@ test('inertia applies partial except headers with precedence over partial data',
     $inertia = createInertia();
     $called = false;
 
-    $request = new Request(server: [
+    $request = new Request([
         'HTTP_X_INERTIA' => 'true',
         'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'Dashboard',
         'HTTP_X_INERTIA_PARTIAL_DATA' => 'user',
@@ -310,7 +310,7 @@ test('inertia fills the errors prop from flashed validation errors', function ()
         'name' => ['Too short.', 'Not a name.'],
     ]));
 
-    $response = $inertia->render(new Request(server: ['HTTP_X_INERTIA' => 'true']), 'Register');
+    $response = $inertia->render(new Request(['HTTP_X_INERTIA' => 'true']), 'Register');
 
     expect(json_decode($response->body(), true)['props']['errors'])->toBe([
         'email' => ['The email field is required.'],
@@ -320,7 +320,7 @@ test('inertia fills the errors prop from flashed validation errors', function ()
 
 test('inertia keeps flashed errors during partial reloads', function () {
     $inertia = createInertia(formState: new FlashedErrors(['email' => ['Required.']]));
-    $request = new Request(server: [
+    $request = new Request([
         'HTTP_X_INERTIA' => 'true',
         'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'Register',
         'HTTP_X_INERTIA_PARTIAL_DATA' => 'form',
@@ -333,13 +333,13 @@ test('inertia keeps flashed errors during partial reloads', function () {
 
 test('inertia shares an empty errors object when nothing was flashed', function () {
     $response = createInertia(formState: new FlashedErrors())
-        ->render(new Request(server: ['HTTP_X_INERTIA' => 'true']), 'Register');
+        ->render(new Request(['HTTP_X_INERTIA' => 'true']), 'Register');
 
     expect($response->body())->toContain('"errors":{}');
 });
 
 test('inertia shares an empty errors object without a flashed form state reader', function () {
-    $response = createInertia()->render(new Request(server: ['HTTP_X_INERTIA' => 'true']), 'Register');
+    $response = createInertia()->render(new Request(['HTTP_X_INERTIA' => 'true']), 'Register');
 
     expect($response->body())->toContain('"errors":{}');
 });
@@ -347,7 +347,7 @@ test('inertia shares an empty errors object without a flashed form state reader'
 test('inertia keeps errors available during partial reloads', function () {
     $inertia = createInertia();
 
-    $request = new Request(server: [
+    $request = new Request([
         'HTTP_X_INERTIA' => 'true',
         'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'Login',
         'HTTP_X_INERTIA_PARTIAL_DATA' => 'form',
@@ -369,7 +369,7 @@ test('inertia includes flash in partial reloads', function () {
     $inertia = createInertia();
     $inertia->flash('success', 'Saved!');
 
-    $request = new Request(server: [
+    $request = new Request([
         'HTTP_X_INERTIA' => 'true',
         'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'Dashboard',
         'HTTP_X_INERTIA_PARTIAL_DATA' => 'user',
@@ -388,7 +388,7 @@ test('inertia clears flash after it is rendered once', function () {
     $inertia = createInertia();
     $inertia->flash('success', 'Saved!');
 
-    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
+    $request = new Request(['HTTP_X_INERTIA' => 'true']);
 
     $first = json_decode($inertia->render($request, 'Dashboard')->body(), true);
     $second = json_decode($inertia->render($request, 'Dashboard')->body(), true);
@@ -422,7 +422,7 @@ test('inertia throws a loud exception for invalid version config', function () {
 it('includes the query string in the Inertia page url', function (): void {
     $inertia = createInertia();
     $request = new Request(
-        server: ['HTTP_X_INERTIA' => 'true', 'REQUEST_URI' => '/users?page=2'],
+        ['HTTP_X_INERTIA' => 'true', 'REQUEST_URI' => '/users?page=2'],
     );
 
     $response = $inertia->render($request, 'Users');
@@ -434,7 +434,7 @@ it('includes the query string in the Inertia page url', function (): void {
 it('reports only the path when the request has no query string', function (): void {
     $inertia = createInertia();
     $request = new Request(
-        server: ['HTTP_X_INERTIA' => 'true', 'REQUEST_URI' => '/users'],
+        ['HTTP_X_INERTIA' => 'true', 'REQUEST_URI' => '/users'],
     );
 
     $response = $inertia->render($request, 'Users');
@@ -449,10 +449,10 @@ it(
         $inertia = createInertia();
 
         $requestPlus = new Request(
-            server: ['HTTP_X_INERTIA' => 'true', 'REQUEST_URI' => '/search?q=hello+world'],
+            ['HTTP_X_INERTIA' => 'true', 'REQUEST_URI' => '/search?q=hello+world'],
         );
         $requestEncoded = new Request(
-            server: ['HTTP_X_INERTIA' => 'true', 'REQUEST_URI' => '/search?q=hello%20world'],
+            ['HTTP_X_INERTIA' => 'true', 'REQUEST_URI' => '/search?q=hello%20world'],
         );
 
         $dataPlus = json_decode($inertia->render($requestPlus, 'Search')->body(), true);
@@ -468,7 +468,7 @@ it(
     function (): void {
         $props = ['posts' => fn (): array => ['first' => 'Hello']];
         $transport = new RecordingInertiaSsrTransport();
-        $withSsr = createInertia(config: ['inertia.ssr.enabled' => true], ssrTransport: $transport);
+        $withSsr = createInertia(['inertia.ssr.enabled' => true], ssrTransport: $transport);
         $withSsr->share('auth', fn (): array => ['name' => 'Ada']);
         $withoutSsr = createInertia();
         $withoutSsr->share('auth', fn (): array => ['name' => 'Ada']);
@@ -486,7 +486,7 @@ it(
 
 it('resolves a closure prop that a partial reload asks for', function (): void {
     $inertia = createInertia();
-    $request = new Request(server: [
+    $request = new Request([
         'HTTP_X_INERTIA' => 'true',
         'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'Posts',
         'HTTP_X_INERTIA_PARTIAL_DATA' => 'posts',
@@ -506,7 +506,7 @@ it('resolves a closure prop that a partial reload asks for', function (): void {
 it('does not call a closure prop that a partial reload excludes', function (): void {
     $inertia = createInertia();
     $calls = [];
-    $request = new Request(server: [
+    $request = new Request([
         'HTTP_X_INERTIA' => 'true',
         'HTTP_X_INERTIA_PARTIAL_COMPONENT' => 'Posts',
         'HTTP_X_INERTIA_PARTIAL_EXCEPT' => 'expensive',
@@ -534,7 +534,7 @@ it('does not call a closure prop that a partial reload excludes', function (): v
 
 it('throws for a closure inside a prop and names its path', function (): void {
     $inertia = createInertia();
-    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
+    $request = new Request(['HTTP_X_INERTIA' => 'true']);
 
     expect(fn () => $inertia->render($request, 'Posts', [
         'user' => ['posts' => fn (): array => []],

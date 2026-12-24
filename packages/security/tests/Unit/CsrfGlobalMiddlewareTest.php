@@ -91,44 +91,44 @@ function globalCsrfRouter(): Router
 {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/account',
-        controller: GlobalCsrfController::class,
-        action: 'show',
+        'GET',
+        '/account',
+        GlobalCsrfController::class,
+        'show',
     ));
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/account/email',
-        controller: GlobalCsrfController::class,
-        action: 'update',
+        'POST',
+        '/account/email',
+        GlobalCsrfController::class,
+        'update',
     ));
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/webhooks/stripe',
-        controller: GlobalCsrfController::class,
-        action: 'webhook',
+        'POST',
+        '/webhooks/stripe',
+        GlobalCsrfController::class,
+        'webhook',
         withoutMiddleware: [CsrfMiddleware::class],
     ));
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/admin/settings',
-        controller: GlobalCsrfController::class,
-        action: 'update',
-        middleware: [RedirectGuestMiddleware::class],
+        'POST',
+        '/admin/settings',
+        GlobalCsrfController::class,
+        'update',
+        [RedirectGuestMiddleware::class],
     ));
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/profile/name',
-        controller: GlobalCsrfController::class,
-        action: 'update',
-        middleware: [PassThroughMiddleware::class],
+        'POST',
+        '/profile/name',
+        GlobalCsrfController::class,
+        'update',
+        [PassThroughMiddleware::class],
     ));
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/contact',
-        controller: GlobalCsrfController::class,
-        action: 'update',
-        middleware: [RouteCsrfMiddleware::class, RedirectGuestMiddleware::class],
+        'POST',
+        '/contact',
+        GlobalCsrfController::class,
+        'update',
+        [RouteCsrfMiddleware::class, RedirectGuestMiddleware::class],
         withoutMiddleware: [CsrfMiddleware::class],
     ));
 
@@ -141,9 +141,9 @@ function globalCsrfRouter(): Router
     $container->instance(GlobalCsrfController::class, new GlobalCsrfController());
 
     return new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
-        globalMiddleware: [CsrfMiddleware::class],
+        new RouteMatcher($routes),
+        $container,
+        [CsrfMiddleware::class],
     );
 }
 
@@ -154,7 +154,7 @@ function globalPost(
     string $uri,
     array $headers = [],
 ): Request {
-    return new Request(server: array_merge([
+    return new Request(array_merge([
         'REQUEST_METHOD' => 'POST',
         'REQUEST_URI' => $uri,
         'HTTP_ACCEPT' => 'application/json',
@@ -216,13 +216,13 @@ describe('CsrfMiddleware as global middleware', function (): void {
 
     it('answers an oversized multipart POST without a token with 413 instead of 419', function (): void {
         $response = globalCsrfRouter()->handle(new Request(
-            server: [
+            [
                 'REQUEST_METHOD' => 'POST',
                 'REQUEST_URI' => '/account/email',
                 'CONTENT_TYPE' => 'multipart/form-data; boundary=x',
                 'HTTP_ACCEPT' => 'application/json',
             ],
-            body: RequestBody::fromStream('/never', declaredLength: 2048, maxLength: 1024),
+            body: RequestBody::fromStream('/never', 2048, 1024),
         ));
 
         expect($response->statusCode())->toBe(413)
@@ -231,14 +231,14 @@ describe('CsrfMiddleware as global middleware', function (): void {
 
     it('accepts a multipart POST within the limit that carries the token in the form', function (): void {
         $response = globalCsrfRouter()->handle(new Request(
-            server: [
+            [
                 'REQUEST_METHOD' => 'POST',
                 'REQUEST_URI' => '/account/email',
                 'CONTENT_TYPE' => 'multipart/form-data; boundary=x',
                 'HTTP_ACCEPT' => 'application/json',
             ],
             post: ['_token' => 'stored-token'],
-            body: RequestBody::fromStream('/never', declaredLength: 512, maxLength: 1024),
+            body: RequestBody::fromStream('/never', 512, 1024),
         ));
 
         expect($response->statusCode())->toBe(200);
@@ -246,7 +246,7 @@ describe('CsrfMiddleware as global middleware', function (): void {
 
     it('issues the XSRF-TOKEN cookie on a GET that resumes a session', function (): void {
         $response = globalCsrfRouter()->handle(new Request(
-            server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/account'],
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/account'],
             cookies: Helpers::resumedSessionCookies(),
         ));
 

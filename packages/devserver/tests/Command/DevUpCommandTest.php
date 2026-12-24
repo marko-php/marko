@@ -72,7 +72,7 @@ class FakeProcessManager extends ProcessManager
         string $command,
     ): int {
         if ($name === $this->failOn) {
-            throw DevServerException::processFailedToStart($name, $command);
+            throw DevServerException::processFailedToStart(name: $name, command: $command);
         }
 
         $this->started[$name] = $command;
@@ -97,8 +97,8 @@ class FakeProcessManager extends ProcessManager
 
         if ($this->survivors !== []) {
             throw DevServerException::processFailedToStop(
-                (string) array_key_first($this->survivors),
-                reset($this->survivors),
+                name: (string) array_key_first($this->survivors),
+                pid: reset($this->survivors),
             );
         }
     }
@@ -197,13 +197,13 @@ function createDevUpCommand(
     $paths = new ProjectPaths($dir);
 
     $command = new DevUpCommand(
-        config: $fakeConfig,
-        dockerDetector: $dockerDetector,
-        frontendDetector: $frontendDetector,
-        pubsubDetector: $resolvedPubsubDetector,
-        pidFile: $pidFile,
-        processManager: $processManager,
-        paths: $paths,
+        $fakeConfig,
+        $dockerDetector,
+        $frontendDetector,
+        $resolvedPubsubDetector,
+        $pidFile,
+        $processManager,
+        $paths,
     );
 
     return ['command' => $command, 'processManager' => $processManager, 'pidFile' => $pidFile, 'tempDir' => $dir];
@@ -369,8 +369,8 @@ it('starts Docker when docker config is true and compose file exists', function 
     file_put_contents($tempDir . '/compose.yaml', "version: '3'\nservices:\n  app:\n    image: nginx\n");
 
     ['command' => $command, 'processManager' => $pm] = createDevUpCommand(
-        config: ['dev.docker' => true],
-        tempDir: $tempDir,
+        ['dev.docker' => true],
+        $tempDir,
     );
     ['output' => $output] = createMemoryOutput();
 
@@ -411,8 +411,8 @@ it('starts frontend when frontend config is true and package.json has dev script
     file_put_contents($tempDir . '/package.json', json_encode(['scripts' => ['dev' => 'vite']]));
 
     ['command' => $command, 'processManager' => $pm] = createDevUpCommand(
-        config: ['dev.frontend' => true],
-        tempDir: $tempDir,
+        ['dev.frontend' => true],
+        $tempDir,
     );
     ['output' => $output] = createMemoryOutput();
 
@@ -607,8 +607,8 @@ it('runs docker without -d flag as a managed process', function (): void {
     file_put_contents($tempDir . '/compose.yaml', "version: '3'\nservices:\n  app:\n    image: nginx\n");
 
     ['command' => $command, 'processManager' => $pm] = createDevUpCommand(
-        config: ['dev.docker' => true, 'dev.detach' => false],
-        tempDir: $tempDir,
+        ['dev.docker' => true, 'dev.detach' => false],
+        $tempDir,
     );
     ['output' => $output] = createMemoryOutput();
 
@@ -706,8 +706,8 @@ it('never appends -d to docker command even in detach mode', function (): void {
     file_put_contents($tempDir . '/compose.yaml', "version: '3'\nservices:\n  app:\n    image: nginx\n");
 
     ['command' => $command, 'processManager' => $pm] = createDevUpCommand(
-        config: ['dev.docker' => true, 'dev.detach' => true],
-        tempDir: $tempDir,
+        ['dev.docker' => true, 'dev.detach' => true],
+        $tempDir,
     );
     ['output' => $output] = createMemoryOutput();
 
@@ -719,7 +719,7 @@ it('never appends -d to docker command even in detach mode', function (): void {
 
 it('starts pubsub:listen as managed process in DevUpCommand when detected', function (): void {
     ['command' => $command, 'processManager' => $pm] = createDevUpCommand(
-        config: ['dev.pubsub' => true],
+        ['dev.pubsub' => true],
         pubsubDetector: devserverPubSubDetector(),
     );
     ['output' => $output] = createMemoryOutput();
@@ -733,7 +733,7 @@ it('starts pubsub:listen as managed process in DevUpCommand when detected', func
 
 it('uses a custom pub/sub command when pubsub config is a string', function (): void {
     ['command' => $command, 'processManager' => $pm] = createDevUpCommand(
-        config: ['dev.pubsub' => 'vendor/bin/marko pubsub:listen'],
+        ['dev.pubsub' => 'vendor/bin/marko pubsub:listen'],
         pubsubDetector: devserverPubSubDetector(),
     );
     ['output' => $output] = createMemoryOutput();
@@ -752,13 +752,13 @@ it('throws DevServerException when public/index.php does not exist', function ()
 
     $fakeConfig = new FakeConfigRepository(CONFIG_DEFAULTS);
     $command = new DevUpCommand(
-        config: $fakeConfig,
-        dockerDetector: new DockerDetector($dir),
-        frontendDetector: new FrontendDetector($dir),
-        pubsubDetector: devserverEmptyPubSubDetector(),
-        pidFile: new PidFile($dir),
-        processManager: new FakeProcessManager(),
-        paths: new ProjectPaths($dir),
+        $fakeConfig,
+        new DockerDetector($dir),
+        new FrontendDetector($dir),
+        devserverEmptyPubSubDetector(),
+        new PidFile($dir),
+        new FakeProcessManager(),
+        new ProjectPaths($dir),
     );
     ['output' => $output] = createMemoryOutput();
 
@@ -772,13 +772,13 @@ it('includes helpful message with bootstrap code in the exception', function ():
 
     $fakeConfig = new FakeConfigRepository(CONFIG_DEFAULTS);
     $command = new DevUpCommand(
-        config: $fakeConfig,
-        dockerDetector: new DockerDetector($dir),
-        frontendDetector: new FrontendDetector($dir),
-        pubsubDetector: devserverEmptyPubSubDetector(),
-        pidFile: new PidFile($dir),
-        processManager: new FakeProcessManager(),
-        paths: new ProjectPaths($dir),
+        $fakeConfig,
+        new DockerDetector($dir),
+        new FrontendDetector($dir),
+        devserverEmptyPubSubDetector(),
+        new PidFile($dir),
+        new FakeProcessManager(),
+        new ProjectPaths($dir),
     );
     ['output' => $output] = createMemoryOutput();
 
@@ -805,13 +805,13 @@ it('throws before any processes start when public/index.php is missing', functio
     ]));
     $pm = new FakeProcessManager();
     $command = new DevUpCommand(
-        config: $fakeConfig,
-        dockerDetector: new DockerDetector($dir),
-        frontendDetector: new FrontendDetector($dir),
-        pubsubDetector: devserverEmptyPubSubDetector(),
-        pidFile: new PidFile($dir),
-        processManager: $pm,
-        paths: new ProjectPaths($dir),
+        $fakeConfig,
+        new DockerDetector($dir),
+        new FrontendDetector($dir),
+        devserverEmptyPubSubDetector(),
+        new PidFile($dir),
+        $pm,
+        new ProjectPaths($dir),
     );
     ['output' => $output] = createMemoryOutput();
 
@@ -834,13 +834,13 @@ it('starts PHP server normally when public/index.php exists', function (): void 
     $fakeConfig = new FakeConfigRepository(CONFIG_DEFAULTS);
     $pm = new FakeProcessManager();
     $command = new DevUpCommand(
-        config: $fakeConfig,
-        dockerDetector: new DockerDetector($dir),
-        frontendDetector: new FrontendDetector($dir),
-        pubsubDetector: devserverEmptyPubSubDetector(),
-        pidFile: new PidFile($dir),
-        processManager: $pm,
-        paths: new ProjectPaths($dir),
+        $fakeConfig,
+        new DockerDetector($dir),
+        new FrontendDetector($dir),
+        devserverEmptyPubSubDetector(),
+        new PidFile($dir),
+        $pm,
+        new ProjectPaths($dir),
     );
     ['output' => $output] = createMemoryOutput();
 
@@ -930,7 +930,7 @@ it('defaults to detached mode when no flags are passed', function (): void {
 
 it('skips pubsub process when pubsub config is false', function (): void {
     ['command' => $command, 'processManager' => $pm] = createDevUpCommand(
-        config: ['dev.pubsub' => false],
+        ['dev.pubsub' => false],
         pubsubDetector: devserverPubSubDetector(),
     );
     ['output' => $output] = createMemoryOutput();
@@ -1066,17 +1066,17 @@ it('throws portInUse for an occupied port with the real process manager', functi
     ['output' => $output] = createMemoryOutput();
 
     $command = new DevUpCommand(
-        config: new FakeConfigRepository(array_merge(CONFIG_DEFAULTS, [
+        new FakeConfigRepository(array_merge(CONFIG_DEFAULTS, [
             'dev.host' => '127.0.0.1',
             'dev.port' => $port,
             'dev.detach' => false,
         ])),
-        dockerDetector: new DockerDetector($dir),
-        frontendDetector: new FrontendDetector($dir),
-        pubsubDetector: devserverEmptyPubSubDetector(),
-        pidFile: new PidFile($dir),
-        processManager: new ProcessManager($output),
-        paths: new ProjectPaths($dir),
+        new DockerDetector($dir),
+        new FrontendDetector($dir),
+        devserverEmptyPubSubDetector(),
+        new PidFile($dir),
+        new ProcessManager($output),
+        new ProjectPaths($dir),
     );
 
     try {
@@ -1221,13 +1221,13 @@ function createRealDevUpCommand(
     $pidFile = new PidFile($dir);
 
     $command = new DevUpCommand(
-        config: new FakeConfigRepository(array_merge(CONFIG_DEFAULTS, $config)),
-        dockerDetector: new DockerDetector($dir),
-        frontendDetector: new FrontendDetector($dir),
-        pubsubDetector: devserverEmptyPubSubDetector(),
-        pidFile: $pidFile,
-        processManager: $processManager,
-        paths: new ProjectPaths($dir),
+        new FakeConfigRepository(array_merge(CONFIG_DEFAULTS, $config)),
+        new DockerDetector($dir),
+        new FrontendDetector($dir),
+        devserverEmptyPubSubDetector(),
+        $pidFile,
+        $processManager,
+        new ProjectPaths($dir),
     );
 
     return [
@@ -1311,7 +1311,7 @@ it(
             'dev.port' => devserverFreePort(),
             'dev.detach' => $detach,
             'dev.processes' => ['worker' => 'sleep 30'],
-        ], startProbeSeconds: $detach ? 5.0 : 0.2);
+        ], $detach ? 5.0 : 0.2);
 
         try {
             runInProject($dir, function () use ($command, $output, $detach): void {
@@ -1381,7 +1381,7 @@ it('serves requests on the IPv6 loopback for a bare or bracketed host', function
             $body = devserverHttpGet("http://[::1]:$port/");
 
             return $body !== false;
-        }, timeoutSeconds: 15.0);
+        }, 15.0);
 
         expect($pidFile->read()[0]->command)->toContain("php -S [::1]:$port")
             ->and($pidFile->read()[0]->host)->toBe('::1')
@@ -1416,7 +1416,7 @@ it('binds all IPv6 interfaces for the :: host', function (): void {
             $body = devserverHttpGet("http://[::1]:$port/");
 
             return $body !== false;
-        }, timeoutSeconds: 15.0);
+        }, 15.0);
 
         expect($pidFile->read()[0]->command)->toContain("php -S [::]:$port")
             ->and($served)->toBeTrue()
@@ -1557,7 +1557,7 @@ describe('dev:up in a booted app', function (): void {
     });
 
     it('logs detached processes of an app to .marko/logs', function (): void {
-        $this->base = devserverBootedPubSubProject([], withHandler: false);
+        $this->base = devserverBootedPubSubProject([], false);
         $this->app = Application::boot($this->base);
         $manager = $this->app->container->get(ProcessManager::class);
         $log = ProcessLog::in($this->base . '/.marko/logs', 'app');
@@ -1575,7 +1575,7 @@ describe('dev:up in a booted app', function (): void {
     });
 
     it('starts the pub/sub listener in a booted app that has a driver, a handler and a channel', function (): void {
-        $this->base = devserverBootedPubSubProject(['pubsub', 'pubsub-redis', 'amphp'], withHandler: true);
+        $this->base = devserverBootedPubSubProject(['pubsub', 'pubsub-redis', 'amphp'], true);
         $this->app = Application::boot($this->base);
         $fake = new FakeProcessManager();
         $this->app->container->instance(ProcessManager::class, $fake);
@@ -1610,7 +1610,7 @@ describe('dev:up in a booted app', function (): void {
                     'ratelimiter',
                     'validation',
                 ],
-                withHandler: false,
+                false,
             );
             $this->app = Application::boot($this->base);
             $fake = new FakeProcessManager();

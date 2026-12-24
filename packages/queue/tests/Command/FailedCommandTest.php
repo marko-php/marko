@@ -53,7 +53,7 @@ function createFailedCommandEnvelope(
     string $key = 'test-key-for-failed-command',
 ): JobEnvelope {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: $key),
+        EncryptionConfigs::create($key),
     );
 }
 
@@ -83,11 +83,11 @@ function createWrappedFailedJobWithClass(
     JobEnvelope $envelope,
 ): FailedJob {
     return new FailedJob(
-        id: $id,
-        queue: 'default',
-        payload: $envelope->wrap(serialize(['class' => $class, 'data' => []])),
-        exception: 'Connection timed out',
-        failedAt: new DateTimeImmutable('2026-01-21 09:45:00'),
+        $id,
+        'default',
+        $envelope->wrap(serialize(['class' => $class, 'data' => []])),
+        'Connection timed out',
+        new DateTimeImmutable('2026-01-21 09:45:00'),
     );
 }
 
@@ -188,11 +188,11 @@ it(
 
         $failedJobs = [
             new FailedJob(
-                id: 'obj-job-id',
-                queue: 'default',
-                payload: $wrappedObjectPayload,
-                exception: 'Test',
-                failedAt: new DateTimeImmutable('2026-01-21 09:45:00'),
+                'obj-job-id',
+                'default',
+                $wrappedObjectPayload,
+                'Test',
+                new DateTimeImmutable('2026-01-21 09:45:00'),
             ),
         ];
 
@@ -236,11 +236,11 @@ it('shows the class of a job whose class no longer exists', function (): void {
     $serialized = 'O:' . strlen('App\\Jobs\\RemovedJob') . ':"App\\Jobs\\RemovedJob":0:{}';
     $repository = Helpers::createStubFailedJobRepository([
         new FailedJob(
-            id: 'removed-job-id',
-            queue: 'default',
-            payload: $envelope->wrap($serialized),
-            exception: 'Test',
-            failedAt: new DateTimeImmutable('2026-01-21 09:45:00'),
+            'removed-job-id',
+            'default',
+            $envelope->wrap($serialized),
+            'Test',
+            new DateTimeImmutable('2026-01-21 09:45:00'),
         ),
     ]);
 
@@ -279,11 +279,11 @@ it('lists a row it cannot verify and goes on to the next one', function (): void
     $envelope = createFailedCommandEnvelope();
     $repository = Helpers::createStubFailedJobRepository([
         new FailedJob(
-            id: 'old-key-row',
-            queue: 'default',
-            payload: createFailedCommandEnvelope('a-previous-encryption-key')->wrap(serialize('anything')),
-            exception: 'Test',
-            failedAt: new DateTimeImmutable('2026-01-21 09:45:00'),
+            'old-key-row',
+            'default',
+            createFailedCommandEnvelope('a-previous-encryption-key')->wrap(serialize('anything')),
+            'Test',
+            new DateTimeImmutable('2026-01-21 09:45:00'),
         ),
     ]);
     storeFailedListJob($repository, $envelope, new FailedListSendInvoiceJob(), 'good-row');

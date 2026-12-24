@@ -80,9 +80,9 @@ it('registers Router in container during boot', function (): void {
     routingTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -133,9 +133,9 @@ PHP;
     file_put_contents($modulePath . '/src/BlogController.php', $controllerCode);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -157,9 +157,9 @@ it('resolves RouteCollection through container', function (): void {
     routingTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -251,9 +251,9 @@ PHP;
     require_once $vendorModulePath . '/src/BlogController.php';
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: $appDir,
+        $vendorDir,
+        '',
+        $appDir,
     );
 
     $app->initialize();
@@ -276,9 +276,9 @@ it('provides getRouter method on Application', function (): void {
     routingTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -298,9 +298,9 @@ it('returns Router as singleton in container', function (): void {
     routingTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -322,9 +322,9 @@ it('shares one RouteMatcher between the container and the Router', function (): 
     routingTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -415,9 +415,9 @@ PHP;
     file_put_contents($moduleBPath . '/src/ControllerB.php', $controllerB);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -501,9 +501,9 @@ PHP;
     file_put_contents($moduleBPath . '/src/ControllerB.php', $controllerB);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     expect(fn () => $app->initialize())->toThrow(RouteConflictException::class);
@@ -618,9 +618,9 @@ PHP;
     file_put_contents($appModulePath . '/src/BlogController.php', $appController);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: $modulesDir,
-        appPath: $appDir,
+        $vendorDir,
+        $modulesDir,
+        $appDir,
     );
 
     $app->initialize();

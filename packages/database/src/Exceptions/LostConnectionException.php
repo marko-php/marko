@@ -22,14 +22,14 @@ class LostConnectionException extends QueryException
         string $sql,
         array $bindings,
     ): self {
-        $driverMessage = self::redact(self::firstLine($previous->getMessage()), $bindings);
+        $driverMessage = self::redact(text: self::firstLine($previous->getMessage()), bindings: $bindings);
 
         return new self(
             message: self::MESSAGE_PREFIX . $driverMessage,
             sql: $sql,
             bindings: $bindings,
             sqlState: self::sqlStateOf($previous),
-            context: self::contextFor($sql, $bindings),
+            context: self::contextFor(sql: $sql, bindings: $bindings),
             suggestion: 'The connection is re-established by the next statement outside a transaction; '
                 . 'if this keeps happening, check that the database server is reachable and that '
                 . 'nothing is killing idle sessions',

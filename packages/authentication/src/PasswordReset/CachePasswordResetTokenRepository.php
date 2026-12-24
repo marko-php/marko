@@ -75,8 +75,8 @@ readonly class CachePasswordResetTokenRepository implements PasswordResetTokenRe
         }
 
         return new PasswordResetTokenRecord(
-            tokenHash: $data['token_hash'],
-            createdAt: new DateTimeImmutable()->setTimestamp($data['created_at']),
+            $data['token_hash'],
+            new DateTimeImmutable()->setTimestamp($data['created_at']),
         );
     }
 

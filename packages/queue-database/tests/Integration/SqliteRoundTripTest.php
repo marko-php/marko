@@ -28,7 +28,7 @@ use Marko\Testing\Fake\FakeClock;
 function sqliteQueueEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: 'sqlite-test-key'),
+        EncryptionConfigs::create('sqlite-test-key'),
     );
 }
 
@@ -37,17 +37,17 @@ function sqliteFileQueue(
     FakeClock $clock = new FakeClock(),
 ): DatabaseQueue {
     return new DatabaseQueue(
-        connection: $connection,
-        jobEnvelope: sqliteQueueEnvelope(),
-        failedJobHandler: TestFailedJobHandler::create(
+        $connection,
+        sqliteQueueEnvelope(),
+        TestFailedJobHandler::create(
             new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC')),
             sqliteQueueEnvelope(),
             $clock,
         ),
-        queryBuilderFactory: new SqliteQueryBuilderFactory($connection, new Container()),
-        clock: $clock,
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-        retryPolicy: TestRetryPolicy::create(1, $clock),
+        new SqliteQueryBuilderFactory($connection, new Container()),
+        $clock,
+        DatabaseTimezoneConfig::fromName('UTC'),
+        TestRetryPolicy::create(1, $clock),
     );
 }
 

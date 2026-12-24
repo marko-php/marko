@@ -38,11 +38,11 @@ function formatterFactoryFor(
 function formatterFactoryRecord(): LogRecord
 {
     return new LogRecord(
-        level: LogLevel::Info,
-        message: "a\nb",
-        context: ['ssn' => '123-45-6789', 'password' => 'p'],
-        datetime: new DateTimeImmutable('2026-01-21 10:30:45'),
-        channel: 'app',
+        LogLevel::Info,
+        "a\nb",
+        ['ssn' => '123-45-6789', 'password' => 'p'],
+        new DateTimeImmutable('2026-01-21 10:30:45'),
+        'app',
     );
 }
 

@@ -20,10 +20,10 @@ class EncryptionConfigs
         bool $aadFallback = true,
     ): EncryptionConfig {
         return new EncryptionConfig(
-            key: $key,
-            cipher: $cipher,
-            previousKeys: $previousKeys,
-            aadFallback: $aadFallback,
+            $key,
+            $cipher,
+            $previousKeys,
+            $aadFallback,
         );
     }
 }

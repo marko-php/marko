@@ -28,7 +28,7 @@ class QueueDispatcherClosureEvent extends Event
 function createQueueDispatcherEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: 'queue-dispatcher-key'),
+        EncryptionConfigs::create('queue-dispatcher-key'),
     );
 }
 

@@ -106,8 +106,8 @@ readonly class TwoFactorChallenge
 
         if (!$attempt->allowed()) {
             throw TooManyTwoFactorAttemptsException::lockedOut(
-                $guardName,
-                $attempt->retryAfter() ?? $this->twoFactorConfig->throttleDecay(),
+                guard: $guardName,
+                retryAfter: $attempt->retryAfter() ?? $this->twoFactorConfig->throttleDecay(),
             );
         }
 
@@ -195,8 +195,8 @@ readonly class TwoFactorChallenge
 
         if ($secondsLeft > 0) {
             throw TooManyTwoFactorAttemptsException::lockedOut(
-                $guardName,
-                Durations::ofSeconds($secondsLeft, 'two-factor lockout cache entry'),
+                guard: $guardName,
+                retryAfter: Durations::ofSeconds($secondsLeft, 'two-factor lockout cache entry'),
             );
         }
     }

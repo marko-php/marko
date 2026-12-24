@@ -29,6 +29,9 @@ composer test:all
 # Lint (fix)
 ./vendor/bin/php-cs-fixer fix
 
+# Argument style check (positional arguments; the pre-commit hook fixes it, CI fails on it)
+composer rector:check
+
 # Static analysis (PHPStan level 6) — NOT part of composer test; must be zero errors.
 # Covers the src directory of every package, not tests, module.php or config files
 composer phpstan

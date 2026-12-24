@@ -25,7 +25,7 @@ use Marko\Config\Env;
 return [
     'connection' => 'default',
     'prefix' => Env::string('QUEUE_REDIS_PREFIX', 'marko:'),
-    'block_for' => Env::int('QUEUE_REDIS_BLOCK_FOR', 0, min: 0),
+    'block_for' => Env::int('QUEUE_REDIS_BLOCK_FOR', 0, 0),
 ];
 ```
 

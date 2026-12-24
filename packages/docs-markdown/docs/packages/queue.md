@@ -748,10 +748,10 @@ $reason = $worker->work(
     queues: ['default'],
     sleep: Duration::fromSeconds(1),
     options: new WorkerOptions(
-        timeout: Duration::fromSeconds(60),
-        memory: 128,
-        maxJobs: 1000,
-        maxTime: Duration::fromHours(1),
+        Duration::fromSeconds(60),
+        128,
+        1000,
+        Duration::fromHours(1),
     ),
 );
 ```

@@ -55,14 +55,14 @@ test('it resolves default guard', function (): void {
     $provider = new FakeUserProvider();
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     $guard = $manager->guard();
@@ -86,14 +86,14 @@ test('it resolves named guard', function (): void {
     $provider = new FakeUserProvider();
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     $guard = $manager->guard('api');
@@ -117,14 +117,14 @@ test('it caches guard instances', function (): void {
     $provider = new FakeUserProvider();
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     $guard1 = $manager->guard('web');
@@ -148,14 +148,14 @@ test('it proxies check to default guard', function (): void {
     $provider = new FakeUserProvider();
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     // No user authenticated, so check() should return false
@@ -177,14 +177,14 @@ test('it proxies user to default guard', function (): void {
     $provider = new FakeUserProvider();
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     // No user authenticated, so user() should return null
@@ -206,14 +206,14 @@ test('it proxies id to default guard', function (): void {
     $provider = new FakeUserProvider();
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     // No user authenticated, so id() should return null
@@ -221,7 +221,7 @@ test('it proxies id to default guard', function (): void {
 });
 
 test('it proxies attempt to default guard', function (): void {
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $configRepo = new FakeConfigRepository([
         'authentication.remember.cookie.prefix' => 'remember_',
         'authentication.default.guard' => 'web',
@@ -236,14 +236,14 @@ test('it proxies attempt to default guard', function (): void {
     $provider = new FakeUserProvider([42 => $user]);
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     $result = $manager->attempt(['email' => 'test@example.com', 'password' => 'secret']);
@@ -254,22 +254,22 @@ test('it proxies attempt to default guard', function (): void {
 
 test('it forwards the remember flag of attempt to the guard', function (): void {
     $manager = new AuthManager(
-        config: new AuthConfig(new FakeConfigRepository([
+        new AuthConfig(new FakeConfigRepository([
             'authentication.remember.cookie.prefix' => 'remember_',
             'authentication.default.guard' => 'web',
             'authentication.guards' => [
                 'web' => ['driver' => 'session', 'provider' => 'users'],
             ],
         ])),
-        session: new FakeSession(),
-        providerResolver: BoundProviderResolver::for(new FakeUserProvider()),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        new FakeSession(),
+        BoundProviderResolver::for(new FakeUserProvider()),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
-    $guard = new FakeGuard(name: 'web');
+    $guard = new FakeGuard('web');
     $manager->useGuard('web', $guard);
 
     $manager->attempt(['email' => 'test@example.com', 'password' => 'secret'], true);
@@ -279,7 +279,7 @@ test('it forwards the remember flag of attempt to the guard', function (): void 
 });
 
 test('it proxies logout to default guard', function (): void {
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $configRepo = new FakeConfigRepository([
         'authentication.remember.cookie.prefix' => 'remember_',
         'authentication.default.guard' => 'web',
@@ -294,14 +294,14 @@ test('it proxies logout to default guard', function (): void {
     $provider = new FakeUserProvider([42 => $user]);
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     // Login first
@@ -329,14 +329,14 @@ test('it creates session guard for session driver', function (): void {
     $provider = new FakeUserProvider();
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     $guard = $manager->guard('web');
@@ -360,14 +360,14 @@ test('it creates the guard registered for the token driver', function (): void {
     $provider = new FakeUserProvider();
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     $guard = $manager->guard('api');
@@ -390,14 +390,14 @@ test('it throws for unknown guard driver', function (): void {
     $provider = new FakeUserProvider();
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     $manager->guard('custom');
@@ -409,7 +409,7 @@ describe('undefined guards', function (): void {
         $session->start();
 
         $this->manager = new AuthManager(
-            config: new AuthConfig(new FakeConfigRepository([
+            new AuthConfig(new FakeConfigRepository([
                 'authentication.remember.cookie.prefix' => 'remember_',
                 'authentication.default.guard' => 'wbe',
                 'authentication.guards' => [
@@ -418,13 +418,13 @@ describe('undefined guards', function (): void {
                     'driverless' => ['provider' => 'users'],
                 ],
             ])),
-            session: $session,
-            providerResolver: BoundProviderResolver::for(new FakeUserProvider()),
-            eventDispatcher: new FakeEventDispatcher(),
-            cookieJar: new FakeCookieJar(),
-            rememberTokenManager: new RememberTokenManager(new FakeClock()),
-            objectFactory: new Container(),
-            guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+            $session,
+            BoundProviderResolver::for(new FakeUserProvider()),
+            new FakeEventDispatcher(),
+            new FakeCookieJar(),
+            new RememberTokenManager(new FakeClock()),
+            new Container(),
+            StatelessFakeGuard::tokenDriverRegistry(),
         );
     });
 
@@ -468,19 +468,19 @@ describe('undefined guards', function (): void {
         $session->start();
 
         $manager = new AuthManager(
-            config: new AuthConfig(new FakeConfigRepository([
+            new AuthConfig(new FakeConfigRepository([
                 'authentication.remember.cookie.prefix' => 'remember_',
                 'authentication.default.guard' => 'web',
                 'authentication.guards' => [
                     'web' => $guardEntry,
                 ],
             ])),
-            session: $session,
-            providerResolver: BoundProviderResolver::for(new FakeUserProvider()),
-            eventDispatcher: new FakeEventDispatcher(),
-            cookieJar: new FakeCookieJar(),
-            rememberTokenManager: new RememberTokenManager(new FakeClock()),
-            objectFactory: new Container(),
+            $session,
+            BoundProviderResolver::for(new FakeUserProvider()),
+            new FakeEventDispatcher(),
+            new FakeCookieJar(),
+            new RememberTokenManager(new FakeClock()),
+            new Container(),
         );
 
         expect(fn () => $manager->guard())
@@ -503,7 +503,7 @@ describe('undefined guards', function (): void {
 });
 
 test('it handles multiple guards', function (): void {
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $configRepo = new FakeConfigRepository([
         'authentication.remember.cookie.prefix' => 'remember_',
         'authentication.default.guard' => 'web',
@@ -520,14 +520,14 @@ test('it handles multiple guards', function (): void {
     $provider = new FakeUserProvider([42 => $user]);
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     // Get multiple guards
@@ -562,24 +562,24 @@ test('it handles multiple guards', function (): void {
 
 describe('session guard collaborators', function (): void {
     it('passes the event dispatcher to session guards', function (): void {
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $session = new FakeSession();
         $session->start();
         $dispatcher = new FakeEventDispatcher();
 
         $manager = new AuthManager(
-            config: new AuthConfig(new FakeConfigRepository([
+            new AuthConfig(new FakeConfigRepository([
                 'authentication.remember.cookie.prefix' => 'remember_',
                 'authentication.default.guard' => 'web',
                 'authentication.guards' => ['web' => ['driver' => 'session']],
             ])),
-            session: $session,
-            providerResolver: BoundProviderResolver::for(new FakeUserProvider([42 => $user])),
-            eventDispatcher: $dispatcher,
-            cookieJar: new FakeCookieJar(),
-            rememberTokenManager: new RememberTokenManager(new FakeClock()),
-            objectFactory: new Container(),
-            guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+            $session,
+            BoundProviderResolver::for(new FakeUserProvider([42 => $user])),
+            $dispatcher,
+            new FakeCookieJar(),
+            new RememberTokenManager(new FakeClock()),
+            new Container(),
+            StatelessFakeGuard::tokenDriverRegistry(),
         );
 
         $manager->guard()->login($user);
@@ -589,27 +589,27 @@ describe('session guard collaborators', function (): void {
     });
 
     it('passes the cookie jar, token manager and configured cookie prefix to session guards', function (): void {
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $session = new FakeSession();
         $session->start();
         $cookieJar = new FakeCookieJar();
 
         $manager = new AuthManager(
-            config: new AuthConfig(new FakeConfigRepository([
+            new AuthConfig(new FakeConfigRepository([
                 'authentication.remember.cookie.prefix' => 'keep_',
                 'authentication.default.guard' => 'web',
                 'authentication.guards' => ['web' => ['driver' => 'session']],
             ])),
-            session: $session,
-            providerResolver: BoundProviderResolver::for(new FakeUserProvider([42 => $user])),
-            eventDispatcher: new FakeEventDispatcher(),
-            cookieJar: $cookieJar,
-            rememberTokenManager: new RememberTokenManager(new FakeClock()),
-            objectFactory: new Container(),
-            guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+            $session,
+            BoundProviderResolver::for(new FakeUserProvider([42 => $user])),
+            new FakeEventDispatcher(),
+            $cookieJar,
+            new RememberTokenManager(new FakeClock()),
+            new Container(),
+            StatelessFakeGuard::tokenDriverRegistry(),
         );
 
-        $manager->guard()->login($user, remember: true);
+        $manager->guard()->login($user, true);
 
         expect($cookieJar->cookies)->toHaveKey('keep_web')
             ->and($cookieJar->cookies['keep_web'])->toStartWith('42|')
@@ -623,7 +623,7 @@ describe('useGuard', function (): void {
         $session->start();
 
         $this->manager = new AuthManager(
-            config: new AuthConfig(new FakeConfigRepository([
+            new AuthConfig(new FakeConfigRepository([
                 'authentication.remember.cookie.prefix' => 'remember_',
                 'authentication.default.guard' => 'web',
                 'authentication.guards' => [
@@ -631,18 +631,18 @@ describe('useGuard', function (): void {
                     'api' => ['driver' => 'token', 'provider' => 'users'],
                 ],
             ])),
-            session: $session,
-            providerResolver: BoundProviderResolver::for(new FakeUserProvider()),
-            eventDispatcher: new FakeEventDispatcher(),
-            cookieJar: new FakeCookieJar(),
-            rememberTokenManager: new RememberTokenManager(new FakeClock()),
-            objectFactory: new Container(),
-            guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+            $session,
+            BoundProviderResolver::for(new FakeUserProvider()),
+            new FakeEventDispatcher(),
+            new FakeCookieJar(),
+            new RememberTokenManager(new FakeClock()),
+            new Container(),
+            StatelessFakeGuard::tokenDriverRegistry(),
         );
     });
 
     it('returns the guard registered with useGuard for that name', function (): void {
-        $guard = new FakeGuard(name: 'api');
+        $guard = new FakeGuard('api');
 
         $this->manager->useGuard('api', $guard);
 
@@ -650,7 +650,7 @@ describe('useGuard', function (): void {
     });
 
     it('uses the registered guard for the default guard when no name is given', function (): void {
-        $guard = new FakeGuard(name: 'web');
+        $guard = new FakeGuard('web');
 
         $this->manager->useGuard('web', $guard);
 
@@ -659,7 +659,7 @@ describe('useGuard', function (): void {
 
     it('replaces a guard that was already built', function (): void {
         $built = $this->manager->guard('web');
-        $guard = new FakeGuard(name: 'web');
+        $guard = new FakeGuard('web');
 
         $this->manager->useGuard('web', $guard);
 
@@ -668,7 +668,7 @@ describe('useGuard', function (): void {
     });
 
     it('returns a guard put in place with useGuard under an unconfigured name', function (): void {
-        $guard = new FakeGuard(name: 'unconfigured');
+        $guard = new FakeGuard('unconfigured');
 
         $this->manager->useGuard('unconfigured', $guard);
 
@@ -682,7 +682,7 @@ describe('forgetGuard', function (): void {
         $session->start();
 
         $this->manager = new AuthManager(
-            config: new AuthConfig(new FakeConfigRepository([
+            new AuthConfig(new FakeConfigRepository([
                 'authentication.remember.cookie.prefix' => 'remember_',
                 'authentication.default.guard' => 'web',
                 'authentication.guards' => [
@@ -690,18 +690,18 @@ describe('forgetGuard', function (): void {
                     'api' => ['driver' => 'token', 'provider' => 'users'],
                 ],
             ])),
-            session: $session,
-            providerResolver: BoundProviderResolver::for(new FakeUserProvider()),
-            eventDispatcher: new FakeEventDispatcher(),
-            cookieJar: new FakeCookieJar(),
-            rememberTokenManager: new RememberTokenManager(new FakeClock()),
-            objectFactory: new Container(),
-            guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+            $session,
+            BoundProviderResolver::for(new FakeUserProvider()),
+            new FakeEventDispatcher(),
+            new FakeCookieJar(),
+            new RememberTokenManager(new FakeClock()),
+            new Container(),
+            StatelessFakeGuard::tokenDriverRegistry(),
         );
     });
 
     it('builds the configured guard again after forgetGuard', function (): void {
-        $this->manager->useGuard('web', new FakeGuard(name: 'web'));
+        $this->manager->useGuard('web', new FakeGuard('web'));
 
         $this->manager->forgetGuard('web');
 
@@ -709,7 +709,7 @@ describe('forgetGuard', function (): void {
     });
 
     it('throws for a guard that is not configured after its installed guard is forgotten', function (): void {
-        $this->manager->useGuard('unconfigured', new FakeGuard(name: 'unconfigured'));
+        $this->manager->useGuard('unconfigured', new FakeGuard('unconfigured'));
 
         $this->manager->forgetGuard('unconfigured');
 
@@ -717,8 +717,8 @@ describe('forgetGuard', function (): void {
     });
 
     it('leaves other guards in place when one is forgotten', function (): void {
-        $web = new FakeGuard(name: 'web');
-        $api = new FakeGuard(name: 'api');
+        $web = new FakeGuard('web');
+        $api = new FakeGuard('api');
         $this->manager->useGuard('web', $web);
         $this->manager->useGuard('api', $api);
 
@@ -735,7 +735,7 @@ describe('reset', function (): void {
         $this->session->start();
 
         $this->manager = new AuthManager(
-            config: new AuthConfig(new FakeConfigRepository([
+            new AuthConfig(new FakeConfigRepository([
                 'authentication.remember.cookie.prefix' => 'remember_',
                 'authentication.default.guard' => 'web',
                 'authentication.guards' => [
@@ -743,14 +743,14 @@ describe('reset', function (): void {
                     'api' => ['driver' => 'token', 'provider' => 'users'],
                 ],
             ])),
-            session: $this->session,
-            providerResolver: BoundProviderResolver::for(
-                new FakeUserProvider(users: [1 => new FakeAuthenticatable(id: 1)]),
+            $this->session,
+            BoundProviderResolver::for(
+                new FakeUserProvider([1 => new FakeAuthenticatable(1)]),
             ),
-            eventDispatcher: new FakeEventDispatcher(),
-            cookieJar: new FakeCookieJar(),
-            rememberTokenManager: new RememberTokenManager(new FakeClock()),
-            objectFactory: new Container(),
+            new FakeEventDispatcher(),
+            new FakeCookieJar(),
+            new RememberTokenManager(new FakeClock()),
+            new Container(),
         );
     });
 
@@ -770,8 +770,8 @@ describe('reset', function (): void {
 
     it('keeps the guards it built, and guards registered with useGuard, in place', function (): void {
         $built = $this->manager->guard('web');
-        $registered = new FakeGuard(name: 'api');
-        $registered->setUser(new FakeAuthenticatable(id: 7));
+        $registered = new FakeGuard('api');
+        $registered->setUser(new FakeAuthenticatable(7));
         $this->manager->useGuard('api', $registered);
 
         $this->manager->reset();
@@ -782,7 +782,7 @@ describe('reset', function (): void {
     });
 
     it('resets a resettable guard built by a registered driver, such as the token guard', function (): void {
-        $tokenGuard = new class (name: 'api') extends FakeGuard implements ResettableInterface
+        $tokenGuard = new class ('api') extends FakeGuard implements ResettableInterface
         {
             public int $resets = 0;
 
@@ -794,20 +794,20 @@ describe('reset', function (): void {
         $registry = new GuardDriverRegistry();
         $registry->extend('token', fn (): GuardInterface => $tokenGuard);
         $manager = new AuthManager(
-            config: new AuthConfig(new FakeConfigRepository([
+            new AuthConfig(new FakeConfigRepository([
                 'authentication.remember.cookie.prefix' => 'remember_',
                 'authentication.default.guard' => 'web',
                 'authentication.guards' => [
                     'api' => ['driver' => 'token', 'provider' => 'users'],
                 ],
             ])),
-            session: $this->session,
-            providerResolver: BoundProviderResolver::for(new FakeUserProvider()),
-            eventDispatcher: new FakeEventDispatcher(),
-            cookieJar: new FakeCookieJar(),
-            rememberTokenManager: new RememberTokenManager(new FakeClock()),
-            objectFactory: new Container(),
-            guardDriverRegistry: $registry,
+            $this->session,
+            BoundProviderResolver::for(new FakeUserProvider()),
+            new FakeEventDispatcher(),
+            new FakeCookieJar(),
+            new RememberTokenManager(new FakeClock()),
+            new Container(),
+            $registry,
         );
 
         $built = $manager->guard('api');
@@ -824,10 +824,10 @@ describe('per-guard user providers', function (): void {
         $this->session = new FakeSession();
         $this->session->start();
 
-        $this->customer = new FakeAuthenticatable(id: 1);
-        $this->admin = new FakeAuthenticatable(id: 1);
-        $this->customers = new FakeUserProvider(users: [1 => $this->customer]);
-        $this->admins = new PerGuardAdminProvider(users: [1 => $this->admin]);
+        $this->customer = new FakeAuthenticatable(1);
+        $this->admin = new FakeAuthenticatable(1);
+        $this->customers = new FakeUserProvider([1 => $this->customer]);
+        $this->admins = new PerGuardAdminProvider([1 => $this->admin]);
 
         $container = new Container();
         $container->instance(UserProviderInterface::class, $this->customers);
@@ -847,13 +847,13 @@ describe('per-guard user providers', function (): void {
         ]));
 
         $this->manager = new AuthManager(
-            config: $config,
-            session: $this->session,
-            providerResolver: new UserProviderResolver($config, $container),
-            eventDispatcher: new FakeEventDispatcher(),
-            cookieJar: new FakeCookieJar(),
-            rememberTokenManager: new RememberTokenManager(new FakeClock()),
-            objectFactory: $container,
+            $config,
+            $this->session,
+            new UserProviderResolver($config, $container),
+            new FakeEventDispatcher(),
+            new FakeCookieJar(),
+            new RememberTokenManager(new FakeClock()),
+            $container,
         );
     });
 
@@ -886,7 +886,7 @@ describe('per-guard user providers', function (): void {
 
 describe('logoutOtherDevices', function (): void {
     beforeEach(function (): void {
-        $this->user = new VersionedUser(id: 42);
+        $this->user = new VersionedUser(42);
         $this->session = new FakeSession();
         $this->session->start();
         $this->boundPersister = new FakeUserPersister();
@@ -906,14 +906,14 @@ describe('logoutOtherDevices', function (): void {
         $container->instance(ManagerAdminPersister::class, $this->adminPersister);
 
         $this->manager = new AuthManager(
-            config: $config,
-            session: $this->session,
-            providerResolver: BoundProviderResolver::for(new FakeUserProvider([42 => $this->user])),
-            eventDispatcher: new FakeEventDispatcher(),
-            cookieJar: new FakeCookieJar(),
-            rememberTokenManager: new RememberTokenManager(new FakeClock()),
-            objectFactory: $container,
-            guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+            $config,
+            $this->session,
+            BoundProviderResolver::for(new FakeUserProvider([42 => $this->user])),
+            new FakeEventDispatcher(),
+            new FakeCookieJar(),
+            new RememberTokenManager(new FakeClock()),
+            $container,
+            StatelessFakeGuard::tokenDriverRegistry(),
             userPersisterResolver: new UserPersisterResolver($config, $container),
         );
     });
@@ -953,7 +953,7 @@ describe('impersonationGuard', function (): void {
         $session = new FakeSession();
         $session->start();
         $this->manager = new AuthManager(
-            config: new AuthConfig(new FakeConfigRepository([
+            new AuthConfig(new FakeConfigRepository([
                 'authentication.remember.cookie.prefix' => 'remember_',
                 'authentication.default.guard' => 'web',
                 'authentication.guards' => [
@@ -962,13 +962,13 @@ describe('impersonationGuard', function (): void {
                     'api' => ['driver' => 'token'],
                 ],
             ])),
-            session: $session,
-            providerResolver: BoundProviderResolver::for(new FakeUserProvider()),
-            eventDispatcher: new FakeEventDispatcher(),
-            cookieJar: new FakeCookieJar(),
-            rememberTokenManager: new RememberTokenManager(new FakeClock()),
-            objectFactory: new Container(),
-            guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+            $session,
+            BoundProviderResolver::for(new FakeUserProvider()),
+            new FakeEventDispatcher(),
+            new FakeCookieJar(),
+            new RememberTokenManager(new FakeClock()),
+            new Container(),
+            StatelessFakeGuard::tokenDriverRegistry(),
         );
     });
 
@@ -1001,25 +1001,25 @@ describe('impersonationGuard', function (): void {
 
 it('passes the primary read scope to the session guards it creates', function (): void {
     $scope = new RecordingPrimaryReadScope();
-    $provider = new ScopeObservingUserProvider($scope, [42 => new FakeAuthenticatable(id: 42)]);
+    $provider = new ScopeObservingUserProvider($scope, [42 => new FakeAuthenticatable(42)]);
     $session = new FakeSession();
     $session->start();
     $session->set('auth_web_user_id', 42);
 
     $manager = new AuthManager(
-        config: new AuthConfig(new FakeConfigRepository([
+        new AuthConfig(new FakeConfigRepository([
             'authentication.remember.cookie.prefix' => 'remember_',
             'authentication.default.guard' => 'web',
             'authentication.guards' => [
                 'web' => ['driver' => 'session', 'provider' => 'users'],
             ],
         ])),
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
         primaryReadScope: $scope,
     );
 

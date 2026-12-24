@@ -8,10 +8,10 @@ use Marko\Pagination\OffsetPaginator;
 
 it('serializes OffsetPaginator to array with items, meta, and links', function () {
     $paginator = new OffsetPaginator(
-        items: ['a', 'b', 'c'],
-        total: 150,
-        perPage: 15,
-        currentPage: 3,
+        ['a', 'b', 'c'],
+        150,
+        15,
+        3,
     );
 
     $result = $paginator->toArray();
@@ -21,10 +21,10 @@ it('serializes OffsetPaginator to array with items, meta, and links', function (
 
 it('includes total, per_page, current_page, last_page in offset meta', function () {
     $paginator = new OffsetPaginator(
-        items: ['a', 'b', 'c'],
-        total: 150,
-        perPage: 15,
-        currentPage: 3,
+        ['a', 'b', 'c'],
+        150,
+        15,
+        3,
     );
 
     $result = $paginator->toArray();
@@ -39,10 +39,10 @@ it('includes total, per_page, current_page, last_page in offset meta', function 
 
 it('includes previous and next page numbers in offset links', function () {
     $paginator = new OffsetPaginator(
-        items: ['a', 'b', 'c'],
-        total: 150,
-        perPage: 15,
-        currentPage: 3,
+        ['a', 'b', 'c'],
+        150,
+        15,
+        3,
     );
 
     $result = $paginator->toArray();
@@ -55,10 +55,10 @@ it('includes previous and next page numbers in offset links', function () {
 
 it('returns null offset links when no previous or next page exists', function () {
     $paginator = new OffsetPaginator(
-        items: ['a'],
-        total: 1,
-        perPage: 15,
-        currentPage: 1,
+        ['a'],
+        1,
+        15,
+        1,
     );
 
     $result = $paginator->toArray();
@@ -76,10 +76,10 @@ it('passes items through as-is in OffsetPaginator toArray', function () {
     ];
 
     $paginator = new OffsetPaginator(
-        items: $items,
-        total: 50,
-        perPage: 10,
-        currentPage: 1,
+        $items,
+        50,
+        10,
+        1,
     );
 
     $result = $paginator->toArray();
@@ -89,11 +89,11 @@ it('passes items through as-is in OffsetPaginator toArray', function () {
 
 it('serializes CursorPaginator to array with items, meta, and links', function () {
     $paginator = new CursorPaginator(
-        items: ['a', 'b', 'c'],
-        perPage: 15,
-        cursor: new Cursor(['id' => 10]),
-        nextCursor: new Cursor(['id' => 42]),
-        previousCursor: new Cursor(['id' => 1]),
+        ['a', 'b', 'c'],
+        15,
+        new Cursor(['id' => 10]),
+        new Cursor(['id' => 42]),
+        new Cursor(['id' => 1]),
     );
 
     $result = $paginator->toArray();
@@ -103,8 +103,8 @@ it('serializes CursorPaginator to array with items, meta, and links', function (
 
 it('includes per_page and has_more in cursor meta', function () {
     $paginator = new CursorPaginator(
-        items: ['a', 'b'],
-        perPage: 15,
+        ['a', 'b'],
+        15,
         nextCursor: new Cursor(['id' => 42]),
     );
 
@@ -121,8 +121,8 @@ it('includes encoded cursor strings in cursor links', function () {
     $prevCursor = new Cursor(['id' => 1]);
 
     $paginator = new CursorPaginator(
-        items: ['a', 'b'],
-        perPage: 15,
+        ['a', 'b'],
+        15,
         nextCursor: $nextCursor,
         previousCursor: $prevCursor,
     );
@@ -135,8 +135,8 @@ it('includes encoded cursor strings in cursor links', function () {
 
 it('returns null cursor links when no previous or next cursor exists', function () {
     $paginator = new CursorPaginator(
-        items: ['a', 'b'],
-        perPage: 15,
+        ['a', 'b'],
+        15,
     );
 
     $result = $paginator->toArray();
@@ -149,8 +149,8 @@ it('returns null cursor links when no previous or next cursor exists', function 
 
 it('includes has_more false in cursor meta when no next cursor', function () {
     $paginator = new CursorPaginator(
-        items: ['a', 'b'],
-        perPage: 15,
+        ['a', 'b'],
+        15,
     );
 
     $result = $paginator->toArray();
@@ -165,8 +165,8 @@ it('passes items through as-is in CursorPaginator toArray', function () {
     ];
 
     $paginator = new CursorPaginator(
-        items: $items,
-        perPage: 10,
+        $items,
+        10,
     );
 
     $result = $paginator->toArray();
@@ -176,8 +176,8 @@ it('passes items through as-is in CursorPaginator toArray', function () {
 
 it('returns URL-safe cursors in the links of CursorPaginator toArray', function () {
     $paginator = new CursorPaginator(
-        items: ['a', 'b'],
-        perPage: 15,
+        ['a', 'b'],
+        15,
         nextCursor: new Cursor(['title' => 'a>~?1']),
         previousCursor: new Cursor(['title' => 'a?']),
     );

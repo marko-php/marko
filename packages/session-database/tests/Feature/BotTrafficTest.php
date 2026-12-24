@@ -161,16 +161,16 @@ function botTrafficHarness(): array
 
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/',
-        controller: BotTrafficController::class,
-        action: 'home',
+        'GET',
+        '/',
+        BotTrafficController::class,
+        'home',
     ));
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/cart',
-        controller: BotTrafficController::class,
-        action: 'cart',
+        'GET',
+        '/cart',
+        BotTrafficController::class,
+        'cart',
     ));
 
     return [
@@ -183,7 +183,7 @@ function botTrafficHarness(): array
 function botGet(
     string $path,
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path]);
+    return new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path]);
 }
 
 it('performs no session write and sets no session cookie for a 404', function (): void {
@@ -232,7 +232,7 @@ function botGetWithCookie(
     string $sessionId,
 ): Request {
     return new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path],
         cookies: ['marko_session' => $sessionId],
     );
 }

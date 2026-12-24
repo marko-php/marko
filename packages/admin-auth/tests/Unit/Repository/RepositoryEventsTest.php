@@ -64,7 +64,7 @@ it('dispatches RoleCreated event when role is created', function (): void {
 
 it('dispatches RoleUpdated event when role is modified', function (): void {
     $eventDispatcher = new FakeEventDispatcher();
-    $connection = createEventMockConnection(isNew: false);
+    $connection = createEventMockConnection(false);
     $metadataFactory = new EntityMetadataFactory();
     $hydrator = new EntityHydrator();
 
@@ -96,7 +96,7 @@ it('dispatches RoleUpdated event when role is modified', function (): void {
 
 it('dispatches RoleDeleted event when role is removed', function (): void {
     $eventDispatcher = new FakeEventDispatcher();
-    $connection = createEventMockConnection(isNew: false);
+    $connection = createEventMockConnection(false);
     $metadataFactory = new EntityMetadataFactory();
     $hydrator = new EntityHydrator();
 
@@ -162,7 +162,7 @@ it('dispatches AdminUserCreated event when user is created', function (): void {
 
 it('dispatches AdminUserUpdated event when user is modified', function (): void {
     $eventDispatcher = new FakeEventDispatcher();
-    $connection = createEventMockConnection(isNew: false);
+    $connection = createEventMockConnection(false);
     $metadataFactory = new EntityMetadataFactory();
     $hydrator = new EntityHydrator();
 
@@ -210,7 +210,7 @@ it('stamps RoleCreated with the repository\'s current instant', function (): voi
 it('stamps RoleUpdated with the repository\'s current instant', function (): void {
     $eventDispatcher = new FakeEventDispatcher();
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-    $repository = createClockedRoleRepository($clock, createEventMockConnection(isNew: false), $eventDispatcher);
+    $repository = createClockedRoleRepository($clock, createEventMockConnection(false), $eventDispatcher);
 
     $role = new Role();
     $role->id = 1;
@@ -226,7 +226,7 @@ it('stamps RoleUpdated with the repository\'s current instant', function (): voi
 it('stamps RoleDeleted with the repository\'s current instant', function (): void {
     $eventDispatcher = new FakeEventDispatcher();
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-    $repository = createClockedRoleRepository($clock, createEventMockConnection(isNew: false), $eventDispatcher);
+    $repository = createClockedRoleRepository($clock, createEventMockConnection(false), $eventDispatcher);
 
     $role = new Role();
     $role->id = 1;
@@ -256,7 +256,7 @@ it('stamps AdminUserCreated and AdminUserUpdated with the repository\'s current 
     $existing->email = 'admin@example.com';
     $existing->password = 'hashed_password';
     $existing->name = 'Admin Updated';
-    createClockedAdminUserRepository($clock, createEventMockConnection(isNew: false), $updateDispatcher)->save(
+    createClockedAdminUserRepository($clock, createEventMockConnection(false), $updateDispatcher)->save(
         $existing,
     );
 

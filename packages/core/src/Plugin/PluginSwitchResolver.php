@@ -57,7 +57,12 @@ readonly class PluginSwitchResolver
         );
 
         if ($this->disagree($answers)) {
-            throw PluginException::conflictingSwitches($pluginClass, $targetClass, $method, array_keys($byModule));
+            throw PluginException::conflictingSwitches(
+                pluginClass: $pluginClass,
+                targetClass: $targetClass,
+                method: $method,
+                modules: array_keys($byModule),
+            );
         }
 
         $decisive = array_first($answers);
@@ -90,10 +95,10 @@ readonly class PluginSwitchResolver
         foreach ([$wholePlugin, $perMethod] as $level) {
             if ($this->disagree($level)) {
                 throw PluginException::conflictingSwitches(
-                    $level[0]->pluginClass,
-                    $targetClass,
-                    $method,
-                    [$level[0]->module],
+                    pluginClass: $level[0]->pluginClass,
+                    targetClass: $targetClass,
+                    method: $method,
+                    modules: [$level[0]->module],
                     wholePlugin: $level[0]->method === null,
                 );
             }

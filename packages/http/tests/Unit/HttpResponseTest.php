@@ -7,9 +7,9 @@ use Marko\Http\HttpResponse;
 describe('HttpResponse', function (): void {
     it('creates HttpResponse with status code body and headers', function (): void {
         $response = new HttpResponse(
-            statusCode: 200,
-            body: 'Hello World',
-            headers: ['Content-Type' => 'text/plain'],
+            200,
+            'Hello World',
+            ['Content-Type' => 'text/plain'],
         );
 
         expect($response->statusCode())->toBe(200)
@@ -19,16 +19,16 @@ describe('HttpResponse', function (): void {
 
     it('returns json decoded body from HttpResponse', function (): void {
         $response = new HttpResponse(
-            statusCode: 200,
-            body: '{"name":"marko","version":1}',
+            200,
+            '{"name":"marko","version":1}',
         );
 
         expect($response->json())->toBe(['name' => 'marko', 'version' => 1]);
     });
 
     it('reports successful status codes from HttpResponse', function (): void {
-        $ok = new HttpResponse(statusCode: 200, body: '');
-        $created = new HttpResponse(statusCode: 201, body: '');
+        $ok = new HttpResponse(200, '');
+        $created = new HttpResponse(201, '');
 
         expect($ok->isSuccessful())->toBeTrue()
             ->and($ok->isClientError())->toBeFalse()
@@ -38,8 +38,8 @@ describe('HttpResponse', function (): void {
     });
 
     it('reports client error status codes', function (): void {
-        $badRequest = new HttpResponse(statusCode: 400, body: '');
-        $notFound = new HttpResponse(statusCode: 404, body: '');
+        $badRequest = new HttpResponse(400, '');
+        $notFound = new HttpResponse(404, '');
 
         expect($badRequest->isClientError())->toBeTrue()
             ->and($badRequest->isSuccessful())->toBeFalse()
@@ -47,7 +47,7 @@ describe('HttpResponse', function (): void {
     });
 
     it('reports server error status codes', function (): void {
-        $serverError = new HttpResponse(statusCode: 500, body: '');
+        $serverError = new HttpResponse(500, '');
 
         expect($serverError->isServerError())->toBeTrue()
             ->and($serverError->isSuccessful())->toBeFalse()
@@ -55,8 +55,8 @@ describe('HttpResponse', function (): void {
     });
 
     it('reports redirect status codes', function (): void {
-        $movedPermanently = new HttpResponse(statusCode: 301, body: '');
-        $found = new HttpResponse(statusCode: 302, body: '');
+        $movedPermanently = new HttpResponse(301, '');
+        $found = new HttpResponse(302, '');
 
         expect($movedPermanently->isRedirect())->toBeTrue()
             ->and($movedPermanently->isSuccessful())->toBeFalse()
@@ -71,10 +71,10 @@ describe('HttpResponse header values', function (): void {
             'theme=dark; Expires=Thu, 22 Oct 2026 07:28:00 GMT; Path=/',
         ];
         $response = new HttpResponse(
-            statusCode: 200,
-            body: '',
-            headers: ['Set-Cookie' => implode(', ', $cookies)],
-            headerValues: ['Set-Cookie' => $cookies],
+            200,
+            '',
+            ['Set-Cookie' => implode(', ', $cookies)],
+            ['Set-Cookie' => $cookies],
         );
 
         expect($response->headerValues('set-cookie'))->toBe($cookies);
@@ -82,8 +82,8 @@ describe('HttpResponse header values', function (): void {
 
     it('matches header names case-insensitively in headerValues', function (): void {
         $response = new HttpResponse(
-            statusCode: 200,
-            body: '',
+            200,
+            '',
             headerValues: ['Content-Type' => ['application/json']],
         );
 
@@ -94,8 +94,8 @@ describe('HttpResponse header values', function (): void {
 
     it('merges values whose header names differ only in case, in order', function (): void {
         $response = new HttpResponse(
-            statusCode: 200,
-            body: '',
+            200,
+            '',
             headerValues: ['Set-Cookie' => ['a=1'], 'set-cookie' => ['b=2']],
         );
 
@@ -104,9 +104,9 @@ describe('HttpResponse header values', function (): void {
 
     it('returns an empty list from headerValues for a missing header', function (): void {
         $response = new HttpResponse(
-            statusCode: 200,
-            body: '',
-            headers: ['Content-Type' => 'text/plain'],
+            200,
+            '',
+            ['Content-Type' => 'text/plain'],
         );
 
         expect($response->headerValues('X-Missing'))->toBe([]);
@@ -114,8 +114,8 @@ describe('HttpResponse header values', function (): void {
 
     it('returns the comma-joined value from header matching the name case-insensitively', function (): void {
         $response = new HttpResponse(
-            statusCode: 200,
-            body: '',
+            200,
+            '',
             headerValues: ['Vary' => ['Accept', 'Accept-Encoding']],
         );
 
@@ -124,16 +124,16 @@ describe('HttpResponse header values', function (): void {
     });
 
     it('returns null from header for a missing header', function (): void {
-        $response = new HttpResponse(statusCode: 200, body: '');
+        $response = new HttpResponse(200, '');
 
         expect($response->header('X-Missing'))->toBeNull();
     });
 
     it('derives header values from headers when headerValues is not given', function (): void {
         $response = new HttpResponse(
-            statusCode: 200,
-            body: '',
-            headers: ['Content-Type' => 'text/plain', 'Vary' => 'Accept, Accept-Encoding'],
+            200,
+            '',
+            ['Content-Type' => 'text/plain', 'Vary' => 'Accept, Accept-Encoding'],
         );
 
         expect($response->headerValues('content-type'))->toBe(['text/plain'])
@@ -143,10 +143,10 @@ describe('HttpResponse header values', function (): void {
 
     it('keeps headers unchanged when headerValues is given', function (): void {
         $response = new HttpResponse(
-            statusCode: 200,
-            body: '',
-            headers: ['Set-Cookie' => 'a=1, b=2'],
-            headerValues: ['Set-Cookie' => ['a=1', 'b=2']],
+            200,
+            '',
+            ['Set-Cookie' => 'a=1, b=2'],
+            ['Set-Cookie' => ['a=1', 'b=2']],
         );
 
         expect($response->headers())->toBe(['Set-Cookie' => 'a=1, b=2']);
@@ -154,8 +154,8 @@ describe('HttpResponse header values', function (): void {
 
     it('derives comma-joined headers from headerValues when headers is not given', function (): void {
         $response = new HttpResponse(
-            statusCode: 200,
-            body: '',
+            200,
+            '',
             headerValues: ['Set-Cookie' => ['a=1', 'b=2'], 'Content-Type' => ['text/plain']],
         );
 
@@ -163,37 +163,37 @@ describe('HttpResponse header values', function (): void {
     });
 
     it('returns the whole body as the excerpt when it fits the limit', function (): void {
-        $response = new HttpResponse(statusCode: 413, body: 'Payload too large');
+        $response = new HttpResponse(413, 'Payload too large');
 
         expect($response->bodyExcerpt())->toBe('Payload too large');
     });
 
     it('truncates the excerpt to the byte limit and notes how many bytes were cut', function (): void {
-        $response = new HttpResponse(statusCode: 500, body: str_repeat('a', 30));
+        $response = new HttpResponse(500, str_repeat('a', 30));
 
         expect($response->bodyExcerpt(10))->toBe('aaaaaaaaaa... [truncated 20 bytes]');
     });
 
     it('caps the excerpt at 500 bytes by default', function (): void {
-        $response = new HttpResponse(statusCode: 500, body: str_repeat('x', 600));
+        $response = new HttpResponse(500, str_repeat('x', 600));
 
         expect($response->bodyExcerpt())->toBe(str_repeat('x', 500) . '... [truncated 100 bytes]');
     });
 
     it('does not split a multibyte character when truncating the excerpt', function (): void {
-        $response = new HttpResponse(statusCode: 500, body: 'ab€cd');
+        $response = new HttpResponse(500, 'ab€cd');
 
         expect($response->bodyExcerpt(4))->toBe('ab... [truncated 5 bytes]');
     });
 
     it('trims surrounding whitespace from the excerpt', function (): void {
-        $response = new HttpResponse(statusCode: 502, body: "\n  <h1>Bad Gateway</h1>\n\n");
+        $response = new HttpResponse(502, "\n  <h1>Bad Gateway</h1>\n\n");
 
         expect($response->bodyExcerpt())->toBe('<h1>Bad Gateway</h1>');
     });
 
     it('returns an empty excerpt for an empty body', function (): void {
-        $response = new HttpResponse(statusCode: 500, body: '');
+        $response = new HttpResponse(500, '');
 
         expect($response->bodyExcerpt())->toBe('');
     });

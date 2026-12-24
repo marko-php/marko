@@ -68,7 +68,7 @@ function attributeFeatureCompleteAt(
 
 it('offers event classes in Observer event parameter completion', function (): void {
     $index = makeAttributeIndex(
-        observers: [
+        [
             new ObserverEntry('App\Observers\OrderObserver', 'App\Events\OrderPlaced', 'handle', 10),
             new ObserverEntry('App\Observers\UserObserver', 'App\Events\UserRegistered', 'handle', 10),
         ],
@@ -128,7 +128,7 @@ it('accepts a single-word command name', function (): void {
 
 it('does not offer completion outside of Marko attributes', function (): void {
     $index = makeAttributeIndex(
-        observers: [
+        [
             new ObserverEntry('App\Observers\OrderObserver', 'App\Events\OrderPlaced', 'handle', 10),
         ],
     );
@@ -244,14 +244,14 @@ it('offers the class name as a string inside quotes', function (): void {
 
 it('offers event and target classes for a positional and a named argument', function (): void {
     $feature = new AttributeFeature(makeAttributeIndex(
-        observers: [
+        [
             new ObserverEntry('App\Observers\A', 'App\Events\OrderPlaced', 'handle', 10),
             new ObserverEntry('App\Observers\B', '\App\Events\Saved', 'handle', 10),
             new ObserverEntry('App\Observers\C', 'App\Events\OrderPlaced', 'handle', 20),
             new ObserverEntry('App\Observers\D', 'order.placed', 'handle', 10),
             new ObserverEntry('App\Observers\E', '', 'handle', 10),
         ],
-        plugins: [
+        [
             new PluginEntry('App\Plugins\P', 'App\Services\CartService', 'add', 'before'),
             new PluginEntry('App\Plugins\Q', '\App\Services\Mailer', 'send', 'after'),
             new PluginEntry('App\Plugins\R', 'not a class', 'send', 'after'),
@@ -340,10 +340,10 @@ it(
     'offers nothing in other arguments of a route attribute, outside quotes, and in an array of Observer or Plugin',
     function (): void {
         $feature = new AttributeFeature(makeAttributeIndex(
-            observers: [new ObserverEntry('App\Observers\A', 'App\Events\OrderPlaced', 'handle', 10)],
-            plugins: [new PluginEntry('App\Plugins\P', 'App\Services\CartService', 'add', 'before')],
-            routes: [new RouteEntry('GET', '/posts', 'App\Http\Controller', 'index')],
-            middleware: [new MiddlewareEntry('App\Http\AuthMiddleware', 'app/web')],
+            [new ObserverEntry('App\Observers\A', 'App\Events\OrderPlaced', 'handle', 10)],
+            [new PluginEntry('App\Plugins\P', 'App\Services\CartService', 'add', 'before')],
+            [new RouteEntry('GET', '/posts', 'App\Http\Controller', 'index')],
+            [new MiddlewareEntry('App\Http\AuthMiddleware', 'app/web')],
         ));
         $cases = [
             'a second positional argument' => "#[Get('/posts', '|')]",

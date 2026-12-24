@@ -71,7 +71,12 @@ readonly class MigrationTransaction
                 $outcome = MigrationFailureOutcome::Unknown;
             }
 
-            throw MigrationException::migrationFailed($name, $e->getMessage(), $e, $outcome);
+            throw MigrationException::migrationFailed(
+                migrationName: $name,
+                error: $e->getMessage(),
+                previous: $e,
+                outcome: $outcome,
+            );
         }
     }
 

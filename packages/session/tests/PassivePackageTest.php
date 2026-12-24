@@ -26,9 +26,9 @@ it('boots an application that has marko/session installed but no session driver 
     copy(dirname(__DIR__) . '/module.php', $sessionPath . '/module.php');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     // Should not throw — a passive session package with no driver is inert

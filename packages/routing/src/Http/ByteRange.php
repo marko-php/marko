@@ -53,7 +53,7 @@ readonly class ByteRange
         }
 
         if (preg_match(self::PATTERN, str_replace(' ', '', $range), $matches) !== 1) {
-            throw RangeNotSatisfiableException::forRange($range, $size);
+            throw RangeNotSatisfiableException::forRange(range: $range, size: $size);
         }
 
         [, $first, $last] = $matches;
@@ -62,7 +62,7 @@ readonly class ByteRange
             $first === ''
             && $last === ''
         ) {
-            throw RangeNotSatisfiableException::forRange($range, $size);
+            throw RangeNotSatisfiableException::forRange(range: $range, size: $size);
         }
 
         if ($first === '') {
@@ -72,10 +72,10 @@ readonly class ByteRange
                 $suffixLength === 0
                 || $size === 0
             ) {
-                throw RangeNotSatisfiableException::forRange($range, $size);
+                throw RangeNotSatisfiableException::forRange(range: $range, size: $size);
             }
 
-            return new self(start: max(0, $size - $suffixLength), end: $size - 1);
+            return new self(max(0, $size - $suffixLength), $size - 1);
         }
 
         $start = (int) $first;
@@ -85,10 +85,10 @@ readonly class ByteRange
             $start >= $size
             || $start > $end
         ) {
-            throw RangeNotSatisfiableException::forRange($range, $size);
+            throw RangeNotSatisfiableException::forRange(range: $range, size: $size);
         }
 
-        return new self(start: $start, end: $end);
+        return new self($start, $end);
     }
 
     public function start(): int

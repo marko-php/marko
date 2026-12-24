@@ -32,11 +32,11 @@ readonly class CacheKey
         $scheme = $request->scheme();
 
         return new self(
-            method: $request->method(),
-            scheme: $scheme,
-            host: self::normalizeHost($request->host() ?? '', $scheme),
-            path: $request->path(),
-            query: self::buildQuery(array_intersect_key($request->query(), array_flip($queryParams))),
+            $request->method(),
+            $scheme,
+            self::normalizeHost($request->host() ?? '', $scheme),
+            $request->path(),
+            self::buildQuery(array_intersect_key($request->query(), array_flip($queryParams))),
         );
     }
 

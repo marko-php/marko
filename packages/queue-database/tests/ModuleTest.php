@@ -66,8 +66,8 @@ function queueDatabaseModuleContainer(
 
     foreach (['marko/queue' => $queueModule, 'marko/queue-database' => $module] as $name => $definition) {
         $registry->registerModule(new ModuleManifest(
-            name: $name,
-            version: '1.0.0',
+            $name,
+            '1.0.0',
             bindings: $definition['bindings'],
             arguments: $definition['arguments'] ?? [],
             source: 'vendor',

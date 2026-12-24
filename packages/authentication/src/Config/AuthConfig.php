@@ -90,7 +90,10 @@ readonly class AuthConfig
         $guards = $this->guards();
 
         if (!array_key_exists($guard, $guards)) {
-            throw AuthException::undefinedGuard($guard, array_map(strval(...), array_keys($guards)));
+            throw AuthException::undefinedGuard(
+                guard: $guard,
+                configuredGuards: array_map(strval(...), array_keys($guards)),
+            );
         }
 
         return is_array($guards[$guard]) ? $guards[$guard] : [];
@@ -476,7 +479,7 @@ readonly class AuthConfig
         $value = $this->config->getInt($key);
 
         if ($value < 1) {
-            throw AuthException::invalidPositiveSetting($key, $value);
+            throw AuthException::invalidPositiveSetting(key: $key, value: $value);
         }
 
         return $value;

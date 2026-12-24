@@ -13,5 +13,5 @@ return [
 
     // Seconds a worker with a single queue waits on Redis for a job to arrive before polling again; 0 disables it.
     // Keep it below the connection's read timeout (PHP's default_socket_timeout, 60 seconds by default).
-    'block_for' => Env::int('QUEUE_REDIS_BLOCK_FOR', 0, min: 0),
+    'block_for' => Env::int('QUEUE_REDIS_BLOCK_FOR', 0, 0),
 ];

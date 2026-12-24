@@ -35,90 +35,90 @@ function makeModule(
     string $path,
 ): ModuleInfo {
     return new ModuleInfo(
-        name: 'test/module',
-        path: $path,
-        namespace: 'Test\\Module',
+        'test/module',
+        $path,
+        'Test\\Module',
     );
 }
 
 function makeIndexObserver(): ObserverEntry
 {
     return new ObserverEntry(
-        class: 'Test\\Module\\Observers\\FooObserver',
-        event: 'Test\\Module\\Events\\FooEvent',
-        method: 'handle',
-        sortOrder: 10,
+        'Test\\Module\\Observers\\FooObserver',
+        'Test\\Module\\Events\\FooEvent',
+        'handle',
+        10,
     );
 }
 
 function makeIndexPlugin(): PluginEntry
 {
     return new PluginEntry(
-        class: 'Test\\Module\\Plugins\\FooPlugin',
-        target: 'Test\\Module\\Services\\FooService',
-        method: 'execute',
-        type: 'before',
+        'Test\\Module\\Plugins\\FooPlugin',
+        'Test\\Module\\Services\\FooService',
+        'execute',
+        'before',
     );
 }
 
 function makeIndexPreference(): PreferenceEntry
 {
     return new PreferenceEntry(
-        interface: 'Test\\Module\\Contracts\\FooInterface',
-        implementation: 'Test\\Module\\Services\\FooImpl',
-        module: 'test/module',
+        'Test\\Module\\Contracts\\FooInterface',
+        'Test\\Module\\Services\\FooImpl',
+        'test/module',
     );
 }
 
 function makeIndexCommand(): CommandEntry
 {
     return new CommandEntry(
-        name: 'test:run',
-        class: 'Test\\Module\\Commands\\RunCommand',
-        description: 'Run tests',
+        'test:run',
+        'Test\\Module\\Commands\\RunCommand',
+        'Run tests',
     );
 }
 
 function makeIndexRoute(): RouteEntry
 {
     return new RouteEntry(
-        method: 'GET',
-        path: '/test',
-        class: 'Test\\Module\\Controllers\\TestController',
-        action: 'index',
+        'GET',
+        '/test',
+        'Test\\Module\\Controllers\\TestController',
+        'index',
     );
 }
 
 function makeIndexConfigKey(): ConfigKeyEntry
 {
     return new ConfigKeyEntry(
-        key: 'test.value',
-        type: 'string',
-        defaultValue: 'hello',
-        module: 'test/module',
+        'test.value',
+        'string',
+        'hello',
+        'test/module',
     );
 }
 
 function makeIndexTemplate(): TemplateEntry
 {
     return new TemplateEntry(
-        moduleName: 'test/module',
-        templateName: 'index',
-        absolutePath: '/path/to/index.latte',
-        extension: 'latte',
+        'test/module',
+        'index',
+        '/path/to/index.latte',
+        'latte',
     );
 }
 
 function makeIndexTranslation(): TranslationEntry
 {
     return new TranslationEntry(
-        key: 'welcome',
-        group: 'messages',
-        locale: 'en',
-        namespace: null,
-        file: '/path/to/en/messages.php',
-        line: 1,
-        module: 'test/module',
+        'welcome',
+        'messages',
+        'en',
+        null,
+        '/path/to/en/messages.php',
+        1,
+        'test/module',
     );
 }
 
@@ -131,12 +131,12 @@ function makeIndexCache(
     TranslationScanner $translationScanner,
 ): IndexCache {
     return new IndexCache(
-        paths: new ProjectPaths($rootPath),
-        moduleWalker: $walker,
-        attributeParser: $attributeParser,
-        configScanner: $configScanner,
-        templateScanner: $templateScanner,
-        translationScanner: $translationScanner,
+        new ProjectPaths($rootPath),
+        $walker,
+        $attributeParser,
+        $configScanner,
+        $templateScanner,
+        $translationScanner,
     );
 }
 
@@ -740,18 +740,18 @@ it(
 
         $matchingObserver = makeIndexObserver(); // event: 'Test\Module\Events\FooEvent'
         $otherObserver = new ObserverEntry(
-            class: 'Test\\Module\\Observers\\BarObserver',
-            event: 'Test\\Module\\Events\\BarEvent',
-            method: 'handle',
-            sortOrder: 0,
+            'Test\\Module\\Observers\\BarObserver',
+            'Test\\Module\\Events\\BarEvent',
+            'handle',
+            0,
         );
 
         $matchingPlugin = makeIndexPlugin(); // target: 'Test\Module\Services\FooService'
         $otherPlugin = new PluginEntry(
-            class: 'Test\\Module\\Plugins\\BarPlugin',
-            target: 'Test\\Module\\Services\\BarService',
-            method: 'run',
-            type: 'after',
+            'Test\\Module\\Plugins\\BarPlugin',
+            'Test\\Module\\Services\\BarService',
+            'run',
+            'after',
         );
 
         $walker = new class ($module) extends ModuleWalker
@@ -2710,8 +2710,8 @@ it('returns the middleware of a saved index after loading it from disk', functio
     $module = makeModule($rootPath . '/module');
     mkdir($module->path, 0755, true);
     $middleware = [
-        new MiddlewareEntry(class: 'Test\Module\Throttle', module: 'test/module'),
-        new MiddlewareEntry(class: 'Test\Module\Auth', module: 'test/module'),
+        new MiddlewareEntry('Test\Module\Throttle', 'test/module'),
+        new MiddlewareEntry('Test\Module\Auth', 'test/module'),
     ];
 
     makeMiddlewareIndexCache($rootPath, $module, $middleware)->build();
@@ -2727,7 +2727,7 @@ it('rebuilds an index file written before middleware was recorded', function () 
     $tmpDirs[] = $rootPath;
     $module = makeModule($rootPath . '/module');
     mkdir($module->path, 0755, true);
-    $middleware = [new MiddlewareEntry(class: 'Test\Module\Throttle', module: 'test/module')];
+    $middleware = [new MiddlewareEntry('Test\Module\Throttle', 'test/module')];
 
     makeMiddlewareIndexCache($rootPath, $module, $middleware)->build();
 
@@ -2770,7 +2770,7 @@ it('rebuilds an index cache written with the old plugin entry shape', function (
     $tmpDirs[] = $rootPath;
     $module = makeModule($rootPath . '/module');
     mkdir($module->path, 0755, true);
-    $middleware = [new MiddlewareEntry(class: 'Test\Module\Throttle', module: 'test/module')];
+    $middleware = [new MiddlewareEntry('Test\Module\Throttle', 'test/module')];
 
     expect(fn () => unserialize(serializedOldPluginEntry()))->toThrow(Error::class, 'Cannot create dynamic property');
 

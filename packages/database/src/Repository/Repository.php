@@ -105,7 +105,10 @@ abstract class Repository implements RepositoryInterface
         ));
 
         if (count($primaryKeys) > 1) {
-            throw RepositoryException::multiplePrimaryKeys(static::ENTITY_CLASS, $primaryKeys);
+            throw RepositoryException::multiplePrimaryKeys(
+                entityClass: static::ENTITY_CLASS,
+                properties: $primaryKeys,
+            );
         }
     }
 
@@ -128,10 +131,10 @@ abstract class Repository implements RepositoryInterface
 
             if ($this->metadata->getRelationship($topLevel) === null) {
                 throw RepositoryException::unknownRelationship(
-                    static::ENTITY_CLASS,
-                    $topLevel,
-                    array_keys($this->metadata->getRelationships()),
-                    "with('$name') on repository '" . static::class . "'",
+                    entityClass: static::ENTITY_CLASS,
+                    relationshipName: $topLevel,
+                    availableRelationships: array_keys($this->metadata->getRelationships()),
+                    call: "with('$name') on repository '" . static::class . "'",
                 );
             }
         }
@@ -187,7 +190,7 @@ abstract class Repository implements RepositoryInterface
         $entity = $this->find($id);
 
         if ($entity === null) {
-            throw RepositoryException::entityNotFound(static::ENTITY_CLASS, $id);
+            throw RepositoryException::entityNotFound(entityClass: static::ENTITY_CLASS, id: $id);
         }
 
         return $entity;
@@ -315,8 +318,8 @@ abstract class Repository implements RepositoryInterface
 
         if ($entity === null) {
             throw RepositoryException::entityNotFoundBy(
-                static::ENTITY_CLASS,
-                array_map(strval(?), array_keys($criteria)),
+                entityClass: static::ENTITY_CLASS,
+                properties: array_map(strval(?), array_keys($criteria)),
             );
         }
 
@@ -508,7 +511,10 @@ abstract class Repository implements RepositoryInterface
                 );
 
             if ($current !== $expectedValue) {
-                throw RepositoryException::staleGuardedProperty(static::ENTITY_CLASS, $property->name);
+                throw RepositoryException::staleGuardedProperty(
+                    entityClass: static::ENTITY_CLASS,
+                    property: $property->name,
+                );
             }
         }
     }
@@ -523,7 +529,7 @@ abstract class Repository implements RepositoryInterface
     ): PropertyMetadata {
         return $this->metadata->properties[$key]
             ?? $this->metadata->getPropertyByColumn((string) $key)
-            ?? throw RepositoryException::unknownGuardKey(static::ENTITY_CLASS, (string) $key);
+            ?? throw RepositoryException::unknownGuardKey(entityClass: static::ENTITY_CLASS, key: (string) $key);
     }
 
     /**
@@ -557,7 +563,12 @@ abstract class Repository implements RepositoryInterface
             $binding = $this->criteriaValue($key, $value);
 
             if ($binding === null) {
-                throw RepositoryException::nullCriterion(static::class, 'saveIf', (string) $key, $columnName);
+                throw RepositoryException::nullCriterion(
+                    repositoryClass: static::class,
+                    method: 'saveIf',
+                    property: (string) $key,
+                    column: $columnName,
+                );
             }
 
             $conditions[] = $column . ' = ?';
@@ -589,7 +600,10 @@ abstract class Repository implements RepositoryInterface
             return;
         }
 
-        throw RepositoryException::persistedWithoutPrimaryKey(static::ENTITY_CLASS, $this->metadata->primaryKey);
+        throw RepositoryException::persistedWithoutPrimaryKey(
+            entityClass: static::ENTITY_CLASS,
+            property: $this->metadata->primaryKey,
+        );
     }
 
     /**
@@ -606,7 +620,10 @@ abstract class Repository implements RepositoryInterface
             return;
         }
 
-        throw RepositoryException::primaryKeyChanged(static::ENTITY_CLASS, $this->metadata->primaryKey);
+        throw RepositoryException::primaryKeyChanged(
+            entityClass: static::ENTITY_CLASS,
+            property: $this->metadata->primaryKey,
+        );
     }
 
     /**
@@ -644,7 +661,7 @@ abstract class Repository implements RepositoryInterface
             fn (Entity $entity): ?EntityState => $this->rollbackTracker->before(
                 $entity,
                 $assigned,
-                opensTransaction: true,
+                true,
             ),
             $entities,
         );
@@ -653,7 +670,7 @@ abstract class Repository implements RepositoryInterface
             $this->applyInsertTimestamps($entity);
         }
 
-        $allRows = $this->extractBatchRows($entities, requireKey: true);
+        $allRows = $this->extractBatchRows($entities, true);
         $columns = array_keys($allRows[0]);
         $readsGeneratedKeys = $this->omitsGeneratedKey($allRows[0]);
 
@@ -703,7 +720,11 @@ abstract class Repository implements RepositoryInterface
                 $expectedCount = count($entities);
 
                 if ($actualCount !== $expectedCount) {
-                    throw BatchInsertException::returningRowCountMismatch($expectedCount, $actualCount, $pkColumn);
+                    throw BatchInsertException::returningRowCountMismatch(
+                        expectedCount: $expectedCount,
+                        actualCount: $actualCount,
+                        pkColumn: $pkColumn,
+                    );
                 }
 
                 $keys = array_column($returningRows, $pkColumn);
@@ -806,7 +827,7 @@ abstract class Repository implements RepositoryInterface
             $this->touchUpdatedAt($entity, $now);
         }
 
-        $rows = $this->extractBatchRows($entities, requireKey: false);
+        $rows = $this->extractBatchRows($entities, false);
         $uniqueColumns = $this->propertiesToColumns($uniqueBy, '$uniqueBy');
 
         if ($update === null) {
@@ -845,7 +866,11 @@ abstract class Repository implements RepositoryInterface
 
         return array_values(array_map(
             fn (string $property): string => $map[$property]
-                ?? throw RepositoryException::unknownProperty($this->metadata->entityClass, $property, $argument),
+                ?? throw RepositoryException::unknownProperty(
+                    entityClass: $this->metadata->entityClass,
+                    property: $property,
+                    argument: $argument,
+                ),
             $properties,
         ));
     }
@@ -888,7 +913,11 @@ abstract class Repository implements RepositoryInterface
 
         foreach ($entities as $index => $entity) {
             if ($entity::class !== $firstClass) {
-                throw BatchInsertException::heterogeneousBatch($firstClass, $entity::class, $index);
+                throw BatchInsertException::heterogeneousBatch(
+                    expectedClass: $firstClass,
+                    actualClass: $entity::class,
+                    index: $index,
+                );
             }
         }
 
@@ -925,11 +954,15 @@ abstract class Repository implements RepositoryInterface
                 $pkProperty !== null
                 && $this->omitsGeneratedKey($row) !== $firstOmitsGeneratedKey
             ) {
-                throw BatchInsertException::mixedGeneratedKeys($entities[0]::class, $pkProperty->name, $index);
+                throw BatchInsertException::mixedGeneratedKeys(
+                    entityClass: $entities[0]::class,
+                    property: $pkProperty->name,
+                    index: $index,
+                );
             }
 
             if (array_keys($row) !== $expectedColumns) {
-                throw BatchInsertException::columnSetMismatch($entities[0]::class, $index);
+                throw BatchInsertException::columnSetMismatch(entityClass: $entities[0]::class, index: $index);
             }
         }
 
@@ -970,7 +1003,10 @@ abstract class Repository implements RepositoryInterface
         }
 
         if ($requireKey) {
-            throw RepositoryException::primaryKeyNotSet($this->metadata->entityClass, $pkProperty->name);
+            throw RepositoryException::primaryKeyNotSet(
+                entityClass: $this->metadata->entityClass,
+                property: $pkProperty->name,
+            );
         }
 
         return $row;
@@ -1034,9 +1070,9 @@ abstract class Repository implements RepositoryInterface
         }
 
         throw RepositoryException::generatedKeyNotReadable(
-            $this->metadata->entityClass,
-            $this->metadata->primaryKey,
-            $this->connection->driverName(),
+            entityClass: $this->metadata->entityClass,
+            property: $this->metadata->primaryKey,
+            driverName: $this->connection->driverName(),
         );
     }
 
@@ -1257,7 +1293,7 @@ abstract class Repository implements RepositoryInterface
         array $criteria,
     ): array {
         if ($criteria === []) {
-            throw RepositoryException::emptyCriteria(static::class, $method);
+            throw RepositoryException::emptyCriteria(repositoryClass: static::class, method: $method);
         }
 
         $propertyToColumn = $this->metadata->getPropertyToColumnMap();
@@ -1269,7 +1305,12 @@ abstract class Repository implements RepositoryInterface
             $binding = $this->criteriaValue($property, $value);
 
             if ($binding === null) {
-                throw RepositoryException::nullCriterion(static::class, $method, (string) $property, (string) $column);
+                throw RepositoryException::nullCriterion(
+                    repositoryClass: static::class,
+                    method: $method,
+                    property: (string) $property,
+                    column: (string) $column,
+                );
             }
 
             $conditions[] = $this->quote($column) . ' = ?';
@@ -1406,10 +1447,10 @@ abstract class Repository implements RepositoryInterface
 
             if (count($rows) !== 1) {
                 throw RepositoryException::returningRowCountMismatch(
-                    $this->metadata->entityClass,
-                    $pkColumn,
-                    1,
-                    count($rows),
+                    entityClass: $this->metadata->entityClass,
+                    column: $pkColumn,
+                    expectedCount: 1,
+                    actualCount: count($rows),
                 );
             }
 
@@ -1595,7 +1636,10 @@ abstract class Repository implements RepositoryInterface
 
         // An EntityUpdating observer may have changed the key after save() checked it.
         if (in_array($this->metadata->primaryKey, $dirtyProperties, true)) {
-            throw RepositoryException::primaryKeyChanged(static::ENTITY_CLASS, $this->metadata->primaryKey);
+            throw RepositoryException::primaryKeyChanged(
+                entityClass: static::ENTITY_CLASS,
+                property: $this->metadata->primaryKey,
+            );
         }
 
         // Extract only the dirty field values for the parent
@@ -1695,7 +1739,7 @@ abstract class Repository implements RepositoryInterface
             return;
         }
 
-        throw RepositoryException::rowMissing(static::ENTITY_CLASS, $this->describeKey($id));
+        throw RepositoryException::rowMissing(entityClass: static::ENTITY_CLASS, id: $this->describeKey($id));
     }
 
     /**
@@ -1761,9 +1805,9 @@ abstract class Repository implements RepositoryInterface
         $expectedClass = static::ENTITY_CLASS;
         if (!$entity instanceof $expectedClass) {
             throw RepositoryException::invalidEntityType(
-                static::class,
-                static::ENTITY_CLASS,
-                $entity::class,
+                repositoryClass: static::class,
+                expectedClass: static::ENTITY_CLASS,
+                actualClass: $entity::class,
             );
         }
     }

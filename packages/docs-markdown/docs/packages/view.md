@@ -194,13 +194,13 @@ readonly class MoneyFunctionProvider implements TemplateFunctionProviderInterfac
     {
         return [
             new TemplateFunction(
-                name: 'money',
-                callable: fn (int $cents): string => '$' . number_format($cents / 100, 2),
+                'money',
+                fn (int $cents): string => '$' . number_format($cents / 100, 2),
             ),
             new TemplateFunction(
-                name: 'spinner',
-                callable: fn (): string => '<span class="spinner" aria-hidden="true"></span>',
-                isSafeHtml: true,
+                'spinner',
+                fn (): string => '<span class="spinner" aria-hidden="true"></span>',
+                true,
             ),
         ];
     }

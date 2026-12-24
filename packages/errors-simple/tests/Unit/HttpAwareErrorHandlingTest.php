@@ -141,9 +141,9 @@ function webEnvironment(
     array $server = ['HTTP_ACCEPT' => 'application/json'],
 ): Environment {
     return new Environment(
-        sapi: 'fpm-fcgi',
-        envVars: ['MARKO_ENV' => $production ? 'production' : 'development'],
-        server: $server,
+        'fpm-fcgi',
+        ['MARKO_ENV' => $production ? 'production' : 'development'],
+        $server,
     );
 }
 
@@ -244,7 +244,7 @@ describe('JsonFormatter', function (): void {
             new DateTimeImmutable(),
         );
 
-        $json = (new JsonFormatter(webEnvironment(production: true)))->format($report);
+        $json = (new JsonFormatter(webEnvironment(true)))->format($report);
 
         expect(json_decode($json, true))->toBe(['message' => 'Server Error'])
             ->and($json)->not->toContain('SQLSTATE')->not->toContain('/var/www');
@@ -253,7 +253,7 @@ describe('JsonFormatter', function (): void {
     it('renders message, class and trimmed trace as JSON in development', function (): void {
         $report = ErrorReport::fromThrowable(new RuntimeException('Boom'), Severity::Error, new DateTimeImmutable());
 
-        $data = json_decode((new JsonFormatter(webEnvironment(production: false)))->format($report), true);
+        $data = json_decode((new JsonFormatter(webEnvironment(false)))->format($report), true);
 
         expect($data['message'])->toBe('Boom')
             ->and($data['exception'])->toBe(RuntimeException::class)
@@ -271,7 +271,7 @@ describe('JsonFormatter', function (): void {
             new DateTimeImmutable(),
         );
 
-        $json = (new JsonFormatter(webEnvironment(production: true)))->format($report);
+        $json = (new JsonFormatter(webEnvironment(true)))->format($report);
 
         expect(json_decode($json, true))->toBe(['message' => 'Slow down.']);
     });
@@ -283,7 +283,7 @@ describe('JsonFormatter', function (): void {
             new DateTimeImmutable(),
         );
 
-        $json = (new JsonFormatter(webEnvironment(production: true)))->format($report);
+        $json = (new JsonFormatter(webEnvironment(true)))->format($report);
 
         expect(json_decode($json, true))->toBe([
             'message' => 'Locked.',
@@ -295,7 +295,7 @@ describe('JsonFormatter', function (): void {
 describe('JsonFormatter with unencodable data', function (): void {
     it('writes only the message when the response data of an HTTP exception cannot be encoded', function (): void {
         [$handler, $output] = handleWithErrorLog(
-            webEnvironment(production: true),
+            webEnvironment(true),
             new UnencodableDataException('Please fix the form.'),
         );
 
@@ -307,7 +307,7 @@ describe('JsonFormatter with unencodable data', function (): void {
 
     it('writes a generic message when the message itself cannot be encoded', function (): void {
         [$handler, $output] = handleWithErrorLog(
-            webEnvironment(production: true),
+            webEnvironment(true),
             new UnencodableDataException(static fn (): int => 2),
         );
 
@@ -317,7 +317,7 @@ describe('JsonFormatter with unencodable data', function (): void {
 
     it('writes why the response data could not be encoded to the error log once', function (): void {
         [, , $lines] = handleWithErrorLog(
-            webEnvironment(production: true),
+            webEnvironment(true),
             new UnencodableDataException('Please fix the form.'),
         );
 
@@ -331,7 +331,7 @@ describe('JsonFormatter with unencodable data', function (): void {
 
     it('still answers when the error data has a misplaced hidden attribute', function (): void {
         [$handler, $output, $lines] = handleWithErrorLog(
-            webEnvironment(production: true),
+            webEnvironment(true),
             new MisplacedHiddenDataException(),
         );
 
@@ -351,8 +351,8 @@ describe('JsonFormatter with unencodable data', function (): void {
             suggestion: 'Write a string instead',
         );
 
-        [, $production] = handleWith(webEnvironment(production: true), $exception);
-        [, $development] = handleWith(webEnvironment(production: false), $exception);
+        [, $production] = handleWith(webEnvironment(true), $exception);
+        [, $development] = handleWith(webEnvironment(false), $exception);
 
         expect(json_decode($production, true))->toBe(['message' => 'Server Error'])
             ->and(json_decode($development, true)['message'])->toContain('Closure cannot be written as JSON')
@@ -371,14 +371,14 @@ describe('HttpErrorStatus', function (): void {
 
 describe('SimpleErrorHandler HTTP awareness', function (): void {
     it('uses the status of an HttpExceptionInterface that reaches the handler', function (): void {
-        [$handler] = handleWith(webEnvironment(production: true, server: []), new TeapotException());
+        [$handler] = handleWith(webEnvironment(true, []), new TeapotException());
 
         expect($handler->statusCodeSet)->toBe(429)
             ->and($handler->headersSent['Retry-After'])->toBe('30');
     });
 
     it('sends the JSON content type header', function (): void {
-        [$handler, $output] = handleWith(webEnvironment(production: true), new RuntimeException('secret'));
+        [$handler, $output] = handleWith(webEnvironment(true), new RuntimeException('secret'));
 
         expect($handler->statusCodeSet)->toBe(500)
             ->and($handler->headersSent['Content-Type'])->toBe('application/json')
@@ -387,7 +387,7 @@ describe('SimpleErrorHandler HTTP awareness', function (): void {
 
     it('keeps rendering HTML when the client does not accept JSON', function (): void {
         [$handler, $output] = handleWith(
-            webEnvironment(production: true, server: ['HTTP_ACCEPT' => 'text/html']),
+            webEnvironment(true, ['HTTP_ACCEPT' => 'text/html']),
             new RuntimeException('secret'),
         );
 

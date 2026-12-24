@@ -79,11 +79,15 @@ readonly class LocalFileSource implements FileSourceInterface
         try {
             $handle = fopen($this->path, 'rb', context: StreamContext::throwing());
         } catch (StreamException $e) {
-            throw FileResponseException::cannotOpen($this->path, StreamContext::reason($e), $e);
+            throw FileResponseException::cannotOpen(
+                path: $this->path,
+                reason: StreamContext::reason($e),
+                previous: $e,
+            );
         }
 
         if ($handle === false) {
-            throw FileResponseException::cannotOpen($this->path, StreamContext::lastReason());
+            throw FileResponseException::cannotOpen(path: $this->path, reason: StreamContext::lastReason());
         }
 
         return $this->resourceChunkReader->read($handle, $offset, $length);

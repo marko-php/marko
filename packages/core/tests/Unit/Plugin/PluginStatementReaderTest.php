@@ -131,8 +131,8 @@ function readerModuleSuggesting(
     TempDirectories::$paths[] = $path;
 
     return new ModuleManifest(
-        name: 'acme/checkout',
-        version: '1.0.0',
+        'acme/checkout',
+        '1.0.0',
         path: $path,
         source: 'app',
         plugins: $plugins,
@@ -186,7 +186,7 @@ afterEach(function (): void {
 });
 
 it('turns a list into a statement with the module, tier, target, method and timing', function (): void {
-    $module = new ModuleManifest(name: 'acme/checkout', version: '1.0.0', source: 'modules', plugins: [
+    $module = new ModuleManifest('acme/checkout', '1.0.0', source: 'modules', plugins: [
         ReaderOrderService::class => [
             'place' => [
                 'before' => [ReaderFraudPlugin::class, OtherPlugins::class],
@@ -197,28 +197,28 @@ it('turns a list into a statement with the module, tier, target, method and timi
 
     expect(readStatements([$module])['lists'])->toEqual([
         new PluginListStatement(
-            module: 'acme/checkout',
-            source: 'modules',
-            targetClass: ReaderOrderService::class,
-            method: 'place',
-            timing: 'before',
-            plugins: [ReaderFraudPlugin::class, OtherPlugins::class],
+            'acme/checkout',
+            'modules',
+            ReaderOrderService::class,
+            'place',
+            'before',
+            [ReaderFraudPlugin::class, OtherPlugins::class],
         ),
         new PluginListStatement(
-            module: 'acme/checkout',
-            source: 'modules',
-            targetClass: ReaderOrderService::class,
-            method: 'place',
-            timing: 'after',
-            plugins: [OtherPlugins::class, ReaderReceiptPlugin::class],
+            'acme/checkout',
+            'modules',
+            ReaderOrderService::class,
+            'place',
+            'after',
+            [OtherPlugins::class, ReaderReceiptPlugin::class],
         ),
     ]);
 });
 
 it('turns per-method and whole-plugin switches into switch statements', function (): void {
     $module = new ModuleManifest(
-        name: 'acme/checkout',
-        version: '1.0.0',
+        'acme/checkout',
+        '1.0.0',
         source: 'app',
         plugins: [
             ReaderOrderService::class => [
@@ -232,12 +232,12 @@ it('turns per-method and whole-plugin switches into switch statements', function
         enabledPlugins: [ReaderFraudPlugin::class],
     );
     $statement = fn (string $pluginClass, bool $enabled, ?string $target, ?string $method) => new PluginSwitchStatement(
-        module: 'acme/checkout',
-        source: 'app',
-        pluginClass: $pluginClass,
-        enabled: $enabled,
-        targetClass: $target,
-        method: $method,
+        'acme/checkout',
+        'app',
+        $pluginClass,
+        $enabled,
+        $target,
+        $method,
     );
 
     expect(readStatements([$module])['switches'])->toEqual([
@@ -252,7 +252,7 @@ it('uses the final replacement of a target that a Preference replaces', function
     $preferenceRegistry = new PreferenceRegistry();
     $preferenceRegistry->register(ReaderOrderService::class, ReaderPriorityOrderService::class);
     $preferenceRegistry->register(ReaderPriorityOrderService::class, ReaderExpressOrderService::class);
-    $module = new ModuleManifest(name: 'acme/checkout', version: '1.0.0', source: 'app', plugins: [
+    $module = new ModuleManifest('acme/checkout', '1.0.0', source: 'app', plugins: [
         ReaderOrderService::class => [
             'place' => [
                 'before' => [OtherPlugins::class],
@@ -272,7 +272,7 @@ it('throws when a target class or a target method does not exist', function (
     string $method,
     string $problem,
 ): void {
-    $module = new ModuleManifest(name: 'acme/checkout', version: '1.0.0', source: 'app', plugins: [
+    $module = new ModuleManifest('acme/checkout', '1.0.0', source: 'app', plugins: [
         $target => [$method => ['before' => [OtherPlugins::class]]],
     ]);
 
@@ -300,7 +300,7 @@ it('throws when a target class or a target method does not exist', function (
 
 it('throws when a target class is written with another case', function (): void {
     $target = strtoupper(ReaderOrderService::class);
-    $module = new ModuleManifest(name: 'acme/checkout', version: '1.0.0', source: 'app', plugins: [
+    $module = new ModuleManifest('acme/checkout', '1.0.0', source: 'app', plugins: [
         $target => ['place' => ['before' => [OtherPlugins::class]]],
     ]);
 
@@ -309,7 +309,7 @@ it('throws when a target class is written with another case', function (): void 
 });
 
 it('drops the block of a missing target class of a suggested package and records it', function (): void {
-    $module = readerModuleSuggesting('initech/loyalty', plugins: [
+    $module = readerModuleSuggesting('initech/loyalty', [
         'Initech\\Loyalty\\PointsService' => ['add' => ['disabled' => [ReaderFraudPlugin::class]]],
     ]);
 
@@ -331,7 +331,7 @@ it('drops the block of a target class that needs a suggested package or was skip
         new ClassFileParser()->loadClass("$module->path/Target.php", $target);
     }
 
-    $module = new ModuleManifest(name: $module->name, version: '1.0.0', path: $module->path, plugins: [
+    $module = new ModuleManifest($module->name, '1.0.0', path: $module->path, plugins: [
         $target => ['place' => ['before' => [OtherPlugins::class]]],
     ]);
 
@@ -343,10 +343,10 @@ it('drops the block of a target class that needs a suggested package or was skip
 ]);
 
 it('throws for a missing target class that only another module suggests', function (): void {
-    $suggesting = readerModuleSuggesting('initech/loyalty', plugins: [
+    $suggesting = readerModuleSuggesting('initech/loyalty', [
         'Initech\\Loyalty\\RewardService' => ['add' => ['before' => [OtherPlugins::class]]],
     ]);
-    $other = new ModuleManifest(name: 'acme/shop', version: '1.0.0', source: 'app', plugins: $suggesting->plugins);
+    $other = new ModuleManifest('acme/shop', '1.0.0', source: 'app', plugins: $suggesting->plugins);
 
     expect(readerException(fn () => readStatements([$suggesting, $other]))->getMessage())
         ->toContain("Module 'acme/shop'")
@@ -359,8 +359,8 @@ it('throws when a switch names a class that is missing, is not a plugin or does 
     string $problem,
 ): void {
     $module = new ModuleManifest(
-        name: 'acme/checkout',
-        version: '1.0.0',
+        'acme/checkout',
+        '1.0.0',
         source: 'app',
         plugins: $method === null ? [] : [ReaderOrderService::class => [$method => ['disabled' => [$pluginClass]]]],
         disabledPlugins: $method === null ? [$pluginClass] : [],
@@ -403,7 +403,7 @@ it('throws when a switch names a class that is missing, is not a plugin or does 
 ]);
 
 it('checks a list entry at the timing of its list', function (): void {
-    $module = new ModuleManifest(name: 'acme/checkout', version: '1.0.0', source: 'app');
+    $module = new ModuleManifest('acme/checkout', '1.0.0', source: 'app');
     $check = fn (string $pluginClass, string $key): bool => new PluginStatementReader()->keepsEntry(
         $module,
         [$module],
@@ -426,8 +426,8 @@ it('checks a list entry at the timing of its list', function (): void {
 });
 
 it('never looks at the target of a plugin that is turned off everywhere', function (): void {
-    $module = new ModuleManifest(name: 'acme/checkout', version: '1.0.0', source: 'app');
-    $definition = new PluginDefinition(pluginClass: ReaderFraudPlugin::class, targetClass: 'Acme\\Gone\\Service');
+    $module = new ModuleManifest('acme/checkout', '1.0.0', source: 'app');
+    $definition = new PluginDefinition(ReaderFraudPlugin::class, 'Acme\\Gone\\Service');
 
     $keeps = new PluginStatementReader()->keepsEntry(
         $module,
@@ -451,8 +451,8 @@ it('drops a switch for a plugin that is skipped, suggested but not installed, or
         'disabled module' => [readerModuleSuggesting('initech/loyalty'), ReaderDisabledModulePlugin::class],
     };
     $module = new ModuleManifest(
-        name: 'acme/checkout',
-        version: '1.0.0',
+        'acme/checkout',
+        '1.0.0',
         path: $module->path,
         source: 'app',
         plugins: $method === null ? [] : [ReaderOrderService::class => [$method => ['disabled' => [$pluginClass]]]],
@@ -472,7 +472,7 @@ it('drops a switch for a plugin that is skipped, suggested but not installed, or
 
 it('keeps a list whose entries do not exist without throwing', function (): void {
     $entries = ['Acme\\Gone\\Plugin', ReaderNotAPlugin::class, OtherPlugins::class];
-    $module = new ModuleManifest(name: 'acme/checkout', version: '1.0.0', source: 'app', plugins: [
+    $module = new ModuleManifest('acme/checkout', '1.0.0', source: 'app', plugins: [
         ReaderOrderService::class => ['place' => ['before' => $entries]],
     ]);
 
@@ -485,8 +485,8 @@ it('throws for an entry class that cannot be loaded and whose missing class nobo
 ): void {
     [$module, $pluginClass] = readerModuleWithUnloadableClass("class TARGET extends $parent {}");
     $module = new ModuleManifest(
-        name: 'acme/checkout',
-        version: '1.0.0',
+        'acme/checkout',
+        '1.0.0',
         path: $module->path,
         source: 'app',
         disabledPlugins: [$pluginClass],
@@ -501,7 +501,7 @@ it('throws for an entry class that cannot be loaded and whose missing class nobo
 it('accepts a listed method that only the replaced class has', function (): void {
     $preferenceRegistry = new PreferenceRegistry();
     $preferenceRegistry->register(ReaderOrderService::class, ReaderUnrelatedService::class);
-    $module = new ModuleManifest(name: 'acme/checkout', version: '1.0.0', source: 'vendor', plugins: [
+    $module = new ModuleManifest('acme/checkout', '1.0.0', source: 'vendor', plugins: [
         ReaderOrderService::class => ['place' => ['before' => [OtherPlugins::class]]],
     ]);
 
@@ -514,7 +514,7 @@ it('accepts a listed method that only the replaced class has', function (): void
 it('names the class the module wrote when neither class has the method', function (): void {
     $preferenceRegistry = new PreferenceRegistry();
     $preferenceRegistry->register(ReaderOrderService::class, ReaderUnrelatedService::class);
-    $module = new ModuleManifest(name: 'acme/checkout', version: '1.0.0', source: 'vendor', plugins: [
+    $module = new ModuleManifest('acme/checkout', '1.0.0', source: 'vendor', plugins: [
         ReaderOrderService::class => ['refund' => ['before' => [OtherPlugins::class]]],
     ]);
 
@@ -531,7 +531,7 @@ it('rejects a missing class of a suggested package that is present as a module',
     array $disabledPlugins,
 ): void {
     $module = readerModuleSuggesting('initech/loyalty', $plugins, $disabledPlugins);
-    $suggested = new ModuleManifest(name: 'initech/loyalty', version: '1.0.0', source: 'modules');
+    $suggested = new ModuleManifest('initech/loyalty', '1.0.0', source: 'modules');
 
     expect(readerException(fn () => readStatements([$module, $suggested]))->getMessage())
         ->toContain("Module 'acme/checkout'")
@@ -545,13 +545,13 @@ it('rejects a missing class of a suggested package that is present as a module',
 it('rejects a missing parent class of a suggested package that is present as a module', function (): void {
     [$module, $pluginClass] = readerModuleWithUnloadableClass('class TARGET extends \\Marko\\Nope\\Foo {}');
     $module = new ModuleManifest(
-        name: 'acme/checkout',
-        version: '1.0.0',
+        'acme/checkout',
+        '1.0.0',
         path: $module->path,
         source: 'app',
         disabledPlugins: [$pluginClass],
     );
-    $suggested = new ModuleManifest(name: 'marko/nope', version: '1.0.0', source: 'modules');
+    $suggested = new ModuleManifest('marko/nope', '1.0.0', source: 'modules');
 
     expect(fn () => readStatements([$module, $suggested]))->toThrow(ModuleException::class);
 });

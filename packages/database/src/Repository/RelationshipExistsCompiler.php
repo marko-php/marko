@@ -145,7 +145,10 @@ class RelationshipExistsCompiler
         string $relatedAlias,
     ): QueryBuilderInterface {
         if ($relationship->pivotClass === null) {
-            throw EntityException::missingPivotClass($parentMetadata->entityClass, $relationship->propertyName);
+            throw EntityException::missingPivotClass(
+                entityClass: $parentMetadata->entityClass,
+                property: $relationship->propertyName,
+            );
         }
 
         $pivotMetadata = $this->metadataFactory->parse($relationship->pivotClass);
@@ -195,10 +198,10 @@ class RelationshipExistsCompiler
         string $call,
     ): RelationshipMetadata {
         return $metadata->getRelationship($name) ?? throw RepositoryException::unknownRelationship(
-            $metadata->entityClass,
-            $name,
-            array_keys($metadata->getRelationships()),
-            $call,
+            entityClass: $metadata->entityClass,
+            relationshipName: $name,
+            availableRelationships: array_keys($metadata->getRelationships()),
+            call: $call,
         );
     }
 
@@ -216,10 +219,10 @@ class RelationshipExistsCompiler
         RelationshipMetadata $relationship,
     ): string {
         $propertyMetadata = $metadata->getProperty($property) ?? throw RepositoryException::relationshipKeyNotMapped(
-            $metadata->entityClass,
-            $property,
-            $declaringMetadata->entityClass,
-            $relationship->propertyName,
+            entityClass: $metadata->entityClass,
+            property: $property,
+            declaringClass: $declaringMetadata->entityClass,
+            relationshipName: $relationship->propertyName,
         );
 
         return $propertyMetadata->columnName;

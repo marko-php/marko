@@ -109,8 +109,8 @@ function ropContainer(
 
     foreach ($targets as $target) {
         $registry->register(new PluginDefinition(
-            pluginClass: ROP_Plugin::class,
-            targetClass: $target,
+            ROP_Plugin::class,
+            $target,
             afterMethods: ['first' => ['pluginMethod' => 'first']],
         ));
     }

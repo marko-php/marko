@@ -52,10 +52,10 @@ readonly class PluginListResolver
 
         if (count($inCharge) > 1) {
             throw PluginException::conflictingLists(
-                $winner->targetClass,
-                $winner->method,
-                $winner->timing,
-                array_map(fn (PluginListStatement $tied): string => $tied->module, $inCharge),
+                targetClass: $winner->targetClass,
+                method: $winner->method,
+                timing: $winner->timing,
+                modules: array_map(fn (PluginListStatement $tied): string => $tied->module, $inCharge),
             );
         }
 

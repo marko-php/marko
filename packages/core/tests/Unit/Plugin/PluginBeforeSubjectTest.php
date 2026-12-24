@@ -145,9 +145,9 @@ beforeEach(function (): void {
 it('passes the resolved interface wrapper to a before plugin Subject parameter', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: PBS_SubjectRecorderPlugin::class,
-        targetClass: PBS_GreeterInterface::class,
-        beforeMethods: ['greet' => ['pluginMethod' => 'greet', 'subject' => true]],
+        PBS_SubjectRecorderPlugin::class,
+        PBS_GreeterInterface::class,
+        ['greet' => ['pluginMethod' => 'greet', 'subject' => true]],
     ));
 
     $resolved = makePbsInterceptor($registry)->createProxy(
@@ -164,9 +164,9 @@ it('passes the resolved interface wrapper to a before plugin Subject parameter',
 it('passes the resolved concrete subclass to a before plugin Subject parameter', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: PBS_SubjectRecorderPlugin::class,
-        targetClass: PBS_Counter::class,
-        beforeMethods: ['report' => ['pluginMethod' => 'report', 'subject' => true]],
+        PBS_SubjectRecorderPlugin::class,
+        PBS_Counter::class,
+        ['report' => ['pluginMethod' => 'report', 'subject' => true]],
     ));
 
     $resolved = makePbsInterceptor($registry)->createProxy(
@@ -185,9 +185,9 @@ it(
     function (): void {
         $registry = new PluginRegistry();
         $registry->register(new PluginDefinition(
-            pluginClass: PBS_SubjectRecorderPlugin::class,
-            targetClass: PBS_Counter::class,
-            beforeMethods: ['report' => ['pluginMethod' => 'report', 'subject' => true]],
+            PBS_SubjectRecorderPlugin::class,
+            PBS_Counter::class,
+            ['report' => ['pluginMethod' => 'report', 'subject' => true]],
         ));
 
         $resolved = makePbsInterceptor($registry)->createProxy(
@@ -206,14 +206,14 @@ it(
 it('applies modified arguments from a before plugin that also takes the subject', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: PBS_UppercasePlugin::class,
-        targetClass: PBS_Shouter::class,
-        beforeMethods: ['shout' => ['pluginMethod' => 'shout', 'subject' => true]],
+        PBS_UppercasePlugin::class,
+        PBS_Shouter::class,
+        ['shout' => ['pluginMethod' => 'shout', 'subject' => true]],
     ));
     $registry->register(new PluginDefinition(
-        pluginClass: PBS_PlainArgumentRecorderPlugin::class,
-        targetClass: PBS_Shouter::class,
-        beforeMethods: ['shout' => ['pluginMethod' => 'shout']],
+        PBS_PlainArgumentRecorderPlugin::class,
+        PBS_Shouter::class,
+        ['shout' => ['pluginMethod' => 'shout']],
     ));
 
     $resolved = makePbsInterceptor($registry)->createProxy(
@@ -230,13 +230,13 @@ it('applies modified arguments from a before plugin that also takes the subject'
 it('short-circuits from a before plugin that takes the subject', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: PBS_ShortCircuitPlugin::class,
-        targetClass: PBS_GreeterInterface::class,
-        beforeMethods: ['greet' => ['pluginMethod' => 'greet', 'subject' => true]],
+        PBS_ShortCircuitPlugin::class,
+        PBS_GreeterInterface::class,
+        ['greet' => ['pluginMethod' => 'greet', 'subject' => true]],
     ));
     $registry->register(new PluginDefinition(
-        pluginClass: PBS_ShortCircuitAfterRecorder::class,
-        targetClass: PBS_GreeterInterface::class,
+        PBS_ShortCircuitAfterRecorder::class,
+        PBS_GreeterInterface::class,
         afterMethods: ['greet' => ['pluginMethod' => 'greet']],
     ));
 

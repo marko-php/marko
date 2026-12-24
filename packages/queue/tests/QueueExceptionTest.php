@@ -24,10 +24,10 @@ describe('QueueException', function (): void {
 
     it('names both spans in seconds when the worker timeout is not below retry_after', function (): void {
         $exception = QueueException::timeoutNotBelowRetryAfter(
-            Duration::fromSeconds(90),
-            Duration::fromSeconds(60),
-            'mail',
-            'queue.queues.mail.retry_after',
+            timeout: Duration::fromSeconds(90),
+            retryAfter: Duration::fromSeconds(60),
+            queue: 'mail',
+            retryAfterKey: 'queue.queues.mail.retry_after',
         );
 
         expect($exception->getMessage())->toBe(
@@ -40,7 +40,7 @@ describe('QueueException', function (): void {
 describe('JobFailedException', function (): void {
     it('has fromException factory method', function (): void {
         $originalException = new RuntimeException('Database connection lost');
-        $exception = JobFailedException::fromException('App\Jobs\SendEmail', $originalException);
+        $exception = JobFailedException::fromException(jobClass: 'App\Jobs\SendEmail', exception: $originalException);
 
         expect($exception)->toBeInstanceOf(JobFailedException::class)
             ->and($exception)->toBeInstanceOf(QueueException::class)
@@ -49,7 +49,10 @@ describe('JobFailedException', function (): void {
 
     it('includes job class name in message', function (): void {
         $originalException = new RuntimeException('Something went wrong');
-        $exception = JobFailedException::fromException('App\Jobs\ProcessPayment', $originalException);
+        $exception = JobFailedException::fromException(
+            jobClass: 'App\Jobs\ProcessPayment',
+            exception: $originalException,
+        );
 
         expect($exception->getMessage())->toContain('App\Jobs\ProcessPayment');
     });
@@ -83,8 +86,8 @@ it('Exception factories include proper context', function (): void {
         ->and($queueConfigNotFound->getSuggestion())->not->toBeEmpty();
 
     $jobFailed = JobFailedException::fromException(
-        'App\Jobs\TestJob',
-        new RuntimeException('Test error'),
+        jobClass: 'App\Jobs\TestJob',
+        exception: new RuntimeException('Test error'),
     );
     expect($jobFailed->getMessage())->toContain('App\Jobs\TestJob')
         ->and($jobFailed->getMessage())->toContain('Test error')
@@ -105,7 +108,7 @@ it('Exception factories include proper context', function (): void {
 
 describe('JobTimedOutException', function (): void {
     it("suggests raising the job's own \$timeout as well as the worker timeout", function (): void {
-        $exception = JobTimedOutException::exceeded('App\Jobs\RenderVideo', 30);
+        $exception = JobTimedOutException::exceeded(jobClass: 'App\Jobs\RenderVideo', seconds: 30);
 
         expect($exception->getMessage())->toBe("Job 'App\Jobs\RenderVideo' exceeded the 30-second timeout.")
             ->and($exception->getSuggestion())->toContain("the job's \$timeout property")

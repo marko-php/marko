@@ -999,7 +999,7 @@ class ValidationErrors implements Countable, IteratorAggregate, JsonSerializable
 ### ValidationException
 
 ```php
-class ValidationException extends Exception implements HttpExceptionInterface
+class ValidationException extends Exception implements DetailedExceptionInterface, HttpExceptionInterface
 {
     public static function withErrors(ValidationErrors $errors): self;
     public function errors(): ValidationErrors;

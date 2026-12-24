@@ -71,9 +71,9 @@ class JsonPathParser
         }
 
         return new JsonPathExpression(
-            column: $column,
-            segments: $segments,
-            operator: $operator,
+            $column,
+            $segments,
+            $operator,
         );
     }
 
@@ -101,7 +101,7 @@ class JsonPathParser
         string $fullPath,
     ): void {
         if (!IdentifierValidator::isValidIdentifier($identifier)) {
-            throw InvalidJsonPathException::invalidSegment($identifier, $fullPath);
+            throw InvalidJsonPathException::invalidSegment(segment: $identifier, path: $fullPath);
         }
     }
 }

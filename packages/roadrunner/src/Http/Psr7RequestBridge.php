@@ -45,10 +45,10 @@ class Psr7RequestBridge
         $body = $psr7Body instanceof Stream ? RequestBody::fromResource($psr7Body->detach()) : (string) $psr7Body;
 
         return new Request(
-            server: $server,
-            query: $psr7Request->getQueryParams(),
-            post: $this->resolvePost($psr7Request),
-            body: $body,
+            $server,
+            $psr7Request->getQueryParams(),
+            $this->resolvePost($psr7Request),
+            $body,
             cookies: $psr7Request->getCookieParams(),
             files: $this->mapUploadedFiles($psr7Request->getUploadedFiles()),
         );
@@ -176,11 +176,11 @@ class Psr7RequestBridge
         $error = $uploadedFile->getError();
 
         return new UploadedFile(
-            tempPath: $error === UPLOAD_ERR_OK ? $this->localPathFor($uploadedFile) : '',
-            clientFilename: $uploadedFile->getClientFilename() ?? '',
-            clientMediaType: $uploadedFile->getClientMediaType() ?? '',
-            size: $uploadedFile->getSize() ?? 0,
-            error: $error,
+            $error === UPLOAD_ERR_OK ? $this->localPathFor($uploadedFile) : '',
+            $uploadedFile->getClientFilename() ?? '',
+            $uploadedFile->getClientMediaType() ?? '',
+            $uploadedFile->getSize() ?? 0,
+            $error,
         );
     }
 

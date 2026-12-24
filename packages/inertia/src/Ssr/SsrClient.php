@@ -105,13 +105,13 @@ readonly class SsrClient
         try {
             $url = rtrim(trim($this->config->getString('inertia.ssr.url')), '/');
         } catch (ConfigException $exception) {
-            throw InertiaConfigurationException::missingOrInvalid('inertia.ssr.url', $exception);
+            throw InertiaConfigurationException::missingOrInvalid(key: 'inertia.ssr.url', previous: $exception);
         }
 
         if ($url === '') {
             throw InertiaConfigurationException::empty(
-                'inertia.ssr.url',
-                'Set inertia.ssr.url in config/inertia.php when inertia.ssr.enabled is true.',
+                key: 'inertia.ssr.url',
+                suggestion: 'Set inertia.ssr.url in config/inertia.php when inertia.ssr.enabled is true.',
             );
         }
 
@@ -135,7 +135,7 @@ readonly class SsrClient
         string $answer,
     ): null {
         $reportedUrl = (string) preg_replace('#^([a-z][a-z0-9+.-]*://)[^/?\#]*@#i', '$1', $url);
-        $exception = SsrException::unusableAnswer($reportedUrl, $answer);
+        $exception = SsrException::unusableAnswer(url: $reportedUrl, answer: $answer);
 
         if ($this->appEnvironment->isDevelopment()) {
             throw $exception;

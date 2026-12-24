@@ -11,8 +11,8 @@ it('creates FailedLoginEvent with credentials and guard name', function () {
     ];
 
     $event = new FailedLoginEvent(
-        credentials: $credentials,
-        guard: 'web',
+        $credentials,
+        'web',
     );
 
     expect($event->credentials)->toBe(['email' => 'test@example.com'])
@@ -26,8 +26,8 @@ it('creates FailedLoginEvent without exposing password', function () {
     ];
 
     $event = new FailedLoginEvent(
-        credentials: $credentials,
-        guard: 'web',
+        $credentials,
+        'web',
     );
 
     expect($event->credentials)->not->toHaveKey('password')
@@ -36,7 +36,7 @@ it('creates FailedLoginEvent without exposing password', function () {
 
 it('strips every secret-looking credential key regardless of case', function () {
     $event = new FailedLoginEvent(
-        credentials: [
+        [
             'email' => 'test@example.com',
             'password' => 'secret123',
             'password_confirmation' => 'secret123',
@@ -48,7 +48,7 @@ it('strips every secret-looking credential key regardless of case', function () 
             'client_secret' => 'shh',
             'Password' => 'MixedCase',
         ],
-        guard: 'web',
+        'web',
     );
 
     expect($event->credentials)->toBe(['email' => 'test@example.com'])
@@ -57,7 +57,7 @@ it('strips every secret-looking credential key regardless of case', function () 
 
 it('strips secret-looking keys from nested credential arrays', function () {
     $event = new FailedLoginEvent(
-        credentials: [
+        [
             'email' => 'test@example.com',
             'mfa' => [
                 'otp' => '123456',
@@ -68,7 +68,7 @@ it('strips secret-looking keys from nested credential arrays', function () {
                 ],
             ],
         ],
-        guard: 'web',
+        'web',
     );
 
     expect($event->credentials)->toBe([
@@ -84,12 +84,12 @@ it('strips secret-looking keys from nested credential arrays', function () {
 
 it('keeps non-secret credential keys untouched', function () {
     $event = new FailedLoginEvent(
-        credentials: [
+        [
             'email' => 'test@example.com',
             'username' => 'jdoe',
             'remember' => true,
         ],
-        guard: 'web',
+        'web',
     );
 
     expect($event->credentials)->toBe([

@@ -52,7 +52,7 @@ readonly class TableDiff
         string $columnName,
     ): Column {
         return $this->columnsToModifyFrom[$columnName]
-            ?? throw MigrationException::missingPreviousColumn($this->tableName, $columnName);
+            ?? throw MigrationException::missingPreviousColumn(table: $this->tableName, column: $columnName);
     }
 
     /**
@@ -76,9 +76,9 @@ readonly class TableDiff
             && $this->currentPrimaryKey !== []
         ) {
             throw MigrationException::primaryKeyAlreadyExists(
-                $this->tableName,
-                $this->currentPrimaryKey,
-                $addedKeyColumns,
+                table: $this->tableName,
+                existingColumns: $this->currentPrimaryKey,
+                newColumns: $addedKeyColumns,
             );
         }
 
@@ -90,10 +90,10 @@ readonly class TableDiff
             && $droppedKeyColumns !== $this->currentPrimaryKey
         ) {
             throw MigrationException::columnChangeNotSupported(
-                $this->tableName,
-                $droppedKeyColumns[0],
-                $driver,
-                'primary key',
+                table: $this->tableName,
+                column: $droppedKeyColumns[0],
+                driver: $driver,
+                change: 'primary key',
             );
         }
     }
@@ -122,7 +122,7 @@ readonly class TableDiff
     public function destructiveOnly(): self
     {
         return new self(
-            tableName: $this->tableName,
+            $this->tableName,
             columnsToDrop: $this->columnsToDrop,
             indexesToDrop: $this->indexesToDrop,
             foreignKeysToDrop: $this->foreignKeysToDrop,

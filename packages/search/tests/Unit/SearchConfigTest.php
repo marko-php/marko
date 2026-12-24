@@ -22,7 +22,7 @@ it('hydrates SearchConfig from the shipped config file', function (): void {
 });
 
 it('clamps a requested per-page value to between 1 and max_per_page', function (): void {
-    $config = new SearchConfig(maxPerPage: 25, maxOffset: 500);
+    $config = new SearchConfig(25, 500);
 
     expect($config->clampPerPage(10))->toBe(10)
         ->and($config->clampPerPage(26))->toBe(25)

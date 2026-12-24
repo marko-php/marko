@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Marko\Cli;
 
 use Closure;
-use Marko\Cli\Exceptions\CliException;
 use Marko\Cli\Exceptions\ProjectNotFoundException;
 use Marko\Core\Application;
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Marko\Core\Exceptions\MarkoException;
 use Throwable;
 
@@ -32,9 +32,9 @@ readonly class CliKernel
         ?Output $output = null,
     ) {
         $this->applicationFactory = $applicationFactory ?? fn (string $projectRoot): Application => new Application(
-            vendorPath: $projectRoot . '/vendor',
-            modulesPath: $projectRoot . '/modules',
-            appPath: $projectRoot . '/app',
+            $projectRoot . '/vendor',
+            $projectRoot . '/modules',
+            $projectRoot . '/app',
         );
         $this->output = $output ?? new Output();
     }
@@ -49,7 +49,7 @@ readonly class CliKernel
     ): int {
         try {
             return $this->doRun($argv);
-        } catch (CliException|MarkoException $e) {
+        } catch (DetailedExceptionInterface $e) {
             $this->displayCliException($e);
 
             return 1;
@@ -93,7 +93,7 @@ readonly class CliKernel
     }
 
     private function displayCliException(
-        CliException|MarkoException $e,
+        DetailedExceptionInterface $e,
     ): void {
         $this->output->writeLine('');
         $this->output->writeLine("Error: {$e->getMessage()}");

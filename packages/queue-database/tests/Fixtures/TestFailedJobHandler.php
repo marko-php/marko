@@ -33,7 +33,7 @@ class TestFailedJobHandler
             new JobRunner($container, $eventDispatcher),
             $eventDispatcher,
             $clock,
-            logger: new FakeLogger(),
+            new FakeLogger(),
         );
     }
 }

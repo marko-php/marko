@@ -89,7 +89,7 @@ use Marko\Filesystem\Contracts\FilesystemManagerInterface;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeFilesystem;
 
-$fake = new FakeFilesystem(clock: new FakeClock(), public: false);
+$fake = new FakeFilesystem(new FakeClock(), false);
 
 $container->get(FilesystemManagerInterface::class)->useDisk('s3', $fake);
 ```

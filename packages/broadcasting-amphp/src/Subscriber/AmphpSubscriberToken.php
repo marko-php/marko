@@ -106,14 +106,14 @@ readonly class AmphpSubscriberToken
         $channel = Channel::from($channel);
 
         if ($channel->isPresence()) {
-            throw BroadcastException::presenceChannelsUnsupported('Amphp', $channel->name);
+            throw BroadcastException::presenceChannelsUnsupported(driver: 'Amphp', channel: $channel->name);
         }
 
         if (preg_match(AmphpBroadcaster::CHANNEL_NAME_PATTERN, $channel->name) !== 1) {
             throw BroadcastException::invalidChannelName(
-                'Amphp',
-                $channel->name,
-                AmphpBroadcaster::CHANNEL_NAME_ALLOWED,
+                driver: 'Amphp',
+                channel: $channel->name,
+                allowed: AmphpBroadcaster::CHANNEL_NAME_ALLOWED,
             );
         }
 

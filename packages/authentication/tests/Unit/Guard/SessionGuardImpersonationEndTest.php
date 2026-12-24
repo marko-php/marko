@@ -69,7 +69,7 @@ it(
     function (bool $deviceStorage): void {
         $world = new ImpersonationWorld($deviceStorage);
         $world->target->setSessionVersion('target-version');
-        $world->guard()->login($world->admin, remember: true);
+        $world->guard()->login($world->admin, true);
         $world->guard()->impersonate($world->target);
         $world->target->setSessionVersion('signed-out-everywhere');
         $cookie = $world->cookies->get('remember_web');
@@ -192,7 +192,7 @@ it(
     'ends both identities on logout',
     function (bool $deviceStorage): void {
         $world = new ImpersonationWorld($deviceStorage);
-        $world->guard()->login($world->admin, remember: true);
+        $world->guard()->login($world->admin, true);
         $guard = $world->guard();
         $guard->impersonate($world->target);
         $cookie = $world->cookies->get('remember_web');
@@ -226,14 +226,14 @@ it(
         $world->target->setRememberToken('target-column-token');
         $world->target->setRememberTokenExpiresAt($expiresAt);
         $world->storage->store(new RememberTokenRecord(
-            guard: 'web',
-            userId: 2,
-            selector: 'target-selector',
-            validatorHash: 'target-validator-hash',
-            expiresAt: $expiresAt,
+            'web',
+            2,
+            'target-selector',
+            'target-validator-hash',
+            $expiresAt,
         ));
         $targetTokens = $world->storage->tokensFor('web', 2);
-        $world->guard()->login($world->admin, remember: true);
+        $world->guard()->login($world->admin, true);
         $guard = $world->guard();
         $guard->impersonate($world->target);
 
@@ -254,7 +254,7 @@ it(
 
 it('dispatches the stopped event and a logout event for the administrator on logout', function (): void {
     $world = new ImpersonationWorld();
-    $world->guard()->login($world->admin, remember: true);
+    $world->guard()->login($world->admin, true);
     $guard = $world->guard();
     $guard->impersonate($world->target);
     $dispatchedBefore = count($world->events->dispatched);
@@ -282,7 +282,7 @@ it(
     'logs out when the target was deleted',
     function (bool $deviceStorage): void {
         $world = new ImpersonationWorld($deviceStorage);
-        $world->guard()->login($world->admin, remember: true);
+        $world->guard()->login($world->admin, true);
         $world->guard()->impersonate($world->target);
         $world->provider = new FakeUserProvider([1 => $world->admin, 3 => $world->other]);
         $guard = $world->guard();

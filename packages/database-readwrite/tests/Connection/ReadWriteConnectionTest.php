@@ -708,7 +708,7 @@ describe('ReadWriteConnection', function (): void {
         $replica = makeConnection();
 
         $conn = new ReadWriteConnection($write, [$replica], makeSelector($replica));
-        $conn->transaction(function (): void {}, attempts: 3);
+        $conn->transaction(function (): void {}, 3);
 
         expect($write->transactionAttempts)->toBe([3])
             ->and($replica->calls)->toBeEmpty();
@@ -720,8 +720,8 @@ describe('ReadWriteConnection', function (): void {
         $custom = fn (int $attempt): int => $attempt * 10;
 
         $conn = new ReadWriteConnection($write, [$replica], makeSelector($replica));
-        $conn->transaction(function (): void {}, attempts: 3, backoff: 25);
-        $conn->transaction(function (): void {}, attempts: 3, backoff: $custom);
+        $conn->transaction(function (): void {}, 3, 25);
+        $conn->transaction(function (): void {}, 3, $custom);
         $conn->transaction(function (): void {});
 
         expect($write->transactionBackoffs)->toBe([25, $custom, null])

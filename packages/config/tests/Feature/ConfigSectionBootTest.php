@@ -197,9 +197,9 @@ function configSectionBootApplication(
     string $base,
 ): Application {
     $app = new Application(
-        vendorPath: "$base/vendor",
-        modulesPath: "$base/modules",
-        appPath: "$base/app",
+        "$base/vendor",
+        "$base/modules",
+        "$base/app",
     );
     ConfigSectionBootLedger::$apps[] = $app;
 
@@ -261,8 +261,8 @@ describe('config section discovery', function (): void {
         ]);
         $modules = array_map(
             fn (string $module): ModuleManifest => new ModuleManifest(
-                name: "app/$module",
-                version: '1.0.0',
+                "app/$module",
+                '1.0.0',
                 path: "{$project['base']}/app/$module",
             ),
             ['shop', 'blog'],
@@ -339,7 +339,7 @@ describe('config section boot check', function (): void {
                         'custom',
                         'CustomShopSection',
                         'public string $address',
-                        replaces: 'ShopSection',
+                        'ShopSection',
                     ),
                 ],
             ],
@@ -362,7 +362,7 @@ describe('config section boot check', function (): void {
                             'none',
                             'InheritingSection',
                             null,
-                            replaces: 'ShopSection',
+                            'ShopSection',
                         ),
                     ],
                 ],
@@ -376,7 +376,7 @@ describe('config section boot check', function (): void {
                             'none',
                             'OwnSection',
                             'public string $address',
-                            replaces: 'ShopSection',
+                            'ShopSection',
                         ),
                     ],
                 ],
@@ -404,7 +404,7 @@ describe('config section boot check', function (): void {
                         'none',
                         'InheritingSection',
                         null,
-                        replaces: 'ShopSection',
+                        'ShopSection',
                     ),
                 ],
             ],

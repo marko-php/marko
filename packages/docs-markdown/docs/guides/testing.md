@@ -53,7 +53,7 @@ use Marko\Testing\Fake\FakeEventDispatcher;
 
 test('creates a post and dispatches event', function () {
     $events = new FakeEventDispatcher();
-    $service = new PostService(eventDispatcher: $events);
+    $service = new PostService($events);
 
     $post = $service->createPost('Hello', 'World');
 
@@ -84,7 +84,7 @@ it('sends a guest to the login page', function () {
 });
 
 it('shows the dashboard to a logged-in user', function () {
-    $this->http->actingAs(new FakeAuthenticatable(id: 7))
+    $this->http->actingAs(new FakeAuthenticatable(7))
         ->get('/dashboard')
         ->assertOk()
         ->assertSee('Welcome');
@@ -304,7 +304,7 @@ A [typed config object](/docs/packages/config/#typed-config-objects) needs no fa
 ```php
 use App\Blog\Config\BlogConfig;
 
-$blogConfig = new BlogConfig(siteName: 'My Blog', postsPerPage: 5);
+$blogConfig = new BlogConfig('My Blog', 5);
 ```
 
 ## Test Naming Conventions

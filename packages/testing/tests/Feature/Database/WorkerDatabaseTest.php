@@ -93,7 +93,7 @@ describe('TestDatabase with a worker token', function (): void {
                     'read' => [$node('read')],
                 ],
             ],
-            packages: ['database-readwrite'],
+            ['database-readwrite'],
         );
 
         withAppEnv('testing', fn () => withTestToken('5', fn () => TestDatabase::boot($base)));

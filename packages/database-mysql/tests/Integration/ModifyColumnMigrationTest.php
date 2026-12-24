@@ -36,9 +36,9 @@ function mysqlModifyColumnTable(
     Column ...$columns,
 ): Table {
     return new Table(
-        name: 'modify_column_products',
-        columns: [
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
+        'modify_column_products',
+        [
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
             ...$columns,
         ],
     );
@@ -90,11 +90,11 @@ beforeEach(function (): void {
 
     // Every column becomes nullable; nothing else is declared, so the database keeps the rest
     $this->nullableEntity = mysqlModifyColumnTable(
-        new Column(name: 'title', type: 'varchar', nullable: true),
-        new Column(name: 'code', type: 'varchar', nullable: true),
-        new Column(name: 'price', type: 'decimal', nullable: true),
-        new Column(name: 'author_id', type: 'integer', nullable: true),
-        new Column(name: 'updated_at', type: 'timestamp', nullable: true),
+        new Column('title', 'varchar', nullable: true),
+        new Column('code', 'varchar', nullable: true),
+        new Column('price', 'decimal', nullable: true),
+        new Column('author_id', 'integer', nullable: true),
+        new Column('updated_at', 'timestamp', nullable: true),
     );
 });
 
@@ -144,11 +144,11 @@ describe('MySQL column modification migrations', function (): void {
 
     it('restores SHOW CREATE TABLE exactly after up and down of type changes', function (): void {
         $entityTable = mysqlModifyColumnTable(
-            new Column(name: 'title', type: 'text'),
-            new Column(name: 'code', type: 'varchar', length: 64),
-            new Column(name: 'price', type: 'double'),
-            new Column(name: 'author_id', type: 'bigint'),
-            new Column(name: 'updated_at', type: 'datetime', nullable: true),
+            new Column('title', 'text'),
+            new Column('code', 'varchar', 64),
+            new Column('price', 'double'),
+            new Column('author_id', 'bigint'),
+            new Column('updated_at', 'datetime', nullable: true),
         );
 
         $diff = ($this->diffAgainst)($entityTable);

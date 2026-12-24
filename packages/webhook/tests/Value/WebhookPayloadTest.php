@@ -11,10 +11,10 @@ use Marko\Webhook\Value\WebhookPayload;
 describe('WebhookPayload', function (): void {
     it('creates WebhookPayload value object with url, event, data, and secret', function (): void {
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['order_id' => 123, 'total' => 99.99],
-            secret: 'my-secret',
+            'https://example.com/webhook',
+            'order.created',
+            ['order_id' => 123, 'total' => 99.99],
+            'my-secret',
         );
 
         expect($payload->url)->toBe('https://example.com/webhook')
@@ -25,11 +25,11 @@ describe('WebhookPayload', function (): void {
 
     it('leaves the signing secret of a webhook payload out of json', function (): void {
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['order_id' => 123],
-            secret: 'my-signing-secret',
-            id: 'delivery-1',
+            'https://example.com/webhook',
+            'order.created',
+            ['order_id' => 123],
+            'my-signing-secret',
+            'delivery-1',
         );
 
         $expected = '{"id":"delivery-1","url":"https:\/\/example.com\/webhook",'

@@ -58,11 +58,11 @@ it('defaults async to false', function (): void {
 });
 
 it('stores async value', function (): void {
-    $observer = new Observer(event: TestEvent::class, async: true);
+    $observer = new Observer(TestEvent::class, async: true);
 
     expect($observer->async)->toBeTrue();
 
-    $syncObserver = new Observer(event: TestEvent::class, async: false);
+    $syncObserver = new Observer(TestEvent::class, async: false);
 
     expect($syncObserver->async)->toBeFalse();
 });

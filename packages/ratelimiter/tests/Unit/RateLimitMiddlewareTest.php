@@ -69,7 +69,7 @@ class RecordingRateLimiter implements RateLimiterInterface
     public array $attempts = [];
 
     public function __construct(
-        private readonly RateLimitResult $result = new RateLimitResult(allowed: true, remaining: 59),
+        private readonly RateLimitResult $result = new RateLimitResult(true, 59),
     ) {}
 
     public function attempt(
@@ -104,9 +104,9 @@ function createMiddlewareConfig(
     int $decaySeconds = 60,
 ): RateLimiterConfig {
     return new RateLimiterConfig(
-        defaultMaxAttempts: $maxAttempts,
-        defaultDecay: Duration::fromSeconds($decaySeconds),
-        ipv6Prefix: 64,
+        $maxAttempts,
+        Duration::fromSeconds($decaySeconds),
+        64,
     );
 }
 
@@ -133,7 +133,7 @@ function createRoutedRequest(
     string $action,
     string $ip = '10.0.0.1',
 ): Request {
-    return new Request(server: ['REMOTE_ADDR' => $ip])->withRoute($controller, $action);
+    return new Request(['REMOTE_ADDR' => $ip])->withRoute($controller, $action);
 }
 
 function okHandler(): Closure
@@ -156,7 +156,7 @@ describe('RateLimitMiddleware', function (): void {
         };
 
         $response = createRateLimitMiddleware(new RecordingRateLimiter())
-            ->handle(new Request(server: ['REMOTE_ADDR' => '10.0.0.1']), $next);
+            ->handle(new Request(['REMOTE_ADDR' => '10.0.0.1']), $next);
 
         expect($nextCalled)->toBeTrue()
             ->and($response->statusCode())->toBe(200)
@@ -165,11 +165,11 @@ describe('RateLimitMiddleware', function (): void {
 
     it('includes rate limit headers on allowed response', function (): void {
         $middleware = createRateLimitMiddleware(
-            new RecordingRateLimiter(new RateLimitResult(allowed: true, remaining: 42)),
-            createMiddlewareConfig(maxAttempts: 100),
+            new RecordingRateLimiter(new RateLimitResult(true, 42)),
+            createMiddlewareConfig(100),
         );
 
-        $response = $middleware->handle(new Request(server: ['REMOTE_ADDR' => '10.0.0.1']), okHandler());
+        $response = $middleware->handle(new Request(['REMOTE_ADDR' => '10.0.0.1']), okHandler());
 
         expect($response->headers()['X-RateLimit-Limit'])->toBe('100')
             ->and($response->headers()['X-RateLimit-Remaining'])->toBe('42');
@@ -184,12 +184,12 @@ describe('RateLimitMiddleware', function (): void {
         };
         $middleware = createRateLimitMiddleware(
             new RecordingRateLimiter(
-                new RateLimitResult(allowed: false, remaining: 0, retryAfter: Duration::fromSeconds(45)),
+                new RateLimitResult(false, 0, Duration::fromSeconds(45)),
             ),
-            createMiddlewareConfig(maxAttempts: 100),
+            createMiddlewareConfig(100),
         );
 
-        $response = $middleware->handle(new Request(server: ['REMOTE_ADDR' => '10.0.0.1']), $next);
+        $response = $middleware->handle(new Request(['REMOTE_ADDR' => '10.0.0.1']), $next);
 
         expect($nextCalled)->toBeFalse()
             ->and($response->statusCode())->toBe(429)
@@ -205,11 +205,11 @@ describe('RateLimitMiddleware', function (): void {
     it('writes Retry-After in whole seconds, rounded up', function (): void {
         $middleware = createRateLimitMiddleware(
             new RecordingRateLimiter(
-                new RateLimitResult(allowed: false, remaining: 0, retryAfter: Duration::fromMilliseconds(1500)),
+                new RateLimitResult(false, 0, Duration::fromMilliseconds(1500)),
             ),
         );
 
-        $response = $middleware->handle(new Request(server: ['REMOTE_ADDR' => '10.0.0.1']), okHandler());
+        $response = $middleware->handle(new Request(['REMOTE_ADDR' => '10.0.0.1']), okHandler());
 
         expect($response->headers()['Retry-After'])->toBe('2');
     });
@@ -232,9 +232,9 @@ describe('RateLimitMiddleware', function (): void {
 
     it('preserves the response subclass through rate limit middleware', function (): void {
         $middleware = createRateLimitMiddleware(new RecordingRateLimiter());
-        $next = fn (Request $request): TaggedResponse => createTaggedResponse(tag: 'from-controller');
+        $next = fn (Request $request): TaggedResponse => createTaggedResponse('from-controller');
 
-        $response = $middleware->handle(new Request(server: ['REMOTE_ADDR' => '10.0.0.1']), $next);
+        $response = $middleware->handle(new Request(['REMOTE_ADDR' => '10.0.0.1']), $next);
 
         /** @var TaggedResponse $response */
         expect($response)->toBeInstanceOf(TaggedResponse::class)
@@ -246,7 +246,7 @@ describe('RateLimitMiddleware', function (): void {
         $rateLimiter = new RecordingRateLimiter();
         $middleware = createRateLimitMiddleware(
             $rateLimiter,
-            createMiddlewareConfig(maxAttempts: 7, decaySeconds: 90),
+            createMiddlewareConfig(7, 90),
         );
 
         $middleware->handle(createRoutedRequest(PlainController::class, 'index'), okHandler());
@@ -259,10 +259,10 @@ describe('RateLimitMiddleware', function (): void {
         $rateLimiter = new RecordingRateLimiter();
         $middleware = createRateLimitMiddleware(
             $rateLimiter,
-            createMiddlewareConfig(maxAttempts: 7, decaySeconds: 90),
+            createMiddlewareConfig(7, 90),
         );
 
-        $middleware->handle(new Request(server: ['REMOTE_ADDR' => '203.0.113.50']), okHandler());
+        $middleware->handle(new Request(['REMOTE_ADDR' => '203.0.113.50']), okHandler());
 
         expect($rateLimiter->attempts[0])->toEqual([
             'key' => 'global|203.0.113.50',

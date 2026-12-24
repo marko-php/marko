@@ -87,9 +87,17 @@ class SqliteExceptionTranslator
                 constraintName: $this->match('/^CHECK constraint failed: (.+)$/', $message),
                 table: $this->tableFromSql($sql),
             ),
-            self::BUSY, self::LOCKED => LockTimeoutException::fromDriverError($exception, $sql, $bindings),
-            self::BUSY_SNAPSHOT => SerializationFailureException::fromDriverError($exception, $sql, $bindings),
-            default => QueryException::fromDriverError($exception, $sql, $bindings),
+            self::BUSY, self::LOCKED => LockTimeoutException::fromDriverError(
+                previous: $exception,
+                sql: $sql,
+                bindings: $bindings,
+            ),
+            self::BUSY_SNAPSHOT => SerializationFailureException::fromDriverError(
+                previous: $exception,
+                sql: $sql,
+                bindings: $bindings,
+            ),
+            default => QueryException::fromDriverError(previous: $exception, sql: $sql, bindings: $bindings),
         };
     }
 

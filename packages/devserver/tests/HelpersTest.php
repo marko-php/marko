@@ -9,7 +9,7 @@ it('returns true as soon as the waited-for condition holds', function (): void {
         $calls++;
 
         return $calls >= 3;
-    }, timeoutSeconds: 5.0, intervalMicros: 1_000);
+    }, 5.0, 1_000);
 
     expect($result)->toBeTrue()
         ->and($calls)->toBe(3);
@@ -17,7 +17,7 @@ it('returns true as soon as the waited-for condition holds', function (): void {
 
 it('returns false when the waited-for condition never holds before the deadline', function (): void {
     $start = microtime(true);
-    $result = devserverWaitUntil(fn (): bool => false, timeoutSeconds: 0.05, intervalMicros: 1_000);
+    $result = devserverWaitUntil(fn (): bool => false, 0.05, 1_000);
 
     expect($result)->toBeFalse()
         ->and(microtime(true) - $start)->toBeGreaterThanOrEqual(0.05);

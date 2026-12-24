@@ -44,11 +44,11 @@ readonly class AuthRules
     public function password(): Password
     {
         return new Password(
-            min: $this->config->passwordMinLength(),
-            mixedCase: $this->config->passwordRequiresMixedCase(),
-            letters: $this->config->passwordRequiresLetters(),
-            numbers: $this->config->passwordRequiresNumbers(),
-            symbols: $this->config->passwordRequiresSymbols(),
+            $this->config->passwordMinLength(),
+            $this->config->passwordRequiresMixedCase(),
+            $this->config->passwordRequiresLetters(),
+            $this->config->passwordRequiresNumbers(),
+            $this->config->passwordRequiresSymbols(),
         );
     }
 }

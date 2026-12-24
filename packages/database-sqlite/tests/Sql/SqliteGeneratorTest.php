@@ -49,7 +49,7 @@ function sqliteCreateStatements(
     Table $table,
     string $timezone = 'UTC',
 ): array {
-    return sqliteGenerator($timezone)->generateUp(new SchemaDiff(tablesToCreate: [$table]));
+    return sqliteGenerator($timezone)->generateUp(new SchemaDiff([$table]));
 }
 
 class RebuildProbeSqliteGenerator extends SqliteGenerator
@@ -65,11 +65,11 @@ class RebuildProbeSqliteGenerator extends SqliteGenerator
 function sqlitePostsTable(): Table
 {
     return new Table(
-        name: 'posts',
-        columns: [
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-            new Column(name: 'title', type: 'string', length: 100),
-            new Column(name: 'legacy', type: 'string', nullable: true),
+        'posts',
+        [
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+            new Column('title', 'string', 100),
+            new Column('legacy', 'string', nullable: true),
         ],
     );
 }
@@ -109,17 +109,17 @@ function sqliteAlterDiff(
 describe('SqliteGenerator', function (): void {
     it('generates CREATE TABLE with declared types the introspector can map back and DROP TABLE', function (): void {
         $columns = [
-            new Column(name: 'name', type: 'string', length: 100),
-            new Column(name: 'default_name', type: 'string'),
-            new Column(name: 'body', type: 'text', nullable: true),
-            new Column(name: 'active', type: 'boolean'),
-            new Column(name: 'price', type: 'decimal'),
-            new Column(name: 'data', type: 'json'),
-            new Column(name: 'uid', type: 'uuid'),
-            new Column(name: 'raw', type: 'blob'),
-            new Column(name: 'created', type: 'timestamp'),
+            new Column('name', 'string', 100),
+            new Column('default_name', 'string'),
+            new Column('body', 'text', nullable: true),
+            new Column('active', 'boolean'),
+            new Column('price', 'decimal'),
+            new Column('data', 'json'),
+            new Column('uid', 'uuid'),
+            new Column('raw', 'blob'),
+            new Column('created', 'timestamp'),
         ];
-        $table = new Table(name: 'items', columns: $columns);
+        $table = new Table('items', $columns);
         $generator = sqliteGenerator();
 
         $sql = $generator->generateCreateTable($table);
@@ -179,9 +179,9 @@ describe('SqliteGenerator', function (): void {
     });
 
     it('generates a table-level PRIMARY KEY for a composite primary key', function (): void {
-        $table = new Table(name: 'post_tags', columns: [
-            new Column(name: 'post_id', type: 'integer', primaryKey: true),
-            new Column(name: 'tag_id', type: 'integer', primaryKey: true),
+        $table = new Table('post_tags', [
+            new Column('post_id', 'integer', primaryKey: true),
+            new Column('tag_id', 'integer', primaryKey: true),
         ]);
 
         $sql = sqliteGenerator()->generateCreateTable($table);
@@ -197,9 +197,9 @@ describe('SqliteGenerator', function (): void {
     it(
         'generates an INTEGER PRIMARY KEY AUTOINCREMENT column carrying a marko type comment for auto-increment primary keys',
         function (): void {
-            $table = new Table(name: 'events', columns: [
-                new Column(name: 'id', type: 'bigint', primaryKey: true, autoIncrement: true),
-                new Column(name: 'label', type: 'string', nullable: true),
+            $table = new Table('events', [
+                new Column('id', 'bigint', primaryKey: true, autoIncrement: true),
+                new Column('label', 'string', nullable: true),
             ]);
 
             $sql = sqliteGenerator()->generateCreateTable($table);
@@ -221,14 +221,14 @@ describe('SqliteGenerator', function (): void {
     it(
         'generates literal and parenthesised expression defaults and throws for expressions sqlite lacks',
         function (): void {
-            $table = new Table(name: 'defaults', columns: [
-                new Column(name: 'a', type: 'string', default: "it's"),
-                new Column(name: 'b', type: 'boolean', default: true),
-                new Column(name: 'c', type: 'integer', default: 5),
-                new Column(name: 'd', type: 'string', default: new Literal('now()')),
-                new Column(name: 'e', type: 'timestamp', default: new Expression('CURRENT_TIMESTAMP')),
-                new Column(name: 'f', type: 'integer', default: new Expression('1 + 2')),
-                new Column(name: 'g', type: 'date', default: 'CURRENT_DATE'),
+            $table = new Table('defaults', [
+                new Column('a', 'string', default: "it's"),
+                new Column('b', 'boolean', default: true),
+                new Column('c', 'integer', default: 5),
+                new Column('d', 'string', default: new Literal('now()')),
+                new Column('e', 'timestamp', default: new Expression('CURRENT_TIMESTAMP')),
+                new Column('f', 'integer', default: new Expression('1 + 2')),
+                new Column('g', 'date', default: 'CURRENT_DATE'),
             ]);
 
             $sql = sqliteGenerator()->generateCreateTable($table);
@@ -246,8 +246,8 @@ describe('SqliteGenerator', function (): void {
                 ->and($row['f'])->toBe(3);
 
             foreach (['NOW()', 'LOCALTIMESTAMP', 'CURRENT_TIMESTAMP(6)', 'gen_random_uuid()'] as $unsupported) {
-                $bad = new Table(name: 't', columns: [
-                    new Column(name: 'stamp', type: 'timestamp', default: new Expression($unsupported)),
+                $bad = new Table('t', [
+                    new Column('stamp', 'timestamp', default: new Expression($unsupported)),
                 ]);
 
                 expect(fn () => sqliteGenerator()->generateCreateTable($bad))
@@ -257,23 +257,23 @@ describe('SqliteGenerator', function (): void {
     );
 
     it('generates inline foreign keys with on delete and on update actions', function (): void {
-        $parent = new Table(name: 'authors', columns: [
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
+        $parent = new Table('authors', [
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
         ]);
         $child = new Table(
-            name: 'books',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'author_id', type: 'integer'),
+            'books',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('author_id', 'integer'),
             ],
             foreignKeys: [
                 new ForeignKey(
-                    name: 'fk_books_author',
-                    columns: ['author_id'],
-                    referencedTable: 'authors',
-                    referencedColumns: ['id'],
-                    onDelete: 'CASCADE',
-                    onUpdate: 'SET NULL',
+                    'fk_books_author',
+                    ['author_id'],
+                    'authors',
+                    ['id'],
+                    'CASCADE',
+                    'SET NULL',
                 ),
             ],
         );
@@ -301,16 +301,16 @@ describe('SqliteGenerator', function (): void {
         'generates unique columns, composite and partial indexes as named CREATE INDEX statements and drops them with DROP INDEX',
         function (): void {
             $table = new Table(
-                name: 'users',
-                columns: [
-                    new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                    new Column(name: 'email', type: 'string', unique: true),
-                    new Column(name: 'a', type: 'integer'),
-                    new Column(name: 'b', type: 'integer', nullable: true),
+                'users',
+                [
+                    new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                    new Column('email', 'string', unique: true),
+                    new Column('a', 'integer'),
+                    new Column('b', 'integer', nullable: true),
                 ],
-                indexes: [
-                    new Index(name: 'idx_users_a_b', columns: ['a', 'b'], type: IndexType::Btree),
-                    new Index(name: 'uniq_users_a', columns: ['a'], type: IndexType::Unique, where: '"b" IS NOT NULL'),
+                [
+                    new Index('idx_users_a_b', ['a', 'b'], IndexType::Btree),
+                    new Index('uniq_users_a', ['a'], IndexType::Unique, '"b" IS NOT NULL'),
                 ],
             );
 
@@ -344,10 +344,10 @@ describe('SqliteGenerator', function (): void {
         function (): void {
             $generator = sqliteGenerator();
             $foreignKey = new ForeignKey(
-                name: 'fk_x',
-                columns: ['a'],
-                referencedTable: 'other',
-                referencedColumns: ['id'],
+                'fk_x',
+                ['a'],
+                'other',
+                ['id'],
             );
 
             expect(fn () => $generator->generateAddIndex('posts', new Index('ft_body', ['body'], IndexType::Fulltext)))
@@ -362,8 +362,8 @@ describe('SqliteGenerator', function (): void {
     it(
         'throws a migration exception for a CURRENT_TIMESTAMP default when database.timezone is not UTC',
         function (): void {
-            $table = new Table(name: 'logs', columns: [
-                new Column(name: 'logged_at', type: 'timestamp', default: new Expression('CURRENT_TIMESTAMP')),
+            $table = new Table('logs', [
+                new Column('logged_at', 'timestamp', default: new Expression('CURRENT_TIMESTAMP')),
             ]);
 
             expect(fn () => sqliteGenerator('America/New_York')->generateCreateTable($table))
@@ -374,10 +374,10 @@ describe('SqliteGenerator', function (): void {
 
     it('adds a nullable column with native ALTER TABLE ADD COLUMN', function (): void {
         $diff = sqliteAlterDiff(new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: [
-                new Column(name: 'subtitle', type: 'string', length: 100, nullable: true),
-                new Column(name: 'views', type: 'integer', default: 0),
+            'posts',
+            [
+                new Column('subtitle', 'string', 100, true),
+                new Column('views', 'integer', default: 0),
             ],
         ));
         $statements = sqliteGenerator()->generateUp($diff);
@@ -392,8 +392,8 @@ describe('SqliteGenerator', function (): void {
 
     it('adds a unique column with ADD COLUMN followed by a named unique index', function (): void {
         $diff = sqliteAlterDiff(new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: [new Column(name: 'slug', type: 'string', nullable: true, unique: true)],
+            'posts',
+            [new Column('slug', 'string', nullable: true, unique: true)],
         ));
         $statements = sqliteGenerator()->generateUp($diff);
         $pdo = sqlitePostsDatabase();
@@ -408,10 +408,10 @@ describe('SqliteGenerator', function (): void {
 
     it('adds and drops indexes with CREATE INDEX and DROP INDEX', function (): void {
         $diff = sqliteAlterDiff(new TableDiff(
-            tableName: 'posts',
+            'posts',
             indexesToAdd: [
                 new Index('idx_title', ['title']),
-                new Index('uniq_title', ['title', 'legacy'], IndexType::Unique, where: 'legacy IS NOT NULL'),
+                new Index('uniq_title', ['title', 'legacy'], IndexType::Unique, 'legacy IS NOT NULL'),
             ],
             indexesToDrop: [new Index('idx_old', ['legacy'])],
         ));
@@ -431,7 +431,7 @@ describe('SqliteGenerator', function (): void {
     it('drops an unindexed unconstrained column with native ALTER TABLE DROP COLUMN', function (): void {
         $current = sqlitePostsTable();
         $diff = sqliteAlterDiff(new TableDiff(
-            tableName: 'posts',
+            'posts',
             columnsToDrop: [$current->columns[2]],
             currentTable: $current,
         ));
@@ -448,41 +448,41 @@ describe('SqliteGenerator', function (): void {
         'marks column modifications, foreign key changes and restricted column adds and drops as needing a table rebuild',
         function (): void {
             $generator = new RebuildProbeSqliteGenerator(DatabaseTimezoneConfig::fromName('UTC'));
-            $legacy = new Column(name: 'legacy', type: 'string', nullable: true);
+            $legacy = new Column('legacy', 'string', nullable: true);
             $foreignKey = new ForeignKey('fk_user', ['legacy'], 'users', ['id']);
             $indexed = new Table(
-                name: 'posts',
-                columns: [new Column(name: 'id', type: 'integer', primaryKey: true), $legacy],
-                indexes: [new Index('idx_legacy', ['legacy'])],
+                'posts',
+                [new Column('id', 'integer', primaryKey: true), $legacy],
+                [new Index('idx_legacy', ['legacy'])],
             );
             $partial = new Table(
-                name: 'posts',
-                columns: [new Column(name: 'id', type: 'integer', primaryKey: true), $legacy],
-                indexes: [new Index('idx_id', ['id'], where: '"legacy" IS NOT NULL')],
+                'posts',
+                [new Column('id', 'integer', primaryKey: true), $legacy],
+                [new Index('idx_id', ['id'], where: '"legacy" IS NOT NULL')],
             );
             $referencing = new Table(
-                name: 'posts',
-                columns: [new Column(name: 'id', type: 'integer', primaryKey: true), $legacy],
+                'posts',
+                [new Column('id', 'integer', primaryKey: true), $legacy],
                 foreignKeys: [$foreignKey],
             );
             $plain = sqlitePostsTable();
             $needs = fn (TableDiff $diff, bool $reverse = false): bool => $generator->needsRebuild($diff, $reverse);
 
-            expect($needs(new TableDiff('posts', columnsToAdd: [new Column('a', 'string', nullable: true)])))
+            expect($needs(new TableDiff('posts', [new Column('a', 'string', nullable: true)])))
                 ->toBeFalse()
                 ->and($needs(new TableDiff('posts', columnsToModify: ['legacy' => $legacy])))->toBeTrue()
                 ->and($needs(new TableDiff('posts', foreignKeysToAdd: [$foreignKey])))->toBeTrue()
                 ->and($needs(new TableDiff('posts', foreignKeysToDrop: [$foreignKey])))->toBeTrue()
-                ->and($needs(new TableDiff('posts', columnsToAdd: [new Column('a', 'string')])))->toBeTrue()
-                ->and($needs(new TableDiff('posts', columnsToAdd: [new Column('a', 'integer', default: 1)])))
+                ->and($needs(new TableDiff('posts', [new Column('a', 'string')])))->toBeTrue()
+                ->and($needs(new TableDiff('posts', [new Column('a', 'integer', default: 1)])))
                 ->toBeFalse()
-                ->and($needs(new TableDiff('posts', columnsToAdd: [
+                ->and($needs(new TableDiff('posts', [
                     new Column('a', 'timestamp', nullable: true, default: new Expression('CURRENT_TIMESTAMP')),
                 ])))->toBeTrue()
-                ->and($needs(new TableDiff('posts', columnsToAdd: [
+                ->and($needs(new TableDiff('posts', [
                     new Column('a', 'integer', nullable: true, references: 'users.id'),
                 ])))->toBeTrue()
-                ->and($needs(new TableDiff('posts', columnsToAdd: [
+                ->and($needs(new TableDiff('posts', [
                     new Column('a', 'integer', primaryKey: true),
                 ])))->toBeTrue()
                 ->and($needs(new TableDiff('posts', columnsToDrop: [$legacy], currentTable: $plain)))->toBeFalse()
@@ -513,7 +513,7 @@ describe('SqliteGenerator', function (): void {
 
     it('refuses unsupported primary key changes with the SQLite driver name', function (): void {
         $diff = sqliteAlterDiff(new TableDiff(
-            tableName: 'links',
+            'links',
             columnsToDrop: [new Column('a', 'integer', primaryKey: true)],
             currentPrimaryKey: ['a', 'b'],
         ));
@@ -523,18 +523,18 @@ describe('SqliteGenerator', function (): void {
 
     it('generates down statements that reverse each native alteration', function (): void {
         $current = new Table(
-            name: 'posts',
-            columns: [...sqlitePostsTable()->columns, new Column(
-                name: 'code',
-                type: 'string',
+            'posts',
+            [...sqlitePostsTable()->columns, new Column(
+                'code',
+                'string',
                 nullable: true,
                 unique: true,
             )],
         );
         $diff = sqliteAlterDiff(new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: [new Column(name: 'slug', type: 'string', nullable: true, unique: true)],
-            columnsToDrop: [$current->columns[2], $current->columns[3]],
+            'posts',
+            [new Column('slug', 'string', nullable: true, unique: true)],
+            [$current->columns[2], $current->columns[3]],
             indexesToAdd: [new Index('idx_title', ['title'])],
             indexesToDrop: [new Index('idx_old', ['legacy']), new Index(
                 'posts_code_unique',
@@ -542,9 +542,9 @@ describe('SqliteGenerator', function (): void {
                 IndexType::Unique,
             )],
             currentTable: new Table(
-                name: 'posts',
-                columns: $current->columns,
-                indexes: [new Index('idx_old', ['legacy']), new Index(
+                'posts',
+                $current->columns,
+                [new Index('idx_old', ['legacy']), new Index(
                     'posts_code_unique',
                     ['code'],
                     IndexType::Unique,
@@ -599,10 +599,10 @@ describe('SqliteGenerator JSON columns', function (): void {
     });
 
     it('throws for a default of an unsupported type and names the column', function (): void {
-        $column = new Column(name: 'metadata', type: 'json', default: ['a']);
+        $column = new Column('metadata', 'json', default: ['a']);
         $generator = sqliteGenerator();
 
-        expect(fn () => $generator->generateCreateTable(new Table(name: 'posts', columns: [$column])))
+        expect(fn () => $generator->generateCreateTable(new Table('posts', [$column])))
             ->toThrow(MigrationException::class, 'posts.metadata')
             ->and(fn () => $generator->generateAddColumn('posts', $column))
             ->toThrow(MigrationException::class, 'posts.metadata');

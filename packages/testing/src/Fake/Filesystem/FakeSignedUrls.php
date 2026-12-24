@@ -38,7 +38,7 @@ readonly class FakeSignedUrls
         $normalized = new PathNormalizer(BackslashPolicy::Reject)->normalize($path);
 
         if ($normalized === '') {
-            throw PathException::invalidPath($path, 'A temporary URL needs a file, not the disk root');
+            throw PathException::invalidPath(path: $path, reason: 'A temporary URL needs a file, not the disk root');
         }
 
         return self::BASE_URL . '/' . implode(

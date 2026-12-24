@@ -202,14 +202,14 @@ class FakeQueue implements QueueInterface
         );
 
         if (count($matches) === 0) {
-            throw AssertionFailedException::expectedContains('queue', $jobClass);
+            throw AssertionFailedException::expectedContains(type: 'queue', needle: $jobClass);
         }
 
         if ($callback !== null) {
             $passed = array_any($matches, fn (array $entry) => $callback($entry['job']));
 
             if (!$passed) {
-                throw AssertionFailedException::expectedContains('queue', $jobClass);
+                throw AssertionFailedException::expectedContains(type: 'queue', needle: $jobClass);
             }
         }
 
@@ -230,7 +230,7 @@ class FakeQueue implements QueueInterface
         ));
 
         if ($actual !== 1) {
-            throw AssertionFailedException::expectedCount("$jobClass jobs pushed", 1, $actual);
+            throw AssertionFailedException::expectedCount(type: "$jobClass jobs pushed", expected: 1, actual: $actual);
         }
 
         AssertionCounter::passed();
@@ -255,7 +255,7 @@ class FakeQueue implements QueueInterface
         );
 
         if ($matches === []) {
-            throw AssertionFailedException::expectedContains('skipped jobs', $jobClass);
+            throw AssertionFailedException::expectedContains(type: 'skipped jobs', needle: $jobClass);
         }
 
         AssertionCounter::passed();
@@ -273,7 +273,7 @@ class FakeQueue implements QueueInterface
         );
 
         if (count($matches) > 0) {
-            throw AssertionFailedException::unexpectedContains('queue', $jobClass);
+            throw AssertionFailedException::unexpectedContains(type: 'queue', needle: $jobClass);
         }
 
         AssertionCounter::passed();
@@ -288,7 +288,7 @@ class FakeQueue implements QueueInterface
         $actual = count($this->pushed);
 
         if ($actual !== $expected) {
-            throw AssertionFailedException::expectedCount('jobs pushed', $expected, $actual);
+            throw AssertionFailedException::expectedCount(type: 'jobs pushed', expected: $expected, actual: $actual);
         }
 
         AssertionCounter::passed();

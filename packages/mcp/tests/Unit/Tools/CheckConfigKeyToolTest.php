@@ -34,12 +34,12 @@ it('registers check_config_key', function (): void {
 it('returns exists true with metadata for a valid key', function (): void {
     $entries = [
         new ConfigKeyEntry(
-            key: 'cache.driver',
-            type: 'string',
-            defaultValue: 'file',
-            module: 'Marko_Cache',
-            file: 'config/cache.php',
-            line: 5,
+            'cache.driver',
+            'string',
+            'file',
+            'Marko_Cache',
+            'config/cache.php',
+            5,
         ),
     ];
     $index = makeFakeIndexCacheForCheck($entries);
@@ -59,20 +59,20 @@ it('returns exists true with metadata for a valid key', function (): void {
 it('returns exists false for unknown keys with closest-match suggestions', function (): void {
     $entries = [
         new ConfigKeyEntry(
-            key: 'cache.driver',
-            type: 'string',
-            defaultValue: 'file',
-            module: 'Marko_Cache',
-            file: 'config/cache.php',
-            line: 5,
+            'cache.driver',
+            'string',
+            'file',
+            'Marko_Cache',
+            'config/cache.php',
+            5,
         ),
         new ConfigKeyEntry(
-            key: 'cache.store',
-            type: 'string',
-            defaultValue: 'default',
-            module: 'Marko_Cache',
-            file: 'config/cache.php',
-            line: 10,
+            'cache.store',
+            'string',
+            'default',
+            'Marko_Cache',
+            'config/cache.php',
+            10,
         ),
     ];
     $index = makeFakeIndexCacheForCheck($entries);
@@ -91,12 +91,12 @@ it('returns exists false for unknown keys with closest-match suggestions', funct
 it('includes source file and line for known keys', function (): void {
     $entries = [
         new ConfigKeyEntry(
-            key: 'mail.host',
-            type: 'string',
-            defaultValue: 'localhost',
-            module: 'Marko_Mail',
-            file: 'config/mail.php',
-            line: 12,
+            'mail.host',
+            'string',
+            'localhost',
+            'Marko_Mail',
+            'config/mail.php',
+            12,
         ),
     ];
     $index = makeFakeIndexCacheForCheck($entries);

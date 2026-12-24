@@ -140,7 +140,7 @@ readonly class RabbitmqFailedJobRepository implements FailedJobRepositoryInterfa
     {
         $channel = $this->declaredChannel();
 
-        [, $messageCount] = $channel->queue_declare(self::QUEUE_NAME, passive: true);
+        [, $messageCount] = $channel->queue_declare(self::QUEUE_NAME, true);
 
         return (int) $messageCount;
     }
@@ -213,11 +213,11 @@ readonly class RabbitmqFailedJobRepository implements FailedJobRepositoryInterfa
         $data = json_decode($message->getBody(), true, 512, JSON_THROW_ON_ERROR);
 
         return new FailedJob(
-            id: $data['id'],
-            queue: $data['queue'],
-            payload: $data['payload'],
-            exception: $data['exception'],
-            failedAt: new DateTimeImmutable($data['failedAt']),
+            $data['id'],
+            $data['queue'],
+            $data['payload'],
+            $data['exception'],
+            new DateTimeImmutable($data['failedAt']),
         );
     }
 }

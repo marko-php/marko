@@ -26,7 +26,7 @@ function httpAppSessionFiles(): array
 describe('TestClient actingAs', function (): void {
     it('reaches a protected route as the given user', function (): void {
         TestClient::boot(httpAppPath())
-            ->actingAs(new FakeAuthenticatable(id: 7))
+            ->actingAs(new FakeAuthenticatable(7))
             ->get('/dashboard')
             ->assertOk()
             ->assertSee('Dashboard for user 7');
@@ -39,7 +39,7 @@ describe('TestClient actingAs', function (): void {
     });
 
     it('stays authenticated for every later request on the client', function (): void {
-        $client = TestClient::boot(httpAppPath())->actingAs(new FakeAuthenticatable(id: 7));
+        $client = TestClient::boot(httpAppPath())->actingAs(new FakeAuthenticatable(7));
 
         $client->get('/dashboard')->assertOk();
         $client->get('/dashboard')->assertOk();
@@ -49,14 +49,14 @@ describe('TestClient actingAs', function (): void {
         $client = TestClient::boot(httpAppPath());
         $client->get('/dashboard')->assertRedirect('/login');
 
-        $client->actingAs(new FakeAuthenticatable(id: 7))->get('/dashboard')->assertOk();
+        $client->actingAs(new FakeAuthenticatable(7))->get('/dashboard')->assertOk();
     });
 
     it('does not write the user to the session', function (): void {
         $before = httpAppSessionFiles();
 
         TestClient::boot(httpAppPath())
-            ->actingAs(new FakeAuthenticatable(id: 7))
+            ->actingAs(new FakeAuthenticatable(7))
             ->get('/dashboard')
             ->assertOk();
 
@@ -70,7 +70,7 @@ describe('TestClient actingAs', function (): void {
     });
 
     it('puts a FakeGuard holding the user in place for the default guard', function (): void {
-        $user = new FakeAuthenticatable(id: 7);
+        $user = new FakeAuthenticatable(7);
         $client = TestClient::boot(httpAppPath())->actingAs($user);
         $container = $client->application()->container;
 
@@ -83,14 +83,14 @@ describe('TestClient actingAs', function (): void {
     });
 
     it('acts as the user on a named guard only', function (): void {
-        $client = TestClient::boot(httpAppPath())->actingAs(new FakeAuthenticatable(id: 9), 'api');
+        $client = TestClient::boot(httpAppPath())->actingAs(new FakeAuthenticatable(9), 'api');
 
         $client->get('/api/me')->assertOk()->assertExactJson(['id' => 9, 'guard' => 'api']);
         $client->get('/dashboard')->assertRedirect('/login');
     });
 
     it('does not affect a second client', function (): void {
-        TestClient::boot(httpAppPath())->actingAs(new FakeAuthenticatable(id: 7));
+        TestClient::boot(httpAppPath())->actingAs(new FakeAuthenticatable(7));
 
         TestClient::boot(httpAppPath())->get('/dashboard')->assertRedirect('/login');
     });

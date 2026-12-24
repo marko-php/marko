@@ -37,7 +37,7 @@ function cleanupPreferenceTestDirectory(
 }
 
 it('creates Preference attribute with replaces parameter', function (): void {
-    $preference = new Preference(replaces: 'App\Services\UserService');
+    $preference = new Preference('App\Services\UserService');
 
     expect($preference->replaces)->toBe('App\Services\UserService');
 });
@@ -65,8 +65,8 @@ PHP;
     file_put_contents($tempDir . '/src/Preference/CustomStdClass.php', $content);
 
     $manifest = new ModuleManifest(
-        name: 'acme/blog',
-        version: '1.0.0',
+        'acme/blog',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -97,7 +97,7 @@ it(
             'class ValidPreference extends \\ArrayObject {}',
         ]));
         symlink($tempDir . '/src/missing-target', $tempDir . '/src/.#Valid.php');
-        $manifest = new ModuleManifest(name: 'acme/dangling', version: '1.0.0', path: $tempDir);
+        $manifest = new ModuleManifest('acme/dangling', '1.0.0', path: $tempDir);
         $errors = [];
         set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
             $errors[] = $errstr;
@@ -144,8 +144,8 @@ it('registers preference as class to class mapping', function (): void {
     $registry = new PreferenceRegistry();
 
     $registry->register(
-        original: OriginalService::class,
-        replacement: PreferredService::class,
+        OriginalService::class,
+        PreferredService::class,
     );
 
     expect($registry->getPreference(OriginalService::class))
@@ -155,8 +155,8 @@ it('registers preference as class to class mapping', function (): void {
 it('resolves original class request to preference class', function (): void {
     $registry = new PreferenceRegistry();
     $registry->register(
-        original: OriginalService::class,
-        replacement: PreferredService::class,
+        OriginalService::class,
+        PreferredService::class,
     );
 
     $container = new Container($registry);
@@ -169,13 +169,13 @@ it('chains preferences when A replaces B and C replaces A', function (): void {
     $registry = new PreferenceRegistry();
     // PreferredService replaces OriginalService
     $registry->register(
-        original: OriginalService::class,
-        replacement: PreferredService::class,
+        OriginalService::class,
+        PreferredService::class,
     );
     // FinalPreferredService replaces PreferredService
     $registry->register(
-        original: PreferredService::class,
-        replacement: FinalPreferredService::class,
+        PreferredService::class,
+        FinalPreferredService::class,
     );
 
     $container = new Container($registry);
@@ -189,17 +189,17 @@ it('throws PreferenceConflictException when two same-priority modules prefer the
     $registry = new PreferenceRegistry();
 
     $registry->register(
-        original: OriginalService::class,
-        replacement: PreferredService::class,
-        moduleName: 'vendor/module-a',
-        moduleSource: 'vendor',
+        OriginalService::class,
+        PreferredService::class,
+        'vendor/module-a',
+        'vendor',
     );
 
     $registry->register(
-        original: OriginalService::class,
-        replacement: FinalPreferredService::class,
-        moduleName: 'vendor/module-b',
-        moduleSource: 'vendor',
+        OriginalService::class,
+        FinalPreferredService::class,
+        'vendor/module-b',
+        'vendor',
     );
 })->throws(PreferenceConflictException::class, 'Multiple modules define a Preference for the same class');
 
@@ -207,17 +207,17 @@ it('allows higher-priority module to override lower-priority preference', functi
     $registry = new PreferenceRegistry();
 
     $registry->register(
-        original: OriginalService::class,
-        replacement: PreferredService::class,
-        moduleName: 'acme/blog',
-        moduleSource: 'vendor',
+        OriginalService::class,
+        PreferredService::class,
+        'acme/blog',
+        'vendor',
     );
 
     $registry->register(
-        original: OriginalService::class,
-        replacement: FinalPreferredService::class,
-        moduleName: 'app/blog',
-        moduleSource: 'app',
+        OriginalService::class,
+        FinalPreferredService::class,
+        'app/blog',
+        'app',
     );
 
     expect($registry->getPreference(OriginalService::class))
@@ -228,17 +228,17 @@ it('ignores lower-priority preference when higher-priority already registered', 
     $registry = new PreferenceRegistry();
 
     $registry->register(
-        original: OriginalService::class,
-        replacement: FinalPreferredService::class,
-        moduleName: 'app/blog',
-        moduleSource: 'app',
+        OriginalService::class,
+        FinalPreferredService::class,
+        'app/blog',
+        'app',
     );
 
     $registry->register(
-        original: OriginalService::class,
-        replacement: PreferredService::class,
-        moduleName: 'acme/blog',
-        moduleSource: 'vendor',
+        OriginalService::class,
+        PreferredService::class,
+        'acme/blog',
+        'vendor',
     );
 
     expect($registry->getPreference(OriginalService::class))
@@ -250,13 +250,13 @@ it('throws PreferenceConflictException for circular preference chains', function
 
     // PreferredService replaces OriginalService
     $registry->register(
-        original: OriginalService::class,
-        replacement: PreferredService::class,
+        OriginalService::class,
+        PreferredService::class,
     );
     // OriginalService replaces PreferredService — creates a cycle
     $registry->register(
-        original: PreferredService::class,
-        replacement: OriginalService::class,
+        PreferredService::class,
+        OriginalService::class,
     );
 
     $registry->getPreference(OriginalService::class);

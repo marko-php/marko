@@ -72,12 +72,12 @@ readonly class SyncPermissionsCommand implements CommandInterface
         }
 
         $this->eventDispatcher->dispatch(new PermissionsSynced(
-            createdCount: $result->createdCount(),
-            totalCount: $result->registeredCount,
-            timestamp: $this->clock->now(),
-            updatedCount: $result->updatedCount(),
-            unregisteredCount: $result->unregisteredCount(),
-            prunedCount: count($pruned),
+            $result->createdCount(),
+            $result->registeredCount,
+            $this->clock->now(),
+            $result->updatedCount(),
+            $result->unregisteredCount(),
+            count($pruned),
         ));
 
         return $exitCode;
@@ -129,8 +129,8 @@ readonly class SyncPermissionsCommand implements CommandInterface
             "deletes {$result->unregisteredCount()} unregistered permission(s) and their role assignments",
             $input,
             $output,
-            allowInProduction: true,
-            confirmInDevelopment: true,
+            true,
+            true,
         );
 
         if ($refusal !== null) {

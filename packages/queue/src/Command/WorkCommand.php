@@ -72,7 +72,7 @@ class WorkCommand implements CommandInterface
 
         $output->writeLine('Processing jobs from queue...');
 
-        $reason = $this->worker->work(queues: $queues, once: $once, sleep: $sleep, options: $options);
+        $reason = $this->worker->work($queues, $once, $sleep, $options);
 
         return $reason->exitCode();
     }
@@ -98,16 +98,16 @@ class WorkCommand implements CommandInterface
     ): WorkerOptions {
         $timeout = $input->getOption('timeout');
         $options = new WorkerOptions(
-            timeout: $timeout === null
+            $timeout === null
                 ? $this->config->timeout()
                 : Durations::ofSeconds($this->parseLimit('timeout', $timeout), '--timeout'),
-            memory: $this->parseLimit('memory', $input->getOption('memory') ?? '0'),
-            maxJobs: $this->parseLimit('max-jobs', $input->getOption('max-jobs') ?? '0'),
-            maxTime: Durations::ofSeconds(
+            $this->parseLimit('memory', $input->getOption('memory') ?? '0'),
+            $this->parseLimit('max-jobs', $input->getOption('max-jobs') ?? '0'),
+            Durations::ofSeconds(
                 $this->parseLimit('max-time', $input->getOption('max-time') ?? '0'),
                 '--max-time',
             ),
-            stopConditions: [new RestartSignalStopCondition($this->restartSignal)],
+            [new RestartSignalStopCondition($this->restartSignal)],
         );
 
         // A job still running when its reservation expires would be handed to a second worker
@@ -120,10 +120,10 @@ class WorkCommand implements CommandInterface
                 && $options->timeout >= $retryAfter
             ) {
                 throw QueueException::timeoutNotBelowRetryAfter(
-                    $options->timeout,
-                    $retryAfter,
-                    $queue,
-                    $this->config->retryAfterKey($queue),
+                    timeout: $options->timeout,
+                    retryAfter: $retryAfter,
+                    queue: $queue,
+                    retryAfterKey: $this->config->retryAfterKey($queue),
                 );
             }
         }
@@ -139,7 +139,7 @@ class WorkCommand implements CommandInterface
         string $value,
     ): int {
         if (!ctype_digit($value)) {
-            throw QueueException::invalidWorkerOption($option, $value);
+            throw QueueException::invalidWorkerOption(option: $option, value: $value);
         }
 
         return (int) $value;

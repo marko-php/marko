@@ -99,9 +99,9 @@ readonly class FilePageCacheDriver implements PageCacheInterface
         }
 
         return new Response(
-            body: $data['body'],
-            statusCode: $data['status_code'],
-            headers: $data['headers'],
+            $data['body'],
+            $data['status_code'],
+            $data['headers'],
         );
     }
 
@@ -180,8 +180,8 @@ readonly class FilePageCacheDriver implements PageCacheInterface
         $this->ensureDirectory($variantDir);
 
         if (
-            $this->countVariants($variantDir, $max, sweep: false) >= $max
-            && $this->countVariants($variantDir, $max, sweep: true) >= $max
+            $this->countVariants($variantDir, $max, false) >= $max
+            && $this->countVariants($variantDir, $max, true) >= $max
 
         ) {
             return false;
@@ -324,11 +324,11 @@ readonly class FilePageCacheDriver implements PageCacheInterface
         foreach ($hosts as $host) {
             foreach (['http', 'https'] as $scheme) {
                 $key = new CacheKey(
-                    method: 'GET',
-                    scheme: $scheme,
-                    host: CacheKey::normalizeHost($host, $scheme),
-                    path: $path,
-                    query: $query,
+                    'GET',
+                    $scheme,
+                    CacheKey::normalizeHost($host, $scheme),
+                    $path,
+                    $query,
                 );
                 $filePath = $this->pagePath($key->hash());
 

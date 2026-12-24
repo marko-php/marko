@@ -43,8 +43,8 @@ function driverInspectorModule(
     array $autoload,
 ): ModuleManifest {
     return new ModuleManifest(
-        name: $name,
-        version: '1.0.0',
+        $name,
+        '1.0.0',
         autoload: $autoload,
     );
 }
@@ -105,9 +105,9 @@ describe('DriverInspector', function (): void {
         $registry = new PluginRegistry();
         foreach ([DriverInspectorFileStoreInterface::class, DriverInspectorFileStore::class] as $targetClass) {
             $registry->register(new PluginDefinition(
-                pluginClass: DriverInspectorFileStorePlugin::class,
-                targetClass: $targetClass,
-                beforeMethods: ['name' => ['pluginMethod' => 'beforeName']],
+                DriverInspectorFileStorePlugin::class,
+                $targetClass,
+                ['name' => ['pluginMethod' => 'beforeName']],
             ));
         }
         $generator = new InterceptorClassGenerator();
@@ -137,9 +137,9 @@ describe('DriverInspector', function (): void {
         $container = new Container();
         $registry = new PluginRegistry();
         $registry->register(new PluginDefinition(
-            pluginClass: DriverInspectorFileStorePlugin::class,
-            targetClass: DriverInspectorFileStoreInterface::class,
-            beforeMethods: ['name' => ['pluginMethod' => 'beforeName']],
+            DriverInspectorFileStorePlugin::class,
+            DriverInspectorFileStoreInterface::class,
+            ['name' => ['pluginMethod' => 'beforeName']],
         ));
         $container->setPluginInterceptor(
             new PluginInterceptor($container, $registry, new InterceptorClassGenerator()),

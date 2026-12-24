@@ -27,14 +27,14 @@ class SerializationFailureException extends TransactionConflictException
         string $sql,
         array $bindings,
     ): self {
-        $driverMessage = self::redact(self::firstLine($previous->getMessage()), $bindings);
+        $driverMessage = self::redact(text: self::firstLine($previous->getMessage()), bindings: $bindings);
 
         return new self(
             message: "Serialization failure, the transaction was rolled back: $driverMessage",
             sql: $sql,
             bindings: $bindings,
             sqlState: self::sqlStateOf($previous),
-            context: self::contextFor($sql, $bindings),
+            context: self::contextFor(sql: $sql, bindings: $bindings),
             suggestion: self::RETRY_SUGGESTION,
             previous: $previous,
         );

@@ -84,7 +84,7 @@ readonly class ReleaseSource
         } catch (UpgradeException $exception) {
             // A release without notes is never left out
             throw $exception->getCode() === 404
-                ? UpgradeException::missingPage($release, $version, $exception)
+                ? UpgradeException::missingPage(release: $release, tag: $version, previous: $exception)
                 : $exception;
         }
 
@@ -121,7 +121,7 @@ readonly class ReleaseSource
      */
     private function releases(): array
     {
-        $data = json_decode($this->remoteFile->get(self::PACKAGIST_URL), associative: true);
+        $data = json_decode($this->remoteFile->get(self::PACKAGIST_URL), true);
         $releases = $data['packages']['marko/core'] ?? null;
 
         if (

@@ -211,7 +211,7 @@ describe('size rotation limit', function (): void {
     });
 
     it('keeps daily rotation as the default', function (): void {
-        $this->base = sizeRotationProject(bindSizeRotation: false);
+        $this->base = sizeRotationProject(false);
         $_ENV['LOG_MAX_FILE_SIZE'] = '60';
         $this->app = Application::boot($this->base);
 
@@ -226,8 +226,8 @@ describe('size rotation limit', function (): void {
 
     it('keeps the size a subclass passes to the SizeRotation constructor', function (): void {
         $this->base = sizeRotationProject(
-            bindSizeRotation: false,
-            classes: [
+            false,
+            [
                 'AppRotation' => <<<'PHP'
                     use Marko\Core\Attributes\Preference;
                     use Marko\Log\File\Rotation\DailyRotation;
@@ -314,7 +314,7 @@ describe('log file cleanup', function (): void {
     });
 
     it('keeps every file when max_files is 0', function (): void {
-        $this->base = sizeRotationProject(bindSizeRotation: false);
+        $this->base = sizeRotationProject(false);
         $_ENV['LOG_MAX_FILES'] = '0';
         sizeRotationSeed($this->base, 'app-2020-01-01.log', 2000);
         $this->app = Application::boot($this->base);
@@ -327,7 +327,7 @@ describe('log file cleanup', function (): void {
     });
 
     it('deletes expired files in a booted app', function (): void {
-        $this->base = sizeRotationProject(bindSizeRotation: false);
+        $this->base = sizeRotationProject(false);
         sizeRotationSeed($this->base, 'app-2020-01-01.log', 31);
         sizeRotationSeed($this->base, 'app-2020-01-02.log', 29);
         $this->app = Application::boot($this->base);

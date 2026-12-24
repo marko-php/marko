@@ -113,14 +113,14 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
             );
         } catch (PDOException $e) {
             if (($e->errorInfo[1] ?? $e->getCode()) === self::ERROR_UNKNOWN_TIME_ZONE) {
-                throw ConnectionException::unknownTimezone($this->getSessionTimezone(), $e);
+                throw ConnectionException::unknownTimezone(timezone: $this->getSessionTimezone(), previous: $e);
             }
 
             throw ConnectionException::connectionFailed(
-                $this->config->host,
-                $this->config->port,
-                $this->config->database,
-                $e,
+                host: $this->config->host,
+                port: $this->config->port,
+                database: $this->config->database,
+                previous: $e,
             );
         }
     }
@@ -386,14 +386,14 @@ class MySqlConnection implements ConnectionInterface, TransactionInterface, Pend
             $param = is_int($key) ? $key + 1 : $key;
 
             if (!BindableValue::accepts($value)) {
-                throw ConnectionException::unbindableValue($param, $value);
+                throw ConnectionException::unbindableValue(parameter: $param, value: $value);
             }
 
             if (is_array($value)) {
                 try {
                     $encoded = json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
                 } catch (JsonException $e) {
-                    throw ConnectionException::invalidArrayBinding($param, $e);
+                    throw ConnectionException::invalidArrayBinding(parameter: $param, previous: $e);
                 }
 
                 $statement->bindValue($param, $encoded, PDO::PARAM_STR);

@@ -8,8 +8,8 @@ use Time\Duration;
 describe('RateLimitResult', function (): void {
     it('creates allowed result with remaining attempts', function (): void {
         $result = new RateLimitResult(
-            allowed: true,
-            remaining: 5,
+            true,
+            5,
         );
 
         expect($result->allowed())->toBeTrue()
@@ -19,9 +19,9 @@ describe('RateLimitResult', function (): void {
 
     it('creates blocked result with retry after', function (): void {
         $result = new RateLimitResult(
-            allowed: false,
-            remaining: 0,
-            retryAfter: Duration::fromSeconds(30),
+            false,
+            0,
+            Duration::fromSeconds(30),
         );
 
         expect($result->allowed())->toBeFalse()
@@ -31,8 +31,8 @@ describe('RateLimitResult', function (): void {
 
     it('defaults retry after to null', function (): void {
         $result = new RateLimitResult(
-            allowed: true,
-            remaining: 10,
+            true,
+            10,
         );
 
         expect($result->retryAfter())->toBeNull();

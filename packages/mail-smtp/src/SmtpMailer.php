@@ -485,7 +485,7 @@ readonly class SmtpMailer implements MailerInterface
             || str_contains($value, "\n")
             || str_contains($value, "\x00")
         ) {
-            throw MessageException::headerInjection($field, $value);
+            throw MessageException::headerInjection(field: $field, value: $value);
         }
     }
 

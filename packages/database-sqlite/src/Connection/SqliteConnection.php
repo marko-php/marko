@@ -109,14 +109,14 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
             $version = $this->sqliteVersion($pdo);
 
             if (version_compare($version, self::MINIMUM_VERSION, '<')) {
-                throw ConnectionException::unsupportedVersion($version, self::MINIMUM_VERSION);
+                throw ConnectionException::unsupportedVersion(found: $version, minimum: self::MINIMUM_VERSION);
             }
 
             foreach ($this->resolvePragmas() as $name => $value) {
                 $pdo->exec("PRAGMA $name = $value");
             }
         } catch (PDOException $e) {
-            throw ConnectionException::connectionFailed($this->config->database, $e);
+            throw ConnectionException::connectionFailed(database: $this->config->database, previous: $e);
         }
 
         $this->pdo = $pdo;
@@ -261,14 +261,14 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
             $param = is_int($key) ? $key + 1 : $key;
 
             if (!BindableValue::accepts($value)) {
-                throw ConnectionException::unbindableValue($param, $value);
+                throw ConnectionException::unbindableValue(parameter: $param, value: $value);
             }
 
             if (is_array($value)) {
                 try {
                     $value = json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
                 } catch (JsonException $e) {
-                    throw ConnectionException::invalidArrayBinding($param, $e);
+                    throw ConnectionException::invalidArrayBinding(parameter: $param, previous: $e);
                 }
             }
 
@@ -611,7 +611,11 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
             mkdir($directory, 0775, true, StreamContext::throwing());
         } catch (StreamException $e) {
             if (!is_dir($directory)) {
-                throw ConnectionException::directoryCreationFailed($directory, StreamContext::reason($e), $e);
+                throw ConnectionException::directoryCreationFailed(
+                    directory: $directory,
+                    reason: StreamContext::reason($e),
+                    previous: $e,
+                );
             }
         }
     }
@@ -635,7 +639,10 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
 
         foreach ($pragmas as $name => $value) {
             if (!in_array($name, self::ALLOWED_PRAGMAS, true)) {
-                throw ConnectionException::unknownPragma((string) $name, implode(', ', self::ALLOWED_PRAGMAS));
+                throw ConnectionException::unknownPragma(
+                    name: (string) $name,
+                    allowed: implode(', ', self::ALLOWED_PRAGMAS),
+                );
             }
 
             if (is_bool($value)) {
@@ -652,7 +659,10 @@ class SqliteConnection implements ConnectionInterface, TransactionInterface, Pen
                     (string) $value,
                 ) !== 1
             ) {
-                throw ConnectionException::unsafePragmaValue($name, 'expected an integer or a bare word');
+                throw ConnectionException::unsafePragmaValue(
+                    name: $name,
+                    description: 'expected an integer or a bare word',
+                );
             }
         }
 

@@ -6,7 +6,7 @@ use Marko\Hashing\Exceptions\HasherException;
 
 it('stores message correctly', function () {
     $exception = new HasherException(
-        message: 'Test error message',
+        'Test error message',
     );
 
     expect($exception->getMessage())->toBe('Test error message');
@@ -33,7 +33,7 @@ it('stores suggestion correctly', function () {
 
 it('defaults context to empty string', function () {
     $exception = new HasherException(
-        message: 'Test error',
+        'Test error',
     );
 
     expect($exception->getContext())->toBe('');
@@ -41,7 +41,7 @@ it('defaults context to empty string', function () {
 
 it('defaults suggestion to empty string', function () {
     $exception = new HasherException(
-        message: 'Test error',
+        'Test error',
     );
 
     expect($exception->getSuggestion())->toBe('');
@@ -49,7 +49,7 @@ it('defaults suggestion to empty string', function () {
 
 it('extends Exception', function () {
     $exception = new HasherException(
-        message: 'Test error',
+        'Test error',
     );
 
     expect($exception)->toBeInstanceOf(Exception::class);

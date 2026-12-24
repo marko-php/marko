@@ -119,7 +119,7 @@ describe('presence', function (): void {
     });
 
     it('builds a presenceChannelsUnsupported exception naming the driver and channel', function (): void {
-        $exception = BroadcastException::presenceChannelsUnsupported('Mercure', 'room.1');
+        $exception = BroadcastException::presenceChannelsUnsupported(driver: 'Mercure', channel: 'room.1');
 
         expect($exception->getMessage())->toContain('Mercure')->toContain('room.1')
             ->and($exception->getSuggestion())->toContain('PrivateChannel')->toContain('Pusher');

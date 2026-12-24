@@ -22,11 +22,11 @@ readonly class UploadSession
         public int $partSize,
     ) {
         if ($size < 1) {
-            throw UploadException::invalidSize('size', $size);
+            throw UploadException::invalidSize(field: 'size', value: $size);
         }
 
         if ($partSize < 1) {
-            throw UploadException::invalidSize('part size', $partSize);
+            throw UploadException::invalidSize(field: 'part size', value: $partSize);
         }
     }
 
@@ -45,7 +45,7 @@ readonly class UploadSession
             $partNumber < 1
             || $partNumber > $this->partCount()
         ) {
-            throw UploadException::invalidPartNumber($partNumber, $this->partCount());
+            throw UploadException::invalidPartNumber(partNumber: $partNumber, partCount: $this->partCount());
         }
 
         if ($partNumber < $this->partCount()) {

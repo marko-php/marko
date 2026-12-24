@@ -95,7 +95,7 @@ function rememberAttemptGuard(
     bool $validCredentials = true,
 ): array {
     $session = regenerationCountingSession();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $events = new FakeEventDispatcher();
     $cookies = new FakeCookieJar();
     $throttle = failureRecordingThrottle();
@@ -105,12 +105,12 @@ function rememberAttemptGuard(
     );
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: $cookies,
-        tokenManager: new RememberTokenManager(new FakeClock()),
-        eventDispatcher: $events,
+        $session,
+        $provider,
+        'web',
+        $cookies,
+        new RememberTokenManager(new FakeClock()),
+        $events,
         loginThrottle: $throttle,
         challenges: $challenges,
     );
@@ -143,7 +143,7 @@ describe('SessionGuard::attempt() with remember', function (): void {
     it('logs in once with a remember cookie when remember is true', function (): void {
         ['guard' => $guard, 'session' => $session, 'events' => $events, 'cookies' => $cookies] = rememberAttemptGuard();
 
-        expect($guard->attempt(REMEMBER_CREDENTIALS, remember: true))->toBeTrue();
+        expect($guard->attempt(REMEMBER_CREDENTIALS, true))->toBeTrue();
 
         $logins = loginEvents($events);
 
@@ -175,7 +175,7 @@ describe('SessionGuard::attempt() with remember', function (): void {
             'throttle' => $throttle,
         ] = rememberAttemptGuard(validCredentials: false);
 
-        expect($guard->attempt(REMEMBER_CREDENTIALS, remember: true))->toBeFalse()
+        expect($guard->attempt(REMEMBER_CREDENTIALS, true))->toBeFalse()
             ->and($cookies->get('remember_web'))->toBeNull()
             ->and($provider->lastRememberTokenUpdate)->toBeNull()
             ->and(loginEvents($events))->toBeEmpty()
@@ -185,7 +185,7 @@ describe('SessionGuard::attempt() with remember', function (): void {
     it('carries remember through a challenge so completeChallenge() issues the cookie', function (): void {
         ['guard' => $guard, 'events' => $events, 'cookies' => $cookies] = rememberAttemptGuard([requiredChallenge()]);
 
-        expect($guard->attempt(REMEMBER_CREDENTIALS, remember: true))->toBeFalse()
+        expect($guard->attempt(REMEMBER_CREDENTIALS, true))->toBeFalse()
             ->and($cookies->get('remember_web'))->toBeNull()
             ->and(loginEvents($events))->toBeEmpty();
 
@@ -212,8 +212,8 @@ describe('SessionGuard::attempt() with remember', function (): void {
     it('lets an explicit completeChallenge() flag override the one from attempt()', function (): void {
         ['guard' => $guard, 'events' => $events, 'cookies' => $cookies] = rememberAttemptGuard([requiredChallenge()]);
 
-        $guard->attempt(REMEMBER_CREDENTIALS, remember: true);
-        $guard->completeChallenge(remember: false);
+        $guard->attempt(REMEMBER_CREDENTIALS, true);
+        $guard->completeChallenge(false);
 
         expect($cookies->get('remember_web'))->toBeNull()
             ->and(loginEvents($events)[0]->remember)->toBeFalse();
@@ -222,7 +222,7 @@ describe('SessionGuard::attempt() with remember', function (): void {
     it('forgets the remember flag when the challenge is cancelled', function (): void {
         ['guard' => $guard, 'session' => $session] = rememberAttemptGuard([requiredChallenge()]);
 
-        $guard->attempt(REMEMBER_CREDENTIALS, remember: true);
+        $guard->attempt(REMEMBER_CREDENTIALS, true);
 
         expect($session->has('auth_web_challenge_remember'))->toBeTrue();
 
@@ -234,7 +234,7 @@ describe('SessionGuard::attempt() with remember', function (): void {
     it('forgets the remember flag once the challenge completes', function (): void {
         ['guard' => $guard, 'session' => $session] = rememberAttemptGuard([requiredChallenge()]);
 
-        $guard->attempt(REMEMBER_CREDENTIALS, remember: true);
+        $guard->attempt(REMEMBER_CREDENTIALS, true);
         $guard->completeChallenge();
 
         expect($session->has('auth_web_challenge_remember'))->toBeFalse();

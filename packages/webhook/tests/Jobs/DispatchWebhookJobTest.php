@@ -25,10 +25,10 @@ use Marko\Webhook\Value\WebhookPayload;
 describe('DispatchWebhookJob', function (): void {
     it('queues webhook delivery via DispatchWebhookJob for async dispatch', function (): void {
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['order_id' => 123],
-            secret: 'my-signing-secret',
+            'https://example.com/webhook',
+            'order.created',
+            ['order_id' => 123],
+            'my-signing-secret',
         );
 
         $httpClient = new class () implements HttpClientInterface
@@ -121,10 +121,10 @@ describe('DispatchWebhookJob', function (): void {
         $queue = new FakeQueue();
         $job = new DispatchWebhookJob(SealedWebhookPayload::seal(
             new WebhookPayload(
-                url: 'https://example.com/webhook',
-                event: 'order.created',
-                data: ['order_id' => 123],
-                secret: 'my-signing-secret',
+                'https://example.com/webhook',
+                'order.created',
+                ['order_id' => 123],
+                'my-signing-secret',
             ),
             new FakeEncryptor(),
         ));

@@ -37,7 +37,7 @@ class ChallengeApiController
     #[Can('view-reports')]
     public function reports(): Response
     {
-        return new Response(body: 'reports');
+        return new Response('reports');
     }
 }
 
@@ -162,10 +162,10 @@ function createChallengeRouter(
     CurrentRequest $currentRequest,
 ): Router {
     $gate = new Gate(
-        guard: fn (): GuardInterface => $guard,
-        policyRegistry: new PolicyRegistry(),
-        gateHookRegistry: GateHooks::registry(),
-        eventDispatcher: new FakeEventDispatcher(),
+        fn (): GuardInterface => $guard,
+        new PolicyRegistry(),
+        GateHooks::registry(),
+        new FakeEventDispatcher(),
     );
     $gate->define('view-reports', fn (?AuthorizableInterface $user): bool => true);
 
@@ -178,23 +178,23 @@ function createChallengeRouter(
     $container->bind(
         AuthorizationMiddleware::class,
         fn (): AuthorizationMiddleware => new AuthorizationMiddleware(
-            gate: fn (): GateInterface => $gate,
-            guard: fn (): GuardInterface => $guard,
+            fn (): GateInterface => $gate,
+            fn (): GuardInterface => $guard,
         ),
     );
 
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/api/reports',
-        controller: ChallengeApiController::class,
-        action: 'reports',
+        'GET',
+        '/api/reports',
+        ChallengeApiController::class,
+        'reports',
     ));
 
     return new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
-        globalMiddleware: [TokenRequestMiddleware::class, AuthorizationMiddleware::class],
+        new RouteMatcher($routes),
+        $container,
+        [TokenRequestMiddleware::class, AuthorizationMiddleware::class],
     );
 }
 
@@ -202,11 +202,11 @@ function createTokenGuardRouter(): Router
 {
     $currentRequest = new CurrentRequest();
     $guard = new TokenGuard(
-        repository: new ChallengeTokenRepository(),
-        currentRequest: $currentRequest,
-        clock: new ChallengeClock(),
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-        provider: new FakeUserProvider([7 => new ChallengeStubUser()]),
+        new ChallengeTokenRepository(),
+        $currentRequest,
+        new ChallengeClock(),
+        DatabaseTimezoneConfig::fromName('UTC'),
+        new FakeUserProvider([7 => new ChallengeStubUser()]),
     );
 
     return createChallengeRouter($guard, $currentRequest);
@@ -218,7 +218,7 @@ function createTokenGuardRouter(): Router
 function createChallengeRequest(
     array $headers = [],
 ): Request {
-    return new Request(server: [
+    return new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/api/reports',
         'HTTP_ACCEPT' => 'application/json',
@@ -271,7 +271,7 @@ it('returns 403 for a Can route when the token is not scoped to that ability', f
 
 it('returns 401 without WWW-Authenticate through the router for a guest on a session-style guard', function (): void {
     $router = createChallengeRouter(
-        new FakeGuard(name: 'web', attemptResult: false),
+        new FakeGuard('web', false),
         new CurrentRequest(),
     );
 

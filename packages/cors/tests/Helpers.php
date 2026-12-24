@@ -59,13 +59,13 @@ final class Helpers
         array $paths = ['*'],
     ): CorsConfig {
         return new CorsConfig(
-            paths: $paths,
-            allowedOrigins: $allowedOrigins,
-            allowedMethods: $allowedMethods,
-            allowedHeaders: $allowedHeaders,
-            exposeHeaders: $exposeHeaders,
-            supportsCredentials: $supportsCredentials,
-            maxAge: $maxAge,
+            $paths,
+            $allowedOrigins,
+            $allowedMethods,
+            $allowedHeaders,
+            $exposeHeaders,
+            $supportsCredentials,
+            $maxAge,
         );
     }
 }

@@ -17,15 +17,15 @@ function makeImagickConfig(
     int $mapBytes = 536_870_912,
 ): ImagickConfig {
     return new ImagickConfig(
-        allowedRasterFormats: $allowedRasterFormats,
-        maxWidth: $maxWidth,
-        maxHeight: $maxHeight,
-        maxPixels: $maxPixels,
-        maxFrames: $maxFrames,
-        memoryBytes: 268_435_456,
-        mapBytes: $mapBytes,
-        diskBytes: $diskBytes,
-        timeSeconds: 60,
+        $allowedRasterFormats,
+        $maxWidth,
+        $maxHeight,
+        $maxPixels,
+        $maxFrames,
+        268_435_456,
+        $mapBytes,
+        $diskBytes,
+        60,
     );
 }
 
@@ -141,7 +141,7 @@ describe('ImagickImageProcessor', function (): void {
     it('normalises the jpg alias to JPEG when converting', function (): void {
         $imagePath = makeImagickFixture(20, 20);
 
-        $processor = new ImagickImageProcessor(makeImagickConfig(allowedRasterFormats: ['PNG', 'JPEG']));
+        $processor = new ImagickImageProcessor(makeImagickConfig(['PNG', 'JPEG']));
         $result = $processor->convert($imagePath, 'jpg');
 
         expect(strtoupper((new Imagick($result))->getImageFormat()))->toBe('JPEG')
@@ -153,7 +153,7 @@ describe('ImagickImageProcessor', function (): void {
 
     it('rejects a convert target format that is not in the raster allowlist', function (string $format): void {
         $imagePath = makeImagickFixture(20, 20);
-        $processor = new ImagickImageProcessor(makeImagickConfig(allowedRasterFormats: ['PNG', 'JPEG']));
+        $processor = new ImagickImageProcessor(makeImagickConfig(['PNG', 'JPEG']));
 
         try {
             expect(fn () => $processor->convert($imagePath, $format))
@@ -233,7 +233,7 @@ describe('ImagickImageProcessor', function (): void {
     })->skip(class_exists('Imagick'), 'Imagick extension is available');
 
     it('rejects SVG input before ImageMagick decodes it', function (): void {
-        $processor = new ImagickImageProcessor(makeImagickConfig(allowedRasterFormats: ['JPEG', 'PNG']));
+        $processor = new ImagickImageProcessor(makeImagickConfig(['JPEG', 'PNG']));
 
         $imagePath = sys_get_temp_dir() . '/' . uniqid('test_svg_', true) . '.svg';
         file_put_contents($imagePath, '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>');
@@ -286,7 +286,7 @@ describe('ImagickImageProcessor', function (): void {
 
     it('rejects a detected raster format that is not in the raster allowlist', function (): void {
         $imagePath = makeImagickFixture(10, 10, 'gif');
-        $processor = new ImagickImageProcessor(makeImagickConfig(allowedRasterFormats: ['JPEG', 'PNG']));
+        $processor = new ImagickImageProcessor(makeImagickConfig(['JPEG', 'PNG']));
 
         try {
             expect(fn () => $processor->resize($imagePath, 5, 5))
@@ -301,7 +301,7 @@ describe('ImagickImageProcessor', function (): void {
         $disguisedPath = sys_get_temp_dir() . '/' . uniqid('test_', true) . '.gif';
         rename($pngPath, $disguisedPath);
 
-        $processor = new ImagickImageProcessor(makeImagickConfig(allowedRasterFormats: ['PNG']));
+        $processor = new ImagickImageProcessor(makeImagickConfig(['PNG']));
         $result = $processor->crop($disguisedPath, 0, 0, 10, 10);
 
         expect(strtoupper((new Imagick($result))->getImageFormat()))->toBe('PNG');
@@ -365,7 +365,7 @@ describe('ImagickImageProcessor', function (): void {
 
     it('rejects the image before decoding its frames', function (): void {
         // Half of the file is missing, so decoding the frames fails: only a header scan can report the frame count.
-        $imagePath = makeAnimatedGifFixture(6, 200, 200, noisy: true);
+        $imagePath = makeAnimatedGifFixture(6, 200, 200, true);
         file_put_contents($imagePath, substr((string) file_get_contents($imagePath), 0, 160_000));
         $processor = new ImagickImageProcessor(makeImagickConfig(maxFrames: 2));
 
@@ -433,7 +433,7 @@ describe('ImagickImageProcessor', function (): void {
     })->skip(!class_exists('Imagick'), 'Imagick extension not available');
 
     it('processes and writes an allowlisted raster image successfully', function (): void {
-        $config = makeImagickConfig(allowedRasterFormats: ['JPEG', 'PNG', 'GIF', 'WEBP']);
+        $config = makeImagickConfig(['JPEG', 'PNG', 'GIF', 'WEBP']);
         $processor = new ImagickImageProcessor($config);
 
         $imagePath = makeImagickFixture(100, 100);

@@ -54,9 +54,9 @@ class ImpersonationWorld
         $this->storage = new InMemoryRememberTokenStorage($clock);
         $this->session = new ImpersonationRecordingSession();
         $this->session->start();
-        $this->admin = new VersionedUser(id: 1);
-        $this->target = new VersionedUser(id: 2);
-        $this->other = new VersionedUser(id: 3);
+        $this->admin = new VersionedUser(1);
+        $this->target = new VersionedUser(2);
+        $this->other = new VersionedUser(3);
         $this->provider = new FakeUserProvider([1 => $this->admin, 2 => $this->target, 3 => $this->other]);
         $this->events = new ImpersonationEventDispatcher();
         $this->cookies = new FakeCookieJar();
@@ -70,12 +70,12 @@ class ImpersonationWorld
         $container->instance(UserPersisterInterface::class, $this->persister);
 
         return new SessionGuard(
-            session: $this->session,
-            provider: $this->provider,
-            name: $name,
-            cookieJar: $this->cookies,
-            tokenManager: $this->tokenManager,
-            eventDispatcher: $this->events,
+            $this->session,
+            $this->provider,
+            $name,
+            $this->cookies,
+            $this->tokenManager,
+            $this->events,
             rememberTokenStorage: $this->deviceStorage ? $this->storage : null,
             userPersisterResolver: new UserPersisterResolver(new AuthConfig(new FakeConfigRepository()), $container),
             challenges: $this->challenges,

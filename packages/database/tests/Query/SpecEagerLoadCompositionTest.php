@@ -842,10 +842,10 @@ function makeSpecRepository(
     $qbFactory = $primaryBuilder !== null ? makeSpecQbFactory($primaryBuilder) : null;
 
     return new SpecPostRepository(
-        connection: makeSpecConnection($connectionRows),
-        metadataFactory: new EntityMetadataFactory(),
-        hydrator: new EntityHydrator(),
-        queryBuilderFactory: $qbFactory,
+        makeSpecConnection($connectionRows),
+        new EntityMetadataFactory(),
+        new EntityHydrator(),
+        $qbFactory,
         relationshipLoader: $loader,
     );
 }

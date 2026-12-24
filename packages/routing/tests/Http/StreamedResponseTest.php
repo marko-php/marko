@@ -30,7 +30,7 @@ describe('Response::send() with a streamed response', function (): void {
     });
 
     it('still echoes body() for a plain response', function (): void {
-        expect(StreamCapture::send(new Response(body: 'plain')))->toBe('plain');
+        expect(StreamCapture::send(new Response('plain')))->toBe('plain');
     });
 
     it('lets a third-party implementer of the interface stream through Response::send()', function (): void {
@@ -55,13 +55,13 @@ describe('Response::send() with a streamed response', function (): void {
 describe('StreamedResponse', function (): void {
     it('passes the output streamer to the callback and keeps status and headers', function (): void {
         $response = new StreamedResponse(
-            callback: function (OutputStreamer $outputStreamer): void {
+            function (OutputStreamer $outputStreamer): void {
                 foreach (['id,name', "\n1,Ada"] as $row) {
                     $outputStreamer->write($row);
                 }
             },
-            statusCode: 201,
-            headers: ['Content-Type' => 'text/csv'],
+            201,
+            ['Content-Type' => 'text/csv'],
         );
 
         expect(StreamCapture::body($response))->toBe("id,name\n1,Ada")
@@ -99,7 +99,7 @@ describe('OutputStreamer', function (): void {
     });
 
     it('stops writing once the client has disconnected', function (): void {
-        $outputStreamer = StreamCapture::streamer(aborted: true);
+        $outputStreamer = StreamCapture::streamer(true);
 
         ob_start();
         $written = $outputStreamer->write('chunk');

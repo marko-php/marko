@@ -50,7 +50,7 @@ class Lock implements LockInterface
             $expiresAfter !== null
             && $expiresAfter < Duration::fromSeconds(1)
         ) {
-            throw LockException::invalidExpiry($name, $expiresAfter);
+            throw LockException::invalidExpiry(name: $name, expiresAfter: $expiresAfter);
         }
     }
 
@@ -73,7 +73,7 @@ class Lock implements LockInterface
         Duration $wait,
     ): void {
         if ($wait->negative) {
-            throw LockException::negativeWait($this->name, $wait);
+            throw LockException::negativeWait(name: $this->name, wait: $wait);
         }
 
         $deadline = $this->nowMicroseconds() + Durations::toMilliseconds($wait) * 1_000;
@@ -82,7 +82,7 @@ class Lock implements LockInterface
             $remainingMilliseconds = intdiv($deadline - $this->nowMicroseconds() + 999, 1_000);
 
             if ($remainingMilliseconds <= 0) {
-                throw LockTimeoutException::forLock($this->name, $wait);
+                throw LockTimeoutException::forLock(name: $this->name, wait: $wait);
             }
 
             $this->sleeper->sleep(min(self::RETRY_INTERVAL_MILLISECONDS, $remainingMilliseconds));

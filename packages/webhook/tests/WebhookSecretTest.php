@@ -42,7 +42,7 @@ describe('webhook secret strength', function (): void {
         $timestamp = (string) $clock->now()->getTimestamp();
         $forged = 'sha256=' . hash_hmac('sha256', "delivery-1.$timestamp.$body", '');
         $request = new Request(
-            server: [
+            [
                 'HTTP_X_WEBHOOK_ID' => 'delivery-1',
                 'HTTP_X_WEBHOOK_SIGNATURE' => $forged,
                 'HTTP_X_WEBHOOK_TIMESTAMP' => $timestamp,
@@ -117,7 +117,7 @@ describe('webhook secret strength', function (): void {
         $timestamp = $clock->now()->getTimestamp();
         $secret = 'whsec_a-long-enough-shared-secret';
         $request = new Request(
-            server: [
+            [
                 'HTTP_X_WEBHOOK_ID' => 'delivery-1',
                 'HTTP_X_WEBHOOK_SIGNATURE' => WebhookSignature::sign($body, $secret, $timestamp, 'delivery-1'),
                 'HTTP_X_WEBHOOK_TIMESTAMP' => (string) $timestamp,

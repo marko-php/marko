@@ -12,12 +12,12 @@ use Marko\Core\Exceptions\DiscoveryCacheException;
 
 it('can be instantiated with ConfigDiscovery', function () {
     $discovery = new ConfigDiscovery(
-        loader: new ConfigLoader(),
-        merger: new ConfigMerger(),
+        new ConfigLoader(),
+        new ConfigMerger(),
     );
 
     $provider = new ConfigServiceProvider(
-        discovery: $discovery,
+        $discovery,
     );
 
     expect($provider)->toBeInstanceOf(ConfigServiceProvider::class);
@@ -25,12 +25,12 @@ it('can be instantiated with ConfigDiscovery', function () {
 
 it('creates ConfigRepository from module paths', function () {
     $discovery = new ConfigDiscovery(
-        loader: new ConfigLoader(),
-        merger: new ConfigMerger(),
+        new ConfigLoader(),
+        new ConfigMerger(),
     );
 
     $provider = new ConfigServiceProvider(
-        discovery: $discovery,
+        $discovery,
     );
 
     $modulePaths = [
@@ -39,8 +39,8 @@ it('creates ConfigRepository from module paths', function () {
     ];
 
     $repository = $provider->createRepository(
-        modulePaths: $modulePaths,
-        rootConfigPath: __DIR__ . '/fixtures/discovery/root-config',
+        $modulePaths,
+        __DIR__ . '/fixtures/discovery/root-config',
     );
 
     expect($repository)->toBeInstanceOf(ConfigRepositoryInterface::class)
@@ -51,17 +51,17 @@ it('creates ConfigRepository from module paths', function () {
 
 it('returns empty repository when no config found', function () {
     $discovery = new ConfigDiscovery(
-        loader: new ConfigLoader(),
-        merger: new ConfigMerger(),
+        new ConfigLoader(),
+        new ConfigMerger(),
     );
 
     $provider = new ConfigServiceProvider(
-        discovery: $discovery,
+        $discovery,
     );
 
     $repository = $provider->createRepository(
-        modulePaths: [],
-        rootConfigPath: __DIR__ . '/fixtures/discovery/empty-root',
+        [],
+        __DIR__ . '/fixtures/discovery/empty-root',
     );
 
     expect($repository)->toBeInstanceOf(ConfigRepositoryInterface::class)
@@ -85,12 +85,12 @@ function failingConfigDiscovery(): ConfigDiscovery
 }
 
 it('builds the repository from the cached config section without running config discovery', function (): void {
-    $provider = new ConfigServiceProvider(discovery: failingConfigDiscovery());
+    $provider = new ConfigServiceProvider(failingConfigDiscovery());
 
     $repository = $provider->createRepository(
-        modulePaths: [__DIR__ . '/fixtures/discovery/module-a'],
-        rootConfigPath: __DIR__ . '/fixtures/discovery/root-config',
-        cachedDiscovery: new CachedDiscovery([
+        [__DIR__ . '/fixtures/discovery/module-a'],
+        __DIR__ . '/fixtures/discovery/root-config',
+        new CachedDiscovery([
             'config' => ['values' => ['database' => ['host' => 'cached.db']], 'env' => []],
         ], '/var/app/storage/cache/discovery.php'),
     );
@@ -99,24 +99,24 @@ it('builds the repository from the cached config section without running config 
 })->issue(556);
 
 it('loads config live when the boot did not use the discovery cache', function (): void {
-    $provider = new ConfigServiceProvider(discovery: new ConfigDiscovery(new ConfigLoader(), new ConfigMerger()));
+    $provider = new ConfigServiceProvider(new ConfigDiscovery(new ConfigLoader(), new ConfigMerger()));
 
     $repository = $provider->createRepository(
-        modulePaths: [],
-        rootConfigPath: __DIR__ . '/fixtures/discovery/root-config',
-        cachedDiscovery: new CachedDiscovery(),
+        [],
+        __DIR__ . '/fixtures/discovery/root-config',
+        new CachedDiscovery(),
     );
 
     expect($repository->get('database.host'))->toBe('production.db.com');
 })->issue(556);
 
 it('throws when the cached config section is malformed', function (array $section, string $reason): void {
-    $provider = new ConfigServiceProvider(discovery: failingConfigDiscovery());
+    $provider = new ConfigServiceProvider(failingConfigDiscovery());
 
     expect(fn () => $provider->createRepository(
-        modulePaths: [],
-        rootConfigPath: __DIR__ . '/fixtures/discovery/root-config',
-        cachedDiscovery: new CachedDiscovery(['config' => $section], '/var/app/storage/cache/discovery.php'),
+        [],
+        __DIR__ . '/fixtures/discovery/root-config',
+        new CachedDiscovery(['config' => $section], '/var/app/storage/cache/discovery.php'),
     ))->toThrow(DiscoveryCacheException::class, "Discovery cache section 'config' is malformed: $reason");
 })->with([
     'values missing' => [['env' => []], "'values' must be an array"],

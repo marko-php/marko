@@ -25,13 +25,13 @@ describe('SseStream', function (): void {
     )->with(['heartbeatInterval', 'timeout', 'pollInterval']);
 
     it('reports the stream timeout as a Duration', function (): void {
-        $stream = new SseStream(dataProvider: fn (): array => [], timeout: Duration::fromSeconds(42));
+        $stream = new SseStream(fn (): array => [], timeout: Duration::fromSeconds(42));
 
         expect($stream->timeout())->toEqual(Duration::fromSeconds(42));
     });
 
     it('falls back to the default timeout Duration of 300 seconds when none is given', function (): void {
-        $stream = new SseStream(dataProvider: fn (): array => []);
+        $stream = new SseStream(fn (): array => []);
 
         expect($stream->timeout())->toEqual(Duration::fromSeconds(300));
     });
@@ -42,7 +42,7 @@ describe('SseStream', function (): void {
             public function getIterator(
                 ?Duration $idleAfter = null,
             ): Generator {
-                yield new Message(channel: 'test', payload: 'hello');
+                yield new Message('test', 'hello');
             }
 
             public function cancel(): void {}
@@ -59,8 +59,8 @@ describe('SseStream', function (): void {
             public function getIterator(
                 ?Duration $idleAfter = null,
             ): Generator {
-                yield new Message(channel: 'test', payload: 'hello');
-                yield new Message(channel: 'test', payload: 'world');
+                yield new Message('test', 'hello');
+                yield new Message('test', 'world');
             }
 
             public function cancel(): void {}
@@ -78,7 +78,7 @@ describe('SseStream', function (): void {
             public function getIterator(
                 ?Duration $idleAfter = null,
             ): Generator {
-                yield new Message(channel: 'test', payload: 'my-payload');
+                yield new Message('test', 'my-payload');
             }
 
             public function cancel(): void {}
@@ -96,7 +96,7 @@ describe('SseStream', function (): void {
             public function getIterator(
                 ?Duration $idleAfter = null,
             ): Generator {
-                yield new Message(channel: 'my-channel', payload: 'data');
+                yield new Message('my-channel', 'data');
             }
 
             public function cancel(): void {}
@@ -110,7 +110,7 @@ describe('SseStream', function (): void {
 
     it('maintains existing dataProvider behavior unchanged', function (): void {
         $stream = new SseStream(
-            dataProvider: fn (): array => [new SseEvent(data: 'legacy', event: 'update')],
+            fn (): array => [new SseEvent('legacy', 'update')],
             timeout: Duration::fromSeconds(0),
         );
 
@@ -127,15 +127,15 @@ describe('SseStream', function (): void {
             public function getIterator(
                 ?Duration $idleAfter = null,
             ): Generator {
-                yield new Message(channel: 'test', payload: 'hello');
+                yield new Message('test', 'hello');
             }
 
             public function cancel(): void {}
         };
 
         expect(fn () => new SseStream(
-            dataProvider: fn (): array => [],
-            subscription: $subscription,
+            fn (): array => [],
+            $subscription,
         ))->toThrow(SseException::class);
     });
 
@@ -145,7 +145,7 @@ describe('SseStream', function (): void {
 
     it('yields formatted events from data provider', function (): void {
         $stream = new SseStream(
-            dataProvider: fn (): array => [new SseEvent(data: 'hello', event: 'message', id: '1')],
+            fn (): array => [new SseEvent('hello', 'message', '1')],
             timeout: Duration::fromSeconds(0),
         );
 
@@ -157,7 +157,7 @@ describe('SseStream', function (): void {
 
     it('yields heartbeat comment when no events and heartbeat interval elapsed', function (): void {
         $stream = new SseStream(
-            dataProvider: fn (): array => [],
+            fn (): array => [],
             heartbeatInterval: Duration::fromSeconds(0),
             timeout: Duration::fromSeconds(0),
         );
@@ -171,10 +171,10 @@ describe('SseStream', function (): void {
     it('stops iteration after timeout', function (): void {
         $callCount = 0;
         $stream = new SseStream(
-            dataProvider: function () use (&$callCount): array {
+            function () use (&$callCount): array {
                 $callCount++;
 
-                return [new SseEvent(data: "event-$callCount")];
+                return [new SseEvent("event-$callCount")];
             },
             timeout: Duration::fromSeconds(0),
         );
@@ -189,12 +189,12 @@ describe('SseStream', function (): void {
         $callCount = 0;
         $clock = new FakeClock();
         $stream = new SseStream(
-            dataProvider: function () use (&$callCount, $clock): array {
+            function () use (&$callCount, $clock): array {
                 $callCount++;
                 $clock->travel('+1 second');
 
                 return $callCount <= 2
-                    ? [new SseEvent(data: "event-$callCount")]
+                    ? [new SseEvent("event-$callCount")]
                     : [];
             },
             timeout: Duration::fromSeconds(3),
@@ -212,7 +212,7 @@ describe('SseStream', function (): void {
 
     it('does not yield heartbeat when events were sent within interval', function (): void {
         $stream = new SseStream(
-            dataProvider: fn (): array => [new SseEvent(data: 'test')],
+            fn (): array => [new SseEvent('test')],
             heartbeatInterval: Duration::fromSeconds(60),  // 60s interval - won't trigger
             timeout: Duration::fromSeconds(0),
         );
@@ -229,7 +229,7 @@ describe('SseStream', function (): void {
 
     it('yields no output when data provider returns empty and heartbeat not due', function (): void {
         $stream = new SseStream(
-            dataProvider: fn (): array => [],
+            fn (): array => [],
             heartbeatInterval: Duration::fromSeconds(60),  // 60s - won't trigger immediately
             timeout: Duration::fromSeconds(0),
         );
@@ -245,8 +245,8 @@ describe('SseStream', function (): void {
             public function getIterator(
                 ?Duration $idleAfter = null,
             ): Generator {
-                yield new Message(channel: 'news', payload: 'hello');
-                yield new Message(channel: 'news', payload: 'world');
+                yield new Message('news', 'hello');
+                yield new Message('news', 'world');
             }
 
             public function cancel(): void {}
@@ -328,7 +328,7 @@ describe('SseStream', function (): void {
                 ?Duration $idleAfter = null,
             ): Generator {
                 // Real message first
-                yield new Message(channel: 'chan', payload: 'ping');
+                yield new Message('chan', 'ping');
                 // Then end immediately
             }
 
@@ -363,7 +363,7 @@ describe('SseStream', function (): void {
             public function getIterator(
                 ?Duration $idleAfter = null,
             ): Generator {
-                yield new Message(channel: 'chan', payload: 'hi');
+                yield new Message('chan', 'hi');
             }
 
             public function cancel(): void

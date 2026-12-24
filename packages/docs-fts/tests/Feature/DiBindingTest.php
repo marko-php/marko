@@ -24,8 +24,8 @@ it('resolves to FtsSearch from the Marko container when docs-fts is installed', 
     $container->instance(MarkdownRepository::class, new MarkdownRepository('/tmp'));
 
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/docs-fts',
-        version: '1.0.0',
+        'marko/docs-fts',
+        '1.0.0',
         bindings: $module['bindings'],
         singletons: $module['singletons'],
         arguments: $module['arguments'],

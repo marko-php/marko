@@ -40,9 +40,9 @@ class ImageService
         string $imagePath,
     ): string {
         return $this->imageProcessor->resize(
-            imagePath: $imagePath,
-            width: 800,
-            height: 600,
+            $imagePath,
+            800,
+            600,
         );
     }
 }

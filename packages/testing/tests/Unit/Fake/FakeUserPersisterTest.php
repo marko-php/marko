@@ -13,8 +13,8 @@ it('implements UserPersisterInterface', function (): void {
 
 it('records every persisted user in order, including repeats', function (): void {
     $persister = new FakeUserPersister();
-    $first = new FakeAuthenticatable(id: 1);
-    $second = new FakeAuthenticatable(id: 2);
+    $first = new FakeAuthenticatable(1);
+    $second = new FakeAuthenticatable(2);
 
     $persister->persist($first);
     $persister->persist($second);
@@ -29,7 +29,7 @@ it('starts with nothing persisted', function (): void {
 
 it('passes assertPersisted when the user was persisted', function (): void {
     $persister = new FakeUserPersister();
-    $user = new FakeAuthenticatable(id: 7);
+    $user = new FakeAuthenticatable(7);
     $persister->persist($user);
 
     $persister->assertPersisted($user);
@@ -39,25 +39,25 @@ it('passes assertPersisted when the user was persisted', function (): void {
 
 it('matches a reloaded user by class and auth identifier in assertPersisted', function (): void {
     $persister = new FakeUserPersister();
-    $persister->persist(new FakeAuthenticatable(id: '7'));
+    $persister->persist(new FakeAuthenticatable('7'));
 
-    $persister->assertPersisted(new FakeAuthenticatable(id: 7));
+    $persister->assertPersisted(new FakeAuthenticatable(7));
 
     expect(true)->toBeTrue();
 });
 
 it('fails assertPersisted when the user was not persisted', function (): void {
     $persister = new FakeUserPersister();
-    $persister->persist(new FakeAuthenticatable(id: 1));
+    $persister->persist(new FakeAuthenticatable(1));
 
-    expect(fn () => $persister->assertPersisted(new FakeAuthenticatable(id: 2)))
+    expect(fn () => $persister->assertPersisted(new FakeAuthenticatable(2)))
         ->toThrow(AssertionFailedException::class, FakeAuthenticatable::class . '#2');
 });
 
 it('fails assertPersisted when a different user class has the same identifier', function (): void {
     $persister = new FakeUserPersister();
-    $persister->persist(new FakeAuthenticatable(id: 1));
-    $other = new class (id: 1) extends FakeAuthenticatable {};
+    $persister->persist(new FakeAuthenticatable(1));
+    $other = new class (1) extends FakeAuthenticatable {};
 
     expect(fn () => $persister->assertPersisted($other))
         ->toThrow(AssertionFailedException::class);

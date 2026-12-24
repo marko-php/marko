@@ -83,8 +83,8 @@ class FakeNotificationSender implements NotificationSenderInterface
     ): void {
         if ($this->sentTo($notifiable, $notificationClass, $filter) === []) {
             throw AssertionFailedException::expectedContains(
-                'sent notifications',
-                self::describe($notifiable, $notificationClass, $filter),
+                type: 'sent notifications',
+                needle: self::describe($notifiable, $notificationClass, $filter),
             );
         }
 
@@ -105,15 +105,15 @@ class FakeNotificationSender implements NotificationSenderInterface
     ): void {
         if ($this->sentTo($notifiable, $notificationClass, $filter) !== []) {
             throw AssertionFailedException::unexpectedContains(
-                'sent notifications',
-                self::describe($notifiable, $notificationClass, $filter),
+                type: 'sent notifications',
+                needle: self::describe($notifiable, $notificationClass, $filter),
             );
         }
 
         if ($this->queuedTo($notifiable, $notificationClass, $filter) !== []) {
             throw AssertionFailedException::unexpectedContains(
-                'queued notifications',
-                self::describe($notifiable, $notificationClass, $filter),
+                type: 'queued notifications',
+                needle: self::describe($notifiable, $notificationClass, $filter),
             );
         }
 
@@ -131,8 +131,8 @@ class FakeNotificationSender implements NotificationSenderInterface
     ): void {
         if ($this->queuedTo($notifiable, $notificationClass, $filter) === []) {
             throw AssertionFailedException::expectedContains(
-                'queued notifications',
-                self::describe($notifiable, $notificationClass, $filter),
+                type: 'queued notifications',
+                needle: self::describe($notifiable, $notificationClass, $filter),
             );
         }
 
@@ -169,7 +169,11 @@ class FakeNotificationSender implements NotificationSenderInterface
         ));
 
         if ($actual !== $expected) {
-            throw AssertionFailedException::expectedCount("sent $notificationClass notifications", $expected, $actual);
+            throw AssertionFailedException::expectedCount(
+                type: "sent $notificationClass notifications",
+                expected: $expected,
+                actual: $actual,
+            );
         }
 
         AssertionCounter::passed();

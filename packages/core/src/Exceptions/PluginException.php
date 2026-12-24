@@ -42,10 +42,10 @@ class PluginException extends MarkoException
         string $targetClass,
     ): self {
         return self::invalidModuleEntry(
-            $module,
-            $moduleFile,
-            "'plugins' names the target class '$targetClass', but no class or interface with this name exists",
-            "'plugins' => [TargetClass::class => [...]], with the full name of an existing class and its exact case. "
+            module: $module,
+            moduleFile: $moduleFile,
+            problem: "'plugins' names the target class '$targetClass', but no class or interface with this name exists",
+            line: "'plugins' => [TargetClass::class => [...]], with the full name of an existing class and its exact case. "
                 . "Remove the entry if it is not wanted, or list its package under 'suggest' in composer.json "
                 . 'if the package is optional',
         );
@@ -58,10 +58,10 @@ class PluginException extends MarkoException
         string $method,
     ): self {
         return self::invalidModuleEntry(
-            $module,
-            $moduleFile,
-            "'plugins' names '$targetClass::$method()', but the class has no method $method()",
-            "'plugins' => [\\$targetClass::class => ['method' => [...]]], with the name of a method of "
+            module: $module,
+            moduleFile: $moduleFile,
+            problem: "'plugins' names '$targetClass::$method()', but the class has no method $method()",
+            line: "'plugins' => [\\$targetClass::class => ['method' => [...]]], with the name of a method of "
                 . "'$targetClass' and its exact case",
         );
     }
@@ -77,10 +77,10 @@ class PluginException extends MarkoException
         string $line,
     ): self {
         return self::invalidModuleEntry(
-            $module,
-            $moduleFile,
-            "$subject names '$pluginClass', but no class with this name exists",
-            "$line, with the full name of an existing plugin class and its exact case. Remove the entry if it "
+            module: $module,
+            moduleFile: $moduleFile,
+            problem: "$subject names '$pluginClass', but no class with this name exists",
+            line: "$line, with the full name of an existing plugin class and its exact case. Remove the entry if it "
                 . "is not wanted, or list its package under 'suggest' in composer.json if the package is optional",
         );
     }
@@ -96,10 +96,10 @@ class PluginException extends MarkoException
         string $line,
     ): self {
         return self::invalidModuleEntry(
-            $module,
-            $moduleFile,
-            "$subject names '$pluginClass', which is not a plugin: it has no #[Plugin] attribute",
-            "$line, with the name of a class that has #[Plugin], or remove the entry",
+            module: $module,
+            moduleFile: $moduleFile,
+            problem: "$subject names '$pluginClass', which is not a plugin: it has no #[Plugin] attribute",
+            line: "$line, with the name of a class that has #[Plugin], or remove the entry",
         );
     }
 
@@ -115,11 +115,11 @@ class PluginException extends MarkoException
         string $line,
     ): self {
         return self::invalidModuleEntry(
-            $module,
-            $moduleFile,
-            "$subject names '$pluginClass', which discovery did not find in $file. It reads one class per file "
+            module: $module,
+            moduleFile: $moduleFile,
+            problem: "$subject names '$pluginClass', which discovery did not find in $file. It reads one class per file "
                 . 'in the src/ directory of a module',
-            "$line, after moving the class into a file of its own in the src/ directory of its module, "
+            line: "$line, after moving the class into a file of its own in the src/ directory of its module, "
                 . 'or remove the entry',
         );
     }
@@ -147,10 +147,10 @@ class PluginException extends MarkoException
             : "'$targetClass' or of an interface it implements ('" . implode("', '", $interfaces) . "')";
 
         return self::invalidModuleEntry(
-            $module,
-            $moduleFile,
-            "$subject names '$pluginClass', which does not act on that method$at",
-            "$line, with a plugin that has #[Before] or #[After] for this method of $of, or remove the entry",
+            module: $module,
+            moduleFile: $moduleFile,
+            problem: "$subject names '$pluginClass', which does not act on that method$at",
+            line: "$line, with a plugin that has #[Before] or #[After] for this method of $of, or remove the entry",
         );
     }
 
@@ -170,10 +170,10 @@ class PluginException extends MarkoException
         string $key,
     ): self {
         return self::invalidModuleEntry(
-            $module,
-            $moduleFile,
-            "$subject names '$pluginClass', which targets the interface '$interface'",
-            "'plugins' => [\\$interface::class => ['$method' => ['$key' => [\\$pluginClass::class]]]], "
+            module: $module,
+            moduleFile: $moduleFile,
+            problem: "$subject names '$pluginClass', which targets the interface '$interface'",
+            line: "'plugins' => [\\$interface::class => ['$method' => ['$key' => [\\$pluginClass::class]]]], "
                 . 'under the interface, which switches it for every class that implements it',
         );
     }
@@ -250,10 +250,10 @@ class PluginException extends MarkoException
         string $line,
     ): self {
         return self::invalidModuleEntry(
-            $module,
-            $moduleFile,
-            "the $subject has no OtherPlugins::class marker",
-            "$line. OtherPlugins::class is where the plugins the list does not name run: put it first, "
+            module: $module,
+            moduleFile: $moduleFile,
+            problem: "the $subject has no OtherPlugins::class marker",
+            line: "$line. OtherPlugins::class is where the plugins the list does not name run: put it first, "
                 . 'between two plugins, or last',
         );
     }
@@ -270,10 +270,10 @@ class PluginException extends MarkoException
         string $line,
     ): self {
         return self::invalidModuleEntry(
-            $module,
-            $moduleFile,
-            "the $subject names $entry more than once",
-            "$line, with each entry once, at the place where it should run",
+            module: $module,
+            moduleFile: $moduleFile,
+            problem: "the $subject names $entry more than once",
+            line: "$line, with each entry once, at the place where it should run",
         );
     }
 
@@ -587,7 +587,7 @@ class PluginException extends MarkoException
         return new self(
             message: "Plugin '$pluginClass' cannot hook '$targetClass::$method()' because its parameter '\$$parameter' is passed by reference",
             context: "While registering plugin '$pluginClass' targeting '$targetClass'",
-            suggestion: self::byReferenceSuggestion($targetClass, $method),
+            suggestion: self::byReferenceSuggestion(targetClass: $targetClass, method: $method),
         );
     }
 
@@ -599,7 +599,7 @@ class PluginException extends MarkoException
         return new self(
             message: "Plugin '$pluginClass' cannot hook '$targetClass::$method()' because the method returns by reference",
             context: "While registering plugin '$pluginClass' targeting '$targetClass'",
-            suggestion: self::byReferenceSuggestion($targetClass, $method),
+            suggestion: self::byReferenceSuggestion(targetClass: $targetClass, method: $method),
         );
     }
 

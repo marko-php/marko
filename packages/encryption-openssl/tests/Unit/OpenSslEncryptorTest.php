@@ -22,10 +22,10 @@ function createTestEncryptionConfig(
     }
 
     return new EncryptionConfig(
-        key: $key,
-        cipher: $cipher,
-        previousKeys: $previousKeys,
-        aadFallback: $aadFallback,
+        $key,
+        $cipher,
+        $previousKeys,
+        $aadFallback,
     );
 }
 
@@ -119,8 +119,8 @@ describe('OpenSslEncryptor', function (): void {
         $key1 = base64_encode(random_bytes(32));
         $key2 = base64_encode(random_bytes(32));
 
-        $encryptor1 = new OpenSslEncryptor(createTestEncryptionConfig(key: $key1));
-        $encryptor2 = new OpenSslEncryptor(createTestEncryptionConfig(key: $key2));
+        $encryptor1 = new OpenSslEncryptor(createTestEncryptionConfig($key1));
+        $encryptor2 = new OpenSslEncryptor(createTestEncryptionConfig($key2));
 
         $encrypted = $encryptor1->encrypt('secret data');
 
@@ -128,13 +128,13 @@ describe('OpenSslEncryptor', function (): void {
     })->throws(DecryptionException::class);
 
     it('throws EncryptionException for invalid key', function (): void {
-        new OpenSslEncryptor(createTestEncryptionConfig(key: 'not-valid-base64'));
+        new OpenSslEncryptor(createTestEncryptionConfig('not-valid-base64'));
     })->throws(EncryptionException::class, 'Invalid encryption key');
 
     it('throws EncryptionException for key with wrong length', function (): void {
         $shortKey = base64_encode(random_bytes(16));
 
-        new OpenSslEncryptor(createTestEncryptionConfig(key: $shortKey));
+        new OpenSslEncryptor(createTestEncryptionConfig($shortKey));
     })->throws(EncryptionException::class, 'Invalid encryption key');
 
     it('throws EncryptionException at construction when the configured cipher is not AEAD', function (): void {
@@ -263,8 +263,8 @@ describe('OpenSslEncryptor', function (): void {
 
     it('accepts a 16-byte key for aes-128-gcm and round-trips', function (): void {
         $encryptor = new OpenSslEncryptor(createTestEncryptionConfig(
-            key: base64_encode(random_bytes(16)),
-            cipher: 'aes-128-gcm',
+            base64_encode(random_bytes(16)),
+            'aes-128-gcm',
         ));
 
         expect($encryptor->decrypt($encryptor->encrypt('secret')))->toBe('secret');
@@ -272,8 +272,8 @@ describe('OpenSslEncryptor', function (): void {
 
     it('rejects a 32-byte key for aes-128-gcm instead of silently truncating it', function (): void {
         new OpenSslEncryptor(createTestEncryptionConfig(
-            key: base64_encode(random_bytes(32)),
-            cipher: 'aes-128-gcm',
+            base64_encode(random_bytes(32)),
+            'aes-128-gcm',
         ));
     })->throws(EncryptionException::class, 'Invalid encryption key');
 
@@ -282,8 +282,8 @@ describe('OpenSslEncryptor', function (): void {
 
         try {
             new OpenSslEncryptor(createTestEncryptionConfig(
-                key: base64_encode(random_bytes(32)),
-                cipher: 'aes-128-gcm',
+                base64_encode(random_bytes(32)),
+                'aes-128-gcm',
             ));
         } catch (EncryptionException $e) {
             $exception = $e;
@@ -337,7 +337,7 @@ describe('OpenSslEncryptor', function (): void {
 
     it('decrypts ciphertext written with a previous key', function (): void {
         $oldKey = base64_encode(random_bytes(32));
-        $old = new OpenSslEncryptor(createTestEncryptionConfig(key: $oldKey));
+        $old = new OpenSslEncryptor(createTestEncryptionConfig($oldKey));
         $rotated = new OpenSslEncryptor(createTestEncryptionConfig(previousKeys: [$oldKey]));
 
         expect($rotated->decrypt($old->encrypt('secret')))->toBe('secret')
@@ -346,7 +346,7 @@ describe('OpenSslEncryptor', function (): void {
 
     it('decrypts legacy ciphertext from a previous key via aad_fallback', function (): void {
         $oldKey = base64_encode(random_bytes(32));
-        $old = new OpenSslEncryptor(createTestEncryptionConfig(key: $oldKey));
+        $old = new OpenSslEncryptor(createTestEncryptionConfig($oldKey));
         $rotated = new OpenSslEncryptor(createTestEncryptionConfig(previousKeys: [$oldKey]));
 
         expect($rotated->decrypt($old->encrypt('secret'), 'users.ssn'))->toBe('secret');
@@ -354,7 +354,7 @@ describe('OpenSslEncryptor', function (): void {
 
     it('encrypts with the current key only, never a previous key', function (): void {
         $oldKey = base64_encode(random_bytes(32));
-        $old = new OpenSslEncryptor(createTestEncryptionConfig(key: $oldKey));
+        $old = new OpenSslEncryptor(createTestEncryptionConfig($oldKey));
         $rotated = new OpenSslEncryptor(createTestEncryptionConfig(previousKeys: [$oldKey]));
 
         $old->decrypt($rotated->encrypt('secret'));

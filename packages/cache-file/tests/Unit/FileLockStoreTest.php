@@ -50,7 +50,7 @@ function fileLockTestStorage(
     return new FileEntryStorage(
         new CacheConfig($config, new ProjectPaths()),
         $clock,
-        new CacheValueSigner(EncryptionConfigs::create(key: FILE_LOCK_TEST_SIGNING_KEY)),
+        new CacheValueSigner(EncryptionConfigs::create(FILE_LOCK_TEST_SIGNING_KEY)),
     );
 }
 
@@ -226,7 +226,7 @@ describe('FileLockStore', function (): void {
         $driver = new FileCacheDriver(
             new CacheConfig($config, new ProjectPaths()),
             $this->clock,
-            new CacheValueSigner(EncryptionConfigs::create(key: FILE_LOCK_TEST_SIGNING_KEY)),
+            new CacheValueSigner(EncryptionConfigs::create(FILE_LOCK_TEST_SIGNING_KEY)),
             new CacheOperations(),
         );
         $store = new FileLockStore(fileLockTestStorage($this->path, $this->clock));
@@ -266,7 +266,7 @@ describe('FileLockStore', function (): void {
         $store = new FileLockStore(new FileEntryStorage(
             new CacheConfig($config, new ProjectPaths()),
             $clock,
-            new CacheValueSigner(EncryptionConfigs::create(key: 'legacy-cache-signing-key')),
+            new CacheValueSigner(EncryptionConfigs::create('legacy-cache-signing-key')),
         ));
         $lockFile = $this->path . '/' . hash('xxh128', 'lock:video:42') . '.cache';
         mkdir($this->path, 0755, true);
@@ -296,7 +296,7 @@ describe('FileLockStore', function (): void {
         $store = new FileLockStore(new FileEntryStorage(
             new CacheConfig($config, new ProjectPaths()),
             new FakeClock('2026-01-01 12:00:00 UTC'),
-            new CacheValueSigner(EncryptionConfigs::create(key: 'legacy-cache-signing-key')),
+            new CacheValueSigner(EncryptionConfigs::create('legacy-cache-signing-key')),
         ));
 
         $store->acquire('video:42', 'owner-a', Duration::fromSeconds(60));

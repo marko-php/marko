@@ -56,9 +56,9 @@ readonly class Attachment
         }
 
         return new self(
-            content: file_get_contents($path),
-            name: $name ?? basename($path),
-            mimeType: $mimeType ?? mime_content_type($path) ?: 'application/octet-stream',
+            file_get_contents($path),
+            $name ?? basename($path),
+            $mimeType ?? mime_content_type($path) ?: 'application/octet-stream',
         );
     }
 
@@ -71,9 +71,9 @@ readonly class Attachment
         string $mimeType = 'application/octet-stream',
     ): self {
         return new self(
-            content: $content,
-            name: $name,
-            mimeType: $mimeType,
+            $content,
+            $name,
+            $mimeType,
         );
     }
 
@@ -91,10 +91,10 @@ readonly class Attachment
         }
 
         return new self(
-            content: file_get_contents($path),
-            name: $name ?? basename($path),
-            mimeType: $mimeType ?? mime_content_type($path) ?: 'application/octet-stream',
-            contentId: $contentId,
+            file_get_contents($path),
+            $name ?? basename($path),
+            $mimeType ?? mime_content_type($path) ?: 'application/octet-stream',
+            $contentId,
         );
     }
 
@@ -106,7 +106,7 @@ readonly class Attachment
         string $value,
     ): void {
         if (strpbrk($value, "\r\n\0") !== false) {
-            throw MessageException::headerInjection($field, $value);
+            throw MessageException::headerInjection(field: $field, value: $value);
         }
     }
 }

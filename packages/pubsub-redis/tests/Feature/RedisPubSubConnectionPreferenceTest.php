@@ -142,7 +142,7 @@ describe('Redis pub/sub connection resolution', function (): void {
     });
 
     it('builds the connection from config', function (): void {
-        $project = redisPubSubPreferenceProject(withPreference: false);
+        $project = redisPubSubPreferenceProject(false);
         $this->base = $project['base'];
         $this->app = Application::boot($this->base);
 
@@ -158,7 +158,7 @@ describe('Redis pub/sub connection resolution', function (): void {
     });
 
     it('gives a class that replaces the connection the same config', function (): void {
-        $project = redisPubSubPreferenceProject(withPreference: true);
+        $project = redisPubSubPreferenceProject(true);
         $this->base = $project['base'];
         $this->app = Application::boot($this->base);
 

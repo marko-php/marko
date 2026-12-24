@@ -20,7 +20,7 @@ use Marko\Testing\Fake\FakeClock;
 function destroyedSessionConfig(
     string $path,
 ): SessionConfig {
-    return SessionConfigFactory::create(path: $path);
+    return SessionConfigFactory::create($path);
 }
 
 function destroyedSessionHandler(
@@ -61,7 +61,7 @@ function destroyedSessionRequest(
     callable $controller,
 ): Response {
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
         cookies: $sessionId === null ? [] : ['marko_session' => $sessionId],
     );
 

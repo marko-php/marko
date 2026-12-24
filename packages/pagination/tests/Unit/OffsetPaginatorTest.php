@@ -24,10 +24,10 @@ readonly class HiddenOffsetItem implements JsonSerializable
 
 it('implements PaginatorInterface', function () {
     $paginator = new OffsetPaginator(
-        items: ['a', 'b', 'c'],
-        total: 50,
-        perPage: 15,
-        currentPage: 1,
+        ['a', 'b', 'c'],
+        50,
+        15,
+        1,
     );
 
     expect($paginator)->toBeInstanceOf(PaginatorInterface::class);
@@ -36,10 +36,10 @@ it('implements PaginatorInterface', function () {
 it('creates OffsetPaginator with items, total, perPage, and currentPage', function () {
     $items = ['a', 'b', 'c'];
     $paginator = new OffsetPaginator(
-        items: $items,
-        total: 50,
-        perPage: 15,
-        currentPage: 2,
+        $items,
+        50,
+        15,
+        2,
     );
 
     expect($paginator->items())->toBe($items)
@@ -50,10 +50,10 @@ it('creates OffsetPaginator with items, total, perPage, and currentPage', functi
 
 it('calculates lastPage from total and perPage', function () {
     $paginator = new OffsetPaginator(
-        items: [],
-        total: 150,
-        perPage: 15,
-        currentPage: 1,
+        [],
+        150,
+        15,
+        1,
     );
 
     expect($paginator->lastPage())->toBe(10);
@@ -61,10 +61,10 @@ it('calculates lastPage from total and perPage', function () {
 
 it('calculates lastPage with ceiling for non-even division', function () {
     $paginator = new OffsetPaginator(
-        items: [],
-        total: 151,
-        perPage: 15,
-        currentPage: 1,
+        [],
+        151,
+        15,
+        1,
     );
 
     expect($paginator->lastPage())->toBe(11);
@@ -72,10 +72,10 @@ it('calculates lastPage with ceiling for non-even division', function () {
 
 it('returns hasMorePages true when currentPage is less than lastPage', function () {
     $paginator = new OffsetPaginator(
-        items: ['a'],
-        total: 30,
-        perPage: 10,
-        currentPage: 2,
+        ['a'],
+        30,
+        10,
+        2,
     );
 
     expect($paginator->hasMorePages())->toBeTrue();
@@ -83,10 +83,10 @@ it('returns hasMorePages true when currentPage is less than lastPage', function 
 
 it('returns hasMorePages false when on lastPage', function () {
     $paginator = new OffsetPaginator(
-        items: ['a'],
-        total: 30,
-        perPage: 10,
-        currentPage: 3,
+        ['a'],
+        30,
+        10,
+        3,
     );
 
     expect($paginator->hasMorePages())->toBeFalse();
@@ -94,10 +94,10 @@ it('returns hasMorePages false when on lastPage', function () {
 
 it('returns previousPage as null on first page', function () {
     $paginator = new OffsetPaginator(
-        items: ['a'],
-        total: 30,
-        perPage: 10,
-        currentPage: 1,
+        ['a'],
+        30,
+        10,
+        1,
     );
 
     expect($paginator->previousPage())->toBeNull();
@@ -105,10 +105,10 @@ it('returns previousPage as null on first page', function () {
 
 it('returns previousPage as currentPage minus 1', function () {
     $paginator = new OffsetPaginator(
-        items: ['a'],
-        total: 30,
-        perPage: 10,
-        currentPage: 3,
+        ['a'],
+        30,
+        10,
+        3,
     );
 
     expect($paginator->previousPage())->toBe(2);
@@ -116,10 +116,10 @@ it('returns previousPage as currentPage minus 1', function () {
 
 it('returns nextPage as null on last page', function () {
     $paginator = new OffsetPaginator(
-        items: ['a'],
-        total: 30,
-        perPage: 10,
-        currentPage: 3,
+        ['a'],
+        30,
+        10,
+        3,
     );
 
     expect($paginator->nextPage())->toBeNull();
@@ -127,10 +127,10 @@ it('returns nextPage as null on last page', function () {
 
 it('returns nextPage as currentPage plus 1', function () {
     $paginator = new OffsetPaginator(
-        items: ['a'],
-        total: 30,
-        perPage: 10,
-        currentPage: 1,
+        ['a'],
+        30,
+        10,
+        1,
     );
 
     expect($paginator->nextPage())->toBe(2);
@@ -138,10 +138,10 @@ it('returns nextPage as currentPage plus 1', function () {
 
 it('handles empty result set with zero total', function () {
     $paginator = new OffsetPaginator(
-        items: [],
-        total: 0,
-        perPage: 15,
-        currentPage: 1,
+        [],
+        0,
+        15,
+        1,
     );
 
     expect($paginator->lastPage())->toBe(1)
@@ -153,10 +153,10 @@ it('handles empty result set with zero total', function () {
 
 it('handles single-page result where total equals perPage', function () {
     $paginator = new OffsetPaginator(
-        items: range(1, 15),
-        total: 15,
-        perPage: 15,
-        currentPage: 1,
+        range(1, 15),
+        15,
+        15,
+        1,
     );
 
     expect($paginator->lastPage())->toBe(1)
@@ -167,10 +167,10 @@ it('handles single-page result where total equals perPage', function () {
 
 it('handles single item result', function () {
     $paginator = new OffsetPaginator(
-        items: ['only'],
-        total: 1,
-        perPage: 15,
-        currentPage: 1,
+        ['only'],
+        1,
+        15,
+        1,
     );
 
     expect($paginator->lastPage())->toBe(1)
@@ -179,46 +179,46 @@ it('handles single item result', function () {
 
 it('throws PaginationException for zero page number', function () {
     new OffsetPaginator(
-        items: [],
-        total: 10,
-        perPage: 5,
-        currentPage: 0,
+        [],
+        10,
+        5,
+        0,
     );
 })->throws(PaginationException::class);
 
 it('throws PaginationException for negative page number', function () {
     new OffsetPaginator(
-        items: [],
-        total: 10,
-        perPage: 5,
-        currentPage: -1,
+        [],
+        10,
+        5,
+        -1,
     );
 })->throws(PaginationException::class);
 
 it('throws PaginationException for zero perPage', function () {
     new OffsetPaginator(
-        items: [],
-        total: 10,
-        perPage: 0,
-        currentPage: 1,
+        [],
+        10,
+        0,
+        1,
     );
 })->throws(PaginationException::class);
 
 it('throws PaginationException for negative perPage', function () {
     new OffsetPaginator(
-        items: [],
-        total: 10,
-        perPage: -5,
-        currentPage: 1,
+        [],
+        10,
+        -5,
+        1,
     );
 })->throws(PaginationException::class);
 
 it('encodes an offset paginator as its toArray form', function () {
     $paginator = new OffsetPaginator(
-        items: ['a', 'b'],
-        total: 5,
-        perPage: 2,
-        currentPage: 1,
+        ['a', 'b'],
+        5,
+        2,
+        1,
     );
     $expected = '{"items":["a","b"],"meta":{"total":5,"per_page":2,"current_page":1,"last_page":3},"links":{"previous":null,"next":2}}';
 
@@ -227,7 +227,7 @@ it('encodes an offset paginator as its toArray form', function () {
 });
 
 it('encodes a paginator subclass with its own toArray form', function () {
-    $paginator = new class (items: ['a'], total: 1, perPage: 1, currentPage: 1) extends OffsetPaginator
+    $paginator = new class (['a'], 1, 1, 1) extends OffsetPaginator
     {
         public function toArray(): array
         {
@@ -242,10 +242,10 @@ it('encodes a paginator subclass with its own toArray form', function () {
 
 it('leaves a hidden property out of the items of a paginator', function () {
     $paginator = new OffsetPaginator(
-        items: [new HiddenOffsetItem(name: 'Alice', password: 'secret')],
-        total: 1,
-        perPage: 1,
-        currentPage: 1,
+        [new HiddenOffsetItem('Alice', 'secret')],
+        1,
+        1,
+        1,
     );
     $expected = '{"items":[{"name":"Alice"}],"meta":{"total":1,"per_page":1,"current_page":1,"last_page":1},'
         . '"links":{"previous":null,"next":null}}';

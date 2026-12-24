@@ -12,14 +12,14 @@ class CacheableFixture
 }
 
 it('takes the page lifetime as ttlSeconds', function (): void {
-    $cacheable = new Cacheable(ttlSeconds: 300, tags: ['products', 'catalog']);
+    $cacheable = new Cacheable(300, ['products', 'catalog']);
 
     expect($cacheable->ttlSeconds)->toBe(300)
         ->and($cacheable->tags)->toBe(['products', 'catalog']);
 });
 
 it('accepts an empty tags array by default', function (): void {
-    $cacheable = new Cacheable(ttlSeconds: 60);
+    $cacheable = new Cacheable(60);
 
     expect($cacheable->tags)->toBeEmpty();
 });
@@ -37,33 +37,33 @@ it('can be discovered via reflection on a method that declares it', function ():
 });
 
 it('accepts a ttlSeconds of zero', function (): void {
-    $cacheable = new Cacheable(ttlSeconds: 0);
+    $cacheable = new Cacheable(0);
 
     expect($cacheable->ttlSeconds)->toBe(0);
 });
 
 it('rejects a negative ttlSeconds', function (): void {
-    new Cacheable(ttlSeconds: -1);
+    new Cacheable(-1);
 })->throws(PageCacheException::class, 'Invalid #[Cacheable] ttlSeconds -1');
 
 it('defaults to an empty query parameter allowlist', function (): void {
-    expect(new Cacheable(ttlSeconds: 60)->query)->toBe([]);
+    expect(new Cacheable(60)->query)->toBe([]);
 });
 
 it('stores the query parameter allowlist', function (): void {
-    expect(new Cacheable(ttlSeconds: 60, query: ['page', 'sort'])->query)->toBe(['page', 'sort']);
+    expect(new Cacheable(60, query: ['page', 'sort'])->query)->toBe(['page', 'sort']);
 });
 
 it('rejects an empty query parameter name with a PageCacheException', function (): void {
-    new Cacheable(ttlSeconds: 60, query: ['page', '']);
+    new Cacheable(60, query: ['page', '']);
 })->throws(PageCacheException::class, "Invalid #[Cacheable] query parameter ''");
 
 it('rejects a non-string query parameter name with a PageCacheException', function (): void {
-    new Cacheable(ttlSeconds: 60, query: [1]);
+    new Cacheable(60, query: [1]);
 })->throws(PageCacheException::class, 'Invalid #[Cacheable] query parameter int');
 
 it('throws for a tag that contains a route placeholder', function (array $tags, string $offender): void {
-    expect(fn () => new Cacheable(ttlSeconds: 60, tags: $tags))
+    expect(fn () => new Cacheable(60, $tags))
         ->toThrow(PageCacheException::class, "Invalid #[Cacheable] tag '$offender'");
 })->with([
     'only tag' => [['product-{id}'], 'product-{id}'],
@@ -72,7 +72,7 @@ it('throws for a tag that contains a route placeholder', function (array $tags, 
 ]);
 
 it('accepts plain tags', function (string $tag): void {
-    expect(new Cacheable(ttlSeconds: 60, tags: [$tag])->tags)->toBe([$tag]);
+    expect(new Cacheable(60, [$tag])->tags)->toBe([$tag]);
 })->with([
     'plain word' => 'products',
     'word with id' => 'product-7',

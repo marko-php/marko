@@ -53,8 +53,8 @@ function logFileContainer(
 
     foreach (['marko/log' => $logModule, 'marko/log-file' => $fileModule] as $name => $module) {
         $registry->registerModule(new ModuleManifest(
-            name: $name,
-            version: '1.0.0',
+            $name,
+            '1.0.0',
             bindings: $module['bindings'],
             arguments: $module['arguments'] ?? [],
             source: 'vendor',

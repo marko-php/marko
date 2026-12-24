@@ -411,7 +411,7 @@ describe('MySQL schema diffs that settle', function (): void {
                 ->and(array_column($table->indexes, 'name'))
                 ->toContain(IdentifierName::derive($this->longBody, suffix: '_unique'))
                 ->and(array_column($table->foreignKeys, 'name'))
-                ->toContain(IdentifierName::derive($this->longBody, prefix: 'fk_'));
+                ->toContain(IdentifierName::derive($this->longBody, 'fk_'));
         },
     );
 

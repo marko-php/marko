@@ -120,14 +120,14 @@ use Marko\Testing\Fake\FakeClock;
 
 $clock = new FakeClock('2026-01-21 23:59:59');
 $logger = new Logger(
-    handlers: [new FileLogHandler(
-        path: $dir,
-        formatter: new LineFormatter(),
-        rotation: new DailyRotation($clock),
+    [new FileLogHandler(
+        $dir,
+        new LineFormatter(),
+        new DailyRotation($clock),
     )],
-    channel: 'app',
-    minimumLevel: LogLevel::Debug,
-    clock: $clock,
+    'app',
+    LogLevel::Debug,
+    $clock,
 );
 
 $logger->info('Before midnight'); // app-2026-01-21.log, [2026-01-21 23:59:59]
@@ -173,7 +173,7 @@ readonly class CustomRotation extends SizeRotation
 {
     public function __construct()
     {
-        parent::__construct(maxSize: 50 * 1024 * 1024); // 50 MB
+        parent::__construct(50 * 1024 * 1024); // 50 MB
     }
 }
 ```

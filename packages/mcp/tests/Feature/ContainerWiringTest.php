@@ -76,7 +76,7 @@ function wiredQueryDatabaseTool(
 it('registers query_database with writes disabled when mcp.database.allow_writes is false', function (): void {
     $connection = new RecordingConnection();
 
-    $result = wiredQueryDatabaseTool($connection, allowWrites: false)->handler->handle([
+    $result = wiredQueryDatabaseTool($connection, false)->handler->handle([
         'sql' => 'DELETE FROM users',
         'allowWrite' => true,
         'confirm' => true,
@@ -90,7 +90,7 @@ it('registers query_database with writes disabled when mcp.database.allow_writes
 it('registers query_database with writes enabled when mcp.database.allow_writes is true', function (): void {
     $connection = new RecordingConnection();
 
-    $result = wiredQueryDatabaseTool($connection, allowWrites: true)->handler->handle([
+    $result = wiredQueryDatabaseTool($connection, true)->handler->handle([
         'sql' => 'DELETE FROM users',
         'allowWrite' => true,
         'confirm' => true,
@@ -161,7 +161,7 @@ it(
             'database' => 'app',
             'username' => 'mcp_readonly',
             'password' => 'unused',
-        ], allowWrites: true);
+        ], true);
 
         $tool = new ReflectionClass(McpServer::class)
             ->getProperty('tools')

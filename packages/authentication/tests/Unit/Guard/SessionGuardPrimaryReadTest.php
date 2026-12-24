@@ -39,14 +39,14 @@ readonly class ScopeObservingEventDispatcher implements EventDispatcherInterface
 describe('SessionGuard primary reads', function (): void {
     it('loads the session user inside the primary read scope', function (int $sessionUserId, bool $userExists): void {
         $scope = new RecordingPrimaryReadScope();
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $session = new FakeSession();
         $session->start();
         $session->set('auth_web_user_id', $sessionUserId);
         $guard = new SessionGuard(
-            session: $session,
-            provider: new ScopeObservingUserProvider($scope, [42 => $user]),
-            name: 'web',
+            $session,
+            new ScopeObservingUserProvider($scope, [42 => $user]),
+            'web',
             primaryReadScope: $scope,
         );
 
@@ -61,7 +61,7 @@ describe('SessionGuard primary reads', function (): void {
     it('reads the remember token user inside the primary read scope', function (): void {
         $scope = new RecordingPrimaryReadScope();
         $tokenManager = new RememberTokenManager(new FakeClock());
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $user->setRememberToken($tokenManager->hash('plain-token'));
         $user->setRememberTokenExpiresAt($tokenManager->expiresAt());
         $cookieJar = new FakeCookieJar();
@@ -69,12 +69,12 @@ describe('SessionGuard primary reads', function (): void {
         $session = new FakeSession();
         $session->start();
         $guard = new SessionGuard(
-            session: $session,
-            provider: new ScopeObservingUserProvider($scope, [42 => $user]),
-            name: 'web',
-            cookieJar: $cookieJar,
-            tokenManager: $tokenManager,
-            eventDispatcher: new ScopeObservingEventDispatcher($scope),
+            $session,
+            new ScopeObservingUserProvider($scope, [42 => $user]),
+            'web',
+            $cookieJar,
+            $tokenManager,
+            new ScopeObservingEventDispatcher($scope),
             primaryReadScope: $scope,
         );
 
@@ -90,26 +90,26 @@ describe('SessionGuard primary reads', function (): void {
         $scope = new RecordingPrimaryReadScope();
         $clock = new FakeClock();
         $tokenManager = new RememberTokenManager($clock);
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $storage = new ScopeObservingRememberTokenStorage($clock, $scope);
         $storage->store(new RememberTokenRecord(
-            guard: 'web',
-            userId: 42,
-            selector: 'selector',
-            validatorHash: $tokenManager->hash('validator'),
-            expiresAt: $tokenManager->expiresAt(),
+            'web',
+            42,
+            'selector',
+            $tokenManager->hash('validator'),
+            $tokenManager->expiresAt(),
         ));
         $cookieJar = new FakeCookieJar();
         $cookieJar->set('remember_web', 'selector:validator');
         $session = new FakeSession();
         $session->start();
         $guard = new SessionGuard(
-            session: $session,
-            provider: new ScopeObservingUserProvider($scope, [42 => $user]),
-            name: 'web',
-            cookieJar: $cookieJar,
-            tokenManager: $tokenManager,
-            eventDispatcher: new ScopeObservingEventDispatcher($scope),
+            $session,
+            new ScopeObservingUserProvider($scope, [42 => $user]),
+            'web',
+            $cookieJar,
+            $tokenManager,
+            new ScopeObservingEventDispatcher($scope),
             rememberTokenStorage: $storage,
             primaryReadScope: $scope,
         );
@@ -125,14 +125,14 @@ describe('SessionGuard primary reads', function (): void {
 
     it('loads the pending challenge user inside the primary read scope', function (): void {
         $scope = new RecordingPrimaryReadScope();
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $session = new FakeSession();
         $session->start();
         $session->set('auth_web_challenge_user_id', 42);
         $guard = new SessionGuard(
-            session: $session,
-            provider: new ScopeObservingUserProvider($scope, [42 => $user]),
-            name: 'web',
+            $session,
+            new ScopeObservingUserProvider($scope, [42 => $user]),
+            'web',
             primaryReadScope: $scope,
         );
 
@@ -142,13 +142,13 @@ describe('SessionGuard primary reads', function (): void {
 
     it('enters the primary read scope once in attempt(), around the credentials lookup only', function (): void {
         $scope = new RecordingPrimaryReadScope();
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $session = new FakeSession();
         $session->start();
         $guard = new SessionGuard(
-            session: $session,
-            provider: new ScopeObservingUserProvider($scope, [42 => $user]),
-            name: 'web',
+            $session,
+            new ScopeObservingUserProvider($scope, [42 => $user]),
+            'web',
             eventDispatcher: new ScopeObservingEventDispatcher($scope),
             primaryReadScope: $scope,
         );
@@ -165,13 +165,13 @@ describe('SessionGuard primary reads', function (): void {
 
     it('looks up the user inside the primary read scope in loginById()', function (): void {
         $scope = new RecordingPrimaryReadScope();
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $session = new FakeSession();
         $session->start();
         $guard = new SessionGuard(
-            session: $session,
-            provider: new ScopeObservingUserProvider($scope, [42 => $user]),
-            name: 'web',
+            $session,
+            new ScopeObservingUserProvider($scope, [42 => $user]),
+            'web',
             eventDispatcher: new ScopeObservingEventDispatcher($scope),
             primaryReadScope: $scope,
         );
@@ -188,7 +188,7 @@ describe('SessionGuard primary reads', function (): void {
         $scope = new RecordingPrimaryReadScope();
         $clock = new FakeClock();
         $tokenManager = new RememberTokenManager($clock);
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $storage = new ScopeObservingRememberTokenStorage($clock, $scope);
         $cookieJar = new FakeCookieJar();
         $cookieJar->set('remember_web', 'selector:validator');
@@ -196,11 +196,11 @@ describe('SessionGuard primary reads', function (): void {
         $session->start();
         $session->set('auth_web_user_id', 42);
         $guard = new SessionGuard(
-            session: $session,
-            provider: new ScopeObservingUserProvider($scope, [42 => $user]),
-            name: 'web',
-            cookieJar: $cookieJar,
-            tokenManager: $tokenManager,
+            $session,
+            new ScopeObservingUserProvider($scope, [42 => $user]),
+            'web',
+            $cookieJar,
+            $tokenManager,
             rememberTokenStorage: $storage,
             primaryReadScope: $scope,
         );
@@ -219,11 +219,11 @@ describe('SessionGuard primary reads', function (): void {
         $tokenManager = new RememberTokenManager($clock);
         $storage = new LaggingRememberTokenStorage($clock, $scope);
         $storage->store(new RememberTokenRecord(
-            guard: 'web',
-            userId: 42,
-            selector: 'selector',
-            validatorHash: $tokenManager->hash('validator'),
-            expiresAt: $tokenManager->expiresAt(),
+            'web',
+            42,
+            'selector',
+            $tokenManager->hash('validator'),
+            $tokenManager->expiresAt(),
         ));
         $cookieJar = new FakeCookieJar();
         $cookieJar->set('remember_web', 'selector:validator');
@@ -231,11 +231,11 @@ describe('SessionGuard primary reads', function (): void {
         $session->start();
         $session->set('auth_web_user_id', 42);
         $guard = new SessionGuard(
-            session: $session,
-            provider: new ScopeObservingUserProvider($scope, [42 => new FakeAuthenticatable(id: 42)]),
-            name: 'web',
-            cookieJar: $cookieJar,
-            tokenManager: $tokenManager,
+            $session,
+            new ScopeObservingUserProvider($scope, [42 => new FakeAuthenticatable(42)]),
+            'web',
+            $cookieJar,
+            $tokenManager,
             rememberTokenStorage: $storage,
             primaryReadScope: $scope,
         );
@@ -249,16 +249,16 @@ describe('SessionGuard primary reads', function (): void {
         $scope = new RecordingPrimaryReadScope();
         $clock = new FakeClock();
         $tokenManager = new RememberTokenManager($clock);
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $storage = new LaggingRememberTokenStorage($clock, $scope);
 
         foreach (['current', 'other'] as $selector) {
             $storage->store(new RememberTokenRecord(
-                guard: 'web',
-                userId: 42,
-                selector: $selector,
-                validatorHash: $tokenManager->hash('validator'),
-                expiresAt: $tokenManager->expiresAt(),
+                'web',
+                42,
+                $selector,
+                $tokenManager->hash('validator'),
+                $tokenManager->expiresAt(),
             ));
         }
 
@@ -268,11 +268,11 @@ describe('SessionGuard primary reads', function (): void {
         $session->start();
         $session->set('auth_web_user_id', 42);
         $guard = new SessionGuard(
-            session: $session,
-            provider: new ScopeObservingUserProvider($scope, [42 => $user]),
-            name: 'web',
-            cookieJar: $cookieJar,
-            tokenManager: $tokenManager,
+            $session,
+            new ScopeObservingUserProvider($scope, [42 => $user]),
+            'web',
+            $cookieJar,
+            $tokenManager,
             rememberTokenStorage: $storage,
             primaryReadScope: $scope,
         );
@@ -284,13 +284,13 @@ describe('SessionGuard primary reads', function (): void {
     });
 
     it('behaves as before when no primary read scope is configured', function (): void {
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $session = new FakeSession();
         $session->start();
         $guard = new SessionGuard(
-            session: $session,
-            provider: new FakeUserProvider([42 => $user]),
-            name: 'web',
+            $session,
+            new FakeUserProvider([42 => $user]),
+            'web',
         );
 
         expect($guard->attempt(['email' => 'ada@example.com', 'password' => 'secret']))->toBeTrue()

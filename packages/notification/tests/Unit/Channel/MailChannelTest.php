@@ -100,7 +100,7 @@ test('it throws ChannelException when mailer transport fails', function (): void
 
     $mailer = $this->createStub(MailerInterface::class);
     $mailer->method('send')->willThrowException(
-        TransportException::connectionFailed('smtp.example.com', 587),
+        TransportException::connectionFailed(host: 'smtp.example.com', port: 587),
     );
 
     $notifiable = $this->createStub(NotifiableInterface::class);

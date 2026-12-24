@@ -412,7 +412,7 @@ test('it includes attachment metadata without binary content', function (): void
 
 test('it logs only envelope metadata when include_body is false', function (): void {
     $logger = new FakeLogger();
-    $mailer = MailLogFactory::mailer($logger, includeBody: false);
+    $mailer = MailLogFactory::mailer($logger, false);
 
     $tempFile = tempnam(sys_get_temp_dir(), 'attachment_');
     file_put_contents($tempFile, 'test content');
@@ -445,7 +445,7 @@ test('it logs only envelope metadata when include_body is false', function (): v
 
 test('it does not log raw content for sendRaw when include_body is false', function (): void {
     $logger = new FakeLogger();
-    $mailer = MailLogFactory::mailer($logger, includeBody: false);
+    $mailer = MailLogFactory::mailer($logger, false);
 
     $raw = "To: recipient@example.com\r\n\r\nReset: https://example.com/reset?token=secret-token";
 
@@ -461,7 +461,7 @@ test('it does not log raw content for sendRaw when include_body is false', funct
 
 test('it logs bodies by default in development', function (): void {
     $logger = new FakeLogger();
-    $mailer = MailLogFactory::mailer($logger, includeBody: null, environment: 'local');
+    $mailer = MailLogFactory::mailer($logger, null, 'local');
 
     $mailer->send(Message::create()->to('recipient@example.com')->subject('Test')->text('Hello'));
 
@@ -472,7 +472,7 @@ test('it logs bodies by default in development', function (): void {
 
 test('it excludes bodies by default outside development', function (string $environment): void {
     $logger = new FakeLogger();
-    $mailer = MailLogFactory::mailer($logger, includeBody: null, environment: $environment);
+    $mailer = MailLogFactory::mailer($logger, null, $environment);
 
     $mailer->send(Message::create()->to('recipient@example.com')->subject('Test')->text('Hello'));
     $mailer->sendRaw('recipient@example.com', 'raw secret');
@@ -483,7 +483,7 @@ test('it excludes bodies by default outside development', function (string $envi
 
 test('it logs bodies outside development when include_body is explicitly true', function (): void {
     $logger = new FakeLogger();
-    $mailer = MailLogFactory::mailer($logger, includeBody: true, environment: 'staging');
+    $mailer = MailLogFactory::mailer($logger, true, 'staging');
 
     $mailer->send(Message::create()->to('recipient@example.com')->subject('Test')->text('Hello'));
 

@@ -37,9 +37,9 @@ class DeviceRememberWorld
     public function __construct()
     {
         $this->clock = new FakeClock('2026-01-01 12:00:00');
-        $this->tokenManager = new RememberTokenManager($this->clock, lifetime: Duration::fromMinutes(60));
+        $this->tokenManager = new RememberTokenManager($this->clock, Duration::fromMinutes(60));
         $this->storage = new InMemoryRememberTokenStorage($this->clock);
-        $this->user = new FakeAuthenticatable(id: 42);
+        $this->user = new FakeAuthenticatable(42);
         $this->provider = new FakeUserProvider([42 => $this->user]);
     }
 
@@ -55,12 +55,12 @@ class DeviceRememberWorld
         $session->start();
 
         return new SessionGuard(
-            session: $session,
-            provider: $this->provider,
-            name: 'web',
-            cookieJar: $cookieJar,
-            tokenManager: $this->tokenManager,
-            eventDispatcher: $eventDispatcher,
+            $session,
+            $this->provider,
+            'web',
+            $cookieJar,
+            $this->tokenManager,
+            $eventDispatcher,
             rememberTokenStorage: $this->storage,
             currentRequest: $currentRequest,
         );
@@ -72,7 +72,7 @@ class DeviceRememberWorld
     public function rememberedDevice(): FakeCookieJar
     {
         $cookieJar = new FakeCookieJar();
-        $this->deviceGuard($cookieJar)->login($this->user, remember: true);
+        $this->deviceGuard($cookieJar)->login($this->user, true);
 
         return $cookieJar;
     }
@@ -169,13 +169,13 @@ describe('SessionGuard per-device remember tokens', function (): void {
     it('does not let a planted cookie revoke another user\'s device on logout', function (): void {
         $world = new DeviceRememberWorld();
         $victim = $world->rememberedDevice();
-        $intruder = new FakeAuthenticatable(id: 7);
+        $intruder = new FakeAuthenticatable(7);
         $world->storage->store(new RememberTokenRecord(
-            guard: 'web',
-            userId: 7,
-            selector: 'intruder-selector',
-            validatorHash: $world->tokenManager->hash('intruder-validator'),
-            expiresAt: $world->clock->now()->modify('+1 hour'),
+            'web',
+            7,
+            'intruder-selector',
+            $world->tokenManager->hash('intruder-validator'),
+            $world->clock->now()->modify('+1 hour'),
         ));
         $intruderJar = new FakeCookieJar();
         $guard = $world->deviceGuard($intruderJar);
@@ -266,11 +266,11 @@ describe('SessionGuard per-device remember tokens', function (): void {
     it('deletes the token of a user who no longer exists', function (): void {
         $world = new DeviceRememberWorld();
         $world->storage->store(new RememberTokenRecord(
-            guard: 'web',
-            userId: 99,
-            selector: 'gone-selector',
-            validatorHash: $world->tokenManager->hash('gone-validator'),
-            expiresAt: $world->clock->now()->modify('+1 hour'),
+            'web',
+            99,
+            'gone-selector',
+            $world->tokenManager->hash('gone-validator'),
+            $world->clock->now()->modify('+1 hour'),
         ));
         $cookieJar = new FakeCookieJar();
         $cookieJar->set('remember_web', 'gone-selector:gone-validator');
@@ -302,11 +302,11 @@ describe('SessionGuard per-device remember tokens', function (): void {
         $record = $world->storage->findBySelector('web', cookieSelector($cookieJar));
         $world->storage->clearAllTokens();
         $world->storage->store(new RememberTokenRecord(
-            guard: 'admin',
-            userId: $record->userId,
-            selector: $record->selector,
-            validatorHash: $record->validatorHash,
-            expiresAt: $record->expiresAt,
+            'admin',
+            $record->userId,
+            $record->selector,
+            $record->validatorHash,
+            $record->expiresAt,
         ));
 
         expect($world->deviceGuard($cookieJar)->user())->toBeNull();
@@ -328,10 +328,10 @@ describe('SessionGuard per-device remember tokens', function (): void {
     it('records the device user agent with the token', function (): void {
         $world = new DeviceRememberWorld();
         $currentRequest = new CurrentRequest();
-        $currentRequest->set(new Request(server: ['HTTP_USER_AGENT' => 'Firefox on Linux']));
+        $currentRequest->set(new Request(['HTTP_USER_AGENT' => 'Firefox on Linux']));
         $cookieJar = new FakeCookieJar();
 
-        $world->deviceGuard($cookieJar, currentRequest: $currentRequest)->login($world->user, remember: true);
+        $world->deviceGuard($cookieJar, currentRequest: $currentRequest)->login($world->user, true);
 
         expect($world->storage->findBySelector('web', cookieSelector($cookieJar))->userAgent)
             ->toBe('Firefox on Linux');

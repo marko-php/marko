@@ -184,12 +184,12 @@ function lpnBuildProcessor(
     string $controllerClass = LpnFixtureController::class,
 ): LayoutProcessor {
     return new LayoutProcessor(
-        container: Helpers::stubContainer(),
-        layoutResolver: new LayoutResolver(),
-        handleResolver: new HandleResolver(),
-        componentCollector: lpnStubCollector($collection),
-        componentDataResolver: new ComponentDataResolver(),
-        view: $view,
+        Helpers::stubContainer(),
+        new LayoutResolver(),
+        new HandleResolver(),
+        lpnStubCollector($collection),
+        new ComponentDataResolver(),
+        $view,
     );
 }
 
@@ -209,12 +209,12 @@ function lpnProcessorRenderingUndeclaredSubSlot(): LayoutProcessor
 {
     $collection = lpnMakeCollection([
         new ComponentDefinition(
-            className: LpnFixtureTabsComponent::class,
-            template: 'components/tabs.html',
-            slot: 'content',
-            handles: ['default'],
-            slots: [],
-            sortOrder: 10,
+            LpnFixtureTabsComponent::class,
+            'components/tabs.html',
+            'content',
+            ['default'],
+            [],
+            10,
         ),
     ]);
 
@@ -236,28 +236,28 @@ describe('LayoutProcessor nested slots', function (): void {
 
         $collection = lpnMakeCollection([
             new ComponentDefinition(
-                className: LpnFixtureTabsComponent::class,
-                template: 'components/tabs.html',
-                slot: 'content',
-                handles: ['default'],
-                slots: ['tab.details', 'tab.reviews'],
-                sortOrder: 10,
+                LpnFixtureTabsComponent::class,
+                'components/tabs.html',
+                'content',
+                ['default'],
+                ['tab.details', 'tab.reviews'],
+                10,
             ),
             new ComponentDefinition(
-                className: LpnFixtureTabDetailsComponent::class,
-                template: 'components/tab-details.html',
-                slot: 'tab.details',
-                handles: ['default'],
-                slots: [],
-                sortOrder: 10,
+                LpnFixtureTabDetailsComponent::class,
+                'components/tab-details.html',
+                'tab.details',
+                ['default'],
+                [],
+                10,
             ),
             new ComponentDefinition(
-                className: LpnFixtureTabReviewsComponent::class,
-                template: 'components/tab-reviews.html',
-                slot: 'tab.reviews',
-                handles: ['default'],
-                slots: [],
-                sortOrder: 10,
+                LpnFixtureTabReviewsComponent::class,
+                'components/tab-reviews.html',
+                'tab.reviews',
+                ['default'],
+                [],
+                10,
             ),
         ]);
 
@@ -299,20 +299,20 @@ describe('LayoutProcessor nested slots', function (): void {
 
         $collection = lpnMakeCollection([
             new ComponentDefinition(
-                className: LpnFixtureTabsComponent::class,
-                template: 'components/tabs.html',
-                slot: 'content',
-                handles: ['default'],
-                slots: ['tab.details', 'tab.reviews'],
-                sortOrder: 10,
+                LpnFixtureTabsComponent::class,
+                'components/tabs.html',
+                'content',
+                ['default'],
+                ['tab.details', 'tab.reviews'],
+                10,
             ),
             new ComponentDefinition(
-                className: LpnFixtureTabDetailsComponent::class,
-                template: 'components/tab-details.html',
-                slot: 'tab.details',
-                handles: ['default'],
-                slots: [],
-                sortOrder: 10,
+                LpnFixtureTabDetailsComponent::class,
+                'components/tab-details.html',
+                'tab.details',
+                ['default'],
+                [],
+                10,
             ),
         ]);
 
@@ -341,36 +341,36 @@ describe('LayoutProcessor nested slots', function (): void {
         // content -> tab.details -> detail.images + detail.description
         $collection = lpnMakeCollection([
             new ComponentDefinition(
-                className: LpnFixtureDeepTabsComponent::class,
-                template: 'components/tabs-deep.html',
-                slot: 'content',
-                handles: ['default'],
-                slots: ['tab.details'],
-                sortOrder: 10,
+                LpnFixtureDeepTabsComponent::class,
+                'components/tabs-deep.html',
+                'content',
+                ['default'],
+                ['tab.details'],
+                10,
             ),
             new ComponentDefinition(
-                className: LpnFixtureDeepDetailsComponent::class,
-                template: 'components/deep-details.html',
-                slot: 'tab.details',
-                handles: ['default'],
-                slots: ['detail.images', 'detail.description'],
-                sortOrder: 10,
+                LpnFixtureDeepDetailsComponent::class,
+                'components/deep-details.html',
+                'tab.details',
+                ['default'],
+                ['detail.images', 'detail.description'],
+                10,
             ),
             new ComponentDefinition(
-                className: LpnFixtureDetailImagesComponent::class,
-                template: 'components/detail-images.html',
-                slot: 'detail.images',
-                handles: ['default'],
-                slots: [],
-                sortOrder: 10,
+                LpnFixtureDetailImagesComponent::class,
+                'components/detail-images.html',
+                'detail.images',
+                ['default'],
+                [],
+                10,
             ),
             new ComponentDefinition(
-                className: LpnFixtureDetailDescriptionComponent::class,
-                template: 'components/detail-description.html',
-                slot: 'detail.description',
-                handles: ['default'],
-                slots: [],
-                sortOrder: 20,
+                LpnFixtureDetailDescriptionComponent::class,
+                'components/detail-description.html',
+                'detail.description',
+                ['default'],
+                [],
+                20,
             ),
         ]);
 
@@ -415,12 +415,12 @@ describe('LayoutProcessor nested slots', function (): void {
         // A component targets a sub-slot that no parent component has defined
         $collection = lpnMakeCollection([
             new ComponentDefinition(
-                className: LpnFixtureTabDetailsComponent::class,
-                template: 'components/tab-details.html',
-                slot: 'nonexistent.subslot',
-                handles: ['default'],
-                slots: [],
-                sortOrder: 10,
+                LpnFixtureTabDetailsComponent::class,
+                'components/tab-details.html',
+                'nonexistent.subslot',
+                ['default'],
+                [],
+                10,
             ),
         ]);
 
@@ -460,28 +460,28 @@ describe('LayoutProcessor nested slots', function (): void {
 
         $collection = lpnMakeCollection([
             new ComponentDefinition(
-                className: LpnFixtureCycleXComponent::class,
-                template: 'components/cycle-x.html',
-                slot: 'content',
-                handles: ['default'],
-                slots: ['cycle.y'],
-                sortOrder: 10,
+                LpnFixtureCycleXComponent::class,
+                'components/cycle-x.html',
+                'content',
+                ['default'],
+                ['cycle.y'],
+                10,
             ),
             new ComponentDefinition(
-                className: LpnFixtureCycleYComponent::class,
-                template: 'components/cycle-y.html',
-                slot: 'cycle.y',
-                handles: ['default'],
-                slots: ['cycle.x'],
-                sortOrder: 10,
+                LpnFixtureCycleYComponent::class,
+                'components/cycle-y.html',
+                'cycle.y',
+                ['default'],
+                ['cycle.x'],
+                10,
             ),
             new ComponentDefinition(
-                className: LpnFixtureCycleFillerComponent::class,
-                template: 'components/cycle-filler.html',
-                slot: 'cycle.x',
-                handles: ['default'],
-                slots: ['cycle.y'],  // This creates the cycle: cycle.x -> cycle.y -> cycle.x
-                sortOrder: 10,
+                LpnFixtureCycleFillerComponent::class,
+                'components/cycle-filler.html',
+                'cycle.x',
+                ['default'],
+                ['cycle.y'],  // This creates the cycle: cycle.x -> cycle.y -> cycle.x
+                10,
             ),
         ]);
 
@@ -501,28 +501,28 @@ describe('LayoutProcessor nested slots', function (): void {
     it('renders sub-slot components in sortOrder', function (): void {
         $collection = lpnMakeCollection([
             new ComponentDefinition(
-                className: LpnFixtureTabsComponent::class,
-                template: 'components/tabs.html',
-                slot: 'content',
-                handles: ['default'],
-                slots: ['tab.details', 'tab.reviews'],
-                sortOrder: 10,
+                LpnFixtureTabsComponent::class,
+                'components/tabs.html',
+                'content',
+                ['default'],
+                ['tab.details', 'tab.reviews'],
+                10,
             ),
             new ComponentDefinition(
-                className: LpnFixtureTabDetailsComponent::class,
-                template: 'components/tab-details.html',
-                slot: 'tab.details',
-                handles: ['default'],
-                slots: [],
-                sortOrder: 20,
+                LpnFixtureTabDetailsComponent::class,
+                'components/tab-details.html',
+                'tab.details',
+                ['default'],
+                [],
+                20,
             ),
             new ComponentDefinition(
-                className: LpnFixtureTabReviewsComponent::class,
-                template: 'components/tab-reviews.html',
-                slot: 'tab.details',  // same sub-slot, lower sortOrder
-                handles: ['default'],
-                slots: [],
-                sortOrder: 10,
+                LpnFixtureTabReviewsComponent::class,
+                'components/tab-reviews.html',
+                'tab.details',  // same sub-slot, lower sortOrder
+                ['default'],
+                [],
+                10,
             ),
         ]);
 
@@ -562,36 +562,36 @@ describe('LayoutProcessor nested slots', function (): void {
 
         $collection = lpnMakeCollection([
             new ComponentDefinition(
-                className: LpnFixtureNavComponent::class,
-                template: 'components/nav.html',
-                slot: 'header',
-                handles: ['default'],
-                slots: [],
-                sortOrder: 10,
+                LpnFixtureNavComponent::class,
+                'components/nav.html',
+                'header',
+                ['default'],
+                [],
+                10,
             ),
             new ComponentDefinition(
-                className: LpnFixtureBodyComponent::class,
-                template: 'components/body.html',
-                slot: 'main',
-                handles: ['default'],
-                slots: ['body.sidebar', 'body.content'],
-                sortOrder: 10,
+                LpnFixtureBodyComponent::class,
+                'components/body.html',
+                'main',
+                ['default'],
+                ['body.sidebar', 'body.content'],
+                10,
             ),
             new ComponentDefinition(
-                className: LpnFixtureSidebarNestedComponent::class,
-                template: 'components/sidebar.html',
-                slot: 'body.sidebar',
-                handles: ['default'],
-                slots: [],
-                sortOrder: 10,
+                LpnFixtureSidebarNestedComponent::class,
+                'components/sidebar.html',
+                'body.sidebar',
+                ['default'],
+                [],
+                10,
             ),
             new ComponentDefinition(
-                className: LpnFixtureMainContentComponent::class,
-                template: 'components/main-content.html',
-                slot: 'body.content',
-                handles: ['default'],
-                slots: [],
-                sortOrder: 10,
+                LpnFixtureMainContentComponent::class,
+                'components/main-content.html',
+                'body.content',
+                ['default'],
+                [],
+                10,
             ),
         ]);
 
@@ -636,20 +636,20 @@ describe('LayoutProcessor nested slots', function (): void {
     it('does not inject sub-slot HTML into an attribute value', function (): void {
         $collection = lpnMakeCollection([
             new ComponentDefinition(
-                className: LpnFixtureTabsComponent::class,
-                template: 'components/tabs.html',
-                slot: 'content',
-                handles: ['default'],
-                slots: ['tab.details'],
-                sortOrder: 10,
+                LpnFixtureTabsComponent::class,
+                'components/tabs.html',
+                'content',
+                ['default'],
+                ['tab.details'],
+                10,
             ),
             new ComponentDefinition(
-                className: LpnFixtureTabDetailsComponent::class,
-                template: 'components/tab-details.html',
-                slot: 'tab.details',
-                handles: ['default'],
-                slots: [],
-                sortOrder: 10,
+                LpnFixtureTabDetailsComponent::class,
+                'components/tab-details.html',
+                'tab.details',
+                ['default'],
+                [],
+                10,
             ),
         ]);
 
@@ -702,20 +702,20 @@ describe('LayoutProcessor nested slots', function (): void {
     it('still renders declared sub-slots', function (): void {
         $collection = lpnMakeCollection([
             new ComponentDefinition(
-                className: LpnFixtureTabsComponent::class,
-                template: 'components/tabs.html',
-                slot: 'content',
-                handles: ['default'],
-                slots: ['tab.details'],
-                sortOrder: 10,
+                LpnFixtureTabsComponent::class,
+                'components/tabs.html',
+                'content',
+                ['default'],
+                ['tab.details'],
+                10,
             ),
             new ComponentDefinition(
-                className: LpnFixtureTabDetailsComponent::class,
-                template: 'components/tab-details.html',
-                slot: 'tab.details',
-                handles: ['default'],
-                slots: [],
-                sortOrder: 10,
+                LpnFixtureTabDetailsComponent::class,
+                'components/tab-details.html',
+                'tab.details',
+                ['default'],
+                [],
+                10,
             ),
         ]);
 

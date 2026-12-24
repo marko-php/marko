@@ -54,9 +54,9 @@ class TemplateFunctionRegistry implements ResettableInterface
             foreach ($provider->functions() as $function) {
                 if (isset($owners[$function->name])) {
                     throw ViewProviderException::duplicateFunction(
-                        $function->name,
-                        $owners[$function->name],
-                        $providerClass,
+                        name: $function->name,
+                        firstProvider: $owners[$function->name],
+                        secondProvider: $providerClass,
                     );
                 }
 

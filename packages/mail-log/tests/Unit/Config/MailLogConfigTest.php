@@ -21,8 +21,8 @@ describe('MailLogConfig', function (): void {
     ]);
 
     it('lets an explicit include_body override the environment default', function (): void {
-        expect(MailLogFactory::config(includeBody: true, environment: 'production')->includeBody())->toBeTrue()
-            ->and(MailLogFactory::config(includeBody: false, environment: 'development')->includeBody())->toBeFalse();
+        expect(MailLogFactory::config(true, environment: 'production')->includeBody())->toBeTrue()
+            ->and(MailLogFactory::config(false, environment: 'development')->includeBody())->toBeFalse();
     });
 
     it('rejects a non-boolean include_body', function (): void {

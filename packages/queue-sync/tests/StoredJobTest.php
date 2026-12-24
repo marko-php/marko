@@ -33,7 +33,7 @@ beforeEach(function (): void {
 
 function storedSyncJobEnvelope(): JobEnvelope
 {
-    return new JobEnvelope(EncryptionConfigs::create(key: StoredJobPayloads::ENCRYPTION_KEY));
+    return new JobEnvelope(EncryptionConfigs::create(StoredJobPayloads::ENCRYPTION_KEY));
 }
 
 function storedSyncJobQueue(): SyncQueue
@@ -50,7 +50,7 @@ function storedSyncJobQueue(): SyncQueue
             $runner,
             $events,
             new FakeClock(),
-            logger: new FakeLogger(),
+            new FakeLogger(),
         ),
         new QueueConfig(new FakeConfigRepository(['queue.queue' => 'default'])),
     );
@@ -59,11 +59,11 @@ function storedSyncJobQueue(): SyncQueue
 test('it runs a failed job stored before the upgrade through queue:retry', function (): void {
     $repository = new StoredJobFailedJobRepository();
     $repository->store(new FailedJob(
-        id: StoredJobPayloads::ID,
-        queue: 'default',
-        payload: StoredJobPayloads::SUCCEEDS,
-        exception: 'Stored job failed',
-        failedAt: new DateTimeImmutable('2026-12-01T10:00:00Z'),
+        StoredJobPayloads::ID,
+        'default',
+        StoredJobPayloads::SUCCEEDS,
+        'Stored job failed',
+        new DateTimeImmutable('2026-12-01T10:00:00Z'),
     ));
     $stream = fopen('php://memory', 'w+');
 

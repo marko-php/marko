@@ -31,8 +31,8 @@ function createIntegrationRedisDriver(
     return new RedisCacheDriver(
         $redisConnectionFactory,
         new RedisCacheConfig(
-            connection: IntegrationRedis::CONNECTION,
-            prefix: $prefix,
+            IntegrationRedis::CONNECTION,
+            $prefix,
         ),
         new CacheConfig(
             new FakeConfigRepository([
@@ -42,10 +42,10 @@ function createIntegrationRedisDriver(
             new ProjectPaths(),
         ),
         new CacheValueSigner(new EncryptionConfig(
-            key: 'integration-signing-key',
-            cipher: 'aes-256-gcm',
-            previousKeys: [],
-            aadFallback: true,
+            'integration-signing-key',
+            'aes-256-gcm',
+            [],
+            true,
         )),
         new SystemClock(),
         new CacheOperations(),

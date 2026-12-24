@@ -311,7 +311,7 @@ it('shows excluded middleware with a minus sign', function (): void {
             '/webhooks',
             'App\\Controllers\\WebhookController',
             'receive',
-            middleware: ['App\\Middleware\\VerifySignature'],
+            ['App\\Middleware\\VerifySignature'],
             withoutMiddleware: ['Marko\\Session\\Middleware\\SessionMiddleware'],
         ),
     ]));

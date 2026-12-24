@@ -80,7 +80,11 @@ class EntityRecordLookup implements RecordLookupInterface
             $caseInsensitive
             && $target->type !== 'string'
         ) {
-            throw RecordLookupException::caseInsensitiveNeedsText($entityClass, $property, $target->type);
+            throw RecordLookupException::caseInsensitiveNeedsText(
+                entityClass: $entityClass,
+                property: $property,
+                type: $target->type,
+            );
         }
 
         $databaseValue = $this->databaseValue($metadata, $target, $value);
@@ -154,9 +158,9 @@ class EntityRecordLookup implements RecordLookupInterface
         string $name,
     ): PropertyMetadata {
         return $metadata->getProperty($name) ?? throw RecordLookupException::unknownProperty(
-            $metadata->entityClass,
-            $name,
-            array_keys($metadata->properties),
+            entityClass: $metadata->entityClass,
+            property: $name,
+            properties: array_keys($metadata->properties),
         );
     }
 
@@ -172,7 +176,10 @@ class EntityRecordLookup implements RecordLookupInterface
         mixed $value,
     ): mixed {
         if ($property->encrypted) {
-            throw RecordLookupException::encryptedProperty($metadata->entityClass, $property->name);
+            throw RecordLookupException::encryptedProperty(
+                entityClass: $metadata->entityClass,
+                property: $property->name,
+            );
         }
 
         $value = $this->entityHydrator->toDatabaseValue($value, $property);

@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Marko\Authentication\Exceptions;
 
 use Exception;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Marko\Core\Exceptions\UnsupportedFeature;
 use Throwable;
 
-class AuthException extends Exception
+class AuthException extends Exception implements DetailedExceptionInterface
 {
     public function __construct(
         string $message,

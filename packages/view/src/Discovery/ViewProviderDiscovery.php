@@ -102,7 +102,11 @@ readonly class ViewProviderDiscovery
         }
 
         if (!$reflection->implementsInterface($interface)) {
-            throw ViewProviderException::notAProvider($reflection->getName(), $attribute, $interface);
+            throw ViewProviderException::notAProvider(
+                className: $reflection->getName(),
+                attribute: $attribute,
+                interface: $interface,
+            );
         }
 
         return true;

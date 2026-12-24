@@ -20,14 +20,14 @@ function broadcastChannelDiscovery(
     string $fixture,
 ): BroadcastChannelDiscovery {
     return new BroadcastChannelDiscovery(
-        moduleRepository: new ModuleRepository([
+        new ModuleRepository([
             new ModuleManifest(
-                name: "test/$fixture",
-                version: '1.0.0',
+                "test/$fixture",
+                '1.0.0',
                 path: dirname(__DIR__) . "/Fixtures/$fixture",
             ),
         ]),
-        classFileParser: new ClassFileParser(),
+        new ClassFileParser(),
     );
 }
 
@@ -35,8 +35,8 @@ function channelRegistry(
     string $fixture = 'ValidModule',
 ): ChannelRegistry {
     return new ChannelRegistry(
-        broadcastChannelDiscovery: broadcastChannelDiscovery($fixture),
-        container: new Container(),
+        broadcastChannelDiscovery($fixture),
+        new Container(),
     );
 }
 
@@ -78,13 +78,13 @@ describe('BroadcastChannelDiscovery', function (): void {
 
 describe('ChannelRegistry', function (): void {
     it('allows a channel when the authorizer returns true', function (): void {
-        expect(channelRegistry()->authorize('admin', new FakeAuthenticatable(id: 1)))->toBeTrue();
+        expect(channelRegistry()->authorize('admin', new FakeAuthenticatable(1)))->toBeTrue();
     });
 
     it('denies a channel when the authorizer returns false', function (): void {
         $registry = channelRegistry();
 
-        expect($registry->authorize('admin', new FakeAuthenticatable(id: 2)))->toBeFalse()
+        expect($registry->authorize('admin', new FakeAuthenticatable(2)))->toBeFalse()
             ->and($registry->authorize('admin', null))->toBeFalse();
     });
 
@@ -135,7 +135,7 @@ describe('ChannelRegistry', function (): void {
     });
 
     it('returns the member when the presence authorizer allows the user', function (): void {
-        $member = channelRegistry('PresenceModule')->authorizePresence('rooms.7', new FakeAuthenticatable(id: 5));
+        $member = channelRegistry('PresenceModule')->authorizePresence('rooms.7', new FakeAuthenticatable(5));
 
         expect($member)->toBeInstanceOf(PresenceMember::class)
             ->and($member->id)->toBe(5);
@@ -153,7 +153,7 @@ describe('ChannelRegistry', function (): void {
 
     it('throws a clear exception when a private-only authorizer matches a presence channel', function (): void {
         try {
-            channelRegistry()->authorizePresence('admin', new FakeAuthenticatable(id: 1));
+            channelRegistry()->authorizePresence('admin', new FakeAuthenticatable(1));
             $this->fail('Expected ChannelAuthorizationException');
         } catch (ChannelAuthorizationException $exception) {
             expect($exception->getMessage())->toContain(AdminChannelAuthorizer::class)

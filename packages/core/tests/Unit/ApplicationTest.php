@@ -52,9 +52,9 @@ it('creates Application class as main entry point', function (): void {
 
 it('accepts base paths for vendor, modules, and app directories', function (): void {
     $app = new Application(
-        vendorPath: '/path/to/vendor',
-        modulesPath: '/path/to/modules',
-        appPath: '/path/to/app',
+        '/path/to/vendor',
+        '/path/to/modules',
+        '/path/to/app',
     );
 
     expect($app->vendorPath)->toBe('/path/to/vendor')
@@ -133,9 +133,9 @@ it('scans all three directories for modules during boot', function (): void {
     appTestCreateModule($appDir . '/blog', 'app/blog', '1.0.0', ['marko/core' => '^1.0']);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: $modulesDir,
-        appPath: $appDir,
+        $vendorDir,
+        $modulesDir,
+        $appDir,
     );
 
     $app->initialize();
@@ -165,9 +165,9 @@ it('ignores dependencies that are not discovered Marko modules', function (): vo
     );
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     // Should boot successfully - non-Marko dependencies are ignored
@@ -198,9 +198,9 @@ it('detects and reports circular dependencies', function (): void {
     );
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     expect(fn () => $app->initialize())->toThrow(CircularDependencyException::class);
@@ -221,9 +221,9 @@ it('sorts modules in correct load order', function (): void {
     appTestCreateModule($vendorDir . '/acme/module-b', 'acme/module-b', '1.0.0', ['acme/module-a' => '^1.0']);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -260,9 +260,9 @@ it('registers bindings from all modules', function (): void {
     );
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -331,9 +331,9 @@ PHP;
     require_once $modulePath . '/src/OriginalClass.php';
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -408,9 +408,9 @@ PHP;
     require_once $modulePath . '/src/TargetClass.php';
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -476,9 +476,9 @@ PHP;
     require_once $modulePath . '/src/TargetClass.php';
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -546,9 +546,9 @@ PHP;
     require_once $modulePath . '/src/UserCreatedEvent.php';
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -570,9 +570,9 @@ it('provides access to configured container', function (): void {
     appTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -591,9 +591,9 @@ it('provides access to event dispatcher', function (): void {
     appTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -653,9 +653,9 @@ it('parses all discovered module manifests', function (): void {
     );
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -723,9 +723,9 @@ PHP;
         ->and(class_exists($className))->toBeFalse('Class should NOT be autoloadable before boot');
 
     $app = new Application(
-        vendorPath: '',
-        modulesPath: $modulesDir,
-        appPath: '',
+        '',
+        $modulesDir,
+        '',
     );
 
     $app->initialize();
@@ -788,9 +788,9 @@ PHP;
     $autoloaderCountBefore = count(spl_autoload_functions());
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -881,9 +881,9 @@ PHP;
         ->and(class_exists($modelClass))->toBeFalse();
 
     $app = new Application(
-        vendorPath: '',
-        modulesPath: '',
-        appPath: $appDir,
+        '',
+        '',
+        $appDir,
     );
 
     $app->initialize();
@@ -953,9 +953,9 @@ PHP;
     expect(class_exists($serviceClass))->toBeFalse();
 
     $app = new Application(
-        vendorPath: '',
-        modulesPath: $modulesDir,
-        appPath: '',
+        '',
+        $modulesDir,
+        '',
     );
 
     $app->initialize();
@@ -1008,9 +1008,9 @@ PHP;
     file_put_contents($modulePath . '/src/HelloCommand.php', $commandCode);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1029,9 +1029,9 @@ it('exposes commandRegistry property on Application', function (): void {
     appTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1048,9 +1048,9 @@ it('exposes commandRunner property on Application', function (): void {
     appTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1158,9 +1158,9 @@ PHP;
     file_put_contents($appModulePath . '/src/AppCommand.php', $appCommandCode);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: $modulesDir,
-        appPath: $appDir,
+        $vendorDir,
+        $modulesDir,
+        $appDir,
     );
 
     $app->initialize();
@@ -1182,9 +1182,9 @@ it('skips modules without src directory during command discovery', function (): 
     appTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     // Should not throw, and registry should be empty
@@ -1221,9 +1221,9 @@ PHP;
     file_put_contents($modulePath . '/src/RegularService.php', $regularClassCode);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1270,9 +1270,9 @@ PHP;
     file_put_contents($modulePath . '/src/TestRunnerCommand.php', $commandCode);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1324,9 +1324,9 @@ PHP;
     unset($GLOBALS['__marko_boot_test_called']);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     // Before boot, the flag should not be set
@@ -1374,9 +1374,9 @@ PHP;
     unset($GLOBALS['__marko_boot_container_class']);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1424,9 +1424,9 @@ PHP;
     unset($GLOBALS['__marko_auto_inject_paths']);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1467,9 +1467,9 @@ PHP;
     unset($GLOBALS['__marko_ci_boot_class']);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1513,9 +1513,9 @@ PHP;
     unset($GLOBALS['__marko_boot_order_test']);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1533,9 +1533,9 @@ it('registers the container as an instance of ContainerInterface', function (): 
     appTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1554,9 +1554,9 @@ it('binds ConfirmationPrompterInterface to StdinConfirmationPrompter by default'
     appTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1600,9 +1600,9 @@ it('lets a module binding replace the default confirmation prompter', function (
     );
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1619,9 +1619,9 @@ it('binds SleeperInterface to UsleepSleeper by default', function (): void {
     appTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1652,9 +1652,9 @@ it('lets a module binding replace the default sleeper', function (): void {
     );
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1671,9 +1671,9 @@ it('binds UuidGeneratorInterface to RandomUuidGenerator by default', function ()
     appTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1705,9 +1705,9 @@ it('lets a module binding replace the default UUID generator', function (): void
     );
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1753,9 +1753,9 @@ it('still assigns Router instance correctly when routing is available', function
     mkdir($vendorDir, 0o777, true);
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1773,9 +1773,9 @@ it('has an initialize() method that performs all discovery and wiring', function
     appTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -1995,9 +1995,9 @@ it('creates PluginInterceptor and injects it into Container via setter during in
     appTestCreateModule($vendorDir . '/acme/core', 'acme/core');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -2060,9 +2060,9 @@ PHP;
     require_once $modulePath . '/src/TargetClass.php';
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -2133,9 +2133,9 @@ PHP;
     require_once $modulePath . '/src/GreetingService.php';
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -2200,9 +2200,9 @@ PHP;
     require_once $modulePath . '/src/ServiceClass.php';
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
 
     $app->initialize();
@@ -2250,7 +2250,7 @@ return [
     },
 ];
 PHP);
-    $app = new Application(vendorPath: $baseDir . '/vendor');
+    $app = new Application($baseDir . '/vendor');
 
     try {
         $app->initialize();
@@ -2272,7 +2272,7 @@ declare(strict_types=1);
 
 return [];
 PHP);
-    $app = new Application(vendorPath: $baseDir . '/vendor');
+    $app = new Application($baseDir . '/vendor');
 
     try {
         $app->initialize();
@@ -2292,7 +2292,7 @@ declare(strict_types=1);
 
 return [];
 PHP);
-    $app = new Application(vendorPath: $baseDir . '/vendor');
+    $app = new Application($baseDir . '/vendor');
 
     try {
         $app->initialize();
@@ -2321,7 +2321,7 @@ return [
     },
 ];
 PHP);
-    $app = new Application(vendorPath: $baseDir . '/vendor');
+    $app = new Application($baseDir . '/vendor');
 
     try {
         $app->initialize();
@@ -2354,7 +2354,7 @@ return [
     },
 ];
 PHP);
-    $app = new Application(vendorPath: $baseDir . '/vendor');
+    $app = new Application($baseDir . '/vendor');
 
     try {
         $app->initialize();
@@ -2384,7 +2384,7 @@ return [
     },
 ];
 PHP);
-    $app = new Application(vendorPath: $baseDir . '/vendor');
+    $app = new Application($baseDir . '/vendor');
 
     try {
         $app->initialize();
@@ -2478,7 +2478,7 @@ it('stops the boot when a plugin hooks a method the target does not have', funct
     bool $replacementDeclares,
 ): void {
     $project = appTestWriteDeadHookProject($replacementDeclares);
-    $app = new Application(vendorPath: $project['baseDir'] . '/vendor');
+    $app = new Application($project['baseDir'] . '/vendor');
     $thrown = null;
 
     try {

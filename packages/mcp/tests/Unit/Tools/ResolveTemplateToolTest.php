@@ -50,10 +50,10 @@ it('registers resolve_template tool', function (): void {
 
 it('returns the absolute file path for a valid module::template', function (): void {
     $entry = new TemplateEntry(
-        moduleName: 'App\Catalog',
-        templateName: 'product/view',
-        absolutePath: '/var/www/modules/catalog/resources/views/product/view.blade.php',
-        extension: 'blade.php',
+        'App\Catalog',
+        'product/view',
+        '/var/www/modules/catalog/resources/views/product/view.blade.php',
+        'blade.php',
     );
     $index = makeFakeIndexCacheForTemplate([$entry]);
     $tool = ResolveTemplateTool::definition($index);
@@ -68,10 +68,10 @@ it('returns the absolute file path for a valid module::template', function (): v
 
 it('returns a structured not-found error including searched paths', function (): void {
     $entry = new TemplateEntry(
-        moduleName: 'App\Catalog',
-        templateName: 'product/list',
-        absolutePath: '/var/www/modules/catalog/resources/views/product/list.blade.php',
-        extension: 'blade.php',
+        'App\Catalog',
+        'product/list',
+        '/var/www/modules/catalog/resources/views/product/list.blade.php',
+        'blade.php',
     );
     $index = makeFakeIndexCacheForTemplate([$entry]);
     $tool = ResolveTemplateTool::definition($index);

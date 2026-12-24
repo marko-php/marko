@@ -52,9 +52,9 @@ readonly class DashboardWidgetRenderer
             }
 
             $rendered[] = new RenderedDashboardWidget(
-                id: $definition->id,
-                label: $definition->label,
-                html: $html,
+                $definition->id,
+                $definition->label,
+                $html,
             );
         }
 

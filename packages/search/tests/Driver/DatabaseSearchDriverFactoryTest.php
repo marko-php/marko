@@ -91,7 +91,7 @@ it('creates a driver for the given table and searchable', function (): void {
     $connection = new FactoryTestConnection();
     $factory = new DatabaseSearchDriverFactory(
         $connection,
-        new SearchConfig(maxPerPage: 5, maxOffset: 100),
+        new SearchConfig(5, 100),
         new Container(),
     );
 

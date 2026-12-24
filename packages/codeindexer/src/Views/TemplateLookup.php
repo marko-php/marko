@@ -77,7 +77,7 @@ readonly class TemplateLookup
         TemplateEntry $entry,
     ): int {
         return $this->modulePriority->tier(
-            new ModuleManifest(name: $entry->moduleName, version: '', source: $entry->source),
+            new ModuleManifest($entry->moduleName, '', source: $entry->source),
         );
     }
 }

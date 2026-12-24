@@ -17,28 +17,28 @@ use Uri\InvalidUriException;
 function urlGeneratorRoutes(): RouteCollection
 {
     $collection = new RouteCollection();
-    $collection->add(new RouteDefinition(method: 'GET', path: '/', controller: 'C', action: 'home', name: 'home'));
+    $collection->add(new RouteDefinition('GET', '/', 'C', 'home', name: 'home'));
     $collection->add(
         new RouteDefinition(
-            method: 'GET',
-            path: '/shows/{id:\d+}',
-            controller: 'C',
-            action: 'show',
+            'GET',
+            '/shows/{id:\d+}',
+            'C',
+            'show',
             name: 'shows.show',
         ),
     );
     $collection->add(
-        new RouteDefinition(method: 'GET', path: '/tags/{tag}', controller: 'C', action: 'tag', name: 'tags.show'),
+        new RouteDefinition('GET', '/tags/{tag}', 'C', 'tag', name: 'tags.show'),
     );
     $collection->add(
-        new RouteDefinition(method: 'GET', path: '/docs/{path*}', controller: 'C', action: 'docs', name: 'docs'),
+        new RouteDefinition('GET', '/docs/{path*}', 'C', 'docs', name: 'docs'),
     );
     $collection->add(
         new RouteDefinition(
-            method: 'GET',
-            path: '/users/{user}/posts/{post}',
-            controller: 'C',
-            action: 'post',
+            'GET',
+            '/users/{user}/posts/{post}',
+            'C',
+            'post',
             name: 'users.posts.show',
         ),
     );
@@ -50,8 +50,8 @@ function urlGenerator(
     string $baseUrl = '',
 ): UrlGenerator {
     return new UrlGenerator(
-        routeCollection: urlGeneratorRoutes(),
-        routingConfig: new RoutingConfig(new FakeConfigRepository(['routing.url' => $baseUrl])),
+        urlGeneratorRoutes(),
+        new RoutingConfig(new FakeConfigRepository(['routing.url' => $baseUrl])),
     );
 }
 
@@ -68,7 +68,7 @@ function urlGeneratorForPath(
     string $path,
 ): array {
     $collection = new RouteCollection();
-    $collection->add(new RouteDefinition(method: 'GET', path: $path, controller: 'C', action: 'a', name: 'custom'));
+    $collection->add(new RouteDefinition('GET', $path, 'C', 'a', name: 'custom'));
 
     return [
         new UrlGenerator($collection, new RoutingConfig(new FakeConfigRepository(['routing.url' => '']))),
@@ -115,14 +115,14 @@ describe('UrlGenerator', function (): void {
     });
 
     it('generates an absolute URL from the configured base URL', function (): void {
-        expect(urlGenerator('https://example.com')->route('shows.show', ['id' => 7], absolute: true))
+        expect(urlGenerator('https://example.com')->route('shows.show', ['id' => 7], true))
             ->toBe('https://example.com/shows/7');
     });
 
     it('joins a base URL with a trailing slash or sub-path without a double slash', function (): void {
-        expect(urlGenerator('https://example.com/')->route('shows.show', ['id' => 7], absolute: true))
+        expect(urlGenerator('https://example.com/')->route('shows.show', ['id' => 7], true))
             ->toBe('https://example.com/shows/7')
-            ->and(urlGenerator('https://example.com/app/')->route('shows.show', ['id' => 7], absolute: true))
+            ->and(urlGenerator('https://example.com/app/')->route('shows.show', ['id' => 7], true))
             ->toBe('https://example.com/app/shows/7');
     });
 
@@ -192,7 +192,7 @@ describe('UrlGenerator', function (): void {
     });
 
     it('prepends an IPv6 base URL without rewriting the host', function (): void {
-        expect(urlGenerator('http://[::1]:8000/app/')->route('shows.show', ['id' => 5], absolute: true))
+        expect(urlGenerator('http://[::1]:8000/app/')->route('shows.show', ['id' => 5], true))
             ->toBe('http://[::1]:8000/app/shows/5');
     });
 

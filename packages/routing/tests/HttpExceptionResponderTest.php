@@ -128,7 +128,7 @@ function responderTestModule(
         file_put_contents("$path/src/$file", $source);
     }
 
-    return new ModuleManifest(name: $name, version: '1.0.0', path: $path);
+    return new ModuleManifest($name, '1.0.0', path: $path);
 }
 
 function removeResponderTestModule(
@@ -201,7 +201,7 @@ function discoverResponderWithFilters(
 function responderRequest(
     array $server = [],
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/posts/1', ...$server]);
+    return new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/posts/1', ...$server]);
 }
 
 /**
@@ -229,17 +229,17 @@ function responderRouter(
     }
 
     $router = new RoutingBootstrapper(
-        modules: $modules,
-        container: $container,
-        preferenceRegistry: $preferenceRegistry,
-        classFileParser: new ClassFileParser(),
+        $modules,
+        $container,
+        $preferenceRegistry,
+        new ClassFileParser(),
     )->boot([OuterHeaderMiddleware::class]);
 
     $container->get(RouteCollection::class)->add(new RouteDefinition(
-        method: 'GET',
-        path: '/posts/1',
-        controller: MissingPostController::class,
-        action: $action,
+        'GET',
+        '/posts/1',
+        MissingPostController::class,
+        $action,
     ));
 
     return $router;
@@ -252,7 +252,7 @@ describe('HttpExceptionResponder attribute', function (): void {
             ->newInstance();
 
         expect(new HttpExceptionResponder()->priority)->toBe(0)
-            ->and(new HttpExceptionResponder(priority: 50)->priority)->toBe(50)
+            ->and(new HttpExceptionResponder(50)->priority)->toBe(50)
             ->and($attribute->flags)->toBe(Attribute::TARGET_CLASS);
     });
 });
@@ -357,8 +357,8 @@ describe('HttpExceptionResponderDiscovery', function (): void {
 
     it('returns nothing for a module without a src directory', function (): void {
         $module = new ModuleManifest(
-            name: 'acme/empty',
-            version: '1.0.0',
+            'acme/empty',
+            '1.0.0',
             path: sys_get_temp_dir() . '/no-such-' . bin2hex(random_bytes(4)),
         );
 
@@ -367,7 +367,7 @@ describe('HttpExceptionResponderDiscovery', function (): void {
 
     it('throws when an attributed class does not implement HttpExceptionResponderInterface', function (): void {
         $module = responderTestModule('acme/broken', [
-            'NotAResponder.php' => responderSource('Acme\\RespBroken', 'NotAResponder', 0, implements: false),
+            'NotAResponder.php' => responderSource('Acme\\RespBroken', 'NotAResponder', 0, false),
         ]);
 
         try {
@@ -544,9 +544,9 @@ describe('HttpExceptionResponderRegistry filters', function (): void {
     it('skips and does not build a responder whose exception filter does not match', function (): void {
         $registry = responderRegistry([
             new HttpExceptionResponderDefinition(
-                className: 'Acme\\NeverBuilt\\Responder',
-                priority: 10,
-                exceptions: [InvalidRouteParameterException::class],
+                'Acme\\NeverBuilt\\Responder',
+                10,
+                [InvalidRouteParameterException::class],
             ),
             new HttpExceptionResponderDefinition(GoneResponder::class, 0),
         ]);
@@ -557,23 +557,23 @@ describe('HttpExceptionResponderRegistry filters', function (): void {
     });
 
     it('matches subclasses of a parent class or interface in the exception filter', function (): void {
-        $conflict = new ConflictException(409, 'Conflict.');
+        $conflict = new ConflictException(statusCode: 409, message: 'Conflict.');
 
         expect(responderRegistry([
-            new HttpExceptionResponderDefinition(GoneResponder::class, 0, exceptions: [HttpException::class]),
+            new HttpExceptionResponderDefinition(GoneResponder::class, 0, [HttpException::class]),
         ])->respond($conflict, responderRequest())?->statusCode())->toBe(410)
             ->and(responderRegistry([
                 new HttpExceptionResponderDefinition(
                     GoneResponder::class,
                     0,
-                    exceptions: [HttpExceptionInterface::class],
+                    [HttpExceptionInterface::class],
                 ),
             ])->respond($conflict, responderRequest())?->statusCode())->toBe(410)
             ->and(responderRegistry([
                 new HttpExceptionResponderDefinition(
                     GoneResponder::class,
                     0,
-                    exceptions: [InvalidRouteParameterException::class],
+                    [InvalidRouteParameterException::class],
                 ),
             ])->respond($conflict, responderRequest()))->toBeNull();
     });
@@ -610,23 +610,23 @@ describe('HttpExceptionResponderRegistry filters', function (): void {
             new HttpExceptionResponderDefinition(
                 GoneResponder::class,
                 30,
-                exceptions: [HttpException::class],
-                methods: ['POST'],
-                paths: ['/posts/*'],
+                [HttpException::class],
+                ['POST'],
+                ['/posts/*'],
             ),
             new HttpExceptionResponderDefinition(
                 GoneResponder::class,
                 20,
-                exceptions: [InvalidRouteParameterException::class],
-                methods: ['GET'],
-                paths: ['/posts/*'],
+                [InvalidRouteParameterException::class],
+                ['GET'],
+                ['/posts/*'],
             ),
             new HttpExceptionResponderDefinition(
                 TeapotResponder::class,
                 10,
-                exceptions: [HttpException::class],
-                methods: ['GET'],
-                paths: ['/posts/*'],
+                [HttpException::class],
+                ['GET'],
+                ['/posts/*'],
             ),
             new HttpExceptionResponderDefinition(GoneResponder::class, 0),
         ]);

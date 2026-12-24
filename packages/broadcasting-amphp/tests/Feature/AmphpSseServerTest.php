@@ -133,7 +133,7 @@ describe('AmphpSseServer streaming', function (): void {
         // the process stalls; the wait still outlasts the latest a heartbeat-less stream would be dropped.
         $this->sse = startSseServer(
             ['heartbeat' => Duration::fromSeconds(1)],
-            streamTimeout: Duration::fromSeconds(5),
+            Duration::fromSeconds(5),
         );
         $client = SseTestClient::get($this->sse['port'], '/stream?channels=shows.42');
         $client->waitFor(":ok\n\n");
@@ -198,7 +198,7 @@ describe('AmphpSseServer streaming', function (): void {
             $this->sse['port'],
             '/health',
             ['X-Health-Secret' => 'anything'],
-            close: true,
+            true,
         );
         $body = $health->waitForEnd();
 
@@ -220,7 +220,7 @@ describe('AmphpSseServer streaming', function (): void {
             $this->sse['port'],
             '/health',
             ['X-Health-Secret' => 'health-secret'],
-            close: true,
+            true,
         );
 
         expect($health->status)->toBe(200)
@@ -242,7 +242,7 @@ describe('AmphpSseServer streaming', function (): void {
             $this->sse['port'],
             '/health',
             ['X-Health-Secret' => 'health-secreT'],
-            close: true,
+            true,
         );
         $missingBody = $missing->waitForEnd();
         $wrongBody = $wrong->waitForEnd();
@@ -284,7 +284,7 @@ describe('AmphpSseServer CORS', function (): void {
             $this->sse['port'],
             '/stream?channels=shows.42',
             ['Origin' => 'https://evil.test'],
-            close: true,
+            true,
         );
 
         expect($client->status)->toBe(403)
@@ -450,7 +450,7 @@ describe('AmphpSseServer limits', function (): void {
             $this->sse['port'],
             '/stream?channels=shows.42',
             ['X-Forwarded-For' => '203.0.113.1'],
-            close: true,
+            true,
         );
 
         expect($otherClient->status)->toBe(200)
@@ -471,7 +471,7 @@ describe('AmphpSseServer limits', function (): void {
             $this->sse['port'],
             '/stream?channels=shows.42',
             ['X-Forwarded-For' => '203.0.113.2'],
-            close: true,
+            true,
         );
 
         expect($spoofed->status)->toBe(503);

@@ -261,11 +261,11 @@ describe('Live PostgreSQL connect', function (): void {
         $this->base = connectLiveProject((string) getenv('MARKO_TEST_PGSQL_PASSWORD'), $this->prefix);
         $this->app = Application::boot($this->base);
         $connection = new ConnectLiveCountingConnection(
-            host: (string) getenv('MARKO_TEST_PGSQL_HOST'),
-            port: (int) (getenv('MARKO_TEST_PGSQL_PORT') ?: 5432),
-            user: getenv('MARKO_TEST_PGSQL_USERNAME') ?: 'postgres',
-            password: (string) getenv('MARKO_TEST_PGSQL_PASSWORD'),
-            database: getenv('MARKO_TEST_PGSQL_DATABASE') ?: 'marko_test',
+            (string) getenv('MARKO_TEST_PGSQL_HOST'),
+            (int) (getenv('MARKO_TEST_PGSQL_PORT') ?: 5432),
+            getenv('MARKO_TEST_PGSQL_USERNAME') ?: 'postgres',
+            (string) getenv('MARKO_TEST_PGSQL_PASSWORD'),
+            getenv('MARKO_TEST_PGSQL_DATABASE') ?: 'marko_test',
         );
         $config = $this->app->container->get(PubSubConfig::class);
         $publisher = new PgSqlPublisher($connection, $config);

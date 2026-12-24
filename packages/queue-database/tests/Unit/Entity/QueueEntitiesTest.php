@@ -50,7 +50,7 @@ function queueEntityDdl(
     SqlGeneratorInterface $generator,
     Table $table,
 ): array {
-    return $generator->generateUp(new SchemaDiff(tablesToCreate: [$table->name => $table]));
+    return $generator->generateUp(new SchemaDiff([$table->name => $table]));
 }
 
 describe('queue-database entities', function (): void {

@@ -62,11 +62,11 @@ readonly class LayoutMiddleware implements MiddlewareInterface
         }
 
         $layout = $this->layoutProcessor->process(
-            controllerClass: $controllerClass,
-            action: $action,
-            routePath: $matched->route->path,
-            routeParameters: $matched->parameters,
-            request: $request,
+            $controllerClass,
+            $action,
+            $matched->route->path,
+            $matched->parameters,
+            $request,
         );
 
         return $this->carryOver($response, $layout);

@@ -108,12 +108,12 @@ it('dispatches event to all registered observers', function (): void {
     $registry = new ObserverRegistry();
 
     $registry->register(new ObserverDefinition(
-        observerClass: FirstObserver::class,
-        eventClass: DispatcherTestEvent::class,
+        FirstObserver::class,
+        DispatcherTestEvent::class,
     ));
     $registry->register(new ObserverDefinition(
-        observerClass: SecondObserver::class,
-        eventClass: DispatcherTestEvent::class,
+        SecondObserver::class,
+        DispatcherTestEvent::class,
     ));
 
     $dispatcher = new EventDispatcher($container, $registry);
@@ -132,19 +132,19 @@ it('executes observers in priority order (higher first)', function (): void {
 
     // Register in non-priority order to verify sorting
     $registry->register(new ObserverDefinition(
-        observerClass: LowPriorityObserver::class,
-        eventClass: DispatcherTestEvent::class,
-        priority: 10,
+        LowPriorityObserver::class,
+        DispatcherTestEvent::class,
+        10,
     ));
     $registry->register(new ObserverDefinition(
-        observerClass: HighPriorityObserver::class,
-        eventClass: DispatcherTestEvent::class,
-        priority: 100,
+        HighPriorityObserver::class,
+        DispatcherTestEvent::class,
+        100,
     ));
     $registry->register(new ObserverDefinition(
-        observerClass: MediumPriorityObserver::class,
-        eventClass: DispatcherTestEvent::class,
-        priority: 50,
+        MediumPriorityObserver::class,
+        DispatcherTestEvent::class,
+        50,
     ));
 
     $dispatcher = new EventDispatcher($container, $registry);
@@ -173,8 +173,8 @@ it('passes event object to observer handle method', function (): void {
     };
 
     $registry->register(new ObserverDefinition(
-        observerClass: $observerClass::class,
-        eventClass: DispatcherTestEvent::class,
+        $observerClass::class,
+        DispatcherTestEvent::class,
     ));
 
     $dispatcher = new EventDispatcher($container, $registry);
@@ -190,8 +190,8 @@ it('injects observer dependencies via container', function (): void {
     $registry = new ObserverRegistry();
 
     $registry->register(new ObserverDefinition(
-        observerClass: ObserverWithDependency::class,
-        eventClass: DispatcherTestEvent::class,
+        ObserverWithDependency::class,
+        DispatcherTestEvent::class,
     ));
 
     $dispatcher = new EventDispatcher($container, $registry);
@@ -209,14 +209,14 @@ it('supports stopping event propagation from observer', function (): void {
 
     // StoppingObserver has higher priority, runs first, stops propagation
     $registry->register(new ObserverDefinition(
-        observerClass: StoppingObserver::class,
-        eventClass: DispatcherTestEvent::class,
-        priority: 100,
+        StoppingObserver::class,
+        DispatcherTestEvent::class,
+        100,
     ));
     $registry->register(new ObserverDefinition(
-        observerClass: AfterStopObserver::class,
-        eventClass: DispatcherTestEvent::class,
-        priority: 50,
+        AfterStopObserver::class,
+        DispatcherTestEvent::class,
+        50,
     ));
 
     $dispatcher = new EventDispatcher($container, $registry);
@@ -278,10 +278,10 @@ function registerAsyncTestObserver(
     int $priority = 0,
 ): void {
     $registry->register(new ObserverDefinition(
-        observerClass: AsyncTestObserver::class,
-        eventClass: DispatcherTestEvent::class,
-        priority: $priority,
-        async: true,
+        AsyncTestObserver::class,
+        DispatcherTestEvent::class,
+        $priority,
+        true,
     ));
 }
 
@@ -328,8 +328,8 @@ it('does not resolve the async observer dispatcher when no async observer is dis
     ['container' => $container, 'resolutions' => $resolutions] = createContainerWithAsyncDispatcher();
     $registry = new ObserverRegistry();
     $registry->register(new ObserverDefinition(
-        observerClass: FirstObserver::class,
-        eventClass: DispatcherTestEvent::class,
+        FirstObserver::class,
+        DispatcherTestEvent::class,
     ));
     $event = new DispatcherTestEvent();
 
@@ -361,15 +361,15 @@ it('keeps priority order and propagation across a mix of sync and async observer
 
     $mixedRegistry = new ObserverRegistry();
     $mixedRegistry->register(new ObserverDefinition(
-        observerClass: LowPriorityObserver::class,
-        eventClass: DispatcherTestEvent::class,
-        priority: 10,
+        LowPriorityObserver::class,
+        DispatcherTestEvent::class,
+        10,
     ));
-    registerAsyncTestObserver($mixedRegistry, priority: 50);
+    registerAsyncTestObserver($mixedRegistry, 50);
     $mixedRegistry->register(new ObserverDefinition(
-        observerClass: HighPriorityObserver::class,
-        eventClass: DispatcherTestEvent::class,
-        priority: 100,
+        HighPriorityObserver::class,
+        DispatcherTestEvent::class,
+        100,
     ));
     $mixed = new DispatcherTestEvent();
     $handledWhenQueued = [];
@@ -395,11 +395,11 @@ it('keeps priority order and propagation across a mix of sync and async observer
 
     $stoppingRegistry = new ObserverRegistry();
     $stoppingRegistry->register(new ObserverDefinition(
-        observerClass: StoppingObserver::class,
-        eventClass: DispatcherTestEvent::class,
-        priority: 100,
+        StoppingObserver::class,
+        DispatcherTestEvent::class,
+        100,
     ));
-    registerAsyncTestObserver($stoppingRegistry, priority: 50);
+    registerAsyncTestObserver($stoppingRegistry, 50);
     $stopped = new DispatcherTestEvent();
     new EventDispatcher($container, $stoppingRegistry)->dispatch($stopped);
 

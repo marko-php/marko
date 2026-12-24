@@ -38,8 +38,8 @@ function removeRangedReadRoot(
 $rangedReadRoots = [];
 
 RangedReadContract::register(
-    diskName: 'Local',
-    makeDisk: function (string $path, string $contents) use (&$rangedReadRoots): RangedReadInterface {
+    'Local',
+    function (string $path, string $contents) use (&$rangedReadRoots): RangedReadInterface {
         $root = sys_get_temp_dir() . '/marko-local-range-' . bin2hex(random_bytes(8));
         $rangedReadRoots[] = $root;
         $disk = new LocalFilesystem($root);
@@ -47,7 +47,7 @@ RangedReadContract::register(
 
         return $disk;
     },
-    cleanUp: function () use (&$rangedReadRoots): void {
+    function () use (&$rangedReadRoots): void {
         foreach ($rangedReadRoots as $root) {
             removeRangedReadRoot($root);
         }

@@ -43,7 +43,12 @@ class RangeReader
                     $chunk === false
                     || $chunk === ''
                 ) {
-                    throw FileRangeException::shortRead($path, $length, $length - $remaining, $reason);
+                    throw FileRangeException::shortRead(
+                        path: $path,
+                        expected: $length,
+                        read: $length - $remaining,
+                        reason: $reason,
+                    );
                 }
 
                 $remaining -= strlen($chunk);

@@ -15,7 +15,7 @@ class PermissionException extends FilesystemException
     ): self {
         return new self(
             message: "Cannot read file: '$path'",
-            context: self::withReason('File is not readable', $reason),
+            context: self::withReason(context: 'File is not readable', reason: $reason),
             suggestion: 'Check file permissions and ensure the web server has read access',
             previous: $previous,
         );
@@ -28,7 +28,7 @@ class PermissionException extends FilesystemException
     ): self {
         return new self(
             message: "Cannot write to: '$path'",
-            context: self::withReason('Directory or file is not writable', $reason),
+            context: self::withReason(context: 'Directory or file is not writable', reason: $reason),
             suggestion: 'Check directory permissions and ensure the web server has write access',
             previous: $previous,
         );
@@ -41,7 +41,7 @@ class PermissionException extends FilesystemException
     ): self {
         return new self(
             message: "Cannot delete: '$path'",
-            context: self::withReason('Insufficient permissions to delete', $reason),
+            context: self::withReason(context: 'Insufficient permissions to delete', reason: $reason),
             suggestion: 'Check file/directory permissions',
             previous: $previous,
         );

@@ -40,10 +40,10 @@ function finderRoute(
     array $withoutMiddleware = [],
 ): RouteDefinition {
     return new RouteDefinition(
-        method: $method,
-        path: '/' . strtolower(substr(strrchr($controller, '\\'), 1)) . "/$action/" . strtolower($method),
-        controller: $controller,
-        action: $action,
+        $method,
+        '/' . strtolower(substr(strrchr($controller, '\\'), 1)) . "/$action/" . strtolower($method),
+        $controller,
+        $action,
         withoutMiddleware: $withoutMiddleware,
     );
 }

@@ -21,8 +21,8 @@ Every request gets a timeout by default, so a slow or unresponsive upstream can'
 use Marko\Config\Env;
 
 return [
-    'timeout' => Env::float('GUZZLE_TIMEOUT', 30.0, min: 0.0),
-    'connect_timeout' => Env::float('GUZZLE_CONNECT_TIMEOUT', 10.0, min: 0.0),
+    'timeout' => Env::float('GUZZLE_TIMEOUT', 30.0, 0.0),
+    'connect_timeout' => Env::float('GUZZLE_CONNECT_TIMEOUT', 10.0, 0.0),
 ];
 ```
 

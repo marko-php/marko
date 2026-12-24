@@ -67,7 +67,7 @@ class PgSqlExceptionTranslator
         array $bindings,
     ): QueryException {
         if ($this->isLostConnection($exception)) {
-            return LostConnectionException::fromDriverError($exception, $sql, $bindings);
+            return LostConnectionException::fromDriverError(previous: $exception, sql: $sql, bindings: $bindings);
         }
 
         $serverMessage = $this->serverMessage($exception);
@@ -104,10 +104,14 @@ class PgSqlExceptionTranslator
                 constraintName: $constraintName,
                 table: $table,
             ),
-            '40P01' => DeadlockException::fromDriverError($exception, $sql, $bindings),
-            '40001' => SerializationFailureException::fromDriverError($exception, $sql, $bindings),
-            '55P03' => LockTimeoutException::fromDriverError($exception, $sql, $bindings),
-            default => QueryException::fromDriverError($exception, $sql, $bindings),
+            '40P01' => DeadlockException::fromDriverError(previous: $exception, sql: $sql, bindings: $bindings),
+            '40001' => SerializationFailureException::fromDriverError(
+                previous: $exception,
+                sql: $sql,
+                bindings: $bindings,
+            ),
+            '55P03' => LockTimeoutException::fromDriverError(previous: $exception, sql: $sql, bindings: $bindings),
+            default => QueryException::fromDriverError(previous: $exception, sql: $sql, bindings: $bindings),
         };
     }
 

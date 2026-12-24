@@ -422,7 +422,7 @@ class Session implements SessionInterface, ResettableInterface
         $this->started = false;
         $this->abortNativeSession();
 
-        throw InvalidSessionIdException::createdByHandler($this->handler::class, $id);
+        throw InvalidSessionIdException::createdByHandler(handlerClass: $this->handler::class, id: $id);
     }
 
     private function validateId(

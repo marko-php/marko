@@ -44,7 +44,7 @@ readonly class ContentDisposition
     public static function inline(
         ?string $filename = null,
     ): self {
-        return new self(type: DispositionType::Inline, filename: $filename);
+        return new self(DispositionType::Inline, $filename);
     }
 
     /**
@@ -53,7 +53,7 @@ readonly class ContentDisposition
     public static function attachment(
         ?string $filename = null,
     ): self {
-        return new self(type: DispositionType::Attachment, filename: $filename);
+        return new self(DispositionType::Attachment, $filename);
     }
 
     /**
@@ -90,7 +90,7 @@ readonly class ContentDisposition
                 : $rawValue;
         }
 
-        return new self(type: $type, filename: $extendedFilename ?? $filename);
+        return new self($type, $extendedFilename ?? $filename);
     }
 
     public function type(): DispositionType

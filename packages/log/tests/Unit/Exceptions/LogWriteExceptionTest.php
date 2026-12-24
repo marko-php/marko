@@ -19,7 +19,7 @@ it('creates exception for path', function () {
 });
 
 it('includes reason when provided', function () {
-    $exception = LogWriteException::forPath('/var/log/app.log', 'Permission denied');
+    $exception = LogWriteException::forPath(path: '/var/log/app.log', reason: 'Permission denied');
 
     expect($exception->getContext())->toContain('Permission denied');
 });
@@ -39,7 +39,7 @@ it('creates exception for non-writable directory', function () {
 });
 
 it('creates exception for a stream, naming it and the reason', function () {
-    $exception = LogWriteException::forStream('php://stderr', 'Broken pipe');
+    $exception = LogWriteException::forStream(stream: 'php://stderr', reason: 'Broken pipe');
 
     expect($exception->getMessage())->toBe('Failed to write to log stream')
         ->and($exception->getContext())->toBe('Stream: php://stderr, Reason: Broken pipe')
@@ -49,7 +49,7 @@ it('creates exception for a stream, naming it and the reason', function () {
 it('passes the previous exception through LogWriteException forStream', function () {
     $previous = new RuntimeException('Broken pipe');
 
-    $exception = LogWriteException::forStream('php://stderr', 'Broken pipe', $previous);
+    $exception = LogWriteException::forStream(stream: 'php://stderr', reason: 'Broken pipe', previous: $previous);
 
     expect($exception->getPrevious())->toBe($previous);
 });
@@ -57,7 +57,11 @@ it('passes the previous exception through LogWriteException forStream', function
 it('passes the reason and previous exception through LogWriteException directoryNotWritable', function () {
     $previous = new RuntimeException('Not a directory');
 
-    $exception = LogWriteException::directoryNotWritable('/var/log', 'Not a directory', $previous);
+    $exception = LogWriteException::directoryNotWritable(
+        path: '/var/log',
+        reason: 'Not a directory',
+        previous: $previous,
+    );
 
     expect($exception->getPrevious())->toBe($previous)
         ->and($exception->getContext())->toBe('Directory: /var/log, Reason: Not a directory')

@@ -44,11 +44,11 @@ readonly class ContextNormalizer
         }
 
         return new LogRecord(
-            level: $record->level,
-            message: $record->message,
-            context: $context,
-            datetime: $record->datetime,
-            channel: $record->channel,
+            $record->level,
+            $record->message,
+            $context,
+            $record->datetime,
+            $record->channel,
         );
     }
 

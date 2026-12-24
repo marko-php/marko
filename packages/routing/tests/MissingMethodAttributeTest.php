@@ -106,8 +106,8 @@ function methodAttributeModule(
     $methodAttributeAutoloaders[] = $autoloader;
 
     return new ModuleManifest(
-        name: 'test/method-attribute',
-        version: '1.0.0',
+        'test/method-attribute',
+        '1.0.0',
         path: $directory,
         autoload: [($autoloadPrefix ?? $prefix) => 'src/'],
     );
@@ -264,8 +264,8 @@ function methodAttributeIgnoredModules(
     );
     $files = fn (string $source): array => ['Controllers/ReportsController.php' => $source];
     $emptyPrefix = new ModuleManifest(
-        name: 'test/empty-prefix',
-        version: '1.0.0',
+        'test/empty-prefix',
+        '1.0.0',
         path: sys_get_temp_dir() . '/marko-method-attribute-none',
         autoload: ['' => 'src/'],
     );

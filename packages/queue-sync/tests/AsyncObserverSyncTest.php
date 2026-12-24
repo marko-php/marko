@@ -64,7 +64,7 @@ function dispatchThroughSyncQueue(
 ): void {
     $container = new Container();
     $jobEnvelope = new JobEnvelope(
-        EncryptionConfigs::create(key: 'sync-async-key'),
+        EncryptionConfigs::create('sync-async-key'),
     );
     $container->instance(ContainerInterface::class, $container);
     $container->instance(JobEnvelope::class, $jobEnvelope);
@@ -77,7 +77,7 @@ function dispatchThroughSyncQueue(
             $runner,
             new FakeEventDispatcher(),
             new FakeClock(),
-            logger: new FakeLogger(),
+            new FakeLogger(),
         ),
         new QueueConfig(new FakeConfigRepository(['queue.queue' => 'default'])),
     ));
@@ -85,8 +85,8 @@ function dispatchThroughSyncQueue(
 
     $registry = new ObserverRegistry();
     $registry->register(new ObserverDefinition(
-        observerClass: $observerClass,
-        eventClass: InvoicePaid::class,
+        $observerClass,
+        InvoicePaid::class,
         async: true,
     ));
 

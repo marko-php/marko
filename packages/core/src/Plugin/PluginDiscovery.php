@@ -149,21 +149,31 @@ class PluginDiscovery
 
         foreach ($beforeTargets as $targetMethodName => $pluginMethods) {
             if (count($pluginMethods) > 1) {
-                throw PluginException::duplicatePluginHook($pluginClass, 'before', $targetMethodName, $pluginMethods);
+                throw PluginException::duplicatePluginHook(
+                    pluginClass: $pluginClass,
+                    timing: 'before',
+                    targetMethod: $targetMethodName,
+                    methodNames: $pluginMethods,
+                );
             }
         }
 
         foreach ($afterTargets as $targetMethodName => $pluginMethods) {
             if (count($pluginMethods) > 1) {
-                throw PluginException::duplicatePluginHook($pluginClass, 'after', $targetMethodName, $pluginMethods);
+                throw PluginException::duplicatePluginHook(
+                    pluginClass: $pluginClass,
+                    timing: 'after',
+                    targetMethod: $targetMethodName,
+                    methodNames: $pluginMethods,
+                );
             }
         }
 
         return new PluginDefinition(
-            pluginClass: $pluginClass,
-            targetClass: $targetClass,
-            beforeMethods: $beforeMethods,
-            afterMethods: $afterMethods,
+            $pluginClass,
+            $targetClass,
+            $beforeMethods,
+            $afterMethods,
         );
     }
 
@@ -184,7 +194,11 @@ class PluginDiscovery
         $declaredName = new ReflectionClass($targetClass)->getName();
 
         if ($declaredName !== $targetClass) {
-            throw PluginException::targetNameMismatch($pluginClass, $targetClass, $declaredName);
+            throw PluginException::targetNameMismatch(
+                pluginClass: $pluginClass,
+                writtenName: $targetClass,
+                declaredName: $declaredName,
+            );
         }
     }
 
@@ -207,22 +221,22 @@ class PluginDiscovery
             $targetMethod = $attribute->newInstance()->method ?? $pluginMethod;
         } catch (Error $error) {
             throw PluginException::invalidAttributeArgument(
-                $pluginClass,
-                $pluginFile,
-                $pluginMethod,
-                $attributeName,
-                $error,
+                pluginClass: $pluginClass,
+                pluginFile: $pluginFile,
+                method: $pluginMethod,
+                attribute: $attributeName,
+                error: $error,
             );
         }
 
         // Without strict_types, PHP turns a leftover #[Before(10)] into the method '10' and says nothing
         if (preg_match(self::METHOD_NAME_PATTERN, $targetMethod) !== 1) {
             throw PluginException::invalidTargetMethodName(
-                $pluginClass,
-                $pluginFile,
-                $pluginMethod,
-                $attributeName,
-                $targetMethod,
+                pluginClass: $pluginClass,
+                pluginFile: $pluginFile,
+                method: $pluginMethod,
+                attribute: $attributeName,
+                targetMethod: $targetMethod,
             );
         }
 
@@ -259,7 +273,7 @@ class PluginDiscovery
         }
 
         if (!empty($orphanedMethods)) {
-            throw PluginException::orphanedPluginMethods($className, $orphanedMethods);
+            throw PluginException::orphanedPluginMethods(className: $className, methodNames: $orphanedMethods);
         }
     }
 
@@ -282,19 +296,19 @@ class PluginDiscovery
 
             if (!$isHook) {
                 throw PluginException::subjectOnNonHookMethod(
-                    $pluginClass,
-                    $method->getName(),
-                    $parameter->getName(),
-                    $parameter->getPosition(),
+                    pluginClass: $pluginClass,
+                    method: $method->getName(),
+                    parameter: $parameter->getName(),
+                    position: $parameter->getPosition(),
                 );
             }
 
             if ($parameter->getPosition() > 0) {
                 throw PluginException::subjectNotFirstParameter(
-                    $pluginClass,
-                    $method->getName(),
-                    $parameter->getName(),
-                    $parameter->getPosition(),
+                    pluginClass: $pluginClass,
+                    method: $method->getName(),
+                    parameter: $parameter->getName(),
+                    position: $parameter->getPosition(),
                 );
             }
 
@@ -303,10 +317,10 @@ class PluginDiscovery
                 || $parameter->isPassedByReference()
             ) {
                 throw PluginException::subjectNotPlainParameter(
-                    $pluginClass,
-                    $method->getName(),
-                    $parameter->getName(),
-                    $parameter->getPosition(),
+                    pluginClass: $pluginClass,
+                    method: $method->getName(),
+                    parameter: $parameter->getName(),
+                    position: $parameter->getPosition(),
                 );
             }
 
@@ -338,11 +352,11 @@ class PluginDiscovery
         }
 
         throw PluginException::subjectTypeMismatch(
-            $pluginClass,
-            $method->getName(),
-            $parameter->getName(),
-            (string) $type,
-            $targetClass,
+            pluginClass: $pluginClass,
+            method: $method->getName(),
+            parameter: $parameter->getName(),
+            declaredType: (string) $type,
+            targetClass: $targetClass,
         );
     }
 

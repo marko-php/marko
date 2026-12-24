@@ -25,7 +25,7 @@ use Time\Duration;
 
 function fakeFilesystem(): FakeFilesystem
 {
-    return new FakeFilesystem(clock: new FakeClock('2026-10-31 12:00:00'), public: false);
+    return new FakeFilesystem(new FakeClock('2026-10-31 12:00:00'), false);
 }
 
 /**
@@ -52,12 +52,12 @@ function managerWithFakeDisk(
 }
 
 RangedReadContract::register(
-    diskName: 'Fake',
-    makeDisk: function (string $path, string $contents): RangedReadInterface {
+    'Fake',
+    function (string $path, string $contents): RangedReadInterface {
         $disk = new FakeFilesystem(
-            clock: new FakeClock('2026-10-31 12:00:00'),
-            public: false,
-            capabilities: [RangedReadInterface::class],
+            new FakeClock('2026-10-31 12:00:00'),
+            false,
+            [RangedReadInterface::class],
         );
         $disk->write($path, $contents);
 
@@ -71,7 +71,7 @@ it('implements FilesystemInterface', function (): void {
 
 it('takes lastModified from the injected clock', function (): void {
     $clock = new FakeClock('2026-10-31 12:00:00');
-    $filesystem = new FakeFilesystem(clock: $clock, public: false);
+    $filesystem = new FakeFilesystem($clock, false);
 
     $filesystem->write('a.txt', 'a');
     $clock->travel('+1 hour');
@@ -222,9 +222,9 @@ it('normalizes paths given to assertions', function (): void {
 function fakeDiskTemporaryUrls(): TemporaryUrlInterface
 {
     $disk = new FakeFilesystem(
-        clock: new FakeClock('2026-10-31 12:00:00'),
-        public: false,
-        capabilities: [TemporaryUrlInterface::class],
+        new FakeClock('2026-10-31 12:00:00'),
+        false,
+        [TemporaryUrlInterface::class],
     );
 
     return managerWithFakeDisk($disk)->capability(TemporaryUrlInterface::class);
@@ -265,14 +265,14 @@ it('rejects a temporary URL for the disk root', function (): void {
 
 it('rejects a capability it has no fake for', function (): void {
     expect(fn () => new FakeFilesystem(
-        clock: new FakeClock('2026-10-31 12:00:00'),
-        public: false,
-        capabilities: [FilesystemInterface::class],
+        new FakeClock('2026-10-31 12:00:00'),
+        false,
+        [FilesystemInterface::class],
     ))->toThrow(FilesystemException::class, FilesystemInterface::class)
         ->and(fn () => new FakeFilesystem(
-            clock: new FakeClock('2026-10-31 12:00:00'),
-            public: false,
-            capabilities: [FilesystemInterface::class],
+            new FakeClock('2026-10-31 12:00:00'),
+            false,
+            [FilesystemInterface::class],
         ))->toThrow(FilesystemException::class, RangedReadInterface::class);
 });
 
@@ -293,9 +293,9 @@ it('throws the standard exception for a capability that was not enabled', functi
 
 it('is never a capability contract itself, with or without them enabled', function (): void {
     $enabled = new FakeFilesystem(
-        clock: new FakeClock('2026-10-31 12:00:00'),
-        public: false,
-        capabilities: [RangedReadInterface::class, TemporaryUrlInterface::class, DirectUploadInterface::class],
+        new FakeClock('2026-10-31 12:00:00'),
+        false,
+        [RangedReadInterface::class, TemporaryUrlInterface::class, DirectUploadInterface::class],
     );
 
     expect(fakeFilesystem())
@@ -312,9 +312,9 @@ function fakeDiskWithUploads(
     ?FakeClock $clock = null,
 ): FakeFilesystem {
     return new FakeFilesystem(
-        clock: $clock ?? new FakeClock('2026-10-31 12:00:00'),
-        public: false,
-        capabilities: [DirectUploadInterface::class],
+        $clock ?? new FakeClock('2026-10-31 12:00:00'),
+        false,
+        [DirectUploadInterface::class],
     );
 }
 

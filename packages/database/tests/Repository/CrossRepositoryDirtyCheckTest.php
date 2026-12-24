@@ -138,8 +138,8 @@ function buildCrossRepositoryContainer(
     });
 
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/database',
-        version: '1.0.0',
+        'marko/database',
+        '1.0.0',
         bindings: $moduleConfig['bindings'],
         singletons: $moduleConfig['singletons'],
         arguments: $moduleConfig['arguments'] ?? [],

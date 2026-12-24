@@ -28,7 +28,7 @@ class RouterAdminPostController
     #[RequiresPermission('posts.create')]
     public function create(): Response
     {
-        return new Response(body: 'created');
+        return new Response('created');
     }
 }
 
@@ -54,7 +54,7 @@ readonly class RouterAdminConfig implements AdminConfigInterface
 function createAdminRouter(
     ?array $permissionKeys,
 ): Router {
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
 
     if ($permissionKeys !== null) {
         $role = new Role();
@@ -67,7 +67,7 @@ function createAdminRouter(
         $user->email = 'admin@example.com';
         $user->password = 'hashed';
         $user->name = 'Admin User';
-        $user->setRoles(roles: [$role], permissionKeys: $permissionKeys);
+        $user->setRoles([$role], $permissionKeys);
 
         $guard->setUser($user);
     }
@@ -79,8 +79,8 @@ function createAdminRouter(
     // The permission registry comes from admin-auth's own module.php, as in production.
     $module = require dirname(__DIR__, 2) . '/module.php';
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/admin-auth',
-        version: '1.0.0',
+        'marko/admin-auth',
+        '1.0.0',
         bindings: $module['bindings'],
         singletons: $module['singletons'],
         arguments: $module['arguments'],
@@ -88,23 +88,23 @@ function createAdminRouter(
 
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/admin/posts/create',
-        controller: RouterAdminPostController::class,
-        action: 'create',
-        middleware: [AdminAuthMiddleware::class],
+        'GET',
+        '/admin/posts/create',
+        RouterAdminPostController::class,
+        'create',
+        [AdminAuthMiddleware::class],
     ));
 
     return new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 }
 
 function createAdminRouterRequest(
     string $accept,
 ): Request {
-    return new Request(server: [
+    return new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/admin/posts/create',
         'HTTP_ACCEPT' => $accept,
@@ -114,7 +114,7 @@ function createAdminRouterRequest(
 it(
     'renders a JSON 401 through the exception renderer for an unauthenticated request that wants JSON',
     function (): void {
-        $response = createAdminRouter(permissionKeys: null)->handle(createAdminRouterRequest('application/json'));
+        $response = createAdminRouter(null)->handle(createAdminRouterRequest('application/json'));
 
         expect($response->statusCode())->toBe(401)
             ->and($response->headers()['Content-Type'])->toContain('application/json')
@@ -123,14 +123,14 @@ it(
 );
 
 it('redirects an unauthenticated HTML request to the admin login through the router', function (): void {
-    $response = createAdminRouter(permissionKeys: null)->handle(createAdminRouterRequest('text/html'));
+    $response = createAdminRouter(null)->handle(createAdminRouterRequest('text/html'));
 
     expect($response->statusCode())->toBe(302)
         ->and($response->headers()['Location'])->toBe('/admin/login');
 });
 
 it('renders a JSON 403 through the exception renderer when the admin lacks the permission', function (): void {
-    $response = createAdminRouter(permissionKeys: ['posts.view'])
+    $response = createAdminRouter(['posts.view'])
         ->handle(createAdminRouterRequest('application/json'));
 
     expect($response->statusCode())->toBe(403)
@@ -139,7 +139,7 @@ it('renders a JSON 403 through the exception renderer when the admin lacks the p
 });
 
 it('renders an HTML 403 page through the exception renderer when the admin lacks the permission', function (): void {
-    $response = createAdminRouter(permissionKeys: ['posts.view'])->handle(createAdminRouterRequest('text/html'));
+    $response = createAdminRouter(['posts.view'])->handle(createAdminRouterRequest('text/html'));
 
     expect($response->statusCode())->toBe(403)
         ->and($response->headers()['Content-Type'])->toContain('text/html')
@@ -149,7 +149,7 @@ it('renders an HTML 403 page through the exception renderer when the admin lacks
 });
 
 it('never includes the required permission key in the 403 body', function (): void {
-    $router = createAdminRouter(permissionKeys: ['posts.view']);
+    $router = createAdminRouter(['posts.view']);
 
     $json = $router->handle(createAdminRouterRequest('application/json'));
     $html = $router->handle(createAdminRouterRequest('text/html'));
@@ -159,7 +159,7 @@ it('never includes the required permission key in the 403 body', function (): vo
 });
 
 it('lets a permitted admin reach the controller through the router', function (): void {
-    $response = createAdminRouter(permissionKeys: ['posts.create'])->handle(createAdminRouterRequest('text/html'));
+    $response = createAdminRouter(['posts.create'])->handle(createAdminRouterRequest('text/html'));
 
     expect($response->statusCode())->toBe(200)
         ->and($response->body())->toBe('created');
