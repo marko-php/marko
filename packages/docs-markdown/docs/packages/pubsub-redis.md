@@ -21,12 +21,13 @@ The package ships `config/pubsub-redis.php`, and its module binding builds a sin
 
 ```php title="config/pubsub-redis.php"
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'host' => Env::string('PUBSUB_REDIS_HOST', '127.0.0.1'),
-    'port' => Env::int('PUBSUB_REDIS_PORT', 6379, 1, 65535),
+    'port' => Env::int('PUBSUB_REDIS_PORT', 6379, Range::between(1, 65535)),
     'password' => Env::nullableString('PUBSUB_REDIS_PASSWORD'),
-    'database' => Env::int('PUBSUB_REDIS_DATABASE', 0, 0),
+    'database' => Env::int('PUBSUB_REDIS_DATABASE', 0, Range::atLeast(0)),
     'scheme' => Env::string('PUBSUB_REDIS_SCHEME', 'tcp'),
 ];
 ```

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     // URL PHP publishes to (may be an internal address, e.g. http://caddy/.well-known/mercure).
@@ -16,7 +17,7 @@ return [
     // HS256 key the hub verifies subscriber tokens with (FrankenPHP/Caddy: MERCURE_SUBSCRIBER_JWT_KEY).
     'subscriber_jwt_key' => Env::string('MERCURE_SUBSCRIBER_JWT_KEY', ''),
     // Lifetime of subscriber tokens and the mercureAuthorization cookie, in seconds.
-    'subscriber_jwt_ttl' => Env::int('MERCURE_SUBSCRIBER_JWT_TTL', 3600, 0),
+    'subscriber_jwt_ttl' => Env::int('MERCURE_SUBSCRIBER_JWT_TTL', 3600, Range::atLeast(0)),
     // Prepended to every channel name to form the Mercure topic (e.g. https://example.com/).
     'topic_prefix' => Env::string('MERCURE_TOPIC_PREFIX', ''),
     // Domain for the mercureAuthorization cookie; empty means the current host only.

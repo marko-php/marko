@@ -39,9 +39,10 @@ Any other value (`0`, a negative number, text such as `'thirty'`) stops the boot
 
 ```php title="config/authentication-token.php"
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
-    'token_expiration_days' => Env::int('TOKEN_EXPIRATION_DAYS', 365, 1),
+    'token_expiration_days' => Env::int('TOKEN_EXPIRATION_DAYS', 365, Range::atLeast(1)),
 ];
 ```
 

@@ -964,7 +964,7 @@ use Marko\Config\Env;
 
 return [
     'host' => Env::string('MAIL_HOST', 'localhost'),
-    'port' => Env::int('MAIL_PORT', 1025, 1, 65535),
+    'port' => Env::int('MAIL_PORT', 1025, Range::between(1, 65535)),
 ];
 ```
 
@@ -1219,7 +1219,7 @@ use Marko\Config\Env;
 
 return [
     'host' => Env::string('DB_HOST', 'localhost'),
-    'port' => Env::int('DB_PORT', 3306, 1, 65535),
+    'port' => Env::int('DB_PORT', 3306, Range::between(1, 65535)),
 ];
 
 // Application code reads config, not env vars

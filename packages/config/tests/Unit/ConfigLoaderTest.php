@@ -6,6 +6,7 @@ use Marko\Config\ConfigLoader;
 use Marko\Config\Env;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Config\Exceptions\ConfigLoadException;
+use Marko\Config\Range;
 use Marko\Core\Exceptions\DiscoveryCacheException;
 
 const CONFIG_LOADER_TEST_VARIABLES = [
@@ -157,7 +158,7 @@ describe('exceptions thrown while a config file runs', function (): void {
         $_ENV['MARKO_CONFIG_LOADER_TEST_INT'] = '1h';
 
         $exception = captureConfigLoadException(__DIR__ . '/fixtures/env-invalid-int.php');
-        $original = captureConfigException(fn () => Env::int('MARKO_CONFIG_LOADER_TEST_INT', 3600, 0));
+        $original = captureConfigException(fn () => Env::int('MARKO_CONFIG_LOADER_TEST_INT', 3600, Range::atLeast(0)));
 
         expect($exception->getContext())->toBe('Got "1h"')
             ->and($exception->getContext())->toBe($original->getContext())

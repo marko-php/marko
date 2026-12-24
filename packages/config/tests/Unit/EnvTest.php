@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Marko\Config\Env;
 use Marko\Config\Exceptions\ConfigException;
+use Marko\Config\Range;
 use Marko\Core\Discovery\DiscoveryEnvironment;
 use Marko\Core\Environment\EnvironmentVariables;
 
@@ -142,17 +143,40 @@ describe('int', function (): void {
             ->toThrow(ConfigException::class, 'Environment variable "' . ENV_TEST_VARIABLE . '" must be an integer');
     })->with(['abc', '10s', '1.5', '1e3', '1h', 'true']);
 
+    it('reads an integer inside the given range', function (): void {
+        $_ENV[ENV_TEST_VARIABLE] = '8080';
+
+        expect(Env::int(ENV_TEST_VARIABLE, 80, Range::between(1, 65535)))->toBe(8080);
+    });
+
+    it('throws ConfigException for an integer below the range\'s minimum', function (): void {
+        $_ENV[ENV_TEST_VARIABLE] = '0';
+
+        expect(fn (): int => Env::int(ENV_TEST_VARIABLE, 80, Range::atLeast(1)))
+            ->toThrow(ConfigException::class, 'Environment variable "' . ENV_TEST_VARIABLE . '" must be at least 1');
+    });
+
+    it('throws ConfigException for an integer above the range\'s maximum', function (): void {
+        $_ENV[ENV_TEST_VARIABLE] = '70000';
+
+        expect(fn (): int => Env::int(ENV_TEST_VARIABLE, 80, Range::atMost(65535)))
+            ->toThrow(
+                ConfigException::class,
+                'Environment variable "' . ENV_TEST_VARIABLE . '" must be at most 65535',
+            );
+    });
+
     it('enforces min', function (): void {
         $_ENV[ENV_TEST_VARIABLE] = '-1';
 
-        expect(fn (): int => Env::int(ENV_TEST_VARIABLE, 3600, 0))
+        expect(fn (): int => Env::int(ENV_TEST_VARIABLE, 3600, Range::atLeast(0)))
             ->toThrow(ConfigException::class, 'Environment variable "' . ENV_TEST_VARIABLE . '" must be at least 0');
     });
 
     it('enforces max', function (): void {
         $_ENV[ENV_TEST_VARIABLE] = '70000';
 
-        expect(fn (): int => Env::int(ENV_TEST_VARIABLE, 80, max: 65535))
+        expect(fn (): int => Env::int(ENV_TEST_VARIABLE, 80, Range::atMost(65535)))
             ->toThrow(
                 ConfigException::class,
                 'Environment variable "' . ENV_TEST_VARIABLE . '" must be at most 65535',
@@ -162,21 +186,27 @@ describe('int', function (): void {
     it('accepts values on the min and max boundaries', function (): void {
         $_ENV[ENV_TEST_VARIABLE] = '1';
 
-        expect(Env::int(ENV_TEST_VARIABLE, 80, 1, 65535))->toBe(1);
+        expect(Env::int(ENV_TEST_VARIABLE, 80, Range::between(1, 65535)))->toBe(1);
 
         $_ENV[ENV_TEST_VARIABLE] = '65535';
 
-        expect(Env::int(ENV_TEST_VARIABLE, 80, 1, 65535))->toBe(65535);
+        expect(Env::int(ENV_TEST_VARIABLE, 80, Range::between(1, 65535)))->toBe(65535);
+    });
+
+    it('reads a nullable integer with a range and no default', function (): void {
+        $_ENV[ENV_TEST_VARIABLE] = '100';
+
+        expect(Env::nullableInt(ENV_TEST_VARIABLE, range: Range::atLeast(1)))->toBe(100);
     });
 
     it('parses nullableInt values and enforces its range', function (): void {
         $_ENV[ENV_TEST_VARIABLE] = '100';
 
-        expect(Env::nullableInt(ENV_TEST_VARIABLE, min: 1))->toBe(100);
+        expect(Env::nullableInt(ENV_TEST_VARIABLE, range: Range::atLeast(1)))->toBe(100);
 
         $_ENV[ENV_TEST_VARIABLE] = '0';
 
-        expect(fn (): ?int => Env::nullableInt(ENV_TEST_VARIABLE, min: 1))
+        expect(fn (): ?int => Env::nullableInt(ENV_TEST_VARIABLE, range: Range::atLeast(1)))
             ->toThrow(ConfigException::class, 'must be at least 1');
 
         $_ENV[ENV_TEST_VARIABLE] = 'abc';
@@ -205,15 +235,31 @@ describe('float', function (): void {
             ->toThrow(ConfigException::class, 'Environment variable "' . ENV_TEST_VARIABLE . '" must be a number');
     })->with(['abc', '10s', '1,5', 'inf', 'nan']);
 
+    it('reads a float inside the given range', function (): void {
+        $_ENV[ENV_TEST_VARIABLE] = '0.75';
+
+        expect(Env::float(ENV_TEST_VARIABLE, 0.5, Range::between(0.0, 1.0)))->toBe(0.75);
+    });
+
+    it('throws ConfigException for a float outside the range', function (): void {
+        $_ENV[ENV_TEST_VARIABLE] = '1.5';
+
+        expect(fn (): float => Env::float(ENV_TEST_VARIABLE, 0.5, Range::between(0.0, 1.0)))
+            ->toThrow(
+                ConfigException::class,
+                'Environment variable "' . ENV_TEST_VARIABLE . '" must be between 0 and 1',
+            );
+    });
+
     it('enforces min and max', function (): void {
         $_ENV[ENV_TEST_VARIABLE] = '-0.1';
 
-        expect(fn (): float => Env::float(ENV_TEST_VARIABLE, 0.5, 0.0))
+        expect(fn (): float => Env::float(ENV_TEST_VARIABLE, 0.5, Range::atLeast(0.0)))
             ->toThrow(ConfigException::class, 'must be at least 0');
 
         $_ENV[ENV_TEST_VARIABLE] = '1.1';
 
-        expect(fn (): float => Env::float(ENV_TEST_VARIABLE, 0.5, max: 1.0))
+        expect(fn (): float => Env::float(ENV_TEST_VARIABLE, 0.5, Range::atMost(1.0)))
             ->toThrow(ConfigException::class, 'must be at most 1');
     });
 });
@@ -271,6 +317,18 @@ describe('errors', function (): void {
             ->and($exception->getSuggestion())->toContain('3600');
     });
 
+    it('names the accepted range in the suggestion when the value is not a number', function (): void {
+        $_ENV[ENV_TEST_VARIABLE] = 'abc';
+
+        $float = captureEnvException(
+            fn (): float => Env::float(ENV_TEST_VARIABLE, 0.5, Range::between(0.0, 1.0)),
+        );
+        $int = captureEnvException(fn (): int => Env::int(ENV_TEST_VARIABLE, 80, Range::between(1, 65535)));
+
+        expect($float->getSuggestion())->toContain('no units) from 0 to 1, or remove it')
+            ->and($int->getSuggestion())->toContain('exponents) from 1 to 65535, or remove it');
+    });
+
     it('names the variable, the value and the accepted forms for a boolean', function (): void {
         $_ENV[ENV_TEST_VARIABLE] = 'ture';
 
@@ -284,7 +342,7 @@ describe('errors', function (): void {
     it('names the allowed range when a value is out of range', function (): void {
         $_ENV[ENV_TEST_VARIABLE] = '-1';
 
-        $exception = captureEnvException(fn (): int => Env::int(ENV_TEST_VARIABLE, 3600, 0));
+        $exception = captureEnvException(fn (): int => Env::int(ENV_TEST_VARIABLE, 3600, Range::atLeast(0)));
 
         expect($exception->getContext())->toContain('"-1"')
             ->and($exception->getSuggestion())->toContain('0 or greater');

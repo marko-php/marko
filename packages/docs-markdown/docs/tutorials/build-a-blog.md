@@ -53,11 +53,12 @@ Marko reads the connection from `config/database.php`:
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'driver' => 'pgsql',
     'host' => Env::string('DB_HOST', 'localhost'),
-    'port' => Env::int('DB_PORT', 5432, 1, 65535),
+    'port' => Env::int('DB_PORT', 5432, Range::between(1, 65535)),
     'database' => Env::string('DB_DATABASE', 'my_blog'),
     'username' => Env::string('DB_USERNAME', 'marko'),
     'password' => Env::string('DB_PASSWORD', ''),

@@ -188,10 +188,11 @@ readonly class BlogConfig
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'site_name' => 'My Blog',
-    'posts_per_page' => Env::int('BLOG_POSTS_PER_PAGE', 10, 1),
+    'posts_per_page' => Env::int('BLOG_POSTS_PER_PAGE', 10, Range::atLeast(1)),
     'allowed_tags' => ['php', 'marko'],
     'cache' => ['ttl' => 3600], // seconds
     'analytics_id' => Env::nullableString('BLOG_ANALYTICS_ID'),
@@ -426,10 +427,11 @@ Read environment variables in config files with `Marko\Config\Env`. Each method 
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'host' => Env::string('DB_HOST', 'localhost'),
-    'port' => Env::int('DB_PORT', 3306, 1, 65535),
+    'port' => Env::int('DB_PORT', 3306, Range::between(1, 65535)),
     'name' => Env::string('DB_NAME', 'my_app'),
     'username' => Env::string('DB_USERNAME', 'root'),
     'password' => Env::string('DB_PASSWORD', ''),
@@ -440,9 +442,9 @@ return [
 |---|---|---|
 | `Env::string($name, $default)` | `string` | Any value, returned as is |
 | `Env::nullableString($name, $default = null)` | `?string` | Any value, returned as is |
-| `Env::int($name, $default, min:, max:)` | `int` | Whole numbers written with digits, optionally signed (`3600`, `-5`). `abc`, `10s`, `1h`, `1.5` and `1e3` throw. |
-| `Env::nullableInt($name, $default = null, min:, max:)` | `?int` | Same as `int()`; returns `null` when unset |
-| `Env::float($name, $default, min:, max:)` | `float` | Numbers with a dot as the decimal separator (`1.5`, `2`, `1e3`). `abc`, `1,5`, `inf` and `nan` throw. |
+| `Env::int($name, $default, $range = null)` | `int` | Whole numbers written with digits, optionally signed (`3600`, `-5`). `abc`, `10s`, `1h`, `1.5` and `1e3` throw. |
+| `Env::nullableInt($name, $default = null, $range = null)` | `?int` | Same as `int()`; returns `null` when unset |
+| `Env::float($name, $default, $range = null)` | `float` | Numbers with a dot as the decimal separator (`1.5`, `2`, `1e3`). `abc`, `1,5`, `inf` and `nan` throw. |
 | `Env::bool($name, $default)` | `bool` | `true`, `false`, `1`, `0`, `yes`, `no`, `on`, `off`, case-insensitive and trimmed. Anything else (`ture`, `enabled`) throws. |
 | `Env::list($name, $default)` | `list<string>` | A comma-separated value. Items are trimmed and empty items are dropped (`a, b,,c` is `['a', 'b', 'c']`). |
 
@@ -451,8 +453,8 @@ How values are read:
 - `$_ENV` is checked first, then `getenv()`. When [marko/env](/docs/packages/env/) is installed, real environment variables and `.env` entries are in `$_ENV` at boot, even when PHP's `variables_order` setting lacks `E`.
 - **An unset variable or an empty value returns the default.** `KEY=` in `.env` means "use the default", not "use an empty string". The typed readers (`int`, `nullableInt`, `float`, `bool`, `list`) also treat a value of only spaces as unset. To make a string empty when its default isn't, change the value in your app's config file instead of the environment.
 - **A variable name must not start with `HTTP_`.** Under CGI, PHP-FPM and mod_php a request header such as `Foo-Bar` reaches PHP as the environment-style variable `HTTP_FOO_BAR`, so a client could set any `HTTP_*` "environment variable". Every `Env` reader throws a `ConfigException` for such a name, whether or not it is set, and the message tells you to rename it. For example, use `GUZZLE_TIMEOUT`, not `HTTP_GUZZLE_TIMEOUT`.
-- The default is returned as written and isn't checked against `min`/`max`.
-- `min` and `max` are the optional third and fourth arguments. Use them to state the valid range where the value is read: `Env::int('PAGE_CACHE_TTL', 3600, 0)` rejects `-1`. To set only `max`, pass it by name: `Env::int('PAGE_SIZE', 20, max: 100)`.
+- The default is returned as written and isn't checked against the range.
+- `int`, `nullableInt`, and `float` take an optional [`Range`](#range) as their third argument. Use it to state the valid range where the value is read: `Env::int('PAGE_CACHE_TTL', 3600, Range::atLeast(0))` rejects `-1`. To set only a maximum, use `Range::atMost()`: `Env::int('PAGE_SIZE', 20, Range::atMost(100))`. When you skip the default of `nullableInt`, pass the range by name: `Env::nullableInt('SSE_MAX_CONNECTIONS', range: Range::atLeast(1))`.
 
 A rejected value throws `ConfigException`. The message names the variable, the context shows the value and the suggestion lists the accepted forms. When the rejection happens while a config file loads, `ConfigLoader` rethrows it as a `ConfigLoadException` (a `ConfigException` subclass) whose message also names the file that read the variable. The original exception is its `getPrevious()`:
 
@@ -824,20 +826,17 @@ public static function nullableString(
 public static function int(
     string $name,
     int $default,
-    ?int $min = null,
-    ?int $max = null,
+    ?Range $range = null,
 ): int
 public static function nullableInt(
     string $name,
     ?int $default = null,
-    ?int $min = null,
-    ?int $max = null,
+    ?Range $range = null,
 ): ?int
 public static function float(
     string $name,
     float $default,
-    ?float $min = null,
-    ?float $max = null,
+    ?Range $range = null,
 ): float
 public static function bool(
     string $name,
@@ -849,7 +848,7 @@ public static function list(
 ): array
 ```
 
-`Env::TRUE_VALUES` and `Env::FALSE_VALUES` hold the accepted boolean tokens. Every method throws `ConfigException` for a value it can't parse or one outside `min`/`max`.
+`Env::TRUE_VALUES` and `Env::FALSE_VALUES` hold the accepted boolean tokens. Every method throws `ConfigException` for a value it can't parse or one outside its range.
 
 The [config cache](#config-caching) uses these to track which variables the config files read:
 
@@ -861,6 +860,28 @@ public static function valueHashes(array $names): array
 ```
 
 `startRecording()` throws `ConfigException` when already recording, and `stopRecording()` when not recording. `stopRecording()` returns the names read since `startRecording()`, once each, in first-read order. That includes variables read through `Env` and through the `marko/core` readers (`AppEnvironment`, `DiscoveryEnvironment`), because `Env` records into core's [`EnvironmentVariables`](/docs/packages/core/#environmentvariables). `valueHashes()` returns a hash of each variable's current value keyed by name. An empty variable hashes differently from an unset one: `Env` reads both as unset, but `DiscoveryEnvironment` does not (an empty `DISCOVERY_CACHE_ENABLED` disables the cache).
+
+### Range
+
+The accepted range of a number read by `Env::int()`, `Env::nullableInt()`, or `Env::float()`. Build one with a static constructor:
+
+```php
+public static function between(
+    int|float $min,
+    int|float $max,
+): self
+public static function atLeast(int|float $min): self
+public static function atMost(int|float $max): self
+```
+
+Bounds are inclusive. `between()` throws `ConfigException` when the minimum is greater than the maximum.
+
+```php
+use Marko\Config\Env;
+use Marko\Config\Range;
+
+$pageSize = Env::int('PAGE_SIZE', 20, Range::between(1, 100));
+```
 
 ### EnvFile
 

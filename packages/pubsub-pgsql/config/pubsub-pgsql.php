@@ -3,10 +3,11 @@
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'host' => Env::string('PUBSUB_PGSQL_HOST', '127.0.0.1'),
-    'port' => Env::int('PUBSUB_PGSQL_PORT', 5432, 1, 65535),
+    'port' => Env::int('PUBSUB_PGSQL_PORT', 5432, Range::between(1, 65535)),
     'user' => Env::nullableString('PUBSUB_PGSQL_USER'),
     'password' => Env::nullableString('PUBSUB_PGSQL_PASSWORD'),
     'database' => Env::nullableString('PUBSUB_PGSQL_DATABASE'),
