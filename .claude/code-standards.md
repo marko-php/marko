@@ -378,6 +378,18 @@ return ($userAgent === null || $userAgent === '')
     : mb_substr($userAgent, 0, 255);
 ```
 
+### 17. One Way to Do Something
+A public API has one form. Don't add a second way to do what an existing method, attribute, option or return shape already does. If the existing way falls short, improve it, or replace it: deprecate the old form and remove it at the next breaking release. See "One Way to Do Something" in `.claude/architecture.md` for the test to apply.
+
+```php
+// WRONG - two return shapes for one job
+return [$price, 10.0, $currency];   // every argument, in order
+return ['discount' => 10.0];        // or only the changed ones, by name
+
+// CORRECT - one shape
+return [$price, 10.0, $currency];
+```
+
 ## Attribute Standards
 
 Attributes on classes, methods and properties go on their own line above the target. Stack multiple attributes vertically:

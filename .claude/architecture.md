@@ -51,6 +51,20 @@ You can always accomplish what you need. You just can't accomplish it the lazy w
 
 Every "no" comes with a "yes, this way instead”. The framework teaches. The guardrails guide, they don't wall.
 
+### One Way to Do Something
+
+Every job in Marko has one way to do it, and the docs show that way. Two forms that do the same job cost more than they give: every reader has to learn both, every tool has to support both, and each case where they differ needs its own rule.
+
+Before adding a second form of anything (a second syntax, a second return shape, an option that does what an existing one does), apply this test:
+
+- **Does it solve a problem the existing way cannot?** Convenience and taste are not problems. If the existing way works, the answer is no.
+- **Can the existing way be improved instead?** Then change it, in a breaking release if needed, and keep one way.
+- **Is it for a project that needs something else?** That is what Preferences and plugins are for. They are the sharp knives. The framework's own API still has one form.
+
+A second form that is added anyway replaces the first: the old one is deprecated and removed at the next breaking release. Two forms never stay side by side for good.
+
+Examples of the rule in use: attributes are the only way to attach metadata to code, with no XML or config alternative. A before plugin changes arguments by returning the full list in order, with no keyed form.
+
 ### Target Developer
 
 Marko is for:
@@ -1008,7 +1022,7 @@ Marko intentionally does not support around plugins. If you need to completely r
 
 ### Plugin Discovery
 
-Plugins are discovered via the `#[Plugin]` attribute on classes. Methods with `#[Before]` or `#[After]` attributes are interceptors. The method name determines which target method is intercepted — a method named `save()` with `#[Before]` intercepts `save()` on the target. Use `#[Before(method: 'targetMethod')]` to target a specific method when the plugin method has a different name. Before plugins have three return behaviors: `null` (pass through), `array` (modify arguments), or any other non-null value (short-circuit). After plugins receive the result and must return the (possibly modified) result; when multiple after plugins target the same method they chain — each one's return value becomes the next one's input.
+Plugins are discovered via the `#[Plugin]` attribute on classes. Methods with `#[Before]` or `#[After]` attributes are interceptors. The method name determines which target method is intercepted — a method named `save()` with `#[Before]` intercepts `save()` on the target. Use `#[Before(method: 'targetMethod')]` to target a specific method when the plugin method has a different name. Before plugins have three return behaviors: `null` (pass through), `array` (modify arguments), or any other non-null value (short-circuit). The array is the full list of arguments in the target's order; there is no form keyed by parameter name. After plugins receive the result and must return the (possibly modified) result; when multiple after plugins target the same method they chain — each one's return value becomes the next one's input.
 
 ### Hooks Must Name a Real Method
 
