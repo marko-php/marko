@@ -15,6 +15,7 @@ use Marko\ErrorsSimple\Environment;
 use Marko\ErrorsSimple\Formatters\BasicHtmlFormatter;
 use Marko\ErrorsSimple\Formatters\TextFormatter;
 use Marko\ErrorsSimple\SimpleErrorHandler;
+use Marko\ErrorsSimple\Tests\Fixtures\RecordingDeprecationLog;
 use Marko\Testing\Fake\FakeClock;
 use RuntimeException;
 
@@ -79,14 +80,14 @@ class WebSapiNonFatalCapturingHandler extends SimpleErrorHandler
 describe('SimpleErrorHandler', function (): void {
     it('implements ErrorHandlerInterface', function (): void {
         $environment = new Environment();
-        $handler = new SimpleErrorHandler($environment, new FakeClock());
+        $handler = new SimpleErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         expect($handler)->toBeInstanceOf(ErrorHandlerInterface::class);
     });
 
     it('accepts Environment dependency for context detection', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
-        $handler = new SimpleErrorHandler($environment, new FakeClock());
+        $handler = new SimpleErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         // The handler accepts the environment and can be constructed
         expect($handler)->toBeInstanceOf(SimpleErrorHandler::class);
@@ -94,7 +95,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('uses TextFormatter for CLI errors', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $exception = new Exception('Test CLI error');
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -110,7 +111,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('uses BasicHtmlFormatter for web errors', function (): void {
         $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $exception = new Exception('Test web error');
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -126,7 +127,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('creates ErrorReport from Throwable', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $exception = new Exception('Exception from handleException');
 
@@ -141,7 +142,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('creates ErrorReport from PHP error', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         // Ensure warnings are reported
         $originalLevel = error_reporting();
@@ -158,7 +159,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('converts PHP errors to ErrorException', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $originalLevel = error_reporting();
         error_reporting(E_ALL);
@@ -174,7 +175,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('handles deprecation notices loudly but non-destructively', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $originalLevel = error_reporting();
         error_reporting(E_ALL);
@@ -197,7 +198,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('handles notice-level errors loudly but non-destructively', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $originalLevel = error_reporting();
         error_reporting(E_ALL);
@@ -216,7 +217,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('reports deprecation notices in production too', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'production']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $originalLevel = error_reporting();
         error_reporting(E_ALL);
@@ -235,7 +236,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('outputs formatted error to stdout in CLI', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $exception = new Exception('Stdout test');
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -251,7 +252,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('outputs formatted error to response in web', function (): void {
         $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $exception = new Exception('Web response test');
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -268,7 +269,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('respects error_reporting level', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         // Save current error_reporting level
         $originalLevel = error_reporting();
@@ -290,7 +291,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('returns true from handleError when error is handled', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $originalLevel = error_reporting();
         error_reporting(E_ALL);
@@ -306,7 +307,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('shows full details in development mode', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $exception = new Exception('Development error details');
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -323,7 +324,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('shows generic message in production mode', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'production']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $exception = new Exception('Sensitive internal error details');
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -351,7 +352,12 @@ describe('SimpleErrorHandler', function (): void {
             }
         };
 
-        $handler = new TestableErrorHandler($environment, new FakeClock(), $failingFormatter);
+        $handler = new TestableErrorHandler(
+            $environment,
+            new FakeClock(),
+            new RecordingDeprecationLog(),
+            $failingFormatter,
+        );
 
         $exception = new Exception('Original error');
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -378,7 +384,12 @@ describe('SimpleErrorHandler', function (): void {
             }
         };
 
-        $handler = new TestableErrorHandler($environment, new FakeClock(), $failingFormatter);
+        $handler = new TestableErrorHandler(
+            $environment,
+            new FakeClock(),
+            new RecordingDeprecationLog(),
+            $failingFormatter,
+        );
 
         $exception = new Exception('Sensitive internal error details');
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -403,7 +414,12 @@ describe('SimpleErrorHandler', function (): void {
             }
         };
 
-        $handler = new TestableErrorHandler($environment, new FakeClock(), htmlFormatter: $failingFormatter);
+        $handler = new TestableErrorHandler(
+            $environment,
+            new FakeClock(),
+            new RecordingDeprecationLog(),
+            htmlFormatter: $failingFormatter,
+        );
 
         $exception = new Exception('<script>alert(1)</script>');
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -418,7 +434,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('sets HTTP 500 status code for web errors', function (): void {
         $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $exception = new Exception('Web error');
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -432,7 +448,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('clears output buffer before rendering error', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $exception = new Exception('Buffer test');
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -448,7 +464,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('does not clear output buffers when handling a recoverable warning', function (): void {
         $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $originalLevel = error_reporting();
         error_reporting(E_ALL);
@@ -464,7 +480,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('does not replace the response with a 500 page on a recoverable warning in production', function (): void {
         $environment = new Environment('cgi', ['MARKO_ENV' => 'production']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $originalLevel = error_reporting();
         error_reporting(E_ALL);
@@ -485,7 +501,7 @@ describe('SimpleErrorHandler', function (): void {
         'throws a warning in a development web request so the error page renders and the code stops',
         function (): void {
             $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
-            $handler = new TestableErrorHandler($environment, new FakeClock());
+            $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
             $originalLevel = error_reporting();
             error_reporting(E_ALL);
@@ -516,7 +532,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('reports a non-fatal error in web SAPI instead of discarding it', function (): void {
         $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
-        $handler = new WebSapiNonFatalCapturingHandler($environment, new FakeClock());
+        $handler = new WebSapiNonFatalCapturingHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $originalLevel = error_reporting();
         error_reporting(E_ALL);
@@ -533,7 +549,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('still renders a 500 page for an uncaught exception', function (): void {
         $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         ob_start();
         $handler->handleException(new Exception('Uncaught exception'));
@@ -546,7 +562,7 @@ describe('SimpleErrorHandler', function (): void {
 
     it('still handles a fatal error on shutdown', function (): void {
         $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($environment, new FakeClock());
+        $handler = new TestableErrorHandler($environment, new FakeClock(), new RecordingDeprecationLog());
 
         $originalLevel = error_reporting();
         error_reporting(E_ALL);
@@ -563,5 +579,95 @@ describe('SimpleErrorHandler', function (): void {
         expect($output)->toContain('<!DOCTYPE html>')
             ->and($handler->statusCodeSet)->toBe(500)
             ->and($handler->buffersClearedCount)->toBe(1);
+    });
+
+    it('records a deprecation the simple handler handles', function (): void {
+        $log = new RecordingDeprecationLog();
+        $handler = new WebSapiNonFatalCapturingHandler(
+            new Environment('cgi', ['MARKO_ENV' => 'production']),
+            new FakeClock(),
+            $log,
+        );
+        $originalLevel = error_reporting(E_ALL);
+
+        try {
+            $handler->handleError(E_USER_DEPRECATED, 'Old API', '/app/code.php', 7);
+        } finally {
+            error_reporting($originalLevel);
+        }
+
+        expect($log->recorded)->toHaveCount(1)
+            ->and($log->recorded[0]->message)->toBe('Old API')
+            ->and($log->recorded[0]->file)->toBe('/app/code.php')
+            ->and($log->recorded[0]->line)->toBe(7)
+            ->and($log->recorded[0]->severity)->toBe(Severity::Deprecated);
+    });
+
+    it('does not record a warning or a notice in the simple handler', function (): void {
+        $log = new RecordingDeprecationLog();
+        $handler = new WebSapiNonFatalCapturingHandler(
+            new Environment('cgi', ['MARKO_ENV' => 'production']),
+            new FakeClock(),
+            $log,
+        );
+        $originalLevel = error_reporting(E_ALL);
+
+        try {
+            $handler->handleError(E_USER_WARNING, 'Disk almost full', '/app/code.php', 8);
+            $handler->handleError(E_USER_NOTICE, 'Cache was cold', '/app/code.php', 9);
+        } finally {
+            error_reporting($originalLevel);
+        }
+
+        expect($handler->errorLogMessages)->toHaveCount(2)
+            ->and($log->recorded)->toBeEmpty();
+    });
+
+    it('records a deprecation that error_reporting masks in the simple handler', function (): void {
+        $log = new RecordingDeprecationLog();
+        $handler = new WebSapiNonFatalCapturingHandler(
+            new Environment('cgi', ['MARKO_ENV' => 'production']),
+            new FakeClock(),
+            $log,
+        );
+        $originalLevel = error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+
+        ob_start();
+
+        try {
+            $userResult = $handler->handleError(E_USER_DEPRECATED, 'Old API', '/app/code.php', 7);
+            $engineResult = $handler->handleError(E_DEPRECATED, 'Old syntax', '/app/code.php', 8);
+        } finally {
+            $output = ob_get_clean();
+            error_reporting($originalLevel);
+        }
+
+        expect($userResult)->toBeFalse()
+            ->and($engineResult)->toBeFalse()
+            ->and($output)->toBeEmpty()
+            ->and($handler->errorLogMessages)->toBeEmpty()
+            ->and(array_column($log->recorded, 'message'))->toBe(['Old API', 'Old syntax']);
+    });
+
+    it('does not record a deprecation suppressed with @ in the simple handler', function (): void {
+        $log = new RecordingDeprecationLog();
+        $handler = new WebSapiNonFatalCapturingHandler(
+            new Environment('cgi', ['MARKO_ENV' => 'production']),
+            new FakeClock(),
+            $log,
+        );
+        // What @ leaves in error_reporting() inside an error handler
+        $originalLevel = error_reporting(
+            E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR,
+        );
+
+        try {
+            $result = $handler->handleError(E_USER_DEPRECATED, 'Old API', '/app/code.php', 7);
+        } finally {
+            error_reporting($originalLevel);
+        }
+
+        expect($result)->toBeFalse()
+            ->and($log->recorded)->toBeEmpty();
     });
 });

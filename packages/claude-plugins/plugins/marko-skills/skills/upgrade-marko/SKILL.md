@@ -47,6 +47,7 @@ Download each page to a folder outside the project and read it whole, oldest rel
 4. **Baseline:** run the tests and static analysis, if the project has them. Write down every failure by name, so that it is not blamed on the upgrade. If the test run cannot start, or most tests need something that is missing here, run the parts that work and say what did not run. Without tests, say so, and use booting and `vendor/bin/marko route:list` as the check.
 5. **Database:** if the site has one, run `vendor/bin/marko db:diff` and `vendor/bin/marko db:status` now. They only read. Changes that are already waiting are not the upgrade's. If the `.env` is missing or the database cannot be reached, ask: the default is to wait until it can, because the upgrade could not be checked.
 6. **Security:** run `composer audit`, so that an old advisory is not blamed on the upgrade.
+7. **Deprecations:** read `storage/deprecations.log` in the project itself, not in the copy. Marko writes each deprecation the site triggered there once, with the file and line that PHP reported for it. Every entry is code that a breaking release can stop from working: list each one in the summary with its file and line, and match it to the notes. A missing or empty file proves nothing: the log starts with the first release that has it, only records code that ran, and records nothing during a test run. Search the custom code for each change in the notes all the same.
 
 **Try it out in a copy.** This finds what blocks Composer and what stops the boot, so the summary is right.
 

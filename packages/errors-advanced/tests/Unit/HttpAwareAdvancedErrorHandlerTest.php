@@ -10,9 +10,11 @@ use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Core\Module\ModuleManifest;
+use Marko\Errors\Contracts\DeprecationLogInterface;
 use Marko\ErrorsAdvanced\AdvancedErrorHandler;
 use Marko\ErrorsAdvanced\Tests\Fixtures\OutputSafeAdvancedErrorHandler;
 use Marko\ErrorsSimple\Environment;
+use Marko\ErrorsSimple\Tests\Fixtures\RecordingDeprecationLog;
 use Marko\Testing\Fake\FakeClock;
 use Psr\Clock\ClockInterface;
 use ReflectionProperty;
@@ -58,7 +60,7 @@ function handleWithAdvanced(
     Environment $environment,
     Throwable $throwable,
 ): array {
-    $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), $environment);
+    $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), new RecordingDeprecationLog(), $environment);
 
     ob_start();
     $handler->handleException($throwable);
@@ -90,6 +92,7 @@ describe('AdvancedErrorHandler container resolution', function (): void {
         $container = new Container(new PreferenceRegistry());
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
         $container->instance(ClockInterface::class, $clock);
+        $container->instance(DeprecationLogInterface::class, new RecordingDeprecationLog());
         registerAdvancedModule($container, $module);
 
         $handler = $container->get(AdvancedErrorHandler::class);
@@ -101,6 +104,7 @@ describe('AdvancedErrorHandler container resolution', function (): void {
         $module = require dirname(__DIR__, 2) . '/module.php';
         $container = new Container(new PreferenceRegistry());
         $container->instance(ClockInterface::class, new FakeClock());
+        $container->instance(DeprecationLogInterface::class, new RecordingDeprecationLog());
         $appEnvironment = new AppEnvironment(['APP_ENV' => 'local']);
         $container->instance(AppEnvironment::class, $appEnvironment);
         registerAdvancedModule($container, $module);

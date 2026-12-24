@@ -15,7 +15,7 @@ If your app is on Marko 0.18 or older, or does not have the [AI tooling](/docs/a
 
 ## What Happens
 
-1. **It checks your site and changes nothing in it.** The agent reads the notes of every release between your version and the new one. It runs your tests, looks for anything that blocks the upgrade, and tries the upgrade in a temporary copy.
+1. **It checks your site and changes nothing in it.** The agent reads the notes of every release between your version and the new one. It runs your tests, looks for anything that blocks the upgrade, and tries the upgrade in a temporary copy. It also reads your [deprecation log](/docs/packages/errors-simple/#deprecation-log), `storage/deprecations.log`, and lists each entry in the summary with its file and line. A missing or empty log proves nothing, so it searches your code for each change in the notes all the same.
 2. **It shows you a summary:** what affects your code, what it will fix, what blocks the upgrade, and what it needs to know from you.
 3. **It asks its questions, all at once.** Each has a safe default, so you can answer "use the defaults". Without questions, it goes on.
 4. **It upgrades** the packages and your code on a new Git branch. Without Git, it asks first, and by default copies your project.

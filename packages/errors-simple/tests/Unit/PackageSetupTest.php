@@ -7,9 +7,11 @@ use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Error\BootstrapErrorHandler;
+use Marko\Errors\Contracts\DeprecationLogInterface;
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\ErrorsSimple\CodeSnippetExtractor;
 use Marko\ErrorsSimple\Environment;
+use Marko\ErrorsSimple\FileDeprecationLog;
 use Marko\ErrorsSimple\Formatters\BasicHtmlFormatter;
 use Marko\ErrorsSimple\Formatters\TextFormatter;
 use Marko\ErrorsSimple\SimpleErrorHandler;
@@ -55,8 +57,18 @@ describe('Package Setup', function () {
     it('declares its handler as a fallback', function () use ($modulePath) {
         $module = require $modulePath;
 
-        expect($module['fallbacks'])->toBe([ErrorHandlerInterface::class => SimpleErrorHandler::class])
+        expect($module['fallbacks'])->toBe([
+            ErrorHandlerInterface::class => SimpleErrorHandler::class,
+            DeprecationLogInterface::class => FileDeprecationLog::class,
+        ])
             ->and($module)->not->toHaveKey('bindings');
+    });
+
+    it('declares the file log as a shared fallback', function () use ($modulePath) {
+        $module = require $modulePath;
+
+        expect($module['fallbacks'])->toHaveKey(DeprecationLogInterface::class, FileDeprecationLog::class)
+            ->and($module['singletons'])->toContain(DeprecationLogInterface::class);
     });
 
     it('replaces the core bootstrap error handler instead of stacking on top of it', function () use ($modulePath) {

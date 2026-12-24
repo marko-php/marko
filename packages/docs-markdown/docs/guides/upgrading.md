@@ -27,13 +27,14 @@ https://raw.githubusercontent.com/marko-php/marko/develop/packages/claude-plugin
 1. Find your version with `composer show marko/core`.
 2. Read the page of every minor release after it, oldest first. For releases before 0.15, read the [release notes](https://github.com/marko-php/marko/releases). To skip a release, update straight to the newest one, but work through all the pages in between. Where two of them name the same setting, the newer one applies.
 3. Do what a page tells you to do before you upgrade.
-4. If the constraints in your `composer.json` files name a version, change them for all `marko/*` packages. Then update:
+4. Before a release with breaking changes, read `storage/deprecations.log`. This [deprecation log](/docs/packages/errors-simple/#deprecation-log) lists the deprecations your app triggered, but it only knows about code that ran, so a missing file proves nothing.
+5. If the constraints in your `composer.json` files name a version, change them for all `marko/*` packages. Then update:
 
    ```bash
    composer update "marko/*" --with-all-dependencies
    ```
 
-5. Change your code as the pages describe, boot the app, and run your tests.
+6. Change your code as the pages describe, boot the app, and run your tests.
 
 ## Release Notes for Each Version
 
