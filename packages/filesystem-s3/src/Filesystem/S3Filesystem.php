@@ -7,7 +7,6 @@ namespace Marko\Filesystem\S3\Filesystem;
 use Aws\Result;
 use Aws\S3\Exception\S3Exception;
 use Aws\S3\S3Client;
-use DateTimeImmutable;
 use DateTimeInterface;
 use Marko\Core\Exceptions\InvalidDurationException;
 use Marko\Core\Time\Durations;
@@ -961,10 +960,11 @@ readonly class S3Filesystem implements DirectUploadInterface, FilesystemInterfac
 
         $command = $this->client->getCommand($commandName, $arguments);
 
-        $expiresAt = new DateTimeImmutable('+' . Durations::toSeconds($expiration) . ' seconds');
+        // Relative, so the SDK counts it from its own signing time and the lifetime is exact.
+        $expires = '+' . Durations::toSeconds($expiration) . ' seconds';
 
         /** @var RequestInterface $request */
-        $request = $this->client->createPresignedRequest($command, $expiresAt);
+        $request = $this->client->createPresignedRequest($command, $expires);
 
         return (string) $request->getUri();
     }
