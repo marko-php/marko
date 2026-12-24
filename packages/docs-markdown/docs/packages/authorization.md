@@ -484,7 +484,7 @@ interface GateHookInterface
 }
 ```
 
-`Marko\Authorization\GateHookRegistry::hooks()` returns the discovered hooks in run order. The `marko discovery:cache` command stores them under the `gate_hooks` key, so a cached boot skips the scan. A `#[GateHook]` class that doesn't implement `GateHookInterface` throws `GateHookException` at discovery.
+`Marko\Authorization\GateHookRegistry::hooks()` returns the discovered hooks in run order. The `marko discovery:cache` command stores them under the `gate_hooks` key, so a cached boot skips the scan. A `#[GateHook]` class that doesn't implement `GateHookInterface` throws `GateHookException` at discovery. The registry implements `Marko\Core\Contracts\ResettableInterface`: between requests in a long-running worker, `reset()` drops the built hooks, so the next check builds them from the container again.
 
 ### PolicyBeforeInterface
 

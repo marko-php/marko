@@ -396,7 +396,10 @@ public function data(): array; // array<string, mixed>
 use Marko\View\ViewDataMerger;
 
 public function merge(array $data): array;
+public function reset(): void;
 ```
+
+Implements `Marko\Core\Contracts\ResettableInterface`: `reset()` drops the built providers, so the next render builds them from the container again.
 
 ### TemplateFunctionRegistry
 
@@ -404,7 +407,10 @@ public function merge(array $data): array;
 use Marko\View\TemplateFunctionRegistry;
 
 public function all(): array; // list<TemplateFunction>, used by driver adapters
+public function reset(): void;
 ```
+
+Implements `Marko\Core\Contracts\ResettableInterface`: `reset()` drops the functions, so the next engine gets them from newly built providers.
 
 ### TemplatePrecompilerInterface
 

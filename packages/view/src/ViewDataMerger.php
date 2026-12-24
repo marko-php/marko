@@ -5,18 +5,22 @@ declare(strict_types=1);
 namespace Marko\View;
 
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Exceptions\DiscoveryCacheException;
 use Marko\View\Discovery\DiscoveredViewProviders;
 use Marko\View\Exceptions\ViewProviderException;
+use Override;
+use Psr\Container\ContainerExceptionInterface;
+use Psr\Container\NotFoundExceptionInterface;
 
 /**
  * Merges the shared data of every discovered view data provider into a render.
  *
  * Every view driver calls merge() before rendering, so shared variables work
- * the same in every engine. Providers are resolved once; their data() is
- * called on every render.
+ * the same in every engine. Providers are resolved once and kept until
+ * reset(); their data() is called on every render.
  */
-class ViewDataMerger
+class ViewDataMerger implements ResettableInterface
 {
     /** @var array<string, ViewDataProviderInterface>|null provider instances keyed by discovered class */
     private ?array $providers = null;
@@ -28,10 +32,11 @@ class ViewDataMerger
 
     /**
      * Add the provider data to the render data. Data passed to render() wins over provider data.
+     * Two providers supplying the same key is an error.
      *
      * @param array<string, mixed> $data Data passed to render()
      * @return array<string, mixed>
-     * @throws ViewProviderException|DiscoveryCacheException When two providers supply the same key
+     * @throws ViewProviderException|DiscoveryCacheException|ContainerExceptionInterface|NotFoundExceptionInterface
      */
     public function merge(
         array $data,
@@ -55,19 +60,31 @@ class ViewDataMerger
     }
 
     /**
+     * Forget the built providers, so the next render resolves them from the
+     * container again. The discovered class list stays.
+     */
+    #[Override]
+    public function reset(): void
+    {
+        $this->providers = null;
+    }
+
+    /**
      * @return array<string, ViewDataProviderInterface>
-     * @throws DiscoveryCacheException|ViewProviderException
+     * @throws DiscoveryCacheException|ViewProviderException|ContainerExceptionInterface|NotFoundExceptionInterface
      */
     private function resolvedProviders(): array
     {
         if ($this->providers === null) {
-            $this->providers = [];
+            $providers = [];
 
             foreach ($this->discoveredViewProviders->classes()->viewDataProviders as $providerClass) {
                 /** @var ViewDataProviderInterface $provider */
                 $provider = $this->container->get($providerClass);
-                $this->providers[$providerClass] = $provider;
+                $providers[$providerClass] = $provider;
             }
+
+            $this->providers = $providers;
         }
 
         return $this->providers;

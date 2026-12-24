@@ -16,9 +16,9 @@ return [
     'singletons' => [
         // Shared: provider classes are discovered (or read from the cache) once per process.
         DiscoveredViewProviders::class,
-        // Shared: the function list is built once and reused by the engine adapter.
+        // Shared: the function list is built once per reset and reused by the engine adapter.
         TemplateFunctionRegistry::class,
-        // Shared: provider instances are resolved once; their data() runs on every render.
+        // Shared: provider instances are resolved once per reset; their data() runs on every render.
         ViewDataMerger::class,
     ],
     'discovery' => [

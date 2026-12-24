@@ -5,18 +5,23 @@ declare(strict_types=1);
 namespace Marko\View;
 
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Contracts\ResettableInterface;
 use Marko\Core\Exceptions\DiscoveryCacheException;
 use Marko\View\Discovery\DiscoveredViewProviders;
 use Marko\View\Exceptions\ViewProviderException;
+use Override;
+use Psr\Container\ContainerExceptionInterface;
+use Psr\Container\NotFoundExceptionInterface;
 
 /**
  * Every template function supplied by the discovered providers.
  *
  * Engine adapters read all() once, when they build the engine, and register
  * each function with it. Providers are resolved through the container, so a
- * Preference on a provider replaces its functions.
+ * Preference on a provider replaces its functions. The list is kept until
+ * reset().
  */
-class TemplateFunctionRegistry
+class TemplateFunctionRegistry implements ResettableInterface
 {
     /** @var list<TemplateFunction>|null */
     private ?array $functions = null;
@@ -27,8 +32,10 @@ class TemplateFunctionRegistry
     ) {}
 
     /**
+     * Two providers registering the same function name is an error.
+     *
      * @return list<TemplateFunction>
-     * @throws ViewProviderException|DiscoveryCacheException When two providers register the same function name
+     * @throws ViewProviderException|DiscoveryCacheException|ContainerExceptionInterface|NotFoundExceptionInterface
      */
     public function all(): array
     {
@@ -59,5 +66,15 @@ class TemplateFunctionRegistry
         }
 
         return $this->functions = $functions;
+    }
+
+    /**
+     * Forget the built functions, so the engine of a later request gets them
+     * from providers resolved again. The discovered class list stays.
+     */
+    #[Override]
+    public function reset(): void
+    {
+        $this->functions = null;
     }
 }

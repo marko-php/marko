@@ -42,7 +42,7 @@ return [
     ],
     'singletons' => [
         PolicyRegistry::class,
-        // Shared: hooks are discovered (or read from the cache) and built once per process.
+        // Shared: hooks are discovered (or read from the cache) once per process and built once per reset.
         GateHookRegistry::class,
         GateInterface::class,
         AuthorizationMiddleware::class,

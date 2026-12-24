@@ -252,9 +252,10 @@ public function __construct(HealthConfig $healthConfig, ContainerInterface $cont
 public function register(HealthCheckInterface $check): void;
 public function all(): array;   // Configured checks first, then registered ones: array<HealthCheckInterface>
 public function run(): array;   // Returns array<HealthResult>
+public function reset(): void;
 ```
 
-`all()` and `run()` build the configured checks on first use and can throw a `HealthException`.
+`all()` and `run()` build the configured checks on first use and can throw a `HealthException`. It implements `Marko\Core\Contracts\ResettableInterface`: between requests in a long-running worker, `reset()` drops the built checks, so the next request builds them from the container again. Checks added with `register()` stay.
 
 ### HealthConfig
 
