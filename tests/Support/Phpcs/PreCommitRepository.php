@@ -28,6 +28,7 @@ readonly class PreCommitRepository
         'rector.php',
         'tools/phpcs',
         'tools/fix-multiline-params.php',
+        'tools/rector',
     ];
 
     private function __construct(
@@ -60,6 +61,16 @@ readonly class PreCommitRepository
     ): void {
         $this->copy($fixturePath, $this->path . '/' . self::STAGED_PATH);
         $this->mustRun(['git', 'add', self::STAGED_PATH]);
+    }
+
+    /**
+     * Overwrites a file in the working copy, without staging it.
+     */
+    public function replace(
+        string $relativePath,
+        string $fixturePath,
+    ): void {
+        $this->copy($fixturePath, $this->path . '/' . $relativePath);
     }
 
     /**

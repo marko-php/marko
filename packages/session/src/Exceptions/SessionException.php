@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Marko\Session\Exceptions;
 
 use Exception;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Throwable;
 
-class SessionException extends Exception
+class SessionException extends Exception implements DetailedExceptionInterface
 {
     public function __construct(
         string $message,

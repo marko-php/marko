@@ -69,4 +69,11 @@ class Combined
         return $isNew
             && $isRequired;
     }
+
+    public function isEnabled(
+        bool $isNew,
+        bool $isRequired,
+    ): bool {
+        return $this->isActive($isNew, $isRequired);
+    }
 }

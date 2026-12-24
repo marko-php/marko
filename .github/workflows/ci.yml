@@ -96,6 +96,11 @@ jobs:
       - name: PHP CS Fixer
         run: vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff
 
+      # Fails when PositionalArgumentsRector would change a file in packages/
+      - name: Positional arguments
+        if: ${{ !cancelled() }}
+        run: composer rector:check
+
       - name: Docs class references
         if: ${{ !cancelled() }}
         run: composer docs:lint
