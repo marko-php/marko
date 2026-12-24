@@ -390,18 +390,6 @@ return ['discount' => 10.0];        // or only the changed ones, by name
 return [$price, 10.0, $currency];
 ```
 
-### 18. Named Arguments
-Arguments are passed by position. Pass them by name only here:
-
-- **Attributes:** `#[Plugin(target: PriceCalculator::class)]`
-- **Marko exceptions:** `message:`, `context:`, `suggestion:`, and the arguments of an exception's static factory (see Exception Standards)
-- **Building an object from several values** (a value object, DTO, definition or manifest): `new ModuleManifest(name: 'acme/blog', version: '1.0.0')`
-- **Skipping an optional parameter:** `createMockUserRepo(findReturn: $user)`
-
-An ordinary method call stays positional: `$cache->get('user.1')`, never `$cache->get(key: 'user.1')`.
-
-Parameter names are part of the public API all the same, because PHP lets any caller pass by name. Don't rename a parameter of a public or protected method outside a breaking release.
-
 ## Attribute Standards
 
 Attributes on classes, methods and properties go on their own line above the target. Stack multiple attributes vertically:
