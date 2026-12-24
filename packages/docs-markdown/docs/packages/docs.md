@@ -42,7 +42,7 @@ class DocsController
     public function search(string $term): array
     {
         // Returns list<DocsResult>
-        return $this->docs->search(new DocsQuery($term, limit: 10));
+        return $this->docs->search(new DocsQuery($term, 10));
     }
 }
 ```

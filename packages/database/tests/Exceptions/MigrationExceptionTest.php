@@ -2,8 +2,22 @@
 
 declare(strict_types=1);
 
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Marko\Core\Exceptions\UnsupportedFeatureException;
 use Marko\Database\Exceptions\MigrationException;
+
+class MigrationDetailedException extends RuntimeException implements DetailedExceptionInterface
+{
+    public function getContext(): string
+    {
+        return 'While altering the table';
+    }
+
+    public function getSuggestion(): string
+    {
+        return 'Grant ALTER on the table';
+    }
+}
 
 describe('MigrationException', function (): void {
     it('builds an invalid migration name exception naming the rejected name', function (): void {
@@ -101,6 +115,19 @@ describe('MigrationException', function (): void {
 
         expect($exception->getSuggestion())->toBe('Drop the WHERE clause');
     });
+
+    it(
+        'carries the suggestion of a previous exception that implements DetailedExceptionInterface into a MigrationException',
+        function (): void {
+            $exception = MigrationException::migrationFailed(
+                migrationName: '2024_01_01_000000_test',
+                error: 'Database error',
+                previous: new MigrationDetailedException('Database error'),
+            );
+
+            expect($exception->getSuggestion())->toBe('Grant ALTER on the table');
+        },
+    );
 
     it('keeps the generic suggestion when the original exception has none', function (): void {
         $exception = MigrationException::migrationFailed(

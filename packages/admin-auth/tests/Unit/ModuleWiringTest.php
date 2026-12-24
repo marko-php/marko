@@ -160,9 +160,9 @@ it('shares registered permissions between separately injected consumers', functi
     $container = adminAuthModuleContainer();
 
     $container->get(WiringCatalogPermissions::class)->permissionRegistry->register(
-        key: 'catalog.products.edit',
-        label: 'Edit Products',
-        group: 'Catalog',
+        'catalog.products.edit',
+        'Edit Products',
+        'Catalog',
     );
 
     $keys = array_map(
@@ -191,9 +191,9 @@ it('lets a registered permission pass the middleware wildcard check through the 
 
     $container = adminAuthModuleContainer($guard);
     $container->get(WiringCatalogPermissions::class)->permissionRegistry->register(
-        key: 'catalog.products.edit',
-        label: 'Edit Products',
-        group: 'Catalog',
+        'catalog.products.edit',
+        'Edit Products',
+        'Catalog',
     );
 
     $response = $container->get(AdminAuthMiddleware::class)->handle(

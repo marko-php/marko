@@ -642,7 +642,7 @@ expect($value)->toBe(null);
   $command = new DiffCommand(...);  // 10 lines repeated
 
   // CORRECT - helper function in Helpers.php
-  $command = createDiffCommand(diffCalculator: $customCalculator);
+  $command = createDiffCommand($customCalculator);
   ['output' => $output] = executeDiffCommand($command);
   ```
   Create helpers that accept only the varying parts as parameters.
@@ -949,15 +949,15 @@ PhpStorm flags these as "Property is only written but never read" because it doe
 it('throws BindingConflictException when multiple bindings exist', function () {
     $registry = new BindingRegistry(new Container());
     $registry->registerModule(new ModuleManifest(
-        name: 'acme/cache-file',
-        version: '1.0.0',
+        'acme/cache-file',
+        '1.0.0',
         bindings: [CacheInterface::class => FileCacheDriver::class],
         source: 'vendor',
     ));
 
     expect(fn () => $registry->registerModule(new ModuleManifest(
-        name: 'acme/cache-redis',
-        version: '1.0.0',
+        'acme/cache-redis',
+        '1.0.0',
         bindings: [CacheInterface::class => RedisCacheDriver::class],
         source: 'vendor',
     )))->toThrow(BindingConflictException::class);
@@ -1061,7 +1061,7 @@ final class Helpers
         ?DiffCalculator $diffCalculator = null,
     ): DiffCommand {
         return new DiffCommand(
-            discovery: self::createStubEntityDiscovery(),
+            self::createStubEntityDiscovery(),
             // ...
         );
     }

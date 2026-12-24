@@ -231,7 +231,7 @@ describe('remember-me through the middleware pipeline', function (): void {
             $container,
             new Request(['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/login']),
             function (GuardInterface $guard) use ($user): Response {
-                $guard->login($user, remember: true);
+                $guard->login($user, true);
 
                 return new Response('logged in');
             },
@@ -261,7 +261,7 @@ describe('remember-me through the middleware pipeline', function (): void {
             bootAuthContainer($provider),
             new Request(),
             function (GuardInterface $guard) use ($user): Response {
-                $guard->login($user, remember: true);
+                $guard->login($user, true);
 
                 return new Response('logged in');
             },

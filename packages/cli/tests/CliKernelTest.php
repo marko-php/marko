@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Cli\CliKernel;
 use Marko\Cli\ProjectFinder;
 use Marko\Core\Command\Output;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Marko\Core\Exceptions\MarkoException;
 
 function createTempProjectDir(): string
@@ -59,6 +60,19 @@ class TestProjectFinder extends ProjectFinder
         $this->findCallCount++;
 
         return $this->findResult;
+    }
+}
+
+class CliDetailedDoubleException extends RuntimeException implements DetailedExceptionInterface
+{
+    public function getContext(): string
+    {
+        return 'While clearing the cache';
+    }
+
+    public function getSuggestion(): string
+    {
+        return 'Check the cache directory';
     }
 }
 
@@ -405,6 +419,52 @@ it('catches and displays exceptions with helpful messages', function () {
         cleanupTempDir($projectRoot);
     }
 });
+
+it(
+    'shows the context and suggestion of an exception that implements DetailedExceptionInterface in the CLI',
+    function () {
+        $projectRoot = createTempProjectDir();
+        file_put_contents($projectRoot . '/vendor/autoload.php', '<?php return null;');
+
+        try {
+            $projectFinder = new TestProjectFinder();
+            $projectFinder->findResult = $projectRoot;
+            $outputStream = fopen('php://memory', 'r+');
+
+            $mockCommandRunner = new class ()
+            {
+                public function run(
+                    string $name,
+                    object $input,
+                    object $output,
+                ): int {
+                    throw new CliDetailedDoubleException('Could not clear the cache');
+                }
+            };
+
+            $kernel = new CliKernel(
+                $projectFinder,
+                createMockApplicationFactory(commandRunner: $mockCommandRunner),
+                new Output($outputStream),
+            );
+
+            $exitCode = $kernel->run(['marko', 'cache:clear']);
+
+            rewind($outputStream);
+
+            expect($exitCode)->toBe(1)
+                ->and(stream_get_contents($outputStream))->toBe(
+                    "\nError: Could not clear the cache\n"
+                    . "  Context: While clearing the cache\n"
+                    . "  Suggestion: Check the cache directory\n\n",
+                );
+
+            fclose($outputStream);
+        } finally {
+            cleanupTempDir($projectRoot);
+        }
+    },
+);
 
 it('shows the context and suggestion of a MarkoException thrown by a command', function () {
     $projectRoot = createTempProjectDir();

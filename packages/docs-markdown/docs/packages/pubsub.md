@@ -59,10 +59,10 @@ class OrderService
         // ... persist the order ...
 
         $this->publisher->publish(
-            channel: 'orders',
-            message: new Message(
-                channel: 'orders',
-                payload: json_encode(['id' => $order->id, 'status' => 'placed']),
+            'orders',
+            new Message(
+                'orders',
+                json_encode(['id' => $order->id, 'status' => 'placed']),
             ),
         );
     }

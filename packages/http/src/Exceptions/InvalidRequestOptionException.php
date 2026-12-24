@@ -80,12 +80,12 @@ class InvalidRequestOptionException extends MarkoException
         string $reason,
     ): UnsupportedHttpFeatureException {
         return new UnsupportedHttpFeatureException(new UnsupportedFeature(
-            $key,
-            $driver,
-            "Use an HTTP client driver that supports '$key', or remove the option. "
+            feature: $key,
+            driver: $driver,
+            suggestion: "Use an HTTP client driver that supports '$key', or remove the option. "
                 . 'The option is never silently ignored, because callers rely on it for security.',
-            $reason,
-            "HTTP request option '$key' is not supported by $driver.",
+            context: $reason,
+            message: "HTTP request option '$key' is not supported by $driver.",
         ));
     }
 

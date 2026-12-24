@@ -145,4 +145,20 @@ describe('PositionalArgumentsRector', function (): void {
             assertPositionalRewrite('ContextWithoutThrowable');
         },
     );
+
+    it('does not add names to a Marko exception call on static', function (): void {
+        assertPositionalUnchanged('ExceptionStaticReceiver');
+    });
+
+    it('adds the missing names to a Marko exception call it cannot reorder safely', function (): void {
+        assertPositionalRewrite('ExceptionUnsafeReorder');
+    });
+
+    it('names the arguments of a class whose constructor takes a context and a suggestion', function (): void {
+        assertPositionalRewrite('TextCarrier');
+    });
+
+    it('treats a class whose constructor takes only a context as an ordinary class', function (): void {
+        assertPositionalRewrite('TextCarrierNot');
+    });
 });

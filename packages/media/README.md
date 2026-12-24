@@ -23,11 +23,11 @@ class PostController
     public function uploadAvatar(): void
     {
         $file = new UploadedFile(
-            name: $_FILES['avatar']['name'],
-            tmpPath: $_FILES['avatar']['tmp_name'],
-            mimeType: $_FILES['avatar']['type'],
-            size: $_FILES['avatar']['size'],
-            extension: pathinfo($_FILES['avatar']['name'], PATHINFO_EXTENSION),
+            $_FILES['avatar']['name'],
+            $_FILES['avatar']['tmp_name'],
+            $_FILES['avatar']['type'],
+            $_FILES['avatar']['size'],
+            pathinfo($_FILES['avatar']['name'], PATHINFO_EXTENSION),
         );
 
         $media = $this->mediaManager->upload($file);

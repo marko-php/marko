@@ -249,7 +249,7 @@ $rateLimiter->limit('login:ada@example.com', Duration::fromSeconds(30));
 
 // ... the code under test
 
-$rateLimiter->assertAttempted('login:ada@example.com', times: 1);
+$rateLimiter->assertAttempted('login:ada@example.com', 1);
 ```
 
 ## Customization

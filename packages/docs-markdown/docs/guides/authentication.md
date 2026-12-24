@@ -75,7 +75,7 @@ readonly class DashboardController
     public function index(
         #[CurrentUser] User $user,
     ): Response {
-        return Response::json(data: [
+        return Response::json([
             'message' => "Welcome, $user->name",
         ]);
     }
@@ -226,8 +226,8 @@ return [
         $guardDriverRegistry->extend(
             'api-key',
             fn (string $name, array $config, UserProviderInterface $provider): GuardInterface => new ApiKeyGuard(
-                provider: $provider,
-                name: $name,
+                $provider,
+                $name,
             ),
         );
     },

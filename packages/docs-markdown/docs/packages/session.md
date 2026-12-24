@@ -130,7 +130,7 @@ class PostController
     {
         // ...delete the post
 
-        return $this->messageResponder->success('Post deleted.', redirectTo: 'posts.index');
+        return $this->messageResponder->success('Post deleted.', 'posts.index');
     }
 }
 ```

@@ -27,19 +27,19 @@ class PostController
     #[Get('/posts')]
     public function index(): Response
     {
-        return Response::json(data: ['posts' => []]);
+        return Response::json(['posts' => []]);
     }
 
     #[Get('/posts/{id}')]
     public function show(int $id): Response
     {
-        return Response::json(data: ['id' => $id]);
+        return Response::json(['id' => $id]);
     }
 
     #[Post('/posts')]
     public function store(#[FromBody] string $title): Response
     {
-        return Response::json(data: ['title' => $title], statusCode: 201);
+        return Response::json(['title' => $title], 201);
     }
 
     #[Delete('/posts/{id}')]

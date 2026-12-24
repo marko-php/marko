@@ -38,9 +38,9 @@ class PlainUnsupportedFeatureException extends Exception implements UnsupportedF
 
 it('builds the standard message naming the feature and the driver', function (): void {
     $unsupported = new UnsupportedFeature(
-        'Pattern subscriptions',
-        'pgsql',
-        'Use the redis driver',
+        feature: 'Pattern subscriptions',
+        driver: 'pgsql',
+        suggestion: 'Use the redis driver',
     );
 
     expect($unsupported->message())->toBe('Pattern subscriptions is not supported by the pgsql driver');
@@ -48,11 +48,11 @@ it('builds the standard message naming the feature and the driver', function ():
 
 it('uses a caller-supplied message and context when given', function (): void {
     $unsupported = new UnsupportedFeature(
-        'Pattern subscriptions',
-        'pgsql',
-        'Use the redis driver',
-        'While subscribing',
-        'Custom message',
+        feature: 'Pattern subscriptions',
+        driver: 'pgsql',
+        suggestion: 'Use the redis driver',
+        context: 'While subscribing',
+        message: 'Custom message',
     );
 
     expect($unsupported->message())->toBe('Custom message')
@@ -61,9 +61,9 @@ it('uses a caller-supplied message and context when given', function (): void {
 
 it('builds the default context naming the feature and the driver when no context is given', function (): void {
     $unsupported = new UnsupportedFeature(
-        'Pattern subscriptions',
-        'pgsql',
-        'Use the redis driver',
+        feature: 'Pattern subscriptions',
+        driver: 'pgsql',
+        suggestion: 'Use the redis driver',
     );
 
     expect($unsupported->context())->toBe('While using Pattern subscriptions on the pgsql driver');
@@ -117,11 +117,11 @@ it(
     'creates an UnsupportedFeatureException from an UnsupportedFeature value with its message, context and suggestion',
     function (): void {
         $exception = UnsupportedFeatureException::fromUnsupportedFeature(new UnsupportedFeature(
-            'Row locks',
-            'SQLite',
-            'Use pgsql',
-            'While locking',
-            'Locking is unavailable',
+            feature: 'Row locks',
+            driver: 'SQLite',
+            suggestion: 'Use pgsql',
+            context: 'While locking',
+            message: 'Locking is unavailable',
         ));
 
         expect($exception->getMessage())->toBe('Locking is unavailable')
@@ -134,9 +134,9 @@ it(
 
 it('lets a subclass of a non-Marko exception implement the interface through the helper', function (): void {
     $exception = new PlainUnsupportedFeatureException(new UnsupportedFeature(
-        'Challenges',
-        'token',
-        'Use the session guard',
+        feature: 'Challenges',
+        driver: 'token',
+        suggestion: 'Use the session guard',
     ));
 
     expect($exception)->toBeInstanceOf(UnsupportedFeatureExceptionInterface::class)

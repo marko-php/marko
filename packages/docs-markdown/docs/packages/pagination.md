@@ -21,10 +21,10 @@ The most common approach --- pass items, total count, per-page, and current page
 use Marko\Pagination\OffsetPaginator;
 
 $paginator = new OffsetPaginator(
-    items: $items,
-    total: 150,
-    perPage: 15,
-    currentPage: 3,
+    $items,
+    150,
+    15,
+    3,
 );
 
 $paginator->items();        // Items for page 3
@@ -45,10 +45,10 @@ use Marko\Pagination\CursorPaginator;
 $cursor = new Cursor(['id' => 42]);
 
 $paginator = new CursorPaginator(
-    items: $items,
-    perPage: 20,
-    cursor: $cursor,
-    nextCursor: new Cursor(['id' => 62]),
+    $items,
+    20,
+    $cursor,
+    new Cursor(['id' => 62]),
 );
 
 $paginator->hasMorePages();           // true

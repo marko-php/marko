@@ -63,7 +63,7 @@ Before adding a second form of anything (a second syntax, a second return shape,
 
 A second form that is added anyway replaces the first: the old one is deprecated and removed at the next breaking release. Two forms never stay side by side for good.
 
-Examples of the rule in use: attributes are the only way to attach metadata to code, with no XML or config alternative. A before plugin changes arguments by returning the full list in order, with no keyed form. Arguments are passed by position, with names only in attributes, after a skipped optional parameter, and on Marko exception calls (code standards rule 18, enforced by Rector).
+Examples of the rule in use: attributes are the only way to attach metadata to code, with no XML or config alternative. A before plugin changes arguments by returning the full list in order, with no keyed form. Arguments are passed by position, with names only in attributes, after a skipped optional parameter, and on Marko exception calls with two or more arguments (code standards rule 18, enforced by Rector).
 
 ### Target Developer
 
@@ -964,7 +964,7 @@ use Marko\Config\Env;
 
 return [
     'host' => Env::string('MAIL_HOST', 'localhost'),
-    'port' => Env::int('MAIL_PORT', 1025, min: 1, max: 65535),
+    'port' => Env::int('MAIL_PORT', 1025, 1, 65535),
 ];
 ```
 
@@ -1219,7 +1219,7 @@ use Marko\Config\Env;
 
 return [
     'host' => Env::string('DB_HOST', 'localhost'),
-    'port' => Env::int('DB_PORT', 3306, min: 1, max: 65535),
+    'port' => Env::int('DB_PORT', 3306, 1, 65535),
 ];
 
 // Application code reads config, not env vars
@@ -1280,8 +1280,8 @@ return [
 ];
 
 // Scoped access uses cascade
-$config->getString('store.currency', scope: 'tenant-eu');  // 'EUR' (from scopes.tenant-eu)
-$config->getFloat('store.tax_rate', scope: 'tenant-uk');   // 0.08 (falls back to default)
+$config->getString('store.currency', 'tenant-eu');  // 'EUR' (from scopes.tenant-eu)
+$config->getFloat('store.tax_rate', 'tenant-uk');   // 0.08 (falls back to default)
 
 // Without scope - no cascade, accesses directly
 $config->get('store.currency');                            // throws ConfigNotFoundException (not at top level)

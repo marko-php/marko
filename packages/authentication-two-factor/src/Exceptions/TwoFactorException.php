@@ -73,11 +73,11 @@ class TwoFactorException extends MarkoException
         string $guard,
     ): UnsupportedTwoFactorFeatureException {
         return new UnsupportedTwoFactorFeatureException(new UnsupportedFeature(
-            'login challenges',
-            $guard,
-            "Use a 'session' guard for two-factor logins, or pass the right guard name",
-            'Two-factor login needs a guard that implements ChallengeableGuardInterface, such as the session guard',
-            "Guard '$guard' does not support login challenges",
+            feature: 'login challenges',
+            driver: $guard,
+            suggestion: "Use a 'session' guard for two-factor logins, or pass the right guard name",
+            context: 'Two-factor login needs a guard that implements ChallengeableGuardInterface, such as the session guard',
+            message: "Guard '$guard' does not support login challenges",
         ));
     }
 

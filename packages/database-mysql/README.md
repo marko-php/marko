@@ -24,7 +24,7 @@ use Marko\Config\Env;
 return [
     'driver' => 'mysql',
     'host' => Env::string('DB_HOST', 'localhost'),
-    'port' => Env::int('DB_PORT', 3306, min: 1, max: 65535),
+    'port' => Env::int('DB_PORT', 3306, 1, 65535),
     'database' => Env::string('DB_DATABASE', 'marko'),
     'username' => Env::string('DB_USERNAME', 'root'),
     'password' => Env::string('DB_PASSWORD', ''),

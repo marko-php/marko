@@ -17,7 +17,7 @@ use Marko\PubSub\Message;
 
 $publisher->publish(
     channel: 'user.42',
-    message: new Message(channel: 'user.42', payload: json_encode(['text' => 'Hello!'])),
+    message: new Message('user.42', json_encode(['text' => 'Hello!'])),
 );
 
 // Every subscription from the process shares one Redis connection

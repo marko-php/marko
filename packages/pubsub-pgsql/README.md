@@ -29,8 +29,8 @@ use Marko\PubSub\SubscriberInterface;
 $publisher->publish(
     channel: 'orders',
     message: new Message(
-        channel: 'orders',
-        payload: json_encode(['id' => $order->id, 'status' => 'placed']),
+        'orders',
+        json_encode(['id' => $order->id, 'status' => 'placed']),
     ),
 );
 

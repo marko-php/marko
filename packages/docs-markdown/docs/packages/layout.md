@@ -146,7 +146,7 @@ class CustomizeLayoutPlugin
     public function collect(ComponentCollection $result): ComponentCollection
     {
         $result->remove(OtherComponent::class);
-        $result->move(MyComponent::class, 'sidebar', newSortOrder: 5);
+        $result->move(MyComponent::class, 'sidebar', 5);
 
         return $result;
     }

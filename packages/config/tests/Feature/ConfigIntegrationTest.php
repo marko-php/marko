@@ -28,8 +28,8 @@ describe('Config Integration', function (): void {
 
         $provider = $container->get(ConfigServiceProvider::class);
         $repository = $provider->createRepository(
-            modulePaths: [$this->moduleAPath],
-            rootConfigPath: $this->fixturesPath . '/empty-config',
+            [$this->moduleAPath],
+            $this->fixturesPath . '/empty-config',
         );
 
         // Module A provides database config
@@ -42,8 +42,8 @@ describe('Config Integration', function (): void {
 
         $provider = $container->get(ConfigServiceProvider::class);
         $repository = $provider->createRepository(
-            modulePaths: [],
-            rootConfigPath: $this->appConfigPath,
+            [],
+            $this->appConfigPath,
         );
 
         // App config provides cache settings
@@ -56,8 +56,8 @@ describe('Config Integration', function (): void {
 
         $provider = $container->get(ConfigServiceProvider::class);
         $repository = $provider->createRepository(
-            modulePaths: [$this->moduleAPath, $this->moduleBPath],
-            rootConfigPath: $this->appConfigPath,
+            [$this->moduleAPath, $this->moduleBPath],
+            $this->appConfigPath,
         );
 
         // Module A: host=localhost, port=3306
@@ -71,8 +71,8 @@ describe('Config Integration', function (): void {
     it('keeps a key the app config sets to null over a module default of null', function () {
         $provider = createContainerWithBindings()->get(ConfigServiceProvider::class);
         $repository = $provider->createRepository(
-            modulePaths: [$this->fixturesPath . '/null-module'],
-            rootConfigPath: $this->fixturesPath . '/null-app-config',
+            [$this->fixturesPath . '/null-module'],
+            $this->fixturesPath . '/null-app-config',
         );
 
         expect($repository->has('authentication.remember.cookie.secure'))->toBeTrue()
@@ -85,8 +85,8 @@ describe('Config Integration', function (): void {
     it('removes a module key the app config marks with RemoveKey and never stores the marker', function () {
         $provider = createContainerWithBindings()->get(ConfigServiceProvider::class);
         $repository = $provider->createRepository(
-            modulePaths: [$this->fixturesPath . '/null-module'],
-            rootConfigPath: $this->fixturesPath . '/null-app-config',
+            [$this->fixturesPath . '/null-module'],
+            $this->fixturesPath . '/null-app-config',
         );
 
         expect($repository->getArray('authentication.guards'))->toBe(['web' => 'session'])
@@ -99,8 +99,8 @@ describe('Config Integration', function (): void {
         // Create and register the repository
         $provider = $container->get(ConfigServiceProvider::class);
         $repository = $provider->createRepository(
-            modulePaths: [$this->moduleAPath],
-            rootConfigPath: $this->fixturesPath . '/empty-config',
+            [$this->moduleAPath],
+            $this->fixturesPath . '/empty-config',
         );
         $container->instance(ConfigRepositoryInterface::class, $repository);
 
@@ -134,8 +134,8 @@ PHP);
             $container = createContainerWithBindings();
             $provider = $container->get(ConfigServiceProvider::class);
             $repository = $provider->createRepository(
-                modulePaths: [],
-                rootConfigPath: $tempDir . '/app-config',
+                [],
+                $tempDir . '/app-config',
             );
 
             expect($repository->get('database.host'))->toBe('env-provided-host')
@@ -171,8 +171,8 @@ PHP);
             $container = createContainerWithBindings();
             $provider = $container->get(ConfigServiceProvider::class);
             $repository = $provider->createRepository(
-                modulePaths: [],
-                rootConfigPath: $tempDir . '/app-config',
+                [],
+                $tempDir . '/app-config',
             );
 
             expect($repository->get('database.host'))->toBe('default-host')
@@ -189,8 +189,8 @@ PHP);
         $container = createContainerWithBindings();
         $provider = $container->get(ConfigServiceProvider::class);
         $repository = $provider->createRepository(
-            modulePaths: [],
-            rootConfigPath: $this->fixturesPath . '/empty-config',
+            [],
+            $this->fixturesPath . '/empty-config',
         );
 
         try {
@@ -224,8 +224,8 @@ PHP);
             $container = createContainerWithBindings();
             $provider = $container->get(ConfigServiceProvider::class);
             $provider->createRepository(
-                modulePaths: [],
-                rootConfigPath: $tempDir . '/app-config',
+                [],
+                $tempDir . '/app-config',
             );
 
             expect(false)->toBeTrue(); // Should not reach here
@@ -256,8 +256,8 @@ PHP);
             $container = createContainerWithBindings();
             $provider = $container->get(ConfigServiceProvider::class);
             $provider->createRepository(
-                modulePaths: [],
-                rootConfigPath: $tempDir . '/app-config',
+                [],
+                $tempDir . '/app-config',
             );
 
             expect(false)->toBeTrue(); // Should not reach here
@@ -318,8 +318,8 @@ PHP);
             $container = createContainerWithBindings();
             $provider = $container->get(ConfigServiceProvider::class);
             $repository = $provider->createRepository(
-                modulePaths: [$tempDir . '/module-x', $tempDir . '/module-y'],
-                rootConfigPath: $tempDir . '/app-config',
+                [$tempDir . '/module-x', $tempDir . '/module-y'],
+                $tempDir . '/app-config',
             );
 
             // Verify merged config
@@ -328,8 +328,8 @@ PHP);
                 ->and($repository->get('app.debug'))->toBeTrue()
                 ->and($repository->has('app.name'))->toBeTrue()
                 ->and($repository->has('app.nonexistent'))->toBeFalse()
-                ->and($repository->get('app.locale', scope: 'eu'))->toBe('de_DE')
-                ->and($repository->get('app.locale', scope: 'us'))->toBe('en_US');
+                ->and($repository->get('app.locale', 'eu'))->toBe('de_DE')
+                ->and($repository->get('app.locale', 'us'))->toBe('en_US');
 
             // Verify dot notation access
 
@@ -389,21 +389,21 @@ PHP);
             $container = createContainerWithBindings();
             $provider = $container->get(ConfigServiceProvider::class);
             $repository = $provider->createRepository(
-                modulePaths: [],
-                rootConfigPath: $tempDir . '/app-config',
+                [],
+                $tempDir . '/app-config',
             );
 
             // Verify scope resolution: tenant-eu has scoped value
-            expect($repository->get('store.currency', scope: 'tenant-eu'))->toBe('EUR')
-                ->and($repository->get('store.locale', scope: 'tenant-eu'))->toBe('de_DE')
-                ->and($repository->get('store.tax_rate', scope: 'tenant-eu'))->toBe(0.19)
-                ->and($repository->get('store.currency', scope: 'tenant-uk'))->toBe('GBP')
-                ->and($repository->get('store.locale', scope: 'tenant-uk'))->toBe('en_GB')
-                ->and($repository->get('store.shipping.free_threshold', scope: 'tenant-eu'))->toBe(50.00)
-                ->and($repository->get('store.shipping.free_threshold', scope: 'tenant-uk'))->toBe(50.00)
-                ->and($repository->get('store.shipping.provider', scope: 'tenant-eu'))->toBe('dhl')
-                ->and($repository->get('store.shipping.provider', scope: 'tenant-uk'))->toBe('ups')
-                ->and($repository->get('store.currency', scope: 'unknown-tenant'))->toBe('USD');
+            expect($repository->get('store.currency', 'tenant-eu'))->toBe('EUR')
+                ->and($repository->get('store.locale', 'tenant-eu'))->toBe('de_DE')
+                ->and($repository->get('store.tax_rate', 'tenant-eu'))->toBe(0.19)
+                ->and($repository->get('store.currency', 'tenant-uk'))->toBe('GBP')
+                ->and($repository->get('store.locale', 'tenant-uk'))->toBe('en_GB')
+                ->and($repository->get('store.shipping.free_threshold', 'tenant-eu'))->toBe(50.00)
+                ->and($repository->get('store.shipping.free_threshold', 'tenant-uk'))->toBe(50.00)
+                ->and($repository->get('store.shipping.provider', 'tenant-eu'))->toBe('dhl')
+                ->and($repository->get('store.shipping.provider', 'tenant-uk'))->toBe('ups')
+                ->and($repository->get('store.currency', 'unknown-tenant'))->toBe('USD');
 
             // Verify scope resolution: tenant-uk has scoped values
 
@@ -449,8 +449,8 @@ PHP);
             $container = createContainerWithBindings();
             $provider = $container->get(ConfigServiceProvider::class);
             $repository = $provider->createRepository(
-                modulePaths: [],
-                rootConfigPath: $tempDir . '/app-config',
+                [],
+                $tempDir . '/app-config',
             );
 
             // Create scoped instances

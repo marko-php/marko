@@ -24,9 +24,9 @@ use Marko\Config\Env;
 
 return [
     'host' => Env::string('PUBSUB_REDIS_HOST', '127.0.0.1'),
-    'port' => Env::int('PUBSUB_REDIS_PORT', 6379, min: 1, max: 65535),
+    'port' => Env::int('PUBSUB_REDIS_PORT', 6379, 1, 65535),
     'password' => Env::nullableString('PUBSUB_REDIS_PASSWORD'),
-    'database' => Env::int('PUBSUB_REDIS_DATABASE', 0, min: 0),
+    'database' => Env::int('PUBSUB_REDIS_DATABASE', 0, 0),
     'scheme' => Env::string('PUBSUB_REDIS_SCHEME', 'tcp'),
 ];
 ```
@@ -93,10 +93,10 @@ class NotificationService
         string $text,
     ): void {
         $this->publisher->publish(
-            channel: "user.$userId",
-            message: new Message(
-                channel: "user.$userId",
-                payload: json_encode(['text' => $text]),
+            "user.$userId",
+            new Message(
+                "user.$userId",
+                json_encode(['text' => $text]),
             ),
         );
     }

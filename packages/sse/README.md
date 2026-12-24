@@ -19,15 +19,15 @@ use Marko\Sse\StreamingResponse;
 use Time\Duration;
 
 $stream = new SseStream(
-    dataProvider: function () use (&$lastEventId): array {
+    function () use (&$lastEventId): array {
         $events = [];
 
         foreach ($this->messages->findSince($lastEventId) as $message) {
             $lastEventId = (string) $message->id;
             $events[] = new SseEvent(
-                data: ['id' => $message->id, 'text' => $message->body],
-                event: 'message',
-                id: $message->id,
+                ['id' => $message->id, 'text' => $message->body],
+                'message',
+                $message->id,
             );
         }
 

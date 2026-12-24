@@ -21,13 +21,13 @@ return [
 
     'hashers' => [
         'bcrypt' => [
-            'cost' => Env::int('BCRYPT_COST', 12, min: 4, max: 31),
+            'cost' => Env::int('BCRYPT_COST', 12, 4, 31),
         ],
 
         'argon2id' => [
-            'memory' => Env::int('ARGON2_MEMORY', 65536, min: 8),
-            'time' => Env::int('ARGON2_TIME', 4, min: 1),
-            'threads' => Env::int('ARGON2_THREADS', 1, min: 1),
+            'memory' => Env::int('ARGON2_MEMORY', 65536, 8),
+            'time' => Env::int('ARGON2_TIME', 4, 1),
+            'threads' => Env::int('ARGON2_THREADS', 1, 1),
         ],
     ],
 ];

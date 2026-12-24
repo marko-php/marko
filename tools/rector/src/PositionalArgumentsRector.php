@@ -31,6 +31,7 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ExtendedMethodReflection;
 use PHPStan\Reflection\FunctionReflection;
 use PHPStan\Reflection\ParameterReflection;
+use PHPStan\Reflection\ParametersAcceptor;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\TypeCombinator;
 use Rector\NodeTypeResolver\Node\AttributeKey;
@@ -85,16 +86,23 @@ class PositionalArgumentsRector extends AbstractRector
             return null;
         }
 
-        // A Marko exception takes same-typed strings, so a call with several arguments names every one.
         if (
-            count($args) > 1
-            && (
+            (
                 $node instanceof New_
                 || $node instanceof StaticCall
             )
-            && $this->targetsMarkoException($node)
+            && $this->targetsExceptionTexts($node)
         ) {
-            return $this->nameArguments($node, $args);
+            // `static` is the called class, which may be a subclass with other parameter names. Adding names,
+            // or removing them, would rely on the signature written here, so the call stays as it is.
+            if ($this->isStaticKeyword($node->class)) {
+                return null;
+            }
+
+            // Exception texts are same-typed strings, so a call with several arguments names every one.
+            if (count($args) > 1) {
+                return $this->nameArguments($node, $args);
+            }
         }
 
         if (!array_any($args, fn (Arg $arg): bool => $arg->name !== null)) {
@@ -130,7 +138,8 @@ class PositionalArgumentsRector extends AbstractRector
     }
 
     /**
-     * Names every argument after the parameter it fills and writes them in the order of the signature.
+     * Names every argument after the parameter it fills and, where that is safe, writes them in the order of
+     * the signature.
      *
      * @param array<Arg> $args
      */
@@ -145,15 +154,17 @@ class PositionalArgumentsRector extends AbstractRector
             return null;
         }
 
-        $reorders = $ordered !== $args;
-        $isNamed = !$reorders
-            && array_all($args, fn (Arg $arg): bool => $arg->name !== null);
-        $isUnsafe = $reorders
-            && $this->mayDependOnEvaluationOrder($args);
+        // Where moving an argument could change what runs first, the names are added and nothing moves.
+        if (
+            $ordered !== $args
+            && $this->mayDependOnEvaluationOrder($args)
+        ) {
+            $ordered = $args;
+        }
 
         if (
-            $isNamed
-            || $isUnsafe
+            $ordered === $args
+            && array_all($args, fn (Arg $arg): bool => $arg->name !== null)
         ) {
             return null;
         }
@@ -238,10 +249,12 @@ class PositionalArgumentsRector extends AbstractRector
     }
 
     /**
-     * Whether the call reaches exactly the Marko exception class it is written for. A call through a variable
-     * may reach a subclass with other parameter names.
+     * Whether the call reaches exactly the class it is written for, and that call takes exception texts: any
+     * such call on a Marko exception, or a constructor call on a class that carries the texts to one. A call
+     * through a variable may reach a subclass with other parameter names. For `static` this checks the class
+     * it is written in, and the caller leaves such a call alone.
      */
-    private function targetsMarkoException(
+    private function targetsExceptionTexts(
         New_|StaticCall $call,
     ): bool {
         if ($call->class instanceof Expr) {
@@ -251,7 +264,21 @@ class PositionalArgumentsRector extends AbstractRector
         $classNames = $this->receiverClassNames($call);
 
         return $classNames !== []
-            && array_all($classNames, $this->isMarkoException(?));
+            && array_all(
+                $classNames,
+                fn (string $className): bool => $this->isMarkoException($className)
+                    || (
+                        $call instanceof New_
+                        && $this->carriesExceptionTexts($className)
+                    ),
+            );
+    }
+
+    private function isStaticKeyword(
+        Node $class,
+    ): bool {
+        return $class instanceof Name
+            && $class->toLowerString() === 'static';
     }
 
     /**
@@ -273,6 +300,34 @@ class PositionalArgumentsRector extends AbstractRector
                 && $class->hasNativeMethod('getContext')
                 && $class->hasNativeMethod('getSuggestion')
             );
+    }
+
+    /**
+     * A class such as UnsupportedFeature, whose constructor takes the texts of an exception. Only that
+     * constructor is affected, so the class's other methods are ordinary ones.
+     */
+    private function carriesExceptionTexts(
+        string $className,
+    ): bool {
+        if (!$this->reflectionProvider->hasClass($className)) {
+            return false;
+        }
+
+        $class = $this->reflectionProvider->getClass($className);
+
+        if (!$class->hasNativeMethod(MethodName::CONSTRUCT)) {
+            return false;
+        }
+
+        return array_any(
+            $class->getNativeMethod(MethodName::CONSTRUCT)->getVariants(),
+            function (ParametersAcceptor $variant): bool {
+                $names = $this->namableParameterNames($variant->getParameters());
+
+                return in_array('context', $names, true)
+                    && in_array('suggestion', $names, true);
+            },
+        );
     }
 
     /**

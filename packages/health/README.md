@@ -25,11 +25,11 @@ class RedisHealthCheck implements HealthCheckInterface
     public function check(): HealthResult
     {
         return new HealthResult(
-            name: $this->getName(),
-            status: HealthStatus::Healthy,
-            message: 'Redis connection successful',
-            metadata: [],
-            duration: 0.001,
+            $this->getName(),
+            HealthStatus::Healthy,
+            'Redis connection successful',
+            [],
+            0.001,
         );
     }
 }

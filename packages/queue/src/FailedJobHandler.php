@@ -6,7 +6,7 @@ namespace Marko\Queue;
 
 use Marko\Core\Error\LoggedExceptions;
 use Marko\Core\Event\EventDispatcherInterface;
-use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Marko\Log\Contracts\LoggerInterface;
 use Marko\Queue\Event\JobFailedEvent;
 use Marko\Queue\Exceptions\FailedJobNotStoredException;
@@ -94,7 +94,7 @@ class FailedJobHandler implements FailedJobHandlerInterface
     private function contextOf(
         Throwable $reason,
     ): string {
-        return $reason instanceof MarkoException
+        return $reason instanceof DetailedExceptionInterface
             ? $reason->getContext()
             : '';
     }

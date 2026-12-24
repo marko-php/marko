@@ -12,12 +12,12 @@ class CartException extends MarkoException
         string $item,
         string $cart,
     ): static {
-        return new static(message: "$item is missing", context: "While reading $cart");
+        return new static("$item is missing", "While reading $cart");
     }
 
     public static function inBoth(string $item): static
     {
-        return static::missingItem(item: $item, cart: 'both');
+        return static::missingItem($item, 'both');
     }
 
     public static function inNone(string $item): static

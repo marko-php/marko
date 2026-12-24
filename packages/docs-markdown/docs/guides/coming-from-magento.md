@@ -699,7 +699,7 @@ class PostLimits
      */
     public function perPage(string $tenant): int
     {
-        return $this->configRepository->getInt('blog.per_page', scope: $tenant);
+        return $this->configRepository->getInt('blog.per_page', $tenant);
     }
 }
 ```

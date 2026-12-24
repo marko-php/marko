@@ -29,7 +29,7 @@ return [
     ],
     'smtp' => [
         'host' => Env::string('MAIL_HOST', 'localhost'),
-        'port' => Env::int('MAIL_PORT', 587, min: 1, max: 65535),
+        'port' => Env::int('MAIL_PORT', 587, 1, 65535),
         'encryption' => Env::string('MAIL_ENCRYPTION', 'tls'),
         'username' => Env::nullableString('MAIL_USERNAME'),
         'password' => Env::nullableString('MAIL_PASSWORD'),

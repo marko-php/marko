@@ -1604,7 +1604,7 @@ use App\Blog\Query\RecentSpec;
 
 $posts = $postRepository->matching(
     new PublishedSpec(),
-    new RecentSpec(limit: 5),
+    new RecentSpec(5),
 );
 ```
 

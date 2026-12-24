@@ -10,25 +10,25 @@ use RuntimeException;
 class Advice
 {
     public function __construct(
-        private readonly string $context = '',
-        private readonly string $suggestion = '',
+        private readonly string $where = '',
+        private readonly string $advice = '',
     ) {}
 
     public static function about(
         string $context,
         string $suggestion,
     ): self {
-        return new self(context: $context, suggestion: $suggestion);
+        return new self(where: $context, advice: $suggestion);
     }
 
     public function getContext(): string
     {
-        return $this->context;
+        return $this->where;
     }
 
     public function getSuggestion(): string
     {
-        return $this->suggestion;
+        return $this->advice;
     }
 }
 
@@ -62,7 +62,7 @@ class OnlySuggestionException extends RuntimeException
     }
 }
 
-$named = new Advice(context: 'config', suggestion: 'Set it');
+$named = new Advice(where: 'config', advice: 'Set it');
 $positional = new Advice('config', 'Set it');
 $factory = Advice::about(context: 'config', suggestion: 'Set it');
 $onlyContext = new OnlyContextException(message: 'Gone', context: 'config');

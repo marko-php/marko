@@ -215,8 +215,8 @@ function issueToken(
     ?string $expiresAt = null,
 ): string {
     return bootTokenContainer($tokenRepository)->get(TokenManager::class)->createToken(
-        user: new FakeAuthenticatable(1),
-        name: 'cli',
+        new FakeAuthenticatable(1),
+        'cli',
         expiresAt: $expiresAt !== null ? new DateTimeImmutable($expiresAt) : null,
     )->plainTextToken;
 }
@@ -252,8 +252,8 @@ it('builds the token guard with the database timezone config', function (): void
     $token = bootTokenContainer($tokenRepository, databaseTimezone: 'Asia/Tokyo')->get(
         TokenManager::class,
     )->createToken(
-        user: new FakeAuthenticatable(1),
-        name: 'cli',
+        new FakeAuthenticatable(1),
+        'cli',
         expiresAt: new DateTimeImmutable('2026-01-01T12:30:00Z'),
     )->plainTextToken;
 
@@ -280,8 +280,8 @@ it('lets a valid token through AuthMiddleware', function (): void {
 it('authenticates a request with a bearer token without a session driver', function (): void {
     $tokenRepository = new InMemoryTokenRepository();
     $token = bootTokenContainer($tokenRepository, sessionDriver: false)->get(TokenManager::class)->createToken(
-        user: new FakeAuthenticatable(),
-        name: 'cli',
+        new FakeAuthenticatable(),
+        'cli',
     )->plainTextToken;
 
     $response = tokenRouter(bootTokenContainer($tokenRepository, sessionDriver: false))
@@ -335,9 +335,9 @@ it(
     function (): void {
         $tokenRepository = new InMemoryTokenRepository();
         $token = bootTokenContainer($tokenRepository)->get(TokenManager::class)->createToken(
-            user: new FakeAuthenticatable(1),
-            name: 'cli',
-            abilities: ['posts:write'],
+            new FakeAuthenticatable(1),
+            'cli',
+            ['posts:write'],
         )->plainTextToken;
 
         $withUser = tokenRouter(bootTokenContainer($tokenRepository))->handle(bearerRequest('/publish', $token));

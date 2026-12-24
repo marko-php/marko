@@ -30,7 +30,7 @@ return [
         'write' => [
             'driver'   => 'pgsql',
             'host'     => Env::string('DB_WRITE_HOST', 'localhost'),
-            'port'     => Env::int('DB_WRITE_PORT', 5432, min: 1, max: 65535),
+            'port'     => Env::int('DB_WRITE_PORT', 5432, 1, 65535),
             'database' => Env::string('DB_DATABASE', 'marko'),
             'username' => Env::string('DB_USERNAME', 'postgres'),
             'password' => Env::string('DB_PASSWORD', ''),
@@ -39,7 +39,7 @@ return [
             [
                 'driver'   => 'pgsql',
                 'host'     => Env::string('DB_READ_HOST_1', 'replica-1'),
-                'port'     => Env::int('DB_READ_PORT_1', 5432, min: 1, max: 65535),
+                'port'     => Env::int('DB_READ_PORT_1', 5432, 1, 65535),
                 'database' => Env::string('DB_DATABASE', 'marko'),
                 'username' => Env::string('DB_USERNAME', 'postgres'),
                 'password' => Env::string('DB_PASSWORD', ''),
@@ -47,7 +47,7 @@ return [
             [
                 'driver'   => 'pgsql',
                 'host'     => Env::string('DB_READ_HOST_2', 'replica-2'),
-                'port'     => Env::int('DB_READ_PORT_2', 5432, min: 1, max: 65535),
+                'port'     => Env::int('DB_READ_PORT_2', 5432, 1, 65535),
                 'database' => Env::string('DB_DATABASE', 'marko'),
                 'username' => Env::string('DB_USERNAME', 'postgres'),
                 'password' => Env::string('DB_PASSWORD', ''),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marko\Database\Exceptions;
 
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Marko\Core\Exceptions\MarkoException;
 use Throwable;
 
@@ -23,7 +24,7 @@ class DatabaseCreationException extends MarkoException
         $reason = $previous->getMessage();
 
         if (
-            $previous instanceof MarkoException
+            $previous instanceof DetailedExceptionInterface
             && $previous->getContext() !== ''
         ) {
             $reason .= ' (' . $previous->getContext() . ')';

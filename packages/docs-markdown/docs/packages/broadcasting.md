@@ -55,7 +55,7 @@ class SeatService
             new PrivateChannel("orders.$showId"),
             'order.updated',
             ['seat' => $seat],
-            id: 'evt-1001',
+            'evt-1001',
         );
     }
 }
@@ -94,7 +94,7 @@ readonly class OrderShipped implements BroadcastableInterface
     }
 }
 
-$broadcaster->dispatch(new OrderShipped(orderId: 7, customerId: 42));
+$broadcaster->dispatch(new OrderShipped(7, 42));
 ```
 
 ### Authorizing Private Channels
@@ -161,8 +161,8 @@ class RoomPresenceAuthorizer implements PresenceChannelAuthorizerInterface
         }
 
         return new PresenceMember(
-            id: $user->getAuthIdentifier(),
-            info: ['name' => $roomMember->displayName],
+            $user->getAuthIdentifier(),
+            ['name' => $roomMember->displayName],
         );
     }
 }

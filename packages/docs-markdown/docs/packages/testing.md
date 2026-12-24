@@ -127,8 +127,8 @@ use Marko\Testing\Fake\FakeQueue;
 
 $queue = FakeQueue::withLockFactory(new FakeLockFactory());
 
-$queue->push(new ProposeStyleJob(studioId: 42));
-$queue->push(new ProposeStyleJob(studioId: 42)); // skipped: the lock is held
+$queue->push(new ProposeStyleJob(42));
+$queue->push(new ProposeStyleJob(42)); // skipped: the lock is held
 
 $queue->assertPushedOnce(ProposeStyleJob::class);
 $queue->assertSkipped(ProposeStyleJob::class, fn ($job) => $job->studioId === 42);
@@ -208,7 +208,7 @@ use Marko\Testing\Fake\FakeCookieJar;
 use Time\Duration;
 
 $cookies = new FakeCookieJar();
-$cookies->set('remember_me', 'token-value', lifetime: Duration::fromMinutes(60));
+$cookies->set('remember_me', 'token-value', Duration::fromMinutes(60));
 
 expect($cookies->get('remember_me'))->toBe('token-value');
 
@@ -262,10 +262,10 @@ The typed getters accept the same values as the real repository and throw a `Con
 use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeGuard;
 
-$guard = new FakeGuard(name: 'web', attemptResult: true);
+$guard = new FakeGuard('web', true);
 
 // Set current user directly
-$user = new FakeAuthenticatable(id: 1);
+$user = new FakeAuthenticatable(1);
 $guard->setUser($user);
 
 expect($guard->check())->toBeTrue()
@@ -279,7 +279,7 @@ $guard->assertAttempted();
 $guard->assertAttempted(fn (array $creds) => $creds['email'] === 'user@example.com');
 
 // The callback also receives the attempt's remember flag; $guard->attemptRemembers lists them all
-$guard->attempt(['email' => 'user@example.com', 'password' => 'secret'], remember: true);
+$guard->attempt(['email' => 'user@example.com', 'password' => 'secret'], true);
 $guard->assertAttempted(fn (array $creds, bool $remember) => $remember);
 
 // Simulate logout
@@ -341,7 +341,7 @@ use Marko\Filesystem\Contracts\FilesystemManagerInterface;
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeFilesystem;
 
-$fake = new FakeFilesystem(clock: new FakeClock(), public: false);
+$fake = new FakeFilesystem(new FakeClock(), false);
 $container->get(FilesystemManagerInterface::class)->useDisk('s3', $fake);
 
 // ... run the code under test ...
@@ -377,9 +377,9 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeFilesystem;
 
 $fake = new FakeFilesystem(
-    clock: new FakeClock('2026-12-17 12:00:00'),
-    public: false,
-    capabilities: [TemporaryUrlInterface::class, RangedReadInterface::class, DirectUploadInterface::class],
+    new FakeClock('2026-12-17 12:00:00'),
+    false,
+    [TemporaryUrlInterface::class, RangedReadInterface::class, DirectUploadInterface::class],
 );
 $container->get(FilesystemManagerInterface::class)->useDisk('s3', $fake);
 ```
@@ -454,7 +454,7 @@ use Marko\Testing\Fake\FakeClock;
 use Time\Duration;
 
 $clock = new FakeClock();
-$cache = new FakeCache($clock, defaultTtl: Duration::fromMinutes(10));
+$cache = new FakeCache($clock, Duration::fromMinutes(10));
 
 new PopularPosts($cache)->load();
 
@@ -511,7 +511,7 @@ $rateLimiter->limit('login:ada@example.com', Duration::fromSeconds(30));
 
 // ... the code under test tries to log in as ada@example.com
 
-$rateLimiter->assertAttempted('login:ada@example.com', times: 1);
+$rateLimiter->assertAttempted('login:ada@example.com', 1);
 $rateLimiter->assertNotAttempted('login:bob@example.com');
 
 $rateLimiter->clear('login:ada@example.com'); // the key counts normally again
@@ -542,7 +542,7 @@ An empty list means that the code under test may not generate a UUID at all. Wit
 use Marko\Core\Command\Input;
 use Marko\Testing\Fake\FakeConfirmationPrompter;
 
-$prompter = new FakeConfirmationPrompter(answers: [true]);
+$prompter = new FakeConfirmationPrompter([true]);
 $command = new PurgeCommand($prompter);
 
 $command->execute(new Input(['marko', 'billing:purge']), $output);
@@ -561,8 +561,8 @@ Pass `interactive: false` to test the `--no-interaction` / no-terminal path: lik
 use Marko\Testing\Fake\FakeAuthenticatable;
 use Marko\Testing\Fake\FakeUserProvider;
 
-$user = new FakeAuthenticatable(id: 1, password: 'hashed');
-$provider = new FakeUserProvider(users: [1 => $user]);
+$user = new FakeAuthenticatable(1, 'hashed');
+$provider = new FakeUserProvider([1 => $user]);
 
 $found = $provider->retrieveById(1);
 expect($found)->toBe($user);
@@ -588,7 +588,7 @@ $container->instance(UserPersisterInterface::class, $persister);
 
 $persister->assertNothingPersisted();
 
-$user = new FakeAuthenticatable(id: 1);
+$user = new FakeAuthenticatable(1);
 $persister->persist($user);
 
 $persister->assertPersisted($user);
@@ -670,10 +670,10 @@ use Marko\Testing\Fake\FakeProcessRunner;
 $processRunner = new FakeProcessRunner();
 
 $processRunner->stub(['git', 'rev-parse'], new ProcessResult(stdout: "develop\n"));
-$processRunner->stub(['git', 'push'], new ProcessResult(exitCode: 1, stderr: 'rejected'));
+$processRunner->stub(['git', 'push'], new ProcessResult(1, stderr: 'rejected'));
 
 // Simulate a timeout, or a command that cannot start
-$processRunner->stub(['ffmpeg'], new ProcessResult(exitCode: 143, timedOut: true));
+$processRunner->stub(['ffmpeg'], new ProcessResult(143, timedOut: true));
 $processRunner->stub(['pandoc'], new ProcessException('pandoc is not installed'));
 
 new Deployment($processRunner)->run();
@@ -721,7 +721,7 @@ Both methods check through `PHPUnit\Framework\Assert`, so each checked driver co
 ```php
 use Marko\Testing\Http\TestClient;
 
-$client = TestClient::boot(basePath: $projectRoot); // boots the Application once
+$client = TestClient::boot($projectRoot); // boots the Application once
 
 $client->get('/api/v1/shows/42')
     ->assertOk()
@@ -926,7 +926,7 @@ With an explicit `http://` URL, a `Secure` session cookie (the `marko/session` d
 ```php
 use Marko\Testing\Fake\FakeAuthenticatable;
 
-$this->http->actingAs(new FakeAuthenticatable(id: 7))
+$this->http->actingAs(new FakeAuthenticatable(7))
     ->get('/dashboard')
     ->assertOk();
 
@@ -1102,7 +1102,7 @@ use Marko\Core\Command\ConfirmationPrompterInterface;
 use Marko\Testing\Fake\FakeConfirmationPrompter;
 
 it('purges archived invoices after confirmation', function () {
-    $prompter = new FakeConfirmationPrompter(answers: [true]);
+    $prompter = new FakeConfirmationPrompter([true]);
     $this->database->swap(ConfirmationPrompterInterface::class, $prompter);
 
     $this->database->console()->run('billing:purge')->assertSuccessful();

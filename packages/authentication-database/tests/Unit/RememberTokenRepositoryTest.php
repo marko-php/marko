@@ -118,7 +118,7 @@ it('deletes every token of one user on a guard except the kept selector', functi
     $this->repository->store(rememberTokenRecord('other-user', $expiresAt, userId: 8));
     $this->repository->store(rememberTokenRecord('other-guard', $expiresAt, 'session', 7));
 
-    $deleted = $this->repository->deleteAllForUser('admin', 7, exceptSelector: 'laptop');
+    $deleted = $this->repository->deleteAllForUser('admin', 7, 'laptop');
 
     expect($deleted)->toBe(2)
         ->and(array_column($this->connection->rows(), 'selector'))->toBe(['laptop', 'other-user', 'other-guard']);
@@ -190,8 +190,8 @@ describe('SessionGuard over the remember_tokens table', function (): void {
     it('keeps two devices remembered and logs out only one of them', function (): void {
         $laptop = new FakeCookieJar();
         $phone = new FakeCookieJar();
-        ($this->guardFor)($laptop)->login($this->user, remember: true);
-        ($this->guardFor)($phone)->login($this->user, remember: true);
+        ($this->guardFor)($laptop)->login($this->user, true);
+        ($this->guardFor)($phone)->login($this->user, true);
 
         $laptopReturns = ($this->guardFor)($laptop)->user();
         $phoneReturns = ($this->guardFor)($phone)->user();
@@ -206,7 +206,7 @@ describe('SessionGuard over the remember_tokens table', function (): void {
 
     it('rejects a tampered validator', function (): void {
         $cookieJar = new FakeCookieJar();
-        ($this->guardFor)($cookieJar)->login($this->user, remember: true);
+        ($this->guardFor)($cookieJar)->login($this->user, true);
         $selector = explode(':', (string) $cookieJar->get('remember_admin'))[0];
         $cookieJar->set('remember_admin', $selector . ':' . str_repeat('f', 64));
 
@@ -216,7 +216,7 @@ describe('SessionGuard over the remember_tokens table', function (): void {
 
     it('deletes a device token that has expired when it is presented', function (): void {
         $cookieJar = new FakeCookieJar();
-        ($this->guardFor)($cookieJar)->login($this->user, remember: true);
+        ($this->guardFor)($cookieJar)->login($this->user, true);
 
         $this->clock->travel('+61 minutes');
 

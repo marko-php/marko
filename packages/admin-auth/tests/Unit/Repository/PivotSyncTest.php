@@ -11,11 +11,11 @@ beforeEach(function (): void {
     $this->connection = new SqlitePermissionConnection();
     $this->sync = new PivotSync($this->connection);
     $this->replaceRoles = fn (int $userId, array $roleIds) => $this->sync->replace(
-        table: 'admin_user_roles',
-        ownerColumn: 'user_id',
-        ownerId: $userId,
-        relatedColumn: 'role_id',
-        relatedIds: $roleIds,
+        'admin_user_roles',
+        'user_id',
+        $userId,
+        'role_id',
+        $roleIds,
     );
 });
 

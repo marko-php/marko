@@ -63,20 +63,20 @@ class CatalogSection implements AdminSectionInterface
     {
         return [
             new MenuItem(
-                id: 'products',
-                label: 'Products',
-                url: $this->adminConfig->getRoutePrefix() . '/catalog/products',
-                icon: 'package',
-                sortOrder: 10,
-                permission: 'catalog.products.view',
+                'products',
+                'Products',
+                $this->adminConfig->getRoutePrefix() . '/catalog/products',
+                'package',
+                10,
+                'catalog.products.view',
             ),
             new MenuItem(
-                id: 'categories',
-                label: 'Categories',
-                url: $this->adminConfig->getRoutePrefix() . '/catalog/categories',
-                icon: 'folder',
-                sortOrder: 20,
-                permission: 'catalog.categories.view',
+                'categories',
+                'Categories',
+                $this->adminConfig->getRoutePrefix() . '/catalog/categories',
+                'folder',
+                20,
+                'catalog.categories.view',
             ),
         ];
     }

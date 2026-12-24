@@ -46,11 +46,11 @@ class BroadcastException extends MarkoException
         string $channel,
     ): UnsupportedBroadcastFeatureException {
         return new UnsupportedBroadcastFeatureException(new UnsupportedFeature(
-            'presence channels',
-            $driver,
-            'Use a PrivateChannel instead, or switch to the Pusher driver (marko/broadcasting-pusher) for presence channels.',
-            "The $driver driver cannot track presence channel members",
-            "Presence channel '$channel' is not supported by $driver.",
+            feature: 'presence channels',
+            driver: $driver,
+            suggestion: 'Use a PrivateChannel instead, or switch to the Pusher driver (marko/broadcasting-pusher) for presence channels.',
+            context: "The $driver driver cannot track presence channel members",
+            message: "Presence channel '$channel' is not supported by $driver.",
         ));
     }
 

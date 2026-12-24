@@ -103,8 +103,8 @@ class PasskeyController
         #[CurrentUser] User $user,
     ): Response {
         return Response::json($this->passkeyRegistration->creationOptions(
-            userName: $user->email,
-            displayName: $user->name,
+            $user->email,
+            $user->name,
         ));
     }
 
@@ -113,8 +113,8 @@ class PasskeyController
         Request $request,
     ): Response {
         $passkey = $this->passkeyRegistration->register(
-            credential: $request->json('credential'),
-            name: (string) $request->json('name'),
+            $request->json('credential'),
+            (string) $request->json('name'),
         );
 
         return Response::json(['id' => $passkey->credentialId, 'name' => $passkey->name], 201);

@@ -100,10 +100,10 @@ use Marko\Testing\Fake\FakeClock;
 
 $stream = fopen('php://memory', 'w+');
 $logger = new Logger(
-    handlers: [new StreamLogHandler($stream, 'php://memory', new LineFormatter())],
-    channel: 'app',
-    minimumLevel: LogLevel::Debug,
-    clock: new FakeClock('2026-01-21 10:30:00'),
+    [new StreamLogHandler($stream, 'php://memory', new LineFormatter())],
+    'app',
+    LogLevel::Debug,
+    new FakeClock('2026-01-21 10:30:00'),
 );
 
 $logger->info('Hello');

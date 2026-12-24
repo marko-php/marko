@@ -278,7 +278,7 @@ class SmsChannel implements ChannelInterface
             $phone === null
             || $phone === ''
         ) {
-            throw ChannelException::routeMissing('sms', $notifiable->getNotifiableType());
+            throw ChannelException::routeMissing(channel: 'sms', notifiableType: $notifiable->getNotifiableType());
         }
 
         // Send via your SMS provider

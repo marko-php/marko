@@ -100,12 +100,12 @@ class SqliteQueryBuilder extends SqlQueryBuilder
             )
         ) {
             throw UnsupportedFeatureException::fromUnsupportedFeature(new UnsupportedFeature(
-                'whereJsonContains() with an object or nested-array needle',
-                'SQLite',
-                'Compare a single path with where(\'column->>key\', \'=\', $value), or use whereRaw() '
+                feature: 'whereJsonContains() with an object or nested-array needle',
+                driver: 'SQLite',
+                suggestion: 'Compare a single path with where(\'column->>key\', \'=\', $value), or use whereRaw() '
                     . 'with json_extract()',
-                'Compiling whereJsonContains() for SQLite, which has no JSON object containment operator',
-                'whereJsonContains() on the SQLite driver supports a scalar or a list of scalars, not an '
+                context: 'Compiling whereJsonContains() for SQLite, which has no JSON object containment operator',
+                message: 'whereJsonContains() on the SQLite driver supports a scalar or a list of scalars, not an '
                     . 'object or nested array',
             ));
         }

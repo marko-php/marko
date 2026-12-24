@@ -682,10 +682,10 @@ return [
         $guardDriverRegistry->extend(
             'jwt',
             fn (string $name, array $config, UserProviderInterface $provider): GuardInterface => new JwtGuard(
-                decoder: $container->get(JwtDecoder::class),
-                provider: $provider,
-                name: $name,
-                header: $config['header'] ?? 'Authorization',
+                $container->get(JwtDecoder::class),
+                $provider,
+                $name,
+                $config['header'] ?? 'Authorization',
             ),
         );
     },
@@ -891,7 +891,7 @@ class LoginController
     ): Response {
         $credentials = ['email' => $email, 'password' => $password];
 
-        if (!$this->guard->attempt($credentials, remember: $remember)) {
+        if (!$this->guard->attempt($credentials, $remember)) {
             return new Response('Invalid credentials', 401);
         }
 
@@ -1011,7 +1011,7 @@ use Marko\Testing\Fake\FakeClock;
 use Time\Duration;
 
 $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-$manager = new RememberTokenManager($clock, lifetime: Duration::fromMinutes(60));
+$manager = new RememberTokenManager($clock, Duration::fromMinutes(60));
 $expiresAt = $manager->expiresAt(); // 13:00:00
 
 $clock->travel('+59 minutes');

@@ -30,8 +30,8 @@ readonly class PostFinder
         $driver = $this->searchDriverFactory->create('posts', new Post());
 
         return $driver->search(
-            query: 'php tutorial',
-            criteria: SearchCriteria::create('php tutorial')
+            'php tutorial',
+            SearchCriteria::create('php tutorial')
                 ->withSort('created_at', SortDirection::Descending)
                 ->withPage(1)
                 ->withPerPage(10),

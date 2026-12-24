@@ -49,11 +49,11 @@ class PubSubException extends MarkoException
         string $driver,
     ): UnsupportedPubSubFeatureException {
         return new UnsupportedPubSubFeatureException(new UnsupportedFeature(
-            'pattern subscriptions',
-            $driver,
-            'Use the Redis driver if you need pattern-based subscriptions',
-            "While attempting to call psubscribe() on the $driver pub/sub driver",
-            "Pattern subscriptions are not supported by the '$driver' driver",
+            feature: 'pattern subscriptions',
+            driver: $driver,
+            suggestion: 'Use the Redis driver if you need pattern-based subscriptions',
+            context: "While attempting to call psubscribe() on the $driver pub/sub driver",
+            message: "Pattern subscriptions are not supported by the '$driver' driver",
         ));
     }
 

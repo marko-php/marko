@@ -201,10 +201,10 @@ function wrapInstance(
 ): object {
     $instance = new $wrapperClass();
     $instance->initInterception(
-        pluginTarget: $target,
-        pluginTargetClasses: [WrapPluggedInterface::class],
-        pluginContainer: $container,
-        pluginRegistry: $registry,
+        $target,
+        [WrapPluggedInterface::class],
+        $container,
+        $registry,
     );
 
     return $instance;
@@ -701,11 +701,11 @@ function makeDefaultValueInterceptor(
     /** @var DefaultValueSampleClass&PluginInterceptedInterface $instance */
     $instance = new $className();
     $instance->initInterception(
-        pluginTarget: $instance,
-        pluginTargetClasses: [DefaultValueSampleClass::class],
-        pluginContainer: $container,
+        $instance,
+        [DefaultValueSampleClass::class],
+        $container,
         // Empty registry at call time: no plugins run, so the parent receives exactly what the generated method forwards
-        pluginRegistry: new PluginRegistry(),
+        new PluginRegistry(),
     );
 
     return $instance;

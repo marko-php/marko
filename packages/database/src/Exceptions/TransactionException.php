@@ -19,11 +19,11 @@ class TransactionException extends MarkoException
         return new UnsupportedTransactionFeatureException(new UnsupportedFeature(
             feature: 'transactions',
             driver: $connectionClass,
-            message: "Connection '$connectionClass' does not support transactions",
-            context: 'Resolving TransactionInterface returns the shared ConnectionInterface instance, which must '
-                . 'also implement TransactionInterface',
             suggestion: 'Bind ConnectionInterface to a connection that implements TransactionInterface, or bind '
                 . 'TransactionInterface explicitly',
+            context: 'Resolving TransactionInterface returns the shared ConnectionInterface instance, which must '
+                . 'also implement TransactionInterface',
+            message: "Connection '$connectionClass' does not support transactions",
         ));
     }
 
@@ -33,11 +33,11 @@ class TransactionException extends MarkoException
         return new UnsupportedTransactionFeatureException(new UnsupportedFeature(
             feature: 'pending after-commit callbacks',
             driver: $connectionClass,
-            message: "Connection '$connectionClass' cannot run pending after-commit callbacks",
-            context: 'Running after-commit callbacks queued inside a transaction that is never committed (a '
-                . 'RefreshDatabase test)',
             suggestion: 'Use a connection that implements Marko\Database\Connection\PendingAfterCommitInterface (the '
                 . 'pgsql, mysql and sqlite drivers do), or assert on the callbacks by committing a real transaction',
+            context: 'Running after-commit callbacks queued inside a transaction that is never committed (a '
+                . 'RefreshDatabase test)',
+            message: "Connection '$connectionClass' cannot run pending after-commit callbacks",
         ));
     }
 

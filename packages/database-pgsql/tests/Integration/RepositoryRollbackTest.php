@@ -125,7 +125,7 @@ describe('PostgreSQL saving an entity after its transaction was rolled back', fu
                 fn () => $this->accounts->save($account),
                 $attempts === 1,
             );
-        }, attempts: 3, backoff: 0);
+        }, 3, 0);
 
         $rows = $this->observer->query("SELECT id FROM shared_accounts WHERE name = 'Retried'");
 
@@ -149,7 +149,7 @@ describe('PostgreSQL saving an entity after its transaction was rolled back', fu
                 fn () => $this->accounts->save($account),
                 $attempts === 1,
             );
-        }, attempts: 3, backoff: 0);
+        }, 3, 0);
 
         expect($attempts)->toBe(2)
             ->and(pgsqlRollbackAccountNames($this->observer, 'id = 3'))->toBe(['Changed']);

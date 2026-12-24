@@ -83,11 +83,11 @@ class GdProcessingException extends MarkoException
         string $format,
     ): UnsupportedGdFeatureException {
         return new UnsupportedGdFeatureException(new UnsupportedFeature(
-            "image format '$format'",
-            'GD',
-            'Use one of the supported formats: jpeg, png, gif, webp',
-            'Converting image format',
-            "Unsupported image format: '$format'",
+            feature: "image format '$format'",
+            driver: 'GD',
+            suggestion: 'Use one of the supported formats: jpeg, png, gif, webp',
+            context: 'Converting image format',
+            message: "Unsupported image format: '$format'",
         ));
     }
 }

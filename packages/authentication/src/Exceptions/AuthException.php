@@ -90,11 +90,11 @@ class AuthException extends Exception implements DetailedExceptionInterface
         string $guardClass,
     ): UnsupportedAuthFeatureException {
         return new UnsupportedAuthFeatureException(new UnsupportedFeature(
-            'logoutOtherDevices()',
-            $guardClass,
-            'Call logoutOtherDevices() on a session guard, or revoke the credentials a stateless guard checks (e.g. API tokens) instead',
-            "$guardClass does not implement Marko\\Authentication\\Contracts\\OtherDeviceLogoutInterface. Stateless guards keep no sessions to end",
-            "Guard '$guard' cannot log out other devices",
+            feature: 'logoutOtherDevices()',
+            driver: $guardClass,
+            suggestion: 'Call logoutOtherDevices() on a session guard, or revoke the credentials a stateless guard checks (e.g. API tokens) instead',
+            context: "$guardClass does not implement Marko\\Authentication\\Contracts\\OtherDeviceLogoutInterface. Stateless guards keep no sessions to end",
+            message: "Guard '$guard' cannot log out other devices",
         ));
     }
 
@@ -103,11 +103,11 @@ class AuthException extends Exception implements DetailedExceptionInterface
         string $guardClass,
     ): UnsupportedAuthFeatureException {
         return new UnsupportedAuthFeatureException(new UnsupportedFeature(
-            'impersonation',
-            $guardClass,
-            'Impersonate on a session guard, or pass the name of one to impersonationGuard()',
-            "$guardClass does not implement Marko\\Authentication\\Contracts\\ImpersonationGuardInterface. Stateless guards keep no session to switch between two users",
-            "Guard '$guard' cannot impersonate",
+            feature: 'impersonation',
+            driver: $guardClass,
+            suggestion: 'Impersonate on a session guard, or pass the name of one to impersonationGuard()',
+            context: "$guardClass does not implement Marko\\Authentication\\Contracts\\ImpersonationGuardInterface. Stateless guards keep no session to switch between two users",
+            message: "Guard '$guard' cannot impersonate",
         ));
     }
 
@@ -416,11 +416,11 @@ class AuthException extends Exception implements DetailedExceptionInterface
         string $driver,
     ): UnsupportedAuthFeatureException {
         return new UnsupportedAuthFeatureException(new UnsupportedFeature(
-            'login challenges',
-            $driver,
-            "Remove 'challenges' from authentication.guards.$guard, or use the 'session' driver: stateless guards such as the token guard have no login step to challenge",
-            "authentication.guards.$guard.challenges is set, and the guard built by the '$driver' driver does not implement ChallengeableGuardInterface",
-            "Guard '$guard' lists login challenges, but its '$driver' driver does not support them",
+            feature: 'login challenges',
+            driver: $driver,
+            suggestion: "Remove 'challenges' from authentication.guards.$guard, or use the 'session' driver: stateless guards such as the token guard have no login step to challenge",
+            context: "authentication.guards.$guard.challenges is set, and the guard built by the '$driver' driver does not implement ChallengeableGuardInterface",
+            message: "Guard '$guard' lists login challenges, but its '$driver' driver does not support them",
         ));
     }
 

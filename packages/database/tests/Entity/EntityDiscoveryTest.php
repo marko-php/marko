@@ -270,9 +270,9 @@ it('discovers all entities across all paths', function (): void {
     );
 
     $entities = $this->discovery->discoverAll(
-        vendorPath: $this->tempDir . '/vendor',
-        modulesPath: $this->tempDir . '/modules',
-        appPath: $this->tempDir . '/app',
+        $this->tempDir . '/vendor',
+        $this->tempDir . '/modules',
+        $this->tempDir . '/app',
     );
 
     expect($entities)

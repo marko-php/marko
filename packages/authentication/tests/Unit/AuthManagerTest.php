@@ -609,7 +609,7 @@ describe('session guard collaborators', function (): void {
             StatelessFakeGuard::tokenDriverRegistry(),
         );
 
-        $manager->guard()->login($user, remember: true);
+        $manager->guard()->login($user, true);
 
         expect($cookieJar->cookies)->toHaveKey('keep_web')
             ->and($cookieJar->cookies['keep_web'])->toStartWith('42|')

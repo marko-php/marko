@@ -10,8 +10,8 @@ use RuntimeException;
 class Advice
 {
     public function __construct(
-        private readonly string $context = '',
-        private readonly string $suggestion = '',
+        private readonly string $where = '',
+        private readonly string $advice = '',
     ) {}
 
     public static function about(
@@ -23,12 +23,12 @@ class Advice
 
     public function getContext(): string
     {
-        return $this->context;
+        return $this->where;
     }
 
     public function getSuggestion(): string
     {
-        return $this->suggestion;
+        return $this->advice;
     }
 }
 

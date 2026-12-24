@@ -26,7 +26,7 @@ class CatalogSection implements AdminSectionInterface
     public function getMenuItems(): array
     {
         return [
-            new MenuItem(id: 'products', label: 'Products', url: '/admin/catalog/products'),
+            new MenuItem('products', 'Products', '/admin/catalog/products'),
         ];
     }
 }

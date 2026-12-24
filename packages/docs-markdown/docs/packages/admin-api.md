@@ -152,10 +152,10 @@ class OrderApiController
     public function index(): Response
     {
         return ApiResponse::paginated(
-            data: $orders,
-            page: 1,
-            perPage: 20,
-            total: 150,
+            $orders,
+            1,
+            20,
+            150,
         );
     }
 
@@ -166,7 +166,7 @@ class OrderApiController
         $order = $this->findOrder($id)
             ?? throw HttpException::notFound("Order #$id not found");
 
-        return ApiResponse::success(data: [
+        return ApiResponse::success([
             'id' => $order->id,
             'status' => $order->status,
         ]);
