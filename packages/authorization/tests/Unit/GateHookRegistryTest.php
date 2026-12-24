@@ -8,14 +8,17 @@ use Marko\Authorization\Discovery\GateHookCacheContributor;
 use Marko\Authorization\Discovery\GateHookDiscovery;
 use Marko\Authorization\GateHookRegistry;
 use Marko\Core\Container\Container;
+use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModuleRepository;
+use Marko\Core\Module\ModuleRepositoryInterface;
+use Marko\Core\RequestStateResetter;
 
-class RegistryClock
+readonly class RegistryClock
 {
     public function __construct(
-        public readonly string $now = '2026-10-31',
+        public string $now = '2026-10-31',
     ) {}
 }
 
@@ -64,6 +67,18 @@ function gateHookRegistry(
     );
 }
 
+function resettableGateHookContainer(
+    CachedDiscovery $cachedDiscovery,
+): Container {
+    $container = new Container();
+    $container->instance(ContainerInterface::class, $container);
+    $container->instance(CachedDiscovery::class, $cachedDiscovery);
+    $container->instance(ModuleRepositoryInterface::class, new ModuleRepository([]));
+    $container->singleton(GateHookRegistry::class);
+
+    return $container;
+}
+
 describe('GateHookRegistry', function (): void {
     beforeEach(function (): void {
         InjectedRegistryHook::$constructed = 0;
@@ -77,6 +92,7 @@ describe('GateHookRegistry', function (): void {
             ],
         ]));
 
+        /** @var array{SecondRegistryHook, InjectedRegistryHook} $hooks */
         $hooks = $registry->hooks();
 
         expect($hooks)->toHaveCount(2)
@@ -85,6 +101,42 @@ describe('GateHookRegistry', function (): void {
             ->and($hooks[1]->clock->now)->toBe('2026-10-31')
             ->and($registry->hooks())->toBe($hooks)
             ->and(InjectedRegistryHook::$constructed)->toBe(1);
+    });
+
+    it('resolves the gate hooks from the container again after a reset', function (): void {
+        $container = resettableGateHookContainer(new CachedDiscovery([
+            GateHookCacheContributor::KEY => [
+                ['className' => InjectedRegistryHook::class, 'priority' => 10],
+            ],
+        ]));
+        $first = new RegistryClock();
+        $second = new RegistryClock();
+
+        $container->instance(RegistryClock::class, $first);
+        $registry = $container->get(GateHookRegistry::class);
+        /** @var InjectedRegistryHook $hook */
+        $hook = $registry->hooks()[0];
+
+        expect($hook->clock)->toBe($first);
+
+        $container->instance(RegistryClock::class, $second);
+        new RequestStateResetter($container)->reset();
+        /** @var InjectedRegistryHook $rebuiltHook */
+        $rebuiltHook = $registry->hooks()[0];
+
+        expect($rebuiltHook->clock)->toBe($second);
+    });
+
+    it('does not discover the gate hooks again after a reset', function (): void {
+        $moduleRepository = $this->createMock(ModuleRepositoryInterface::class);
+        $moduleRepository->expects($this->once())->method('all')->willReturn([]);
+        $container = resettableGateHookContainer(new CachedDiscovery());
+        $container->instance(ModuleRepositoryInterface::class, $moduleRepository);
+        $registry = $container->get(GateHookRegistry::class);
+
+        $registry->hooks();
+        new RequestStateResetter($container)->reset();
+        $registry->hooks();
     });
 
     it('scans the enabled modules when the boot did not use the cache', function (): void {
@@ -128,6 +180,6 @@ PHP);
     });
 
     it('returns no hooks when none are declared', function (): void {
-        expect(gateHookRegistry(new CachedDiscovery())->hooks())->toBe([]);
+        expect(gateHookRegistry(new CachedDiscovery())->hooks())->toBeEmpty();
     });
 });

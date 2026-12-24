@@ -6,14 +6,16 @@ namespace Marko\Health\Registry;
 
 use Marko\Config\Exceptions\ConfigNotFoundException;
 use Marko\Core\Container\ContainerInterface;
+use Marko\Core\Contracts\ResettableInterface;
 use Marko\Health\Config\HealthConfig;
 use Marko\Health\Contracts\HealthCheckInterface;
 use Marko\Health\Exceptions\HealthException;
 use Marko\Health\Value\HealthResult;
+use Override;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
 
-class HealthCheckRegistry
+class HealthCheckRegistry implements ResettableInterface
 {
     /** @var array<HealthCheckInterface> */
     private array $checks = [];
@@ -58,6 +60,16 @@ class HealthCheckRegistry
         }
 
         return $results;
+    }
+
+    /**
+     * Forget the built configured checks, so the next call resolves them from
+     * the container again. Checks added with register() stay.
+     */
+    #[Override]
+    public function reset(): void
+    {
+        $this->configuredChecks = null;
     }
 
     /**

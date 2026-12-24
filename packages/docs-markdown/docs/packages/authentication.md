@@ -808,7 +808,7 @@ return [
 ];
 ```
 
-Each provider is built once and shared by every guard that names it. A guard naming a provider missing from `authentication.providers`, or a `class` that does not implement `UserProviderInterface`, throws an `AuthException`:
+Each provider is built once and shared by every guard that names it. It is kept for the rest of the process, so in a long-running worker it must not keep request data, such as the current tenant, in its properties. A guard naming a provider missing from `authentication.providers`, or a `class` that does not implement `UserProviderInterface`, throws an `AuthException`:
 
 ```php
 // AuthException: User provider 'partners' is not defined in authentication.providers
