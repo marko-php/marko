@@ -16,9 +16,9 @@ function queryConnectionFactory(
     array $config = [],
 ): QueryConnectionFactory {
     return new QueryConnectionFactory(
-        connectionFactory: $connectionFactory,
-        configRepository: new FakeConfigRepository($config),
-        projectPaths: new ProjectPaths('/project/base'),
+        $connectionFactory,
+        new FakeConfigRepository($config),
+        new ProjectPaths('/project/base'),
     );
 }
 

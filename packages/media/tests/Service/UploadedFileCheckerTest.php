@@ -16,7 +16,7 @@ it('rejects a local file that PHP upload handling did not receive under a web SA
     $path = tempnam(sys_get_temp_dir(), 'marko_media_checker_');
     file_put_contents($path, 'not an upload');
 
-    expect(new UploadedFileChecker(sapi: $sapi)->isTrusted($path))->toBeFalse();
+    expect(new UploadedFileChecker($sapi)->isTrusted($path))->toBeFalse();
 
     @unlink($path);
 })->with(['fpm-fcgi', 'apache2handler', 'cli-server', 'cgi-fcgi', 'frankenphp']);
@@ -24,7 +24,7 @@ it('rejects a local file that PHP upload handling did not receive under a web SA
 it('trusts any path under a command-line SAPI', function (string $sapi): void {
     $path = tempnam(sys_get_temp_dir(), 'marko_media_checker_');
 
-    expect(new UploadedFileChecker(sapi: $sapi)->isTrusted($path))->toBeTrue();
+    expect(new UploadedFileChecker($sapi)->isTrusted($path))->toBeTrue();
 
     @unlink($path);
 })->with(['cli', 'phpdbg', 'embed']);
@@ -34,7 +34,7 @@ it('accepts a path the runtime registered while the registry is active under a c
     $registry->activate();
     $registry->register('/tmp/runtime-upload');
 
-    expect(new UploadedFileChecker(sapi: 'cli', uploadedPathRegistry: $registry)->isTrusted('/tmp/runtime-upload'))
+    expect(new UploadedFileChecker('cli', $registry)->isTrusted('/tmp/runtime-upload'))
         ->toBeTrue();
 });
 
@@ -45,7 +45,7 @@ it(
         $registry->activate();
         $registry->register('/tmp/runtime-upload');
 
-        expect(new UploadedFileChecker(sapi: 'cli', uploadedPathRegistry: $registry)->isTrusted('/etc/passwd'))
+        expect(new UploadedFileChecker('cli', $registry)->isTrusted('/etc/passwd'))
             ->toBeFalse();
     },
 );
@@ -56,14 +56,14 @@ it('rejects a path after the registry was reset', function (): void {
     $registry->register('/tmp/runtime-upload');
     $registry->reset();
 
-    expect(new UploadedFileChecker(sapi: 'cli', uploadedPathRegistry: $registry)->isTrusted('/tmp/runtime-upload'))
+    expect(new UploadedFileChecker('cli', $registry)->isTrusted('/tmp/runtime-upload'))
         ->toBeFalse();
 });
 
 it('keeps trusting any path under a command-line SAPI when the registry is inactive', function (): void {
     $registry = new UploadedPathRegistry();
 
-    expect(new UploadedFileChecker(sapi: 'cli', uploadedPathRegistry: $registry)->isTrusted('/etc/passwd'))
+    expect(new UploadedFileChecker('cli', $registry)->isTrusted('/etc/passwd'))
         ->toBeTrue();
 });
 

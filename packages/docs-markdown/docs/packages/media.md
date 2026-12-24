@@ -123,11 +123,11 @@ class PostController
         $raw = $_FILES['avatar'];
 
         $file = new UploadedFile(
-            name: $raw['name'],
-            tmpPath: $raw['tmp_name'],
-            mimeType: $raw['type'],
-            size: $raw['size'],
-            extension: pathinfo($raw['name'], PATHINFO_EXTENSION),
+            $raw['name'],
+            $raw['tmp_name'],
+            $raw['type'],
+            $raw['size'],
+            pathinfo($raw['name'], PATHINFO_EXTENSION),
         );
 
         try {
@@ -189,9 +189,9 @@ class PostService
         Media $media,
     ): void {
         $this->attachmentManager->attach(
-            media: $media,
-            attachableType: Post::class,
-            attachableId: $post->id,
+            $media,
+            Post::class,
+            $post->id,
         );
     }
 
@@ -200,9 +200,9 @@ class PostService
         Media $media,
     ): void {
         $this->attachmentManager->detach(
-            media: $media,
-            attachableType: Post::class,
-            attachableId: $post->id,
+            $media,
+            Post::class,
+            $post->id,
         );
     }
 
@@ -211,8 +211,8 @@ class PostService
         Post $post,
     ): array {
         return $this->attachmentManager->findByAttachable(
-            attachableType: Post::class,
-            attachableId: $post->id,
+            Post::class,
+            $post->id,
         );
     }
 }
@@ -261,10 +261,10 @@ class ThumbnailService
     ): string {
         // Returns path to the resized image
         return $this->imageProcessor->resize(
-            imagePath: $sourcePath,
-            width: 300,
-            height: 300,
-            maintainAspect: true,
+            $sourcePath,
+            300,
+            300,
+            true,
         );
     }
 
@@ -272,8 +272,8 @@ class ThumbnailService
         string $sourcePath,
     ): string {
         return $this->imageProcessor->convert(
-            imagePath: $sourcePath,
-            format: 'webp',
+            $sourcePath,
+            'webp',
         );
     }
 }

@@ -31,7 +31,7 @@ readonly class StreamLogHandler implements LogHandlerInterface
             !is_resource($this->stream)
             || get_resource_type($this->stream) !== 'stream'
         ) {
-            throw LogWriteException::forStream($this->name, 'not an open stream resource');
+            throw LogWriteException::forStream(stream: $this->name, reason: 'not an open stream resource');
         }
 
         stream_set_write_buffer($this->stream, 0);
@@ -44,7 +44,7 @@ readonly class StreamLogHandler implements LogHandlerInterface
         LogRecord $record,
     ): void {
         if (!is_resource($this->stream)) {
-            throw LogWriteException::forStream($this->name, 'the stream has been closed');
+            throw LogWriteException::forStream(stream: $this->name, reason: 'the stream has been closed');
         }
 
         $line = $this->formatter->format($record);
@@ -62,8 +62,8 @@ readonly class StreamLogHandler implements LogHandlerInterface
                 || $written === 0
             ) {
                 throw LogWriteException::forStream(
-                    $this->name,
-                    $reason ?? StreamContext::lastReason() ?? 'the write was refused',
+                    stream: $this->name,
+                    reason: $reason ?? StreamContext::lastReason() ?? 'the write was refused',
                 );
             }
 

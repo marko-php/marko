@@ -21,7 +21,7 @@ abstract class AbstractStreamedResponse extends Response implements StreamedResp
         int $statusCode = 200,
         array $headers = [],
     ) {
-        parent::__construct(body: '', statusCode: $statusCode, headers: $headers);
+        parent::__construct('', $statusCode, $headers);
 
         $this->outputStreamer = new OutputStreamer();
     }

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Marko\Log\Exceptions;
 
 use Exception;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Throwable;
 
-class LogException extends Exception
+class LogException extends Exception implements DetailedExceptionInterface
 {
     public function __construct(
         string $message,

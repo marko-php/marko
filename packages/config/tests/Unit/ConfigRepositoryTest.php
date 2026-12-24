@@ -212,8 +212,8 @@ it('returns scope-specific value when scope is provided', function () {
         ],
     ]);
 
-    expect($config->get('store.currency', scope: 'us'))->toBe('USD')
-        ->and($config->get('store.currency', scope: 'eu'))->toBe('EUR');
+    expect($config->get('store.currency', 'us'))->toBe('USD')
+        ->and($config->get('store.currency', 'eu'))->toBe('EUR');
 });
 
 it('falls back to default scope when scope-specific value is missing', function () {
@@ -232,8 +232,8 @@ it('falls back to default scope when scope-specific value is missing', function 
     ]);
 
     // 'ca' scope doesn't exist, 'us' scope doesn't have timezone - both fall back to default
-    expect($config->get('store.currency', scope: 'ca'))->toBe('GBP')
-        ->and($config->get('store.timezone', scope: 'us'))->toBe('UTC');
+    expect($config->get('store.currency', 'ca'))->toBe('GBP')
+        ->and($config->get('store.timezone', 'us'))->toBe('UTC');
 });
 
 it('falls back to unscoped value when scope and default are missing', function () {
@@ -249,8 +249,8 @@ it('falls back to unscoped value when scope and default are missing', function (
     ]);
 
     // 'name' is not in scopes or default, should fall back to unscoped value
-    expect($config->get('store.name', scope: 'us'))->toBe('My Store')
-        ->and($config->get('store.name', scope: 'unknown'))->toBe('My Store');
+    expect($config->get('store.name', 'us'))->toBe('My Store')
+        ->and($config->get('store.name', 'unknown'))->toBe('My Store');
 });
 
 it('still supports scoped config cascade for missing scope keys', function () {
@@ -270,11 +270,11 @@ it('still supports scoped config cascade for missing scope keys', function () {
     ]);
 
     // Scope-specific value exists
-    expect($config->get('app.name', scope: 'tenant-1'))->toBe('Tenant1App')
+    expect($config->get('app.name', 'tenant-1'))->toBe('Tenant1App')
         // Scope-specific value missing - cascades to default
-        ->and($config->get('app.version', scope: 'tenant-1'))->toBe('1.0')
+        ->and($config->get('app.version', 'tenant-1'))->toBe('1.0')
         // Unknown scope - cascades to default
-        ->and($config->get('app.name', scope: 'unknown'))->toBe('DefaultApp');
+        ->and($config->get('app.name', 'unknown'))->toBe('DefaultApp');
 });
 
 it('returns entire config with all()', function () {
@@ -312,11 +312,11 @@ it('supports scoped config structure with default and scopes keys', function () 
     ]);
 
     // Scoped values, fallback to default when key missing, fallback when scope doesn't exist
-    expect($config->get('pricing.currency', scope: 'tenant-1'))->toBe('EUR')
-        ->and($config->get('pricing.tax_rate', scope: 'tenant-1'))->toBe(0.2)
-        ->and($config->get('pricing.currency', scope: 'tenant-2'))->toBe('GBP')
-        ->and($config->get('pricing.tax_rate', scope: 'tenant-2'))->toBe(0.1)
-        ->and($config->get('pricing.currency', scope: 'unknown'))->toBe('USD');
+    expect($config->get('pricing.currency', 'tenant-1'))->toBe('EUR')
+        ->and($config->get('pricing.tax_rate', 'tenant-1'))->toBe(0.2)
+        ->and($config->get('pricing.currency', 'tenant-2'))->toBe('GBP')
+        ->and($config->get('pricing.tax_rate', 'tenant-2'))->toBe(0.1)
+        ->and($config->get('pricing.currency', 'unknown'))->toBe('USD');
 });
 
 it('follows correct scope resolution order: scoped -> default -> unscoped', function () {
@@ -341,9 +341,9 @@ it('follows correct scope resolution order: scoped -> default -> unscoped', func
     ]);
 
     // Level 1: scoped value, Level 2: default fallback, Level 3: unscoped fallback
-    expect($config->get('settings.feature_a', scope: 'tenant-1'))->toBe('tenant1-a')
-        ->and($config->get('settings.feature_b', scope: 'tenant-1'))->toBe('default-b')
-        ->and($config->get('settings.feature_c', scope: 'tenant-1'))->toBe('unscoped-c');
+    expect($config->get('settings.feature_a', 'tenant-1'))->toBe('tenant1-a')
+        ->and($config->get('settings.feature_b', 'tenant-1'))->toBe('default-b')
+        ->and($config->get('settings.feature_c', 'tenant-1'))->toBe('unscoped-c');
 });
 
 it('withScope returns a new ConfigRepository with default scope set', function () {
@@ -449,8 +449,8 @@ it('supports nested scoped values multiple levels deep', function () {
     ]);
 
     // Deeply nested scoped values with fallback to default for missing keys
-    expect($config->get('database.connection.host', scope: 'production'))->toBe('prod-host')
-        ->and($config->get('database.connection.credentials.username', scope: 'production'))->toBe('prod-user')
-        ->and($config->get('database.connection.port', scope: 'production'))->toBe(3306)
-        ->and($config->get('database.connection.credentials.password', scope: 'production'))->toBe('default-pass');
+    expect($config->get('database.connection.host', 'production'))->toBe('prod-host')
+        ->and($config->get('database.connection.credentials.username', 'production'))->toBe('prod-user')
+        ->and($config->get('database.connection.port', 'production'))->toBe(3306)
+        ->and($config->get('database.connection.credentials.password', 'production'))->toBe('default-pass');
 });

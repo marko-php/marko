@@ -100,11 +100,11 @@ describe('PermissionRepository on PostgreSQL', function (): void {
             ->and($result->created)->toBe([])
             ->and($result->unregistered)->toEqual([
                 new UnregisteredPermission(
-                    id: $exportId,
-                    key: 'legacy.export',
-                    label: 'Export',
-                    group: 'legacy',
-                    roleCount: 2,
+                    $exportId,
+                    'legacy.export',
+                    'Export',
+                    'legacy',
+                    2,
                 ),
             ])
             ->and($this->permissions->findByKey('blog.posts.view')?->label)->toBe('Read Posts')

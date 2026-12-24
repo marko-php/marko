@@ -39,16 +39,16 @@ function globalHeadersRouter(): Router
 {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/account',
-        controller: GlobalHeadersController::class,
-        action: 'show',
+        'GET',
+        '/account',
+        GlobalHeadersController::class,
+        'show',
     ));
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/widget',
-        controller: GlobalHeadersController::class,
-        action: 'embed',
+        'GET',
+        '/widget',
+        GlobalHeadersController::class,
+        'embed',
         withoutMiddleware: [SecurityHeadersMiddleware::class],
     ));
 
@@ -60,16 +60,16 @@ function globalHeadersRouter(): Router
     $container->instance(GlobalHeadersController::class, new GlobalHeadersController());
 
     return new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
-        globalMiddleware: [SecurityHeadersMiddleware::class],
+        new RouteMatcher($routes),
+        $container,
+        [SecurityHeadersMiddleware::class],
     );
 }
 
 function httpsGet(
     string $uri,
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri, 'HTTPS' => 'on']);
+    return new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri, 'HTTPS' => 'on']);
 }
 
 describe('SecurityHeadersMiddleware as global middleware', function (): void {

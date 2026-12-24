@@ -21,8 +21,8 @@ it('reports name as gemini-cli', function (): void {
 });
 
 it('detects installation when gemini binary is on PATH', function (): void {
-    expect((new GeminiCliAgent(devaiRunner(onPath: true)))->isInstalled())->toBeTrue()
-        ->and((new GeminiCliAgent(devaiRunner(onPath: false)))->isInstalled())->toBeFalse();
+    expect((new GeminiCliAgent(devaiRunner(true)))->isInstalled())->toBeTrue()
+        ->and((new GeminiCliAgent(devaiRunner(false)))->isInstalled())->toBeFalse();
 });
 
 it('implements AgentInterface', function (): void {

@@ -33,24 +33,24 @@ function zonedQueue(
     ?Duration $retryAfter = null,
 ): DatabaseQueue {
     return new DatabaseQueue(
-        connection: $connection,
-        jobEnvelope: new JobEnvelope(EncryptionConfigs::create(key: 'timezone-test-key')),
-        failedJobHandler: TestFailedJobHandler::create(
+        $connection,
+        new JobEnvelope(EncryptionConfigs::create('timezone-test-key')),
+        TestFailedJobHandler::create(
             new DatabaseFailedJobRepository(
                 $connection,
                 DatabaseTimezoneConfig::fromName($databaseTimezone),
             ),
-            new JobEnvelope(EncryptionConfigs::create(key: 'timezone-test-key')),
+            new JobEnvelope(EncryptionConfigs::create('timezone-test-key')),
             $clock,
         ),
-        queryBuilderFactory: new PgSqlQueryBuilderFactory(
+        new PgSqlQueryBuilderFactory(
             $connection,
             new Container(),
-            databaseTimezoneConfig: DatabaseTimezoneConfig::fromName($databaseTimezone),
+            DatabaseTimezoneConfig::fromName($databaseTimezone),
         ),
-        clock: $clock,
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName($databaseTimezone),
-        retryPolicy: TestRetryPolicy::create(3, $clock),
+        $clock,
+        DatabaseTimezoneConfig::fromName($databaseTimezone),
+        TestRetryPolicy::create(3, $clock),
         retryAfter: $retryAfter,
     );
 }

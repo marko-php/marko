@@ -511,10 +511,10 @@ function makeWithRepository(
     ?QueryBuilderFactoryInterface $qbFactory = null,
 ): WithUserRepository {
     return new WithUserRepository(
-        connection: makeWithConnection($connectionRows),
-        metadataFactory: new EntityMetadataFactory(),
-        hydrator: new EntityHydrator(),
-        queryBuilderFactory: $qbFactory,
+        makeWithConnection($connectionRows),
+        new EntityMetadataFactory(),
+        new EntityHydrator(),
+        $qbFactory,
         relationshipLoader: $loader,
     );
 }
@@ -542,10 +542,10 @@ describe('with() Method', function (): void {
         $loader = new RelationshipLoader(new EntityMetadataFactory(), new EntityHydrator(), $factory);
 
         $repo = new WithUserRepository(
-            connection: makeWithConnection([$userRow]),
-            metadataFactory: new EntityMetadataFactory(),
-            hydrator: new EntityHydrator(),
-            queryBuilderFactory: $factory,
+            makeWithConnection([$userRow]),
+            new EntityMetadataFactory(),
+            new EntityHydrator(),
+            $factory,
             relationshipLoader: $loader,
         );
 
@@ -566,10 +566,10 @@ describe('with() Method', function (): void {
         $loader = new RelationshipLoader(new EntityMetadataFactory(), new EntityHydrator(), $factory);
 
         $repo = new WithUserRepository(
-            connection: makeWithConnection([$userRow]),
-            metadataFactory: new EntityMetadataFactory(),
-            hydrator: new EntityHydrator(),
-            queryBuilderFactory: $factory,
+            makeWithConnection([$userRow]),
+            new EntityMetadataFactory(),
+            new EntityHydrator(),
+            $factory,
             relationshipLoader: $loader,
         );
 
@@ -586,10 +586,10 @@ describe('with() Method', function (): void {
         $loader = new RelationshipLoader(new EntityMetadataFactory(), new EntityHydrator(), $factory);
 
         $repo = new WithUserRepository(
-            connection: makeWithConnection([$userRow]),
-            metadataFactory: new EntityMetadataFactory(),
-            hydrator: new EntityHydrator(),
-            queryBuilderFactory: $factory,
+            makeWithConnection([$userRow]),
+            new EntityMetadataFactory(),
+            new EntityHydrator(),
+            $factory,
             relationshipLoader: $loader,
         );
 
@@ -612,10 +612,10 @@ describe('with() Method', function (): void {
         $loader = new RelationshipLoader(new EntityMetadataFactory(), new EntityHydrator(), $factory);
 
         $repo = new WithUserRepository(
-            connection: makeWithConnection($userRows),
-            metadataFactory: new EntityMetadataFactory(),
-            hydrator: new EntityHydrator(),
-            queryBuilderFactory: $factory,
+            makeWithConnection($userRows),
+            new EntityMetadataFactory(),
+            new EntityHydrator(),
+            $factory,
             relationshipLoader: $loader,
         );
 
@@ -636,10 +636,10 @@ describe('with() Method', function (): void {
         $loader = new RelationshipLoader(new EntityMetadataFactory(), new EntityHydrator(), $factory);
 
         $repo = new WithUserRepository(
-            connection: makeWithConnection($userRows),
-            metadataFactory: new EntityMetadataFactory(),
-            hydrator: new EntityHydrator(),
-            queryBuilderFactory: $factory,
+            makeWithConnection($userRows),
+            new EntityMetadataFactory(),
+            new EntityHydrator(),
+            $factory,
             relationshipLoader: $loader,
         );
 
@@ -658,10 +658,10 @@ describe('with() Method', function (): void {
         $loader = new RelationshipLoader(new EntityMetadataFactory(), new EntityHydrator(), $factory);
 
         $repo = new WithUserRepository(
-            connection: makeWithConnection($userRows),
-            metadataFactory: new EntityMetadataFactory(),
-            hydrator: new EntityHydrator(),
-            queryBuilderFactory: $factory,
+            makeWithConnection($userRows),
+            new EntityMetadataFactory(),
+            new EntityHydrator(),
+            $factory,
             relationshipLoader: $loader,
         );
 
@@ -1009,9 +1009,9 @@ describe('Eager Loading Integration', function (): void {
         );
 
         $repo = new WithUserRepository(
-            connection: makeWithConnection($userRows),
-            metadataFactory: new EntityMetadataFactory(),
-            hydrator: new EntityHydrator(),
+            makeWithConnection($userRows),
+            new EntityMetadataFactory(),
+            new EntityHydrator(),
             relationshipLoader: $loader,
         );
 
@@ -1364,9 +1364,9 @@ describe('Eager Loading Integration', function (): void {
         );
 
         $repo = new WithUserRepository(
-            connection: makeWithConnection([]),
-            metadataFactory: new EntityMetadataFactory(),
-            hydrator: new EntityHydrator(),
+            makeWithConnection([]),
+            new EntityMetadataFactory(),
+            new EntityHydrator(),
             relationshipLoader: $loader,
         );
 
@@ -1712,9 +1712,9 @@ describe('Eager Loading Integration', function (): void {
         );
 
         $repo = new WithUserRepository(
-            connection: makeWithConnection($userRows),
-            metadataFactory: new EntityMetadataFactory(),
-            hydrator: new EntityHydrator(),
+            makeWithConnection($userRows),
+            new EntityMetadataFactory(),
+            new EntityHydrator(),
             relationshipLoader: $loader,
         );
 

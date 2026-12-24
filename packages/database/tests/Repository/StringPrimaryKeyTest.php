@@ -616,32 +616,32 @@ it('loads a BelongsTo relationship when the foreign key is a string', function (
     $hydrator->registerOriginalValues($order, $metadataFactory->parse(StringPkOrder::class));
 
     $orderMetadata = new EntityMetadata(
-        entityClass: StringPkOrder::class,
-        tableName: 'orders',
-        primaryKey: 'uuid',
-        properties: [
+        StringPkOrder::class,
+        'orders',
+        'uuid',
+        [
             'uuid' => new PropertyMetadata(
-                name: 'uuid',
-                columnName: 'uuid',
-                type: 'string',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: false,
+                'uuid',
+                'uuid',
+                'string',
+                true,
+                true,
+                false,
             ),
-            'status' => new PropertyMetadata(name: 'status', columnName: 'status', type: 'string'),
+            'status' => new PropertyMetadata('status', 'status', 'string'),
             'productUuid' => new PropertyMetadata(
-                name: 'productUuid',
-                columnName: 'product_uuid',
-                type: 'string',
-                nullable: true,
+                'productUuid',
+                'product_uuid',
+                'string',
+                true,
             ),
         ],
         relationships: [
             'product' => new RelationshipMetadata(
-                type: RelationshipType::BelongsTo,
-                propertyName: 'product',
-                relatedClass: StringPkProduct::class,
-                foreignKey: 'productUuid',
+                'product',
+                RelationshipType::BelongsTo,
+                StringPkProduct::class,
+                'productUuid',
             ),
         ],
     );
@@ -679,32 +679,32 @@ it('loads a HasMany relationship when the parent primary key is a string', funct
     $order->productUuid = null;
 
     $orderMetadata = new EntityMetadata(
-        entityClass: StringPkOrder::class,
-        tableName: 'orders',
-        primaryKey: 'uuid',
-        properties: [
+        StringPkOrder::class,
+        'orders',
+        'uuid',
+        [
             'uuid' => new PropertyMetadata(
-                name: 'uuid',
-                columnName: 'uuid',
-                type: 'string',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: false,
+                'uuid',
+                'uuid',
+                'string',
+                true,
+                true,
+                false,
             ),
-            'status' => new PropertyMetadata(name: 'status', columnName: 'status', type: 'string'),
+            'status' => new PropertyMetadata('status', 'status', 'string'),
             'productUuid' => new PropertyMetadata(
-                name: 'productUuid',
-                columnName: 'product_uuid',
-                type: 'string',
-                nullable: true,
+                'productUuid',
+                'product_uuid',
+                'string',
+                true,
             ),
         ],
         relationships: [
             'lines' => new RelationshipMetadata(
-                type: RelationshipType::HasMany,
-                propertyName: 'lines',
-                relatedClass: StringPkOrderLine::class,
-                foreignKey: 'orderUuid',
+                'lines',
+                RelationshipType::HasMany,
+                StringPkOrderLine::class,
+                'orderUuid',
             ),
         ],
     );
@@ -747,32 +747,32 @@ it('batches WHERE IN queries correctly for string foreign keys without SQL injec
     $order2->productUuid = null;
 
     $orderMetadata = new EntityMetadata(
-        entityClass: StringPkOrder::class,
-        tableName: 'orders',
-        primaryKey: 'uuid',
-        properties: [
+        StringPkOrder::class,
+        'orders',
+        'uuid',
+        [
             'uuid' => new PropertyMetadata(
-                name: 'uuid',
-                columnName: 'uuid',
-                type: 'string',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: false,
+                'uuid',
+                'uuid',
+                'string',
+                true,
+                true,
+                false,
             ),
-            'status' => new PropertyMetadata(name: 'status', columnName: 'status', type: 'string'),
+            'status' => new PropertyMetadata('status', 'status', 'string'),
             'productUuid' => new PropertyMetadata(
-                name: 'productUuid',
-                columnName: 'product_uuid',
-                type: 'string',
-                nullable: true,
+                'productUuid',
+                'product_uuid',
+                'string',
+                true,
             ),
         ],
         relationships: [
             'lines' => new RelationshipMetadata(
-                type: RelationshipType::HasMany,
-                propertyName: 'lines',
-                relatedClass: StringPkOrderLine::class,
-                foreignKey: 'orderUuid',
+                'lines',
+                RelationshipType::HasMany,
+                StringPkOrderLine::class,
+                'orderUuid',
             ),
         ],
     );

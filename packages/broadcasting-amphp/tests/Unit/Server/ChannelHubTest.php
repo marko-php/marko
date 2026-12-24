@@ -30,11 +30,11 @@ function channelHub(
     $clock ??= new FakeClock();
 
     return new ChannelHub(
-        subscriber: $pubSub,
-        replayBuffer: new ReplayBuffer(size: 100, ttl: Duration::fromSeconds(300), clock: $clock),
-        amphpBroadcastingConfig: new AmphpBroadcastingConfig(channelPrefix: 'b.'),
-        logger: $logger ?? new FakeLogger(),
-        clock: $clock,
+        $pubSub,
+        new ReplayBuffer(100, Duration::fromSeconds(300), $clock),
+        new AmphpBroadcastingConfig(channelPrefix: 'b.'),
+        $logger ?? new FakeLogger(),
+        $clock,
     );
 }
 
@@ -178,7 +178,7 @@ describe('ChannelHub', function (): void {
             public function subscribe(
                 string ...$channels,
             ): Subscription {
-                throw PubSubException::connectionFailed('redis', 'refused');
+                throw PubSubException::connectionFailed(driver: 'redis', reason: 'refused');
             }
         };
         $hub = channelHub($pubSub);
@@ -335,9 +335,9 @@ describe('ChannelHub', function (): void {
         $hub->join($connection);
 
         new AmphpBroadcaster(
-            publisher: $pubSub,
-            amphpBroadcastingConfig: new AmphpBroadcastingConfig(channelPrefix: 'b.'),
-            clock: new FakeClock(),
+            $pubSub,
+            new AmphpBroadcastingConfig(channelPrefix: 'b.'),
+            new FakeClock(),
         )->broadcast('shows.42', 'seat.sold', [
             'at' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York')),
         ], 'evt-1');

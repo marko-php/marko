@@ -32,7 +32,11 @@ readonly class QueueAsyncObserverDispatcher implements AsyncObserverDispatcherIn
         try {
             $serializedEvent = serialize($event);
         } catch (Throwable $e) {
-            throw SerializationException::unserializableEvent($observerClass, $event::class, $e);
+            throw SerializationException::unserializableEvent(
+                observerClass: $observerClass,
+                eventClass: $event::class,
+                previous: $e,
+            );
         }
 
         $this->queue->push(new AsyncObserverJob(

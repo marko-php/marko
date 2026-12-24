@@ -207,15 +207,15 @@ it('implements CommandInterface', function (): void {
 
 it('shows list of applied migrations with batch number', function (): void {
     $ctx = setupStatusTest(
-        migrationFiles: [
+        [
             '2024_01_01_000000_create_users_table',
             '2024_01_02_000000_create_posts_table',
         ],
-        appliedWithBatch: [
+        [
             ['name' => '2024_01_01_000000_create_users_table', 'batch' => 1],
             ['name' => '2024_01_02_000000_create_posts_table', 'batch' => 2],
         ],
-        repository: $this->createStub(MigrationRepository::class),
+        $this->createStub(MigrationRepository::class),
     );
 
     ['output' => $output] = $ctx->execute();
@@ -230,15 +230,15 @@ it('shows list of applied migrations with batch number', function (): void {
 
 it('shows list of pending migrations', function (): void {
     $ctx = setupStatusTest(
-        migrationFiles: [
+        [
             '2024_01_01_000000_create_users_table',
             '2024_01_02_000000_create_posts_table',
             '2024_01_03_000000_create_comments_table',
         ],
-        appliedWithBatch: [
+        [
             ['name' => '2024_01_01_000000_create_users_table', 'batch' => 1],
         ],
-        repository: $this->createStub(MigrationRepository::class),
+        $this->createStub(MigrationRepository::class),
     );
 
     ['output' => $output] = $ctx->execute();
@@ -252,16 +252,16 @@ it('shows list of pending migrations', function (): void {
 
 it('shows total count of applied migrations', function (): void {
     $ctx = setupStatusTest(
-        migrationFiles: [
+        [
             '2024_01_01_000000_create_users_table',
             '2024_01_02_000000_create_posts_table',
             '2024_01_03_000000_create_comments_table',
         ],
-        appliedWithBatch: [
+        [
             ['name' => '2024_01_01_000000_create_users_table', 'batch' => 1],
             ['name' => '2024_01_02_000000_create_posts_table', 'batch' => 2],
         ],
-        repository: $this->createStub(MigrationRepository::class),
+        $this->createStub(MigrationRepository::class),
     );
 
     ['output' => $output] = $ctx->execute();
@@ -273,15 +273,15 @@ it('shows total count of applied migrations', function (): void {
 
 it('shows total count of pending migrations', function (): void {
     $ctx = setupStatusTest(
-        migrationFiles: [
+        [
             '2024_01_01_000000_create_users_table',
             '2024_01_02_000000_create_posts_table',
             '2024_01_03_000000_create_comments_table',
         ],
-        appliedWithBatch: [
+        [
             ['name' => '2024_01_01_000000_create_users_table', 'batch' => 1],
         ],
-        repository: $this->createStub(MigrationRepository::class),
+        $this->createStub(MigrationRepository::class),
     );
 
     ['output' => $output] = $ctx->execute();
@@ -293,9 +293,9 @@ it('shows total count of pending migrations', function (): void {
 
 it('shows "No migrations found" when migrations directory empty', function (): void {
     $ctx = setupStatusTest(
-        migrationFiles: [],
-        appliedWithBatch: [],
-        repository: $this->createStub(MigrationRepository::class),
+        [],
+        [],
+        $this->createStub(MigrationRepository::class),
     );
 
     ['output' => $output] = $ctx->execute();
@@ -307,15 +307,15 @@ it('shows "No migrations found" when migrations directory empty', function (): v
 
 it('shows "All migrations applied" when no pending migrations', function (): void {
     $ctx = setupStatusTest(
-        migrationFiles: [
+        [
             '2024_01_01_000000_create_users_table',
             '2024_01_02_000000_create_posts_table',
         ],
-        appliedWithBatch: [
+        [
             ['name' => '2024_01_01_000000_create_users_table', 'batch' => 1],
             ['name' => '2024_01_02_000000_create_posts_table', 'batch' => 2],
         ],
-        repository: $this->createStub(MigrationRepository::class),
+        $this->createStub(MigrationRepository::class),
     );
 
     ['output' => $output] = $ctx->execute();
@@ -327,9 +327,9 @@ it('shows "All migrations applied" when no pending migrations', function (): voi
 
 it('returns 0 exit code on success', function (): void {
     $ctx = setupStatusTest(
-        migrationFiles: [],
-        appliedWithBatch: [],
-        repository: $this->createStub(MigrationRepository::class),
+        [],
+        [],
+        $this->createStub(MigrationRepository::class),
     );
 
     ['exitCode' => $exitCode] = $ctx->execute();
@@ -341,13 +341,13 @@ it('returns 0 exit code on success', function (): void {
 
 it('shows data migration status', function (): void {
     $ctx = setupStatusTest(
-        migrationFiles: [],
-        appliedWithBatch: [],
-        repository: $this->createStub(MigrationRepository::class),
-        dataPending: [
+        [],
+        [],
+        $this->createStub(MigrationRepository::class),
+        [
             ['name' => '001_seed_countries', 'path' => '/app/Data/001_seed_countries.php', 'source' => 'app/core'],
         ],
-        dataApplied: ['000_seed_initial'],
+        ['000_seed_initial'],
     );
 
     ['output' => $output] = $ctx->execute();
@@ -363,13 +363,13 @@ it('shows data migration status', function (): void {
 
 it('shows both schema and data migration summary', function (): void {
     $ctx = setupStatusTest(
-        migrationFiles: [
+        [
             '2024_01_01_000000_create_users_table',
         ],
-        appliedWithBatch: [
+        [
             ['name' => '2024_01_01_000000_create_users_table', 'batch' => 1],
         ],
-        repository: $this->createStub(MigrationRepository::class),
+        $this->createStub(MigrationRepository::class),
         dataApplied: ['001_seed_countries'],
     );
 
@@ -384,11 +384,11 @@ it('shows both schema and data migration summary', function (): void {
 
 it('lists an applied schema migration only under schema migrations', function (): void {
     $ctx = setupStatusTest(
-        migrationFiles: ['2024_01_01_000000_create_users_table'],
-        appliedWithBatch: [
+        ['2024_01_01_000000_create_users_table'],
+        [
             ['name' => '2024_01_01_000000_create_users_table', 'batch' => 1],
         ],
-        repository: $this->createStub(MigrationRepository::class),
+        $this->createStub(MigrationRepository::class),
         dataApplied: ['001_seed_countries'],
     );
 
@@ -404,12 +404,12 @@ it('lists an applied schema migration only under schema migrations', function ()
 
 it('lists a recorded migration whose file is gone', function (): void {
     $ctx = setupStatusTest(
-        migrationFiles: ['2024_01_01_000000_create_users_table'],
-        appliedWithBatch: [
+        ['2024_01_01_000000_create_users_table'],
+        [
             ['name' => '2024_01_01_000000_create_users_table', 'batch' => 1],
             ['name' => '2024_01_02_000000_deleted_table', 'batch' => 2],
         ],
-        repository: $this->createStub(MigrationRepository::class),
+        $this->createStub(MigrationRepository::class),
         dataApplied: ['001_seed_countries'],
     );
 
@@ -430,11 +430,11 @@ it('lists a recorded migration whose file is gone', function (): void {
 
 it('does not show "No migrations found" when only a recorded migration has no file', function (): void {
     $ctx = setupStatusTest(
-        migrationFiles: [],
-        appliedWithBatch: [
+        [],
+        [
             ['name' => '2024_01_02_000000_deleted_table', 'batch' => 1],
         ],
-        repository: $this->createStub(MigrationRepository::class),
+        $this->createStub(MigrationRepository::class),
     );
 
     ['output' => $output] = $ctx->execute();
@@ -449,11 +449,11 @@ it('lists applied migrations when the introspector does not find the migrations 
     $introspector = $this->createStub(IntrospectorInterface::class);
     $introspector->method('tableExists')->willReturn(false);
     $ctx = setupStatusTest(
-        migrationFiles: ['2024_01_01_000000_create_users_table'],
-        appliedWithBatch: [
+        ['2024_01_01_000000_create_users_table'],
+        [
             ['name' => '2024_01_01_000000_create_users_table', 'batch' => 1],
         ],
-        repository: $this->createStub(MigrationRepository::class),
+        $this->createStub(MigrationRepository::class),
         introspector: $introspector,
     );
 
@@ -473,9 +473,9 @@ it('fails when the recorded migrations cannot be read although the table exists'
     $introspector = $this->createStub(IntrospectorInterface::class);
     $introspector->method('tableExists')->willReturn(true);
     $ctx = setupStatusTest(
-        migrationFiles: ['2024_01_01_000000_create_users_table'],
-        appliedWithBatch: [],
-        repository: $repository,
+        ['2024_01_01_000000_create_users_table'],
+        [],
+        $repository,
         introspector: $introspector,
     );
 

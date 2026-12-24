@@ -66,8 +66,8 @@ readonly class DashboardWidgetCacheContributor implements DiscoveryCacheContribu
         foreach ($section as $index => $record) {
             if (!is_array($record)) {
                 throw DiscoveryCacheException::malformedSection(
-                    self::KEY,
-                    "dashboard widget $index must be an array",
+                    key: self::KEY,
+                    reason: "dashboard widget $index must be an array",
                 );
             }
 
@@ -75,17 +75,17 @@ readonly class DashboardWidgetCacheContributor implements DiscoveryCacheContribu
 
             if (!is_int($sortOrder)) {
                 throw DiscoveryCacheException::malformedSection(
-                    self::KEY,
-                    "dashboard widget $index.sortOrder must be an int",
+                    key: self::KEY,
+                    reason: "dashboard widget $index.sortOrder must be an int",
                 );
             }
 
             $definitions[] = new DashboardWidgetDefinition(
-                className: $this->stringField($record, $index, 'className'),
-                id: $this->stringField($record, $index, 'id'),
-                label: $this->stringField($record, $index, 'label'),
-                permission: $this->stringField($record, $index, 'permission'),
-                sortOrder: $sortOrder,
+                $this->stringField($record, $index, 'className'),
+                $this->stringField($record, $index, 'id'),
+                $this->stringField($record, $index, 'label'),
+                $this->stringField($record, $index, 'permission'),
+                $sortOrder,
             );
         }
 
@@ -107,8 +107,8 @@ readonly class DashboardWidgetCacheContributor implements DiscoveryCacheContribu
             || !is_string($record[$field])
         ) {
             throw DiscoveryCacheException::malformedSection(
-                self::KEY,
-                "dashboard widget $index.$field must be a string",
+                key: self::KEY,
+                reason: "dashboard widget $index.$field must be a string",
             );
         }
 

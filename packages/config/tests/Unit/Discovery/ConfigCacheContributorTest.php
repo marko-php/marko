@@ -55,11 +55,11 @@ function configCacheDiscovery(): ConfigDiscovery
 beforeEach(function (): void {
     $this->base = sys_get_temp_dir() . '/marko-config-cache-' . bin2hex(random_bytes(6));
     $this->modulePath = $this->base . '/modules/acme/shop';
-    $this->modules = [new ModuleManifest(name: 'acme/shop', version: '1.0.0', path: $this->modulePath)];
+    $this->modules = [new ModuleManifest('acme/shop', '1.0.0', path: $this->modulePath)];
     $this->contributor = new ConfigCacheContributor(
-        discovery: configCacheDiscovery(),
-        loader: new ConfigLoader(),
-        projectPaths: new ProjectPaths($this->base),
+        configCacheDiscovery(),
+        new ConfigLoader(),
+        new ProjectPaths($this->base),
     );
 
     unset($_ENV['MARKO_CONFIG_CACHE_HOST'], $_ENV['MARKO_CONFIG_CACHE_PORT']);
@@ -99,16 +99,16 @@ it('compiles the same merged config as live discovery over the module and root c
 it('compiles the discovery cache config section in source priority order', function (): void {
     $fixtures = __DIR__ . '/../fixtures/order';
     $contributor = new ConfigCacheContributor(
-        discovery: configCacheDiscovery(),
-        loader: new ConfigLoader(),
-        projectPaths: new ProjectPaths($fixtures . '/no-project'),
+        configCacheDiscovery(),
+        new ConfigLoader(),
+        new ProjectPaths($fixtures . '/no-project'),
     );
 
     $section = $contributor->compile([
-        new ModuleManifest(name: 'app/my-app', version: '1.0.0', path: $fixtures . '/app-module', source: 'app'),
+        new ModuleManifest('app/my-app', '1.0.0', path: $fixtures . '/app-module', source: 'app'),
         new ModuleManifest(
-            name: 'marko/cache',
-            version: '1.0.0',
+            'marko/cache',
+            '1.0.0',
             path: $fixtures . '/vendor-module',
             source: 'vendor',
         ),
@@ -159,9 +159,9 @@ it('boots from the compiled section while the environment is unchanged', functio
     $provider = new ConfigServiceProvider(configCacheDiscovery());
 
     $repository = $provider->createRepository(
-        modulePaths: [$this->modulePath],
-        rootConfigPath: $this->base . '/config',
-        cachedDiscovery: new CachedDiscovery(['config' => $section], $this->base . '/storage/discovery.php'),
+        [$this->modulePath],
+        $this->base . '/config',
+        new CachedDiscovery(['config' => $section], $this->base . '/storage/discovery.php'),
     );
 
     expect($repository->get('database.host'))->toBe('db.internal');
@@ -173,9 +173,9 @@ it('throws naming the variable when a variable read through Env changes after th
     $_ENV['MARKO_CONFIG_CACHE_HOST'] = 'db.rotated';
 
     expect(fn () => $provider->createRepository(
-        modulePaths: [$this->modulePath],
-        rootConfigPath: $this->base . '/config',
-        cachedDiscovery: new CachedDiscovery(['config' => $section], $this->base . '/storage/discovery.php'),
+        [$this->modulePath],
+        $this->base . '/config',
+        new CachedDiscovery(['config' => $section], $this->base . '/storage/discovery.php'),
     ))->toThrow(function (DiscoveryCacheException $exception): void {
         expect($exception->getMessage())->toContain('MARKO_CONFIG_CACHE_HOST')
             ->and($exception->getMessage())->not->toContain('MARKO_CONFIG_CACHE_PORT')
@@ -197,8 +197,8 @@ describe('the discovery variables read by the shipped config/discovery.php', fun
 
         // The real marko/core module, so its shipped config/discovery.php is compiled
         $this->modules[] = new ModuleManifest(
-            name: 'marko/core',
-            version: '1.0.0',
+            'marko/core',
+            '1.0.0',
             path: dirname(__DIR__, 4) . '/core',
         );
         $this->modulePaths = array_map(fn (ModuleManifest $module): string => $module->path, $this->modules);
@@ -240,9 +240,9 @@ describe('the discovery variables read by the shipped config/discovery.php', fun
             }
 
             expect(fn () => $provider->createRepository(
-                modulePaths: $this->modulePaths,
-                rootConfigPath: $this->base . '/config',
-                cachedDiscovery: new CachedDiscovery(['config' => $section], $this->base . '/storage/discovery.php'),
+                $this->modulePaths,
+                $this->base . '/config',
+                new CachedDiscovery(['config' => $section], $this->base . '/storage/discovery.php'),
             ))->toThrow(function (ConfigCacheException $exception) use ($name, $after): void {
                 expect($exception->getMessage())->toEndWith(': ' . $name);
 
@@ -265,9 +265,9 @@ describe('the discovery variables read by the shipped config/discovery.php', fun
         $provider = new ConfigServiceProvider(configCacheDiscovery());
 
         $repository = $provider->createRepository(
-            modulePaths: $this->modulePaths,
-            rootConfigPath: $this->base . '/config',
-            cachedDiscovery: new CachedDiscovery(['config' => $section], $this->base . '/storage/discovery.php'),
+            $this->modulePaths,
+            $this->base . '/config',
+            new CachedDiscovery(['config' => $section], $this->base . '/storage/discovery.php'),
         );
 
         expect($repository->get('discovery.environment'))->toBe('staging');

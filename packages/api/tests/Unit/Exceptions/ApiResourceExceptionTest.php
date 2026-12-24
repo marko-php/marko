@@ -6,9 +6,9 @@ use Marko\Api\Exceptions\ApiResourceException;
 
 it('throws ApiResourceException with context and suggestion for invalid resource data', function () {
     $exception = new ApiResourceException(
-        'Invalid resource data',
-        'The resource field "id" must be an integer',
-        'Ensure all resource fields match their declared types',
+        message: 'Invalid resource data',
+        context: 'The resource field "id" must be an integer',
+        suggestion: 'Ensure all resource fields match their declared types',
     );
 
     expect($exception)->toBeInstanceOf(ApiResourceException::class)
@@ -36,13 +36,13 @@ it('has empty suggestion by default', function () {
 });
 
 it('stores context correctly', function () {
-    $exception = new ApiResourceException('Test error', 'some context');
+    $exception = new ApiResourceException(message: 'Test error', context: 'some context');
 
     expect($exception->getContext())->toBe('some context');
 });
 
 it('stores suggestion correctly', function () {
-    $exception = new ApiResourceException('Test error', '', 'try this');
+    $exception = new ApiResourceException(message: 'Test error', context: '', suggestion: 'try this');
 
     expect($exception->getSuggestion())->toBe('try this');
 });

@@ -25,14 +25,14 @@ readonly class SseEvent
             $this->event !== null
             && self::containsForbiddenCharacter($this->event)
         ) {
-            throw SseException::invalidField('event', $this->event);
+            throw SseException::invalidField(field: 'event', value: $this->event);
         }
 
         if (
             is_string($this->id)
             && self::containsForbiddenCharacter($this->id)
         ) {
-            throw SseException::invalidField('id', $this->id);
+            throw SseException::invalidField(field: 'id', value: $this->id);
         }
     }
 

@@ -161,7 +161,11 @@ class RouteAttributeReader
         }
 
         if (!$exists) {
-            throw RouteException::attributeClassNotFound($controller, $missingClass, $previous);
+            throw RouteException::attributeClassNotFound(
+                controller: $controller,
+                missingClass: $missingClass,
+                previous: $previous,
+            );
         }
 
         try {

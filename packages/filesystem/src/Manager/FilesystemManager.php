@@ -112,7 +112,11 @@ class FilesystemManager implements FilesystemManagerInterface
                 }
             }
 
-            throw UnsupportedFilesystemFeatureException::capability($capability, $name, $diskInstance::class);
+            throw UnsupportedFilesystemFeatureException::capability(
+                capability: $capability,
+                disk: $name,
+                driver: $diskInstance::class,
+            );
         }
 
         $diskConfig = $this->config->getDisk($name);
@@ -133,7 +137,11 @@ class FilesystemManager implements FilesystemManagerInterface
             }
         }
 
-        throw UnsupportedFilesystemFeatureException::capability($capability, $name, (string) $diskConfig['driver']);
+        throw UnsupportedFilesystemFeatureException::capability(
+            capability: $capability,
+            disk: $name,
+            driver: (string) $diskConfig['driver'],
+        );
     }
 
     /**

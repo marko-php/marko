@@ -1,46 +1,59 @@
 #!/bin/bash
 
 # Get list of staged PHP files
-STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep "\.php$")
+# Read NUL-delimited into an array, so each path stays one argument (bash 3.2 has no mapfile)
+STAGED_FILES=()
 
-if [ -z "$STAGED_FILES" ]; then
+while IFS= read -r -d '' STAGED_FILE; do
+    STAGED_FILES+=("$STAGED_FILE")
+done < <(git diff --cached --name-only -z --diff-filter=ACMR -- '*.php')
+
+if [ ${#STAGED_FILES[@]} -eq 0 ]; then
     exit 0
 fi
 
 # Run Rector (auto-fixes code quality)
-./vendor/bin/rector process --no-progress-bar $STAGED_FILES 2>/dev/null
+# Its stdout goes straight to the terminal (fd 3); stderr is kept, to be shown only if Rector fails
+{ RECTOR_ERRORS=$(./vendor/bin/rector process --no-progress-bar "${STAGED_FILES[@]}" 2>&1 1>&3); } 3>&1
+RECTOR_EXIT=$?
+
+if [ $RECTOR_EXIT -ne 0 ]; then
+    echo "$RECTOR_ERRORS"
+    echo "Commit stopped: Rector failed. Run 'vendor/bin/rector process <file>' to see the error."
+    exit 1
+fi
 
 # Re-stage fixed files
-echo "$STAGED_FILES" | xargs git add
+git add -- "${STAGED_FILES[@]}"
 
 # Run multiline params fixer (forces params on separate lines)
-php tools/fix-multiline-params.php $STAGED_FILES 2>/dev/null
+php tools/fix-multiline-params.php "${STAGED_FILES[@]}" 2>/dev/null
 
 # Re-stage fixed files
-echo "$STAGED_FILES" | xargs git add
+git add -- "${STAGED_FILES[@]}"
 
 # Run php-cs-fixer (auto-fixes formatting)
-./vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --quiet $STAGED_FILES
+./vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --quiet "${STAGED_FILES[@]}"
 
 # Re-stage fixed files
-echo "$STAGED_FILES" | xargs git add
+git add -- "${STAGED_FILES[@]}"
 
 # Run phpcbf (auto-fixes phpcs violations)
-./vendor/bin/phpcbf --standard=phpcs.xml $STAGED_FILES 2>/dev/null
+./vendor/bin/phpcbf --standard=phpcs.xml "${STAGED_FILES[@]}" 2>/dev/null
 
 # Re-stage fixed files
-echo "$STAGED_FILES" | xargs git add
+git add -- "${STAGED_FILES[@]}"
 
 # Run php-cs-fixer again: splitting a compound condition can put a line break after a
 # call's "(" without making its arguments fully multiline, which php-cs-fixer (and the
 # CI dry-run) would then change
-./vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --quiet $STAGED_FILES
+./vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --quiet "${STAGED_FILES[@]}"
 
 # Re-stage fixed files
-echo "$STAGED_FILES" | xargs git add
+git add -- "${STAGED_FILES[@]}"
 
 # Run phpcs for final validation
-./vendor/bin/phpcs --standard=phpcs.xml $STAGED_FILES
+./vendor/bin/phpcs --standard=phpcs.xml "${STAGED_FILES[@]}"
 PHPCS_EXIT=$?
 
 if [ $PHPCS_EXIT -ne 0 ]; then

@@ -13,10 +13,10 @@ use Marko\Webhook\Value\WebhookPayload;
 describe('SealedWebhookPayload', function (): void {
     it('encrypts the signing secret and keeps everything else readable', function (): void {
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['order_id' => 42],
-            secret: 'whsec-subscriber-secret',
+            'https://example.com/webhook',
+            'order.created',
+            ['order_id' => 42],
+            'whsec-subscriber-secret',
         );
 
         $sealed = SealedWebhookPayload::seal($payload, new FakeEncryptor());
@@ -31,10 +31,10 @@ describe('SealedWebhookPayload', function (): void {
 
     it('unseals back to the original payload, delivery ID included', function (): void {
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['order_id' => 42],
-            secret: 'whsec-subscriber-secret',
+            'https://example.com/webhook',
+            'order.created',
+            ['order_id' => 42],
+            'whsec-subscriber-secret',
         );
         $encryptor = new FakeEncryptor();
 
@@ -59,11 +59,11 @@ describe('SealedWebhookPayload', function (): void {
         $sealed = SealedWebhookPayload::seal($payload, $encryptor);
 
         $moved = new SealedWebhookPayload(
-            url: $url === '' ? $sealed->url : $url,
-            event: $sealed->event,
-            data: $sealed->data,
-            id: $id === '' ? $sealed->id : $id,
-            encryptedSecret: $sealed->encryptedSecret,
+            $url === '' ? $sealed->url : $url,
+            $sealed->event,
+            $sealed->data,
+            $id === '' ? $sealed->id : $id,
+            $sealed->encryptedSecret,
         );
 
         expect(fn () => $moved->unseal($encryptor))->toThrow(DecryptionException::class);
@@ -74,11 +74,11 @@ describe('SealedWebhookPayload', function (): void {
 
     it('fails loudly when the secret cannot be decrypted', function (): void {
         $sealed = new SealedWebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: [],
-            id: 'delivery-1',
-            encryptedSecret: 'not-encrypted',
+            'https://example.com/webhook',
+            'order.created',
+            [],
+            'delivery-1',
+            'not-encrypted',
         );
 
         expect(fn () => $sealed->unseal(new FakeEncryptor()))->toThrow(DecryptionException::class);

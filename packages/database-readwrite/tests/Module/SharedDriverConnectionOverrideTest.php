@@ -113,8 +113,8 @@ function buildReadWriteOverContainer(
     foreach (['database', "database-$driver", 'database-readwrite'] as $package) {
         $moduleConfig = require "$packagesPath/$package/module.php";
         $modules[] = new ModuleManifest(
-            name: "marko/$package",
-            version: '1.0.0',
+            "marko/$package",
+            '1.0.0',
             bindings: $moduleConfig['bindings'] ?? [],
             singletons: $moduleConfig['singletons'] ?? [],
             arguments: $moduleConfig['arguments'] ?? [],

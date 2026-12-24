@@ -20,11 +20,11 @@ class ConfigNotFoundException extends ConfigException
             : sprintf('Configuration key "%s" not found', $this->key);
 
         parent::__construct(
-            $fullMessage,
-            $context,
-            'Check your config files or provide a default value when accessing the key.',
-            $code,
-            $previous,
+            message: $fullMessage,
+            context: $context,
+            suggestion: 'Check your config files or provide a default value when accessing the key.',
+            code: $code,
+            previous: $previous,
         );
     }
 

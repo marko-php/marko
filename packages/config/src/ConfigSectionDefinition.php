@@ -92,9 +92,9 @@ readonly class ConfigSectionDefinition
             && $parameter->getType()->getName() !== Duration::class
         ) {
             throw ConfigSectionException::unitWithoutDuration(
-                $parameter->getDeclaringClass()->getName(),
-                $parameter->getName(),
-                $parameter->getType()->getName(),
+                class: $parameter->getDeclaringClass()->getName(),
+                parameter: $parameter->getName(),
+                type: $parameter->getType()->getName(),
             );
         }
     }
@@ -116,10 +116,10 @@ readonly class ConfigSectionDefinition
             || !$this->isEntryType($listOf->type)
         ) {
             throw ConfigSectionException::invalidListOf(
-                $parameter->getDeclaringClass()->getName(),
-                $parameter->getName(),
-                $parameter->getType()->getName(),
-                $listOf->type,
+                class: $parameter->getDeclaringClass()->getName(),
+                parameter: $parameter->getName(),
+                type: $parameter->getType()->getName(),
+                entryType: $listOf->type,
             );
         }
     }
@@ -176,9 +176,9 @@ readonly class ConfigSectionDefinition
 
         if ($attribute->name !== null) {
             throw ConfigSectionException::namedNestedSection(
-                $parameter->getDeclaringClass()->getName(),
-                $parameter->getName(),
-                $name,
+                class: $parameter->getDeclaringClass()->getName(),
+                parameter: $parameter->getName(),
+                nestedClass: $name,
             );
         }
     }
@@ -188,9 +188,9 @@ readonly class ConfigSectionDefinition
         string $type,
     ): ConfigSectionException {
         return ConfigSectionException::unreadableType(
-            $parameter->getDeclaringClass()->getName(),
-            $parameter->getName(),
-            $type,
+            class: $parameter->getDeclaringClass()->getName(),
+            parameter: $parameter->getName(),
+            type: $type,
         );
     }
 

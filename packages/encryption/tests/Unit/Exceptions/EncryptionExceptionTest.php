@@ -12,26 +12,32 @@ describe('EncryptionException', function (): void {
     });
 
     it('stores context correctly', function (): void {
-        $exception = new EncryptionException('Test error', 'test context');
+        $exception = new EncryptionException(message: 'Test error', context: 'test context');
 
         expect($exception->getContext())->toBe('test context');
     });
 
     it('stores suggestion correctly', function (): void {
-        $exception = new EncryptionException('Test error', 'context', 'try this');
+        $exception = new EncryptionException(message: 'Test error', context: 'context', suggestion: 'try this');
 
         expect($exception->getSuggestion())->toBe('try this');
     });
 
     it('stores code correctly', function (): void {
-        $exception = new EncryptionException('Test error', '', '', 123);
+        $exception = new EncryptionException(message: 'Test error', context: '', suggestion: '', code: 123);
 
         expect($exception->getCode())->toBe(123);
     });
 
     it('stores previous exception correctly', function (): void {
         $previous = new Exception('Previous error');
-        $exception = new EncryptionException('Test error', '', '', 0, $previous);
+        $exception = new EncryptionException(
+            message: 'Test error',
+            context: '',
+            suggestion: '',
+            code: 0,
+            previous: $previous,
+        );
 
         expect($exception->getPrevious())->toBe($previous);
     });
@@ -49,7 +55,7 @@ describe('EncryptionException', function (): void {
     });
 
     it('names the command in the invalid key suggestion', function (): void {
-        $exception = EncryptionException::invalidKeyLength('aes-128-gcm', 16);
+        $exception = EncryptionException::invalidKeyLength(cipher: 'aes-128-gcm', expectedLength: 16);
 
         expect($exception->getContext())->toContain('16-byte')
             ->and($exception->getSuggestion())->toContain('marko encryption:key --write')

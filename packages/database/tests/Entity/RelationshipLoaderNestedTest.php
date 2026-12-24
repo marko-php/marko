@@ -134,22 +134,22 @@ class NestedCommentWithTags extends Entity
 function makeNestedAuthorMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: NestedAuthor::class,
-        tableName: 'nested_authors',
-        primaryKey: 'id',
-        properties: [
+        NestedAuthor::class,
+        'nested_authors',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'name' => new PropertyMetadata(
-                name: 'name',
-                columnName: 'name',
-                type: 'string',
+                'name',
+                'name',
+                'string',
             ),
         ],
     );
@@ -158,40 +158,40 @@ function makeNestedAuthorMetadata(): EntityMetadata
 function makeNestedCommentMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: NestedComment::class,
-        tableName: 'nested_comments',
-        primaryKey: 'id',
-        properties: [
+        NestedComment::class,
+        'nested_comments',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'postId' => new PropertyMetadata(
-                name: 'postId',
-                columnName: 'post_id',
-                type: 'int',
+                'postId',
+                'post_id',
+                'int',
             ),
             'authorId' => new PropertyMetadata(
-                name: 'authorId',
-                columnName: 'author_id',
-                type: 'int',
+                'authorId',
+                'author_id',
+                'int',
             ),
             'body' => new PropertyMetadata(
-                name: 'body',
-                columnName: 'body',
-                type: 'string',
+                'body',
+                'body',
+                'string',
             ),
         ],
         relationships: [
             'author' => new RelationshipMetadata(
-                propertyName: 'author',
-                type: RelationshipType::BelongsTo,
-                relatedClass: NestedAuthor::class,
-                foreignKey: 'authorId',
+                'author',
+                RelationshipType::BelongsTo,
+                NestedAuthor::class,
+                'authorId',
             ),
         ],
     );
@@ -200,22 +200,22 @@ function makeNestedCommentMetadata(): EntityMetadata
 function makeNestedCategoryMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: NestedCategory::class,
-        tableName: 'nested_categories',
-        primaryKey: 'id',
-        properties: [
+        NestedCategory::class,
+        'nested_categories',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'title' => new PropertyMetadata(
-                name: 'title',
-                columnName: 'title',
-                type: 'string',
+                'title',
+                'title',
+                'string',
             ),
         ],
     );
@@ -224,41 +224,41 @@ function makeNestedCategoryMetadata(): EntityMetadata
 function makeNestedPostMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: NestedPost::class,
-        tableName: 'nested_posts',
-        primaryKey: 'id',
-        properties: [
+        NestedPost::class,
+        'nested_posts',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'categoryId' => new PropertyMetadata(
-                name: 'categoryId',
-                columnName: 'category_id',
-                type: 'int',
+                'categoryId',
+                'category_id',
+                'int',
             ),
             'title' => new PropertyMetadata(
-                name: 'title',
-                columnName: 'title',
-                type: 'string',
+                'title',
+                'title',
+                'string',
             ),
         ],
         relationships: [
             'comments' => new RelationshipMetadata(
-                propertyName: 'comments',
-                type: RelationshipType::HasMany,
-                relatedClass: NestedComment::class,
-                foreignKey: 'postId',
+                'comments',
+                RelationshipType::HasMany,
+                NestedComment::class,
+                'postId',
             ),
             'category' => new RelationshipMetadata(
-                propertyName: 'category',
-                type: RelationshipType::BelongsTo,
-                relatedClass: NestedCategory::class,
-                foreignKey: 'categoryId',
+                'category',
+                RelationshipType::BelongsTo,
+                NestedCategory::class,
+                'categoryId',
             ),
         ],
     );
@@ -267,27 +267,27 @@ function makeNestedPostMetadata(): EntityMetadata
 function makeNestedTagMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: NestedTag::class,
-        tableName: 'nested_tags',
-        primaryKey: 'id',
-        properties: [
+        NestedTag::class,
+        'nested_tags',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'commentId' => new PropertyMetadata(
-                name: 'commentId',
-                columnName: 'comment_id',
-                type: 'int',
+                'commentId',
+                'comment_id',
+                'int',
             ),
             'name' => new PropertyMetadata(
-                name: 'name',
-                columnName: 'name',
-                type: 'string',
+                'name',
+                'name',
+                'string',
             ),
         ],
     );
@@ -296,46 +296,46 @@ function makeNestedTagMetadata(): EntityMetadata
 function makeNestedCommentWithTagsMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: NestedCommentWithTags::class,
-        tableName: 'nested_comments_with_tags',
-        primaryKey: 'id',
-        properties: [
+        NestedCommentWithTags::class,
+        'nested_comments_with_tags',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'postId' => new PropertyMetadata(
-                name: 'postId',
-                columnName: 'post_id',
-                type: 'int',
+                'postId',
+                'post_id',
+                'int',
             ),
             'authorId' => new PropertyMetadata(
-                name: 'authorId',
-                columnName: 'author_id',
-                type: 'int',
+                'authorId',
+                'author_id',
+                'int',
             ),
             'body' => new PropertyMetadata(
-                name: 'body',
-                columnName: 'body',
-                type: 'string',
+                'body',
+                'body',
+                'string',
             ),
         ],
         relationships: [
             'author' => new RelationshipMetadata(
-                propertyName: 'author',
-                type: RelationshipType::BelongsTo,
-                relatedClass: NestedAuthor::class,
-                foreignKey: 'authorId',
+                'author',
+                RelationshipType::BelongsTo,
+                NestedAuthor::class,
+                'authorId',
             ),
             'tags' => new RelationshipMetadata(
-                propertyName: 'tags',
-                type: RelationshipType::HasMany,
-                relatedClass: NestedTag::class,
-                foreignKey: 'commentId',
+                'tags',
+                RelationshipType::HasMany,
+                NestedTag::class,
+                'commentId',
             ),
         ],
     );
@@ -696,9 +696,9 @@ function makeNestedLoader(
     };
 
     return new RelationshipLoader(
-        entityMetadataFactory: $metadataFactory,
-        entityHydrator: new EntityHydrator(),
-        queryBuilderFactory: $factory,
+        $metadataFactory,
+        new EntityHydrator(),
+        $factory,
     );
 }
 
@@ -905,30 +905,30 @@ it('loads three levels deep', function (): void {
     $postClass = $postWithTaggedComments::class;
 
     $postWithTaggedCommentsMeta = new EntityMetadata(
-        entityClass: $postClass,
-        tableName: 'nested_posts',
-        primaryKey: 'id',
-        properties: [
+        $postClass,
+        'nested_posts',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'title' => new PropertyMetadata(
-                name: 'title',
-                columnName: 'title',
-                type: 'string',
+                'title',
+                'title',
+                'string',
             ),
         ],
         relationships: [
             'comments' => new RelationshipMetadata(
-                propertyName: 'comments',
-                type: RelationshipType::HasMany,
-                relatedClass: NestedCommentWithTags::class,
-                foreignKey: 'postId',
+                'comments',
+                RelationshipType::HasMany,
+                NestedCommentWithTags::class,
+                'postId',
             ),
         ],
     );

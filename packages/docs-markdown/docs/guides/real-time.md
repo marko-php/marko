@@ -63,10 +63,10 @@ class CommentService
         // ... persist the comment ...
 
         $this->publisher->publish(
-            channel: "post.$postId.comments",
-            message: new Message(
-                channel: "post.$postId.comments",
-                payload: json_encode(['postId' => $postId, 'body' => $body]),
+            "post.$postId.comments",
+            new Message(
+                "post.$postId.comments",
+                json_encode(['postId' => $postId, 'body' => $body]),
             ),
         );
     }
@@ -247,8 +247,8 @@ use Time\Duration;
 
 it('formats events from a data provider', function () {
     $stream = new SseStream(
-        dataProvider: fn (): array => [
-            new SseEvent(data: ['count' => 5], event: 'update'),
+        fn (): array => [
+            new SseEvent(['count' => 5], 'update'),
         ],
         timeout: Duration::fromSeconds(1),
     );

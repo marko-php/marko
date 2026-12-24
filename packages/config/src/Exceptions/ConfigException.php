@@ -18,11 +18,11 @@ class ConfigException extends MarkoException
         ?Throwable $previous = null,
     ) {
         parent::__construct(
-            $message,
-            $context,
-            $suggestion,
-            $code,
-            $previous,
+            message: $message,
+            context: $context,
+            suggestion: $suggestion,
+            code: $code,
+            previous: $previous,
         );
     }
 

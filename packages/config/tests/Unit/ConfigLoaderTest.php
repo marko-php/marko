@@ -6,7 +6,25 @@ use Marko\Config\ConfigLoader;
 use Marko\Config\Env;
 use Marko\Config\Exceptions\ConfigException;
 use Marko\Config\Exceptions\ConfigLoadException;
+use Marko\Config\Range;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Marko\Core\Exceptions\DiscoveryCacheException;
+
+/**
+ * A detailed exception that does not extend MarkoException, thrown by a fixture config file.
+ */
+class ConfigLoaderDetailedException extends RuntimeException implements DetailedExceptionInterface
+{
+    public function getContext(): string
+    {
+        return 'While reading the fixture settings';
+    }
+
+    public function getSuggestion(): string
+    {
+        return 'Fix the fixture settings';
+    }
+}
 
 const CONFIG_LOADER_TEST_VARIABLES = [
     'MARKO_CONFIG_LOADER_TEST_INT',
@@ -157,7 +175,7 @@ describe('exceptions thrown while a config file runs', function (): void {
         $_ENV['MARKO_CONFIG_LOADER_TEST_INT'] = '1h';
 
         $exception = captureConfigLoadException(__DIR__ . '/fixtures/env-invalid-int.php');
-        $original = captureConfigException(fn () => Env::int('MARKO_CONFIG_LOADER_TEST_INT', 3600, min: 0));
+        $original = captureConfigException(fn () => Env::int('MARKO_CONFIG_LOADER_TEST_INT', 3600, Range::atLeast(0)));
 
         expect($exception->getContext())->toBe('Got "1h"')
             ->and($exception->getContext())->toBe($original->getContext())
@@ -211,6 +229,27 @@ describe('exceptions thrown while a config file runs', function (): void {
                 'Got "maybe" while deciding whether boot may use the discovery cache',
             )
             ->and($exception->getSuggestion())->toContain('Set DISCOVERY_CACHE_ENABLED to one of');
+    });
+
+    it(
+        'names the config file when the file throws an exception that implements DetailedExceptionInterface',
+        function (): void {
+            $configPath = __DIR__ . '/fixtures/throws-detailed-exception.php';
+
+            $exception = captureConfigLoadException($configPath);
+
+            expect($exception->getMessage())
+                ->toBe(sprintf('Config file failed with details [file: %s]', $configPath))
+                ->and($exception->getFilePath())->toBe($configPath)
+                ->and($exception->getPrevious())->toBeInstanceOf(ConfigLoaderDetailedException::class);
+        },
+    );
+
+    it('keeps the context and suggestion of that exception', function (): void {
+        $exception = captureConfigLoadException(__DIR__ . '/fixtures/throws-detailed-exception.php');
+
+        expect($exception->getContext())->toBe('While reading the fixture settings')
+            ->and($exception->getSuggestion())->toBe('Fix the fixture settings');
     });
 
     it('lets non-Marko errors thrown by a config file pass through unchanged', function (): void {

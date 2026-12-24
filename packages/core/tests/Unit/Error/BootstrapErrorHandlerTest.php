@@ -174,8 +174,33 @@ function bootstrapHandlerWebResponse(
     return $responses[(int) $htmlSentFirst] = ['headers' => $headers, 'body' => $body];
 }
 
+/**
+ * Registers a bootstrap handler above an error handler of the test's own, so that nothing the handler
+ * passes on reaches PHPUnit's error handler below.
+ */
+function bootstrapCollector(
+    ?Closure $previous,
+): BootstrapErrorHandler {
+    set_error_handler($previous);
+    $handler = new BootstrapErrorHandler(new AppEnvironment([]));
+    $handler->register();
+    error_reporting(E_ALL);
+
+    return $handler;
+}
+
+/**
+ * Calls the active error handler the way PHP would, without triggering a real error.
+ */
+function bootstrapRaise(
+    int $level,
+): mixed {
+    return (get_error_handler())($level, 'Old API used', '/app/module.php', 3);
+}
+
 describe('BootstrapErrorHandler', function (): void {
     beforeEach(function (): void {
+        $this->collector = null;
         $this->originalServer = [];
 
         foreach (BOOTSTRAP_HANDLER_NEGOTIATION_KEYS as $key) {
@@ -184,9 +209,25 @@ describe('BootstrapErrorHandler', function (): void {
         }
 
         $this->originalDisplayErrors = ini_get('display_errors');
+        $this->originalErrorReporting = error_reporting();
+        $this->originalErrorHandler = get_error_handler();
     });
 
     afterEach(function (): void {
+        $this->collector?->unregister();
+
+        // Pop whatever a test left above the error handler it started with
+        $pops = 0;
+
+        while (
+            get_error_handler() !== $this->originalErrorHandler
+            && $pops++ < 10
+        ) {
+            restore_error_handler();
+        }
+
+        error_reporting($this->originalErrorReporting);
+
         foreach ($this->originalServer as $key => $value) {
             if ($value === null) {
                 unset($_SERVER[$key]);
@@ -220,7 +261,7 @@ describe('BootstrapErrorHandler', function (): void {
             ->and($body['message'])->toBe('Server Error')
             ->and(json_encode($body, JSON_UNESCAPED_UNICODE))->toContain("\u{FFFD}");
     })->with([
-        'message' => [new MarkoException(message: "bad \xB1 byte")],
+        'message' => [new MarkoException("bad \xB1 byte")],
         'context' => [new MarkoException(message: 'The message', context: "bad \xB1 byte")],
         'suggestion' => [new MarkoException(message: 'The message', suggestion: "bad \xB1 byte")],
     ]);
@@ -318,7 +359,7 @@ describe('BootstrapErrorHandler', function (): void {
     });
 
     it('answers a web request with plain text that is not escaped', function (): void {
-        $response = bootstrapHandlerWebResponse(htmlSentFirst: false);
+        $response = bootstrapHandlerWebResponse(false);
         $report = implode("\n", $response['headers']) . "\n\n" . $response['body'];
 
         expect($response['headers'])
@@ -331,7 +372,7 @@ describe('BootstrapErrorHandler', function (): void {
     });
 
     it('escapes the output when the headers were already sent', function (): void {
-        $response = bootstrapHandlerWebResponse(htmlSentFirst: true);
+        $response = bootstrapHandlerWebResponse(true);
         $report = implode("\n", $response['headers']) . "\n\n" . $response['body'];
 
         expect(str_contains(
@@ -355,7 +396,7 @@ describe('BootstrapErrorHandler', function (): void {
             $handler,
             new MarkoException(message: 'The message', context: 'The context'),
         );
-        $neither = bootstrapHandlerRender($handler, new MarkoException(message: 'The message'));
+        $neither = bootstrapHandlerRender($handler, new MarkoException('The message'));
 
         expect($onlySuggestion)->toBe($head . "Suggestion: The suggestion\n")
             ->and($onlyContext)->toBe($head . "Context: The context\n")
@@ -372,7 +413,7 @@ describe('BootstrapErrorHandler', function (): void {
             $handler,
             new MarkoException(message: 'The message', context: 'The context'),
         );
-        $jsonNeither = bootstrapHandlerRender($handler, new MarkoException(message: 'The message'));
+        $jsonNeither = bootstrapHandlerRender($handler, new MarkoException('The message'));
 
         expect($jsonOnlySuggestion)->toBe($jsonHead . ',"suggestion":"The suggestion"}')
             ->and($jsonOnlyContext)->toBe($jsonHead . ',"context":"The context"}')
@@ -533,4 +574,146 @@ describe('BootstrapErrorHandler', function (): void {
 
         expect($current)->toBe($other);
     });
+
+    it('collects a deprecation raised while the bootstrap handler is registered', function (): void {
+        $this->collector = bootstrapCollector(static fn (): bool => true);
+
+        bootstrapRaise(E_USER_DEPRECATED);
+        // module.php files are loaded more than once in a boot
+        bootstrapRaise(E_USER_DEPRECATED);
+
+        expect($this->collector->takeDeprecations())->toBe([
+            ['level' => E_USER_DEPRECATED, 'message' => 'Old API used', 'file' => '/app/module.php', 'line' => 3],
+        ]);
+    });
+
+    it('does not collect a warning', function (): void {
+        $this->collector = bootstrapCollector(static fn (): bool => true);
+
+        bootstrapRaise(E_WARNING);
+        bootstrapRaise(E_USER_WARNING);
+        bootstrapRaise(E_USER_NOTICE);
+
+        expect($this->collector->takeDeprecations())->toBeEmpty();
+    });
+
+    it('collects a deprecation that error_reporting masks', function (): void {
+        $this->collector = bootstrapCollector(static fn (): bool => true);
+        error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+
+        bootstrapRaise(E_DEPRECATED);
+
+        expect($this->collector->takeDeprecations())->toHaveCount(1);
+    });
+
+    it('does not collect a deprecation suppressed with @', function (): void {
+        $this->collector = bootstrapCollector(static fn (): bool => true);
+        // Inside an error handler, @ leaves only the fatal levels in error_reporting()
+        error_reporting(E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR);
+
+        bootstrapRaise(E_USER_DEPRECATED);
+
+        expect($this->collector->takeDeprecations())->toBeEmpty();
+    });
+
+    it('passes every error on to the error handler that was active before it', function (): void {
+        $received = [];
+        $previous = static function (int $level, string $message, string $file, int $line) use (&$received): ?bool {
+            $received[] = [$level, $message, $file, $line];
+
+            // PHP treats only false as "not handled"
+            return $level === E_WARNING ? false : null;
+        };
+        $this->collector = bootstrapCollector($previous);
+
+        $warning = bootstrapRaise(E_WARNING);
+        $deprecation = bootstrapRaise(E_USER_DEPRECATED);
+        error_reporting(E_ALL & ~E_DEPRECATED);
+        $masked = bootstrapRaise(E_DEPRECATED);
+        error_reporting(E_ERROR);
+        $suppressed = bootstrapRaise(E_USER_NOTICE);
+
+        expect($received)->toBe([
+            [E_WARNING, 'Old API used', '/app/module.php', 3],
+            [E_USER_DEPRECATED, 'Old API used', '/app/module.php', 3],
+            [E_DEPRECATED, 'Old API used', '/app/module.php', 3],
+            [E_USER_NOTICE, 'Old API used', '/app/module.php', 3],
+        ])
+            ->and([$warning, $deprecation, $masked, $suppressed])->toBe([false, true, true, true]);
+    });
+
+    it('leaves an error to PHP when no error handler was active before it', function (): void {
+        $this->collector = bootstrapCollector(null);
+
+        $handled = bootstrapRaise(E_USER_DEPRECATED);
+
+        expect($handled)->toBeFalse()
+            ->and($this->collector->takeDeprecations())->toHaveCount(1);
+    });
+
+    it('empties the list when the deprecations are taken', function (): void {
+        $this->collector = bootstrapCollector(static fn (): bool => true);
+        bootstrapRaise(E_USER_DEPRECATED);
+        // The errors module unregisters first and takes the list after
+        $this->collector->unregister();
+
+        $first = $this->collector->takeDeprecations();
+        $second = $this->collector->takeDeprecations();
+
+        expect($first)->toHaveCount(1)
+            ->and($second)->toBeEmpty();
+    });
+
+    it('removes its error handler when it is unregistered', function (): void {
+        $previous = static fn (): bool => true;
+        $this->collector = bootstrapCollector($previous);
+
+        $this->collector->unregister();
+        // Application::initialize() unregisters again at the end of boot
+        $this->collector->unregister();
+
+        expect(get_error_handler())->toBe($previous);
+    });
+
+    it('removes its error handler when another exception handler sits on top of its own', function (): void {
+        $previous = static fn (): bool => true;
+        $this->collector = bootstrapCollector($previous);
+        set_exception_handler(static function (Throwable $throwable): void {});
+
+        try {
+            $this->collector->unregister();
+            $active = get_error_handler();
+        } finally {
+            // The other handler, then the bootstrap one underneath it
+            restore_exception_handler();
+            restore_exception_handler();
+        }
+
+        expect($active)->toBe($previous);
+    });
+
+    it(
+        'leaves an error handler installed on top of it and stops collecting when it is unregistered',
+        function (): void {
+            $received = 0;
+            $previous = static function () use (&$received): bool {
+                $received++;
+
+                return true;
+            };
+            $other = static fn (): bool => true;
+            $this->collector = bootstrapCollector($previous);
+            set_error_handler($other);
+
+            $this->collector->unregister();
+            $active = get_error_handler();
+            // Pop the other handler to reach the collector underneath it
+            restore_error_handler();
+            bootstrapRaise(E_USER_DEPRECATED);
+
+            expect($active)->toBe($other)
+                ->and($received)->toBe(1)
+                ->and($this->collector->takeDeprecations())->toBeEmpty();
+        },
+    );
 });

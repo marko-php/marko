@@ -44,9 +44,10 @@ it(
         $_ENV['APP_ENV'] = 'production';
 
         try {
-            $exitCode = new CliKernel(projectFinder: $finder, output: new Output($stream))->run(['marko', $command]);
+            $exitCode = new CliKernel($finder, output: new Output($stream))->run(['marko', $command]);
             // A failed boot leaves the bootstrap error handler installed.
             restore_exception_handler();
+            restore_error_handler();
 
             rewind($stream);
             $printed = stream_get_contents($stream);

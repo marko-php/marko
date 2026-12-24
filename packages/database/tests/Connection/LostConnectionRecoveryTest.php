@@ -9,9 +9,9 @@ use Marko\Database\Exceptions\LostConnectionException;
 function lostConnection(): LostConnectionException
 {
     return LostConnectionException::fromDriverError(
-        new PDOException('server closed the connection unexpectedly'),
-        'SELECT 1',
-        [],
+        previous: new PDOException('server closed the connection unexpectedly'),
+        sql: 'SELECT 1',
+        bindings: [],
     );
 }
 
@@ -19,11 +19,11 @@ it('returns the result of the attempt when it succeeds without dropping the conn
     $drops = 0;
 
     $result = (new LostConnectionRecovery())->run(
-        attempt: fn (): string => 'rows',
-        dropConnection: function () use (&$drops): void {
+        fn (): string => 'rows',
+        function () use (&$drops): void {
             $drops++;
         },
-        transactionState: new TransactionState(),
+        new TransactionState(),
     );
 
     expect($result)->toBe('rows')
@@ -37,7 +37,7 @@ it(
         $drops = 0;
 
         $result = (new LostConnectionRecovery())->run(
-            attempt: function () use (&$attempts): string {
+            function () use (&$attempts): string {
                 $attempts++;
 
                 if ($attempts === 1) {
@@ -46,10 +46,10 @@ it(
 
                 return 'rows';
             },
-            dropConnection: function () use (&$drops): void {
+            function () use (&$drops): void {
                 $drops++;
             },
-            transactionState: new TransactionState(),
+            new TransactionState(),
         );
 
         expect($result)->toBe('rows')
@@ -69,15 +69,15 @@ it(
 
         try {
             (new LostConnectionRecovery())->run(
-                attempt: function () use (&$attempts, $second): string {
+                function () use (&$attempts, $second): string {
                     $attempts++;
 
                     throw $attempts === 1 ? lostConnection() : $second;
                 },
-                dropConnection: function () use (&$drops): void {
+                function () use (&$drops): void {
                     $drops++;
                 },
-                transactionState: new TransactionState(),
+                new TransactionState(),
             );
         } catch (LostConnectionException $exception) {
             $caught = $exception;
@@ -101,15 +101,15 @@ it(
 
         try {
             (new LostConnectionRecovery())->run(
-                attempt: function () use (&$attempts): string {
+                function () use (&$attempts): string {
                     $attempts++;
 
                     throw lostConnection();
                 },
-                dropConnection: function () use (&$drops): void {
+                function () use (&$drops): void {
                     $drops++;
                 },
-                transactionState: $transactionState,
+                $transactionState,
             );
         } catch (LostConnectionException $exception) {
             $caught = $exception;
@@ -133,11 +133,15 @@ it('keeps the sql and previous exception of the lost connection on the transacti
 
     try {
         (new LostConnectionRecovery())->run(
-            attempt: function () use ($driverError): never {
-                throw LostConnectionException::fromDriverError($driverError, 'UPDATE t SET a = ?', ['x']);
+            function () use ($driverError): never {
+                throw LostConnectionException::fromDriverError(
+                    previous: $driverError,
+                    sql: 'UPDATE t SET a = ?',
+                    bindings: ['x'],
+                );
             },
-            dropConnection: function (): void {},
-            transactionState: $transactionState,
+            function (): void {},
+            $transactionState,
         );
     } catch (LostConnectionException $exception) {
         $caught = $exception;
@@ -157,13 +161,13 @@ it('refuses without running the attempt while the transaction is marked lost', f
 
     try {
         (new LostConnectionRecovery())->run(
-            attempt: function () use (&$attempts): string {
+            function () use (&$attempts): string {
                 $attempts++;
 
                 return 'rows';
             },
-            dropConnection: function (): void {},
-            transactionState: $transactionState,
+            function (): void {},
+            $transactionState,
         );
     } catch (LostConnectionException $exception) {
         $caught = $exception;
@@ -183,15 +187,15 @@ it('rethrows any other exception without dropping the connection or retrying', f
 
     try {
         (new LostConnectionRecovery())->run(
-            attempt: function () use (&$attempts, $failure): never {
+            function () use (&$attempts, $failure): never {
                 $attempts++;
 
                 throw $failure;
             },
-            dropConnection: function () use (&$drops): void {
+            function () use (&$drops): void {
                 $drops++;
             },
-            transactionState: new TransactionState(),
+            new TransactionState(),
         );
     } catch (RuntimeException $exception) {
         $caught = $exception;

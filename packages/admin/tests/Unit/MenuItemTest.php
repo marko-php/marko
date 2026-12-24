@@ -8,12 +8,12 @@ use Marko\Core\Support\JsonEncoder;
 
 it('creates MenuItem value object implementing MenuItemInterface', function (): void {
     $item = new MenuItem(
-        id: 'products',
-        label: 'Products',
-        url: '/admin/products',
-        icon: 'package',
-        sortOrder: 10,
-        permission: 'catalog:view',
+        'products',
+        'Products',
+        '/admin/products',
+        'package',
+        10,
+        'catalog:view',
     );
 
     expect($item)->toBeInstanceOf(MenuItemInterface::class)
@@ -26,9 +26,9 @@ it('creates MenuItem value object implementing MenuItemInterface', function (): 
 
     // Verify defaults
     $simple = new MenuItem(
-        id: 'dashboard',
-        label: 'Dashboard',
-        url: '/admin/dashboard',
+        'dashboard',
+        'Dashboard',
+        '/admin/dashboard',
     );
 
     expect($simple->getIcon())->toBe('')
@@ -42,12 +42,12 @@ it('creates MenuItem value object implementing MenuItemInterface', function (): 
 
 it('writes a menu item in JSON in the form of the admin API', function (): void {
     $item = new MenuItem(
-        id: 'products',
-        label: 'Products',
-        url: '/admin/products',
-        icon: 'package',
-        sortOrder: 10,
-        permission: 'catalog:view',
+        'products',
+        'Products',
+        '/admin/products',
+        'package',
+        10,
+        'catalog:view',
     );
 
     expect(json_encode($item, JSON_UNESCAPED_SLASHES))->toBe(
@@ -58,17 +58,17 @@ it('writes a menu item in JSON in the form of the admin API', function (): void 
 it('writes a menu item the same way with json_encode and JsonEncoder inside a list', function (): void {
     $items = [
         new MenuItem(
-            id: 'products',
-            label: 'Products',
-            url: '/admin/products',
-            icon: 'package',
-            sortOrder: 10,
-            permission: 'catalog:view',
+            'products',
+            'Products',
+            '/admin/products',
+            'package',
+            10,
+            'catalog:view',
         ),
         new MenuItem(
-            id: 'dashboard',
-            label: 'Dashboard',
-            url: '/admin/dashboard',
+            'dashboard',
+            'Dashboard',
+            '/admin/dashboard',
         ),
     ];
 
@@ -94,7 +94,7 @@ it('writes a menu item the same way with json_encode and JsonEncoder inside a li
 });
 
 it('uses the getters a subclass overrides', function (): void {
-    $item = new readonly class (id: 'products', label: 'Products', url: '/admin/products') extends MenuItem
+    $item = new readonly class ('products', 'Products', '/admin/products') extends MenuItem
     {
         public function getLabel(): string
         {

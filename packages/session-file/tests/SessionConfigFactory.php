@@ -25,17 +25,17 @@ class SessionConfigFactory
         int $gcProbability = 0,
     ): SessionConfig {
         return new SessionConfig(
-            lifetime: Durations::ofMinutes($lifetimeMinutes, 'session.lifetime'),
-            expireOnClose: false,
-            path: $path,
-            cookieName: $cookieName,
-            cookiePath: '/',
-            cookieDomain: '',
-            cookieSecure: $cookieSecure,
-            cookieHttpOnly: true,
-            cookieSameSite: 'lax',
-            gcProbability: $gcProbability,
-            gcDivisor: 100,
+            Durations::ofMinutes($lifetimeMinutes, 'session.lifetime'),
+            false,
+            $path,
+            $cookieName,
+            '/',
+            '',
+            $cookieSecure,
+            true,
+            'lax',
+            $gcProbability,
+            100,
         );
     }
 }

@@ -54,10 +54,10 @@ readonly class LocalUploadStore
         int $partSize,
     ): UploadSession {
         $session = new UploadSession(
-            path: $path,
-            id: bin2hex(random_bytes(16)),
-            size: $size,
-            partSize: $partSize,
+            $path,
+            bin2hex(random_bytes(16)),
+            $size,
+            $partSize,
         );
 
         $directory = $this->directory($session->id);
@@ -124,10 +124,10 @@ readonly class LocalUploadStore
         }
 
         return new UploadSession(
-            path: $manifest['path'],
-            id: $id,
-            size: $manifest['size'],
-            partSize: $manifest['partSize'],
+            $manifest['path'],
+            $id,
+            $manifest['size'],
+            $manifest['partSize'],
         );
     }
 
@@ -143,7 +143,7 @@ readonly class LocalUploadStore
 
         foreach (['path', 'size', 'partSize'] as $field) {
             if ($manifest->$field !== $session->$field) {
-                throw UploadStateException::sessionDiffers($session->id, $field);
+                throw UploadStateException::sessionDiffers(id: $session->id, field: $field);
             }
         }
     }
@@ -183,7 +183,7 @@ readonly class LocalUploadStore
 
         try {
             if (!$this->tryLock($lock, LOCK_SH, $session->id)) {
-                throw UploadLockedException::forPart($session->id, $partNumber);
+                throw UploadLockedException::forPart(id: $session->id, partNumber: $partNumber);
             }
 
             $this->assertMatches($session);
@@ -278,7 +278,7 @@ readonly class LocalUploadStore
 
         try {
             if (!$this->tryLock($marker, LOCK_EX, $session->id)) {
-                throw UploadLockedException::forPart($session->id, $partNumber);
+                throw UploadLockedException::forPart(id: $session->id, partNumber: $partNumber);
             }
 
             $this->truncate($marker, $directory . "/part-$partNumber");
@@ -319,7 +319,12 @@ readonly class LocalUploadStore
 
             $this->flush($data, $path);
         } catch (FileRangeException) {
-            throw UploadException::partSizeMismatch($session, $partNumber, $expected, $received);
+            throw UploadException::partSizeMismatch(
+                session: $session,
+                partNumber: $partNumber,
+                expected: $expected,
+                actual: $received,
+            );
         } finally {
             fclose($data);
         }
@@ -343,7 +348,7 @@ readonly class LocalUploadStore
         ));
 
         if ($missing !== []) {
-            throw UploadException::partsMissing($session, $missing);
+            throw UploadException::partsMissing(session: $session, missingParts: $missing);
         }
 
         $actual = is_file($directory . '/data') ? filesize($directory . '/data') : 0;

@@ -36,3 +36,6 @@ vendor/
 /.claude/plans/
 
 __pycache__/
+
+# Written by vendor/bin/marko when it is run in the monorepo itself (the deprecation log)
+/storage/

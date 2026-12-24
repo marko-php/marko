@@ -16,14 +16,14 @@ return [
             $config = $container->get(ConfigRepositoryInterface::class);
 
             return new PusherConfig(
-                appId: $config->getString(key: 'broadcasting-pusher.app_id'),
-                key: $config->getString(key: 'broadcasting-pusher.key'),
-                secret: $config->getString(key: 'broadcasting-pusher.secret'),
-                cluster: $config->getString(key: 'broadcasting-pusher.cluster'),
-                host: $config->getString(key: 'broadcasting-pusher.host'),
-                port: $config->getInt(key: 'broadcasting-pusher.port'),
-                scheme: $config->getString(key: 'broadcasting-pusher.scheme'),
-                timeout: Durations::ofSeconds(
+                $config->getString(key: 'broadcasting-pusher.app_id'),
+                $config->getString(key: 'broadcasting-pusher.key'),
+                $config->getString(key: 'broadcasting-pusher.secret'),
+                $config->getString(key: 'broadcasting-pusher.cluster'),
+                $config->getString(key: 'broadcasting-pusher.host'),
+                $config->getInt(key: 'broadcasting-pusher.port'),
+                $config->getString(key: 'broadcasting-pusher.scheme'),
+                Durations::ofSeconds(
                     $config->getInt(key: 'broadcasting-pusher.timeout'),
                     'broadcasting-pusher.timeout',
                 ),

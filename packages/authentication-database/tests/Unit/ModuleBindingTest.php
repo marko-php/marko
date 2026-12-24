@@ -47,8 +47,8 @@ function registerRealAuthenticationModules(
     foreach (['authentication', 'authentication-database'] as $package) {
         $config = require dirname(__DIR__, 3) . '/' . $package . '/module.php';
         $modules[] = new ModuleManifest(
-            name: 'marko/' . $package,
-            version: '1.0.0',
+            'marko/' . $package,
+            '1.0.0',
             bindings: $config['bindings'] ?? [],
             singletons: $config['singletons'] ?? [],
             arguments: $config['arguments'] ?? [],
@@ -96,8 +96,8 @@ it('lets an app module bind its own reset token repository over both', function 
 
     registerRealAuthenticationModules($container, [
         new ModuleManifest(
-            name: 'app/accounts',
-            version: '1.0.0',
+            'app/accounts',
+            '1.0.0',
             bindings: [PasswordResetTokenRepositoryInterface::class => fn (): PasswordResetTokenRepositoryInterface => $own],
             source: 'app',
         ),
@@ -129,8 +129,8 @@ it('loads the session user from the primary through the module wiring', function
     $container->instance(ContainerInterface::class, $container);
     $container->instance(ObjectFactoryInterface::class, $container);
     $container->instance(ModuleRepositoryInterface::class, new ModuleRepository([
-        new ModuleManifest(name: 'marko/authentication', version: '1.0.0'),
-        new ModuleManifest(name: 'marko/authentication-database', version: '1.0.0'),
+        new ModuleManifest('marko/authentication', '1.0.0'),
+        new ModuleManifest('marko/authentication-database', '1.0.0'),
     ]));
     $container->instance(ConnectionInterface::class, $lagging);
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
@@ -148,8 +148,8 @@ it('loads the session user from the primary through the module wiring', function
 
     $module = require dirname(__DIR__, 3) . '/authentication/module.php';
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/authentication',
-        version: '1.0.0',
+        'marko/authentication',
+        '1.0.0',
         bindings: $module['bindings'],
         singletons: $module['singletons'],
         arguments: $module['arguments'],

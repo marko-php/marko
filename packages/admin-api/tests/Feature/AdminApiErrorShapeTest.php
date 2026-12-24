@@ -41,7 +41,7 @@ class ErrorShapeOrderApiController
     #[RequiresPermission('orders.view')]
     public function index(): Response
     {
-        return ApiResponse::success(data: []);
+        return ApiResponse::success([]);
     }
 }
 
@@ -70,7 +70,7 @@ function adminApiAdminUser(): AdminUser
     $user->email = 'admin@example.com';
     $user->password = 'hashed';
     $user->name = 'Admin User';
-    $user->setRoles(roles: [$role], permissionKeys: ['posts.view']);
+    $user->setRoles([$role], ['posts.view']);
 
     return $user;
 }
@@ -82,7 +82,7 @@ function adminApiAdminUser(): AdminUser
 function adminApiRouter(
     ?AuthenticatableInterface $user,
 ): Router {
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
 
     if ($user !== null) {
         $guard->setUser($user);
@@ -97,8 +97,8 @@ function adminApiRouter(
     $module = require dirname((string) new ReflectionClass(PermissionRegistry::class)->getFileName(), 2)
         . '/module.php';
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/admin-auth',
-        version: '1.0.0',
+        'marko/admin-auth',
+        '1.0.0',
         bindings: $module['bindings'],
         singletons: $module['singletons'],
         arguments: $module['arguments'],
@@ -106,37 +106,37 @@ function adminApiRouter(
 
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/admin/api/v1/sections/{id}',
-        controller: SectionController::class,
-        action: 'show',
-        middleware: [AdminAuthMiddleware::class],
+        'GET',
+        '/admin/api/v1/sections/{id}',
+        SectionController::class,
+        'show',
+        [AdminAuthMiddleware::class],
     ));
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/admin/api/v1/me',
-        controller: MeController::class,
-        action: 'me',
-        middleware: [AdminAuthMiddleware::class],
+        'GET',
+        '/admin/api/v1/me',
+        MeController::class,
+        'me',
+        [AdminAuthMiddleware::class],
     ));
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/admin/api/v1/orders',
-        controller: ErrorShapeOrderApiController::class,
-        action: 'index',
-        middleware: [AdminAuthMiddleware::class],
+        'GET',
+        '/admin/api/v1/orders',
+        ErrorShapeOrderApiController::class,
+        'index',
+        [AdminAuthMiddleware::class],
     ));
 
     return new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 }
 
 function adminApiJsonRequest(
     string $path,
 ): Request {
-    return new Request(server: [
+    return new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => $path,
         'HTTP_ACCEPT' => 'application/json',
@@ -168,7 +168,7 @@ it('renders a missing permission as a JSON 403 with only a message', function ()
 });
 
 it('renders a non-admin user on the me endpoint as a JSON 403 with only a message', function (): void {
-    $response = adminApiRouter(new FakeAuthenticatable(id: 7))->handle(adminApiJsonRequest('/admin/api/v1/me'));
+    $response = adminApiRouter(new FakeAuthenticatable(7))->handle(adminApiJsonRequest('/admin/api/v1/me'));
 
     expect($response->statusCode())->toBe(403)
         ->and($response->headers()['Content-Type'])->toContain('application/json')

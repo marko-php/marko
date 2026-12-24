@@ -23,9 +23,9 @@ return [
             );
 
             return $provider->createRepository(
-                modulePaths: $modulePaths,
-                rootConfigPath: $paths->config,
-                cachedDiscovery: $container->get(CachedDiscovery::class),
+                $modulePaths,
+                $paths->config,
+                $container->get(CachedDiscovery::class),
             );
         },
     ],

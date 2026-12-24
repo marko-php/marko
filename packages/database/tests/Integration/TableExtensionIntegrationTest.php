@@ -380,13 +380,13 @@ describe('Table Extension Integration', function (): void {
 
             // Simulate an existing DB table that is missing the extender columns
             $dbTable = new Table(
-                name: 'int_users',
-                columns: [
-                    new Column(name: 'id', type: 'INTEGER', primaryKey: true, autoIncrement: true),
-                    new Column(name: 'name', type: 'TEXT'),
-                    new Column(name: 'email', type: 'TEXT'),
+                'int_users',
+                [
+                    new Column('id', 'INTEGER', primaryKey: true, autoIncrement: true),
+                    new Column('name', 'TEXT'),
+                    new Column('email', 'TEXT'),
                 ],
-                indexes: [],
+                [],
             );
 
             $diffCalculator = new DiffCalculator();

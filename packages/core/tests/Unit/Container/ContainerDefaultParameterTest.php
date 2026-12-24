@@ -54,8 +54,8 @@ it('still injects an instance of a class whose constructor is not public', funct
 it('still injects the preference of a class whose constructor is not public', function (): void {
     $registry = new PreferenceRegistry();
     $registry->register(
-        original: T037Value::class,
-        replacement: T037Replacement::class,
+        T037Value::class,
+        T037Replacement::class,
     );
 
     expect(new Container($registry)->get(T037Holder::class)->value)->toBeInstanceOf(T037Replacement::class);

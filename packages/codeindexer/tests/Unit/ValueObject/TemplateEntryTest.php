@@ -6,17 +6,17 @@ use Marko\CodeIndexer\ValueObject\TemplateEntry;
 
 it('resolves a template by short module name, full module name and templates_for target', function (): void {
     $own = new TemplateEntry(
-        moduleName: 'app/web',
-        templateName: 'page',
-        absolutePath: '/project/app/web/resources/views/page.latte',
-        extension: 'latte',
+        'app/web',
+        'page',
+        '/project/app/web/resources/views/page.latte',
+        'latte',
     );
     $supplied = new TemplateEntry(
-        moduleName: 'acme/panel-latte',
-        templateName: 'layout/base',
-        absolutePath: '/project/vendor/acme/panel-latte/resources/views/layout/base.latte',
-        extension: 'latte',
-        templatesFor: 'marko/admin-panel',
+        'acme/panel-latte',
+        'layout/base',
+        '/project/vendor/acme/panel-latte/resources/views/layout/base.latte',
+        'latte',
+        'marko/admin-panel',
     );
 
     expect($own->matches('web::page'))->toBeTrue()
@@ -27,11 +27,11 @@ it('resolves a template by short module name, full module name and templates_for
 
 it('does not match another module, another path or an empty module name', function (): void {
     $entry = new TemplateEntry(
-        moduleName: 'app/web',
-        templateName: 'page',
-        absolutePath: '/project/app/web/resources/views/page.latte',
-        extension: 'latte',
-        templatesFor: 'marko/admin-panel',
+        'app/web',
+        'page',
+        '/project/app/web/resources/views/page.latte',
+        'latte',
+        'marko/admin-panel',
     );
 
     expect($entry->matches('blog::page'))->toBeFalse()
@@ -43,10 +43,10 @@ it('does not match another module, another path or an empty module name', functi
 
 it('matches a plain template name without a module', function (): void {
     $entry = new TemplateEntry(
-        moduleName: 'app/web',
-        templateName: 'layout/base',
-        absolutePath: '/project/app/web/resources/views/layout/base.latte',
-        extension: 'latte',
+        'app/web',
+        'layout/base',
+        '/project/app/web/resources/views/layout/base.latte',
+        'latte',
     );
 
     expect($entry->matches('layout/base'))->toBeTrue()
@@ -55,23 +55,23 @@ it('matches a plain template name without a module', function (): void {
 
 it('returns the short name people write, using the templates_for target when there is one', function (): void {
     $own = new TemplateEntry(
-        moduleName: 'app/web',
-        templateName: 'page',
-        absolutePath: '/project/app/web/resources/views/page.latte',
-        extension: 'latte',
+        'app/web',
+        'page',
+        '/project/app/web/resources/views/page.latte',
+        'latte',
     );
     $supplied = new TemplateEntry(
-        moduleName: 'acme/panel-latte',
-        templateName: 'layout/base',
-        absolutePath: '/project/vendor/acme/panel-latte/resources/views/layout/base.latte',
-        extension: 'latte',
-        templatesFor: 'marko/admin-panel',
+        'acme/panel-latte',
+        'layout/base',
+        '/project/vendor/acme/panel-latte/resources/views/layout/base.latte',
+        'latte',
+        'marko/admin-panel',
     );
     $unscoped = new TemplateEntry(
-        moduleName: 'Catalog',
-        templateName: 'list',
-        absolutePath: '/project/app/catalog/resources/views/list.latte',
-        extension: 'latte',
+        'Catalog',
+        'list',
+        '/project/app/catalog/resources/views/list.latte',
+        'latte',
     );
 
     expect($own->qualifiedName())->toBe('web::page')

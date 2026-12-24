@@ -187,13 +187,13 @@ class ModuleWalker
         $manifest = $this->loadManifest($path);
 
         return new ModuleInfo(
-            name: $name,
-            path: $path,
-            namespace: $namespace,
-            manifest: $manifest,
-            source: $source,
-            templatesFor: $this->extractTemplatesFor($data),
-            require: $this->extractRequire($data),
+            $name,
+            $path,
+            $namespace,
+            $manifest,
+            $source,
+            $this->extractTemplatesFor($data),
+            $this->extractRequire($data),
         );
     }
 

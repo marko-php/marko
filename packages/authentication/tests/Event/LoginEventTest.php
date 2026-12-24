@@ -6,11 +6,11 @@ use Marko\Authentication\Event\LoginEvent;
 use Marko\Testing\Fake\FakeAuthenticatable;
 
 it('creates LoginEvent with user and guard name', function () {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
 
     $event = new LoginEvent(
-        user: $user,
-        guard: 'web',
+        $user,
+        'web',
     );
 
     expect($event->user)->toBe($user)
@@ -18,18 +18,18 @@ it('creates LoginEvent with user and guard name', function () {
 });
 
 it('creates LoginEvent with remember flag', function () {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
 
     $eventWithRemember = new LoginEvent(
-        user: $user,
-        guard: 'web',
-        remember: true,
+        $user,
+        'web',
+        true,
     );
 
     $eventWithoutRemember = new LoginEvent(
-        user: $user,
-        guard: 'web',
-        remember: false,
+        $user,
+        'web',
+        false,
     );
 
     expect($eventWithRemember->remember)->toBeTrue()

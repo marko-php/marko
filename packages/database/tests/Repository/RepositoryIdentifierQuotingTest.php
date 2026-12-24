@@ -195,7 +195,7 @@ describe('Repository identifier quoting', function (): void {
 
     it('quotes columns in insert and the RETURNING column', function (): void {
         $plain = new QuotingRecordingConnection();
-        $returning = new QuotingRecordingConnection(returning: true);
+        $returning = new QuotingRecordingConnection(true);
         $returning->rows = [['key' => 'a3f1']];
         $setting = quotingSetting('from');
         $token = new QuotingToken();
@@ -211,7 +211,7 @@ describe('Repository identifier quoting', function (): void {
     });
 
     it('reads the RETURNING key from the unquoted column name in the result row', function (): void {
-        $connection = new QuotingRecordingConnection(returning: true);
+        $connection = new QuotingRecordingConnection(true);
         $connection->rows = [['key' => 'a3f1']];
         $token = new QuotingToken();
         $token->group = 'api';
@@ -223,7 +223,7 @@ describe('Repository identifier quoting', function (): void {
     });
 
     it('quotes columns in insertBatch and the RETURNING column', function (): void {
-        $connection = new QuotingRecordingConnection(returning: true);
+        $connection = new QuotingRecordingConnection(true);
         $connection->rows = [['id' => 1], ['id' => 2]];
         $first = quotingSetting('from');
         $second = quotingSetting('reply_to');

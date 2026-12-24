@@ -62,7 +62,7 @@ function cachedBootCleanup(
 function cachedBootApplication(
     string $base,
 ): Application {
-    return new Application(vendorPath: "$base/vendor", modulesPath: "$base/modules", appPath: "$base/app");
+    return new Application("$base/vendor", "$base/modules", "$base/app");
 }
 
 /**

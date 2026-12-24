@@ -99,7 +99,7 @@ class EnvLoader
 
         // Fail on names a request header could set
         if (str_starts_with($name, self::REQUEST_HEADER_PREFIX)) {
-            throw EnvException::reservedRequestHeaderName($name, $file, $lineNumber);
+            throw EnvException::reservedRequestHeaderName(name: $name, file: $file, lineNumber: $lineNumber);
         }
 
         $value = $this->valueOf($rawValue);

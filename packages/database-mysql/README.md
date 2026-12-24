@@ -20,11 +20,12 @@ Create `config/database.php` with a flat array of connection details:
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'driver' => 'mysql',
     'host' => Env::string('DB_HOST', 'localhost'),
-    'port' => Env::int('DB_PORT', 3306, min: 1, max: 65535),
+    'port' => Env::int('DB_PORT', 3306, Range::between(1, 65535)),
     'database' => Env::string('DB_DATABASE', 'marko'),
     'username' => Env::string('DB_USERNAME', 'root'),
     'password' => Env::string('DB_PASSWORD', ''),

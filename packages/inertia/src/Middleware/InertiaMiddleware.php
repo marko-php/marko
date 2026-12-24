@@ -26,9 +26,9 @@ readonly class InertiaMiddleware implements MiddlewareInterface
     ): Response {
         if ($this->isVersionMismatch($request)) {
             return new Response(
-                body: '',
-                statusCode: 409,
-                headers: [
+                '',
+                409,
+                [
                     'Vary' => 'X-Inertia',
                     'X-Inertia' => 'true',
                     'X-Inertia-Location' => $request->server('REQUEST_URI') ?? $request->path(),
@@ -119,7 +119,7 @@ readonly class InertiaMiddleware implements MiddlewareInterface
         try {
             $value = $this->config->get($key);
         } catch (ConfigException $exception) {
-            throw InertiaConfigurationException::missingOrInvalid($key, $exception);
+            throw InertiaConfigurationException::missingOrInvalid(key: $key, previous: $exception);
         }
 
         if ($value === null) {
@@ -134,6 +134,6 @@ readonly class InertiaMiddleware implements MiddlewareInterface
             return (string) $value;
         }
 
-        throw InertiaConfigurationException::invalidVersion($key, $value);
+        throw InertiaConfigurationException::invalidVersion(key: $key, value: $value);
     }
 }

@@ -12,7 +12,7 @@ function orderedModule(
     string $name,
     string $source,
 ): ModuleManifest {
-    return new ModuleManifest(name: $name, version: '1.0.0', path: '/' . $name, source: $source);
+    return new ModuleManifest($name, '1.0.0', path: '/' . $name, source: $source);
 }
 
 it('orders app module config after vendor module config even when the vendor module loads later', function (): void {
@@ -28,10 +28,10 @@ it('orders app module config after vendor module config even when the vendor mod
 it('merges an app module config value over a vendor module value for the same key', function (): void {
     $fixtures = __DIR__ . '/fixtures/order';
     $paths = (new ConfigModuleOrder())->paths([
-        new ModuleManifest(name: 'app/my-app', version: '1.0.0', path: $fixtures . '/app-module', source: 'app'),
+        new ModuleManifest('app/my-app', '1.0.0', path: $fixtures . '/app-module', source: 'app'),
         new ModuleManifest(
-            name: 'marko/cache',
-            version: '1.0.0',
+            'marko/cache',
+            '1.0.0',
             path: $fixtures . '/vendor-module',
             source: 'vendor',
         ),
@@ -46,10 +46,10 @@ it('merges an app module config value over a vendor module value for the same ke
 it('lets the project root config override app module config', function (): void {
     $fixtures = __DIR__ . '/fixtures/order';
     $paths = (new ConfigModuleOrder())->paths([
-        new ModuleManifest(name: 'app/my-app', version: '1.0.0', path: $fixtures . '/app-module', source: 'app'),
+        new ModuleManifest('app/my-app', '1.0.0', path: $fixtures . '/app-module', source: 'app'),
         new ModuleManifest(
-            name: 'marko/cache',
-            version: '1.0.0',
+            'marko/cache',
+            '1.0.0',
             path: $fixtures . '/vendor-module',
             source: 'vendor',
         ),

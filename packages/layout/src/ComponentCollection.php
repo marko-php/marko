@@ -90,14 +90,14 @@ class ComponentCollection
         $sortOrder = $newSortOrder ?? $definition->sortOrder;
 
         $updated = new ComponentDefinition(
-            className: $definition->className,
-            template: $definition->template,
-            slot: $newSlot,
-            handles: $definition->handles,
-            slots: $definition->slots,
-            sortOrder: $sortOrder,
-            before: $definition->before,
-            after: $definition->after,
+            $definition->className,
+            $definition->template,
+            $newSlot,
+            $definition->handles,
+            $definition->slots,
+            $sortOrder,
+            $definition->before,
+            $definition->after,
         );
 
         $this->components[$className] = $updated;

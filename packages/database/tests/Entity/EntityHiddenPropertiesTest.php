@@ -311,7 +311,7 @@ describe('hidden properties in JSON', function (): void {
             '{"id":1,"name":"Alice"}',
         ],
         'a relation that was not loaded' => [
-            fn (): HiddenJsonPlain => hiddenJsonPlain(id: 2, name: 'Bob'),
+            fn (): HiddenJsonPlain => hiddenJsonPlain(2, 'Bob'),
             '{"id":2,"name":"Bob"}',
             '{"id":2,"name":"Bob"}',
         ],
@@ -337,7 +337,7 @@ describe('hidden properties in JSON', function (): void {
         ],
         'a lazy proxy' => [
             fn (): HiddenJsonPlain => new ReflectionClass(HiddenJsonPlain::class)->newLazyProxy(
-                static fn (): HiddenJsonPlain => hiddenJsonPlain(id: 4, name: 'Proxy'),
+                static fn (): HiddenJsonPlain => hiddenJsonPlain(4, 'Proxy'),
             ),
             '{"id":4,"name":"Proxy"}',
             '{"id":4,"name":"Proxy"}',

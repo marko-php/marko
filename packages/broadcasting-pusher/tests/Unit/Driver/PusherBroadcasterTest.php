@@ -26,9 +26,9 @@ function pusherBroadcaster(
     ?Duration $timeout = null,
 ): PusherBroadcaster {
     $pusherConfig = new PusherConfig(
-        appId: '3',
-        key: '278d425bdf160c739803',
-        secret: '7ad3773142a6692b25b8',
+        '3',
+        '278d425bdf160c739803',
+        '7ad3773142a6692b25b8',
         host: 'soketi.test',
         port: 6001,
         scheme: 'http',
@@ -36,10 +36,10 @@ function pusherBroadcaster(
     );
 
     return new PusherBroadcaster(
-        httpClient: $httpClient,
-        pusherSignature: new PusherSignature($pusherConfig),
-        pusherConfig: $pusherConfig,
-        clock: $clock ?? new FakeClock(),
+        $httpClient,
+        new PusherSignature($pusherConfig),
+        $pusherConfig,
+        $clock ?? new FakeClock(),
     );
 }
 

@@ -91,7 +91,7 @@ class SqliteGenerator implements SqlGeneratorInterface
         }
 
         foreach ($diff->tablesToAlter as $tableDiff) {
-            $statements = [...$statements, ...$this->alterStatements($tableDiff, reverse: false)];
+            $statements = [...$statements, ...$this->alterStatements($tableDiff, false)];
         }
 
         return $statements;
@@ -115,7 +115,7 @@ class SqliteGenerator implements SqlGeneratorInterface
         }
 
         foreach ($diff->tablesToAlter as $tableDiff) {
-            $statements = [...$statements, ...$this->alterStatements($tableDiff, reverse: true)];
+            $statements = [...$statements, ...$this->alterStatements($tableDiff, true)];
         }
 
         return $statements;
@@ -137,7 +137,7 @@ class SqliteGenerator implements SqlGeneratorInterface
             fn (Column $column): string => $this->generateColumnDefinition(
                 $defaultsTable ?? $table->name,
                 $column,
-                inlinePrimaryKey: !$composite,
+                !$composite,
             ),
             $table->columns,
         );
@@ -191,7 +191,12 @@ class SqliteGenerator implements SqlGeneratorInterface
         Column $column,
         Column $oldColumn,
     ): string {
-        throw MigrationException::columnChangeNotSupported($table, $column->name, self::DRIVER, 'definition');
+        throw MigrationException::columnChangeNotSupported(
+            table: $table,
+            column: $column->name,
+            driver: self::DRIVER,
+            change: 'definition',
+        );
     }
 
     /**
@@ -202,7 +207,11 @@ class SqliteGenerator implements SqlGeneratorInterface
         Index $index,
     ): string {
         if ($index->type === IndexType::Fulltext) {
-            throw MigrationException::unsupportedIndexType($index->name, 'fulltext', self::DRIVER);
+            throw MigrationException::unsupportedIndexType(
+                indexName: $index->name,
+                type: 'fulltext',
+                driver: self::DRIVER,
+            );
         }
 
         $unique = ($index->type === IndexType::Unique || $index->constraint)
@@ -230,7 +239,11 @@ class SqliteGenerator implements SqlGeneratorInterface
         string $table,
         ForeignKey $foreignKey,
     ): string {
-        throw MigrationException::foreignKeyChangeRequiresRebuild($table, $foreignKey->name, self::DRIVER);
+        throw MigrationException::foreignKeyChangeRequiresRebuild(
+            table: $table,
+            foreignKey: $foreignKey->name,
+            driver: self::DRIVER,
+        );
     }
 
     /**
@@ -240,7 +253,11 @@ class SqliteGenerator implements SqlGeneratorInterface
         string $table,
         string $keyName,
     ): string {
-        throw MigrationException::foreignKeyChangeRequiresRebuild($table, $keyName, self::DRIVER);
+        throw MigrationException::foreignKeyChangeRequiresRebuild(
+            table: $table,
+            foreignKey: $keyName,
+            driver: self::DRIVER,
+        );
     }
 
     /**
@@ -283,7 +300,7 @@ class SqliteGenerator implements SqlGeneratorInterface
         bool $reverse,
     ): array {
         $current = $diff->currentTable
-            ?? throw MigrationException::rebuildNeedsCurrentTable($diff->tableName, self::DRIVER);
+            ?? throw MigrationException::rebuildNeedsCurrentTable(table: $diff->tableName, driver: self::DRIVER);
         $changed = $this->applyDiff($current, $diff);
         [$from, $to] = $reverse ? [$changed, $current] : [$current, $changed];
 
@@ -333,23 +350,23 @@ class SqliteGenerator implements SqlGeneratorInterface
         $droppedKeys = array_map(static fn (ForeignKey $key): string => $key->name, $diff->foreignKeysToDrop);
 
         return new Table(
-            name: $current->name,
-            columns: [...$columns, ...$diff->columnsToAdd],
-            indexes: [
+            $current->name,
+            [...$columns, ...$diff->columnsToAdd],
+            [
                 ...array_filter(
                     $current->indexes,
                     static fn (Index $i): bool => !in_array($i->name, $droppedIndexes, true),
                 ),
                 ...$diff->indexesToAdd,
             ],
-            foreignKeys: [
+            [
                 ...array_filter(
                     $current->foreignKeys,
                     static fn (ForeignKey $k): bool => !in_array($k->name, $droppedKeys, true),
                 ),
                 ...$diff->foreignKeysToAdd,
             ],
-            unmanagedIndexes: $current->unmanagedIndexes,
+            $current->unmanagedIndexes,
         );
     }
 
@@ -500,9 +517,9 @@ class SqliteGenerator implements SqlGeneratorInterface
         Column $column,
     ): Index {
         return new Index(
-            name: IdentifierName::derive("{$table}_$column->name", suffix: '_unique'),
-            columns: [$column->name],
-            type: IndexType::Unique,
+            IdentifierName::derive("{$table}_$column->name", suffix: '_unique'),
+            [$column->name],
+            IndexType::Unique,
         );
     }
 
@@ -592,9 +609,9 @@ class SqliteGenerator implements SqlGeneratorInterface
                 && !$column->primaryKey
             ) {
                 $statements[] = $this->generateAddIndex($table->name, new Index(
-                    name: IdentifierName::derive("{$table->name}_$column->name", suffix: '_unique'),
-                    columns: [$column->name],
-                    type: IndexType::Unique,
+                    IdentifierName::derive("{$table->name}_$column->name", suffix: '_unique'),
+                    [$column->name],
+                    IndexType::Unique,
                 ));
             }
         }
@@ -674,7 +691,11 @@ class SqliteGenerator implements SqlGeneratorInterface
             is_string($value) => Expression::isShortcut($value)
                 ? $this->formatExpressionDefault($table, $column, $value)
                 : $this->quoteString($value),
-            default => throw MigrationException::unsupportedDefaultType($table, $column->name, $value),
+            default => throw MigrationException::unsupportedDefaultType(
+                table: $table,
+                column: $column->name,
+                default: $value,
+            ),
         };
     }
 
@@ -693,7 +714,12 @@ class SqliteGenerator implements SqlGeneratorInterface
         }
 
         if (Expression::isShortcut($sql)) {
-            throw MigrationException::unsupportedDefaultExpression($table, $column->name, $sql, self::DRIVER);
+            throw MigrationException::unsupportedDefaultExpression(
+                table: $table,
+                column: $column->name,
+                expression: $sql,
+                driver: self::DRIVER,
+            );
         }
 
         return "($sql)";
@@ -714,11 +740,11 @@ class SqliteGenerator implements SqlGeneratorInterface
             && $timezone !== '+00:00'
         ) {
             throw MigrationException::nonUtcCurrentTimeDefault(
-                $table,
-                $column->name,
-                $expression,
-                $timezone,
-                self::DRIVER,
+                table: $table,
+                column: $column->name,
+                expression: $expression,
+                timezone: $timezone,
+                driver: self::DRIVER,
             );
         }
     }

@@ -29,9 +29,9 @@ class PermissionRegistry implements PermissionRegistryInterface
         }
 
         $this->permissions[$key] = new RegisteredPermission(
-            key: $key,
-            label: $label,
-            group: $group,
+            $key,
+            $label,
+            $group,
         );
     }
 

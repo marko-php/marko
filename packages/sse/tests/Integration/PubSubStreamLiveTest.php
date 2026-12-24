@@ -100,12 +100,12 @@ function pubSubStreamLiveSkipReason(
 function pubSubStreamLiveFixture(
     string $driver,
 ): array {
-    $config = new PubSubConfig(prefix: 'sse_' . bin2hex(random_bytes(4)) . '_');
+    $config = new PubSubConfig('sse_' . bin2hex(random_bytes(4)) . '_');
 
     if ($driver === 'redis') {
         $connection = new RedisPubSubConnection(
-            host: (string) getenv('REDIS_HOST'),
-            port: (int) (getenv('REDIS_PORT') ?: 6379),
+            (string) getenv('REDIS_HOST'),
+            (int) (getenv('REDIS_PORT') ?: 6379),
         );
 
         return [
@@ -134,11 +134,11 @@ function pubSubStreamLiveFixture(
     }
 
     $connection = new PgSqlPubSubConnection(
-        host: (string) getenv('MARKO_TEST_PGSQL_HOST'),
-        port: (int) (getenv('MARKO_TEST_PGSQL_PORT') ?: 5432),
-        user: getenv('MARKO_TEST_PGSQL_USERNAME') ?: 'postgres',
-        password: getenv('MARKO_TEST_PGSQL_PASSWORD') ?: null,
-        database: getenv('MARKO_TEST_PGSQL_DATABASE') ?: 'marko_test',
+        (string) getenv('MARKO_TEST_PGSQL_HOST'),
+        (int) (getenv('MARKO_TEST_PGSQL_PORT') ?: 5432),
+        getenv('MARKO_TEST_PGSQL_USERNAME') ?: 'postgres',
+        getenv('MARKO_TEST_PGSQL_PASSWORD') ?: null,
+        getenv('MARKO_TEST_PGSQL_DATABASE') ?: 'marko_test',
     );
 
     return [
@@ -276,7 +276,7 @@ it('delivers messages from every channel after repeated idle ticks', function (s
 
         foreach ($expected as $index => [$channel, $payload]) {
             pubSubStreamLiveWaitUntil(static fn (): bool => $seen->ticks >= 5, 'five idle ticks have passed');
-            $publisher->publish($channel, new Message(channel: $channel, payload: $payload));
+            $publisher->publish($channel, new Message($channel, $payload));
             pubSubStreamLiveWaitUntil(
                 static fn (): bool => count($seen->received) === $index + 1,
                 "message '$payload' arrives",
@@ -317,7 +317,7 @@ it('keeps the connection usable after the stream has ended', function (string $d
 
         $second = $subscriber->subscribe('room');
         $subscribed(['room']);
-        $publisher->publish('room', new Message(channel: 'room', payload: 'after-the-stream'));
+        $publisher->publish('room', new Message('room', 'after-the-stream'));
         $message = pubSubStreamLiveFirstMessage($second);
 
         expect($message->channel)->toBe('room')

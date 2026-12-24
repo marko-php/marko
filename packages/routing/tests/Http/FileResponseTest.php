@@ -30,7 +30,7 @@ function fileRequest(
         $server['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $value;
     }
 
-    return new Request(server: $server);
+    return new Request($server);
 }
 
 /**
@@ -147,7 +147,7 @@ describe('FileResponse', function (): void {
     it('sends nosniff on full, partial and offloaded responses', function (): void {
         $full = FileResponse::fromSource(fileRequest(), $this->source);
         $partial = FileResponse::fromSource(fileRequest(['Range' => 'bytes=0-9']), $this->source);
-        $offloaded = FileResponse::fromSource(fileRequest(), $this->source, new FileOffload(header: 'X-Sendfile'));
+        $offloaded = FileResponse::fromSource(fileRequest(), $this->source, new FileOffload('X-Sendfile'));
         $notModified = FileResponse::fromSource(fileRequest(['If-None-Match' => $this->etag]), $this->source);
 
         expect($full->headers()['X-Content-Type-Options'])->toBe('nosniff')
@@ -285,7 +285,7 @@ describe('FileResponse', function (): void {
 
     it('stops streaming when the client disconnects', function (): void {
         $response = FileResponse::fromSource(fileRequest(), $this->source)
-            ->withOutputStreamer(StreamCapture::streamer(aborted: true));
+            ->withOutputStreamer(StreamCapture::streamer(true));
 
         ob_start();
         $response->sendBody();
@@ -376,7 +376,7 @@ describe('FileResponse', function (): void {
 
     describe('file offload', function (): void {
         it('sends the offload header and no body when configured', function (): void {
-            $offload = new FileOffload(header: 'X-Sendfile');
+            $offload = new FileOffload('X-Sendfile');
             $response = FileResponse::fromSource(fileRequest(['Range' => 'bytes=0-9']), $this->source, $offload);
 
             expect($response->statusCode())->toBe(200)
@@ -387,7 +387,7 @@ describe('FileResponse', function (): void {
 
         it('maps the path through the prefix map for X-Accel-Redirect', function (): void {
             $directory = dirname($this->path) . '/';
-            $offload = new FileOffload(header: 'X-Accel-Redirect', prefixMap: [
+            $offload = new FileOffload('X-Accel-Redirect', [
                 '/elsewhere/' => '/nope/',
                 $directory => '/protected/',
             ]);
@@ -408,7 +408,7 @@ describe('FileResponse', function (): void {
             };
 
             try {
-                $response = FileResponse::fromSource(fileRequest(), $source, new FileOffload(header: 'X-Sendfile'));
+                $response = FileResponse::fromSource(fileRequest(), $source, new FileOffload('X-Sendfile'));
             } finally {
                 unlink($htmlPath);
             }
@@ -445,12 +445,12 @@ describe('FileResponse', function (): void {
         });
 
         it('rejects an unsupported header and X-Accel-Redirect without a prefix map', function (): void {
-            expect(fn () => new FileOffload(header: 'X-Whatever'))->toThrow(FileResponseException::class)
-                ->and(fn () => new FileOffload(header: 'X-Accel-Redirect'))->toThrow(FileResponseException::class);
+            expect(fn () => new FileOffload('X-Whatever'))->toThrow(FileResponseException::class)
+                ->and(fn () => new FileOffload('X-Accel-Redirect'))->toThrow(FileResponseException::class);
         });
 
         it('throws when the prefix map does not cover the file', function (): void {
-            $offload = new FileOffload(header: 'X-Accel-Redirect', prefixMap: ['/elsewhere/' => '/nope/']);
+            $offload = new FileOffload('X-Accel-Redirect', ['/elsewhere/' => '/nope/']);
 
             expect(fn () => FileResponse::fromSource(fileRequest(), $this->source, $offload))
                 ->toThrow(FileResponseException::class);

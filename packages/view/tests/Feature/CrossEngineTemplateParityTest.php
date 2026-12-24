@@ -38,7 +38,7 @@ test('it asserts every template provider has a sibling for every registered engi
 
     $providers = [];
     foreach (glob($packagesDir . '/*/composer.json') as $composerPath) {
-        $composer = json_decode(file_get_contents($composerPath), associative: true);
+        $composer = json_decode(file_get_contents($composerPath), true);
         if (!is_array($composer)) {
             continue;
         }
@@ -139,7 +139,7 @@ test('it skips gracefully when no template provider packages are found', functio
 
     $providers = [];
     foreach (glob($packagesDir . '/*/composer.json') as $composerPath) {
-        $composer = json_decode(file_get_contents($composerPath), associative: true);
+        $composer = json_decode(file_get_contents($composerPath), true);
         if (!is_array($composer)) {
             continue;
         }

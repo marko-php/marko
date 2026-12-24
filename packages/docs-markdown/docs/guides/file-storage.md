@@ -414,9 +414,9 @@ Override `writeStream()` as well as `write()`: the local driver's `writeStream()
 use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeFilesystem;
 
-$disk = new FakeFilesystem(clock: new FakeClock(), public: false);
+$disk = new FakeFilesystem(new FakeClock(), false);
 
-$service = new DocumentService(filesystem: $disk);
+$service = new DocumentService($disk);
 $service->save('report.pdf', 'contents');
 
 $disk->assertContent('documents/report.pdf', 'contents');
@@ -433,9 +433,9 @@ use Marko\Testing\Fake\FakeClock;
 use Marko\Testing\Fake\FakeFilesystem;
 
 $disk = new FakeFilesystem(
-    clock: new FakeClock(),
-    public: false,
-    capabilities: [TemporaryUrlInterface::class],
+    new FakeClock(),
+    false,
+    [TemporaryUrlInterface::class],
 );
 $container->get(FilesystemManagerInterface::class)->useDisk('s3', $disk);
 ```

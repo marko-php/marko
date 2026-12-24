@@ -113,12 +113,12 @@ class DatabaseConnectionPlugin
         }
 
         $this->debugbar->recordQuery(
-            type: $type,
-            sql: $sql,
-            bindings: $bindings,
-            start: $start,
-            durationMs: round((microtime(true) - $start) * 1000, 2),
-            rows: $rows,
+            $type,
+            $sql,
+            $bindings,
+            $start,
+            round((microtime(true) - $start) * 1000, 2),
+            $rows,
         );
     }
 

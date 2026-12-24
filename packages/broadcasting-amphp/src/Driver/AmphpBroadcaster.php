@@ -63,7 +63,7 @@ readonly class AmphpBroadcaster implements BroadcasterInterface
         $channel = Channel::from($channel);
 
         if ($channel->isPresence()) {
-            throw BroadcastException::presenceChannelsUnsupported(self::DRIVER, $channel->name);
+            throw BroadcastException::presenceChannelsUnsupported(driver: self::DRIVER, channel: $channel->name);
         }
 
         if ($event === '') {
@@ -73,7 +73,7 @@ readonly class AmphpBroadcaster implements BroadcasterInterface
         $id ??= $this->generateId();
 
         if (strpbrk($event . $id, "\r\n") !== false) {
-            throw AmphpBroadcastException::lineBreakInFrameField($channel->name, $event, $id);
+            throw AmphpBroadcastException::lineBreakInFrameField(channel: $channel->name, event: $event, id: $id);
         }
 
         $pubSubChannel = $this->amphpBroadcastingConfig->channelPrefix . $this->channelName($channel);
@@ -88,16 +88,21 @@ readonly class AmphpBroadcaster implements BroadcasterInterface
             && strlen($payload) > self::PGSQL_PAYLOAD_LIMIT
         ) {
             throw AmphpBroadcastException::payloadTooLarge(
-                $channel->name,
-                strlen($payload),
-                self::PGSQL_PAYLOAD_LIMIT,
+                channel: $channel->name,
+                bytes: strlen($payload),
+                limit: self::PGSQL_PAYLOAD_LIMIT,
             );
         }
 
         try {
-            $this->publisher->publish($pubSubChannel, new Message(channel: $pubSubChannel, payload: $payload));
+            $this->publisher->publish($pubSubChannel, new Message($pubSubChannel, $payload));
         } catch (PubSubException $e) {
-            throw BroadcastException::publishFailed(self::DRIVER, $channel->name, $e->getMessage(), $e);
+            throw BroadcastException::publishFailed(
+                driver: self::DRIVER,
+                channel: $channel->name,
+                reason: $e->getMessage(),
+                previous: $e,
+            );
         }
     }
 
@@ -130,9 +135,9 @@ readonly class AmphpBroadcaster implements BroadcasterInterface
     ): string {
         if (preg_match(self::CHANNEL_NAME_PATTERN, $channel->name) !== 1) {
             throw BroadcastException::invalidChannelName(
-                self::DRIVER,
-                $channel->name,
-                self::CHANNEL_NAME_ALLOWED,
+                driver: self::DRIVER,
+                channel: $channel->name,
+                allowed: self::CHANNEL_NAME_ALLOWED,
             );
         }
 
@@ -158,7 +163,7 @@ readonly class AmphpBroadcaster implements BroadcasterInterface
         try {
             return JsonEncoder::encode($message, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         } catch (JsonException $e) {
-            throw BroadcastException::unencodablePayload($event, $e->getMessage(), $e);
+            throw BroadcastException::unencodablePayload(event: $event, reason: $e->getMessage(), previous: $e);
         }
     }
 }

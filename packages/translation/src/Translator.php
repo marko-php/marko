@@ -59,7 +59,7 @@ class Translator implements TranslatorInterface, ResettableInterface
         }
 
         if ($value === null) {
-            throw MissingTranslationException::forKey($key, $locale);
+            throw MissingTranslationException::forKey(key: $key, locale: $locale);
         }
 
         return $this->applyReplacements($value, $replacements);
@@ -91,7 +91,7 @@ class Translator implements TranslatorInterface, ResettableInterface
         }
 
         if ($value === null) {
-            throw MissingTranslationException::forKey($key, $locale);
+            throw MissingTranslationException::forKey(key: $key, locale: $locale);
         }
 
         $selected = $this->selectPluralForm($value, $count);

@@ -45,9 +45,9 @@ it('loads environment variables during initialize() using class_exists(EnvLoader
 
     // Call initialize() directly — env loading must happen inside initialize()
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
     $app->initialize();
 
@@ -74,9 +74,9 @@ it('derives basePath for env loading via dirname($this->vendorPath) inside initi
     file_put_contents($baseDir . '/.env', $envKey . '=derived_base');
 
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: '',
-        appPath: '',
+        $vendorDir,
+        '',
+        '',
     );
     $app->initialize();
 

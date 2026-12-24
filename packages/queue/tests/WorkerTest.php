@@ -40,7 +40,7 @@ function createWorkerTestEnvelope(
     string $key = 'test-key-for-worker',
 ): JobEnvelope {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: $key),
+        EncryptionConfigs::create($key),
     );
 }
 
@@ -296,14 +296,14 @@ describe('Worker', function (): void {
                 new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             $config,
             new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         );
 
         expect($worker)->toBeInstanceOf(WorkerInterface::class);
@@ -406,14 +406,14 @@ describe('Worker', function (): void {
                 new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             $config,
             new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         );
 
         $worker->work(once: true);
@@ -510,14 +510,14 @@ describe('Worker', function (): void {
                 new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             $config,
             new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         );
 
         $worker->work(once: true);
@@ -554,14 +554,14 @@ describe('Worker', function (): void {
                 new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             $config,
             new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         );
         StopTestHelper::$worker = $worker;
 
@@ -655,14 +655,14 @@ describe('Worker', function (): void {
                 new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             $config,
             new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         );
 
         // With once=true, worker should process exactly one job and return
@@ -742,14 +742,14 @@ describe('Worker', function (): void {
                 new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             $config,
             new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         );
 
         // With once=true and no jobs, worker should return immediately
@@ -853,14 +853,14 @@ describe('Worker', function (): void {
                 new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             $config,
             new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         );
 
         // Process jobs (once each)
@@ -902,8 +902,8 @@ describe('Worker', function (): void {
             $container = createWorkerObserverContainer($observer, $envelope);
 
             $job = new AsyncObserverJob(
-                observerClass: $observer::class,
-                eventData: $envelope->wrap(serialize($event)),
+                $observer::class,
+                $envelope->wrap(serialize($event)),
             );
             $job->setId('async-job-1');
 
@@ -979,14 +979,14 @@ describe('Worker', function (): void {
                     new JobRunner($container, new FakeEventDispatcher()),
                     new FakeEventDispatcher(),
                     new FakeClock(),
-                    logger: new FakeLogger(),
+                    new FakeLogger(),
                 ),
                 $config,
                 new JobRunner($container, new FakeEventDispatcher()),
                 new RetryPolicy($config, new FakeClock()),
-                clock: new FakeClock(),
-                logger: new FakeLogger(),
-                requestStateResetter: new RequestStateResetter(new Container()),
+                new FakeClock(),
+                new FakeLogger(),
+                new RequestStateResetter(new Container()),
             );
             $worker->work(once: true);
 
@@ -1107,14 +1107,14 @@ function runFailingJobOnce(
             new JobRunner(new Container(), new FakeEventDispatcher()),
             new FakeEventDispatcher(),
             $clock,
-            logger: new FakeLogger(),
+            new FakeLogger(),
         ),
         createTestQueueConfig(['queue.max_attempts' => $configMaxAttempts]),
         new JobRunner(new Container(), new FakeEventDispatcher()),
         new RetryPolicy(createTestQueueConfig(['queue.max_attempts' => $configMaxAttempts]), new FakeClock()),
-        clock: new FakeClock(),
-        logger: new FakeLogger(),
-        requestStateResetter: new RequestStateResetter(new Container()),
+        new FakeClock(),
+        new FakeLogger(),
+        new RequestStateResetter(new Container()),
     );
     $worker->work(once: true);
 
@@ -1125,7 +1125,7 @@ describe('Worker max attempts', function (): void {
     it(
         'releases a failing job while attempts are below queue.max_attempts when the job sets no maxAttempts',
         function (): void {
-            $result = runFailingJobOnce(new ConfigDefaultFailingJob(), priorAttempts: 3, configMaxAttempts: 5);
+            $result = runFailingJobOnce(new ConfigDefaultFailingJob(), 3, 5);
 
             expect($result['queue']->releasedWithDelays)->toHaveCount(1)
                 ->and($result['failed']->count())->toBe(0);
@@ -1133,7 +1133,7 @@ describe('Worker max attempts', function (): void {
     );
 
     it('fails a job once attempts reach queue.max_attempts when the job sets no maxAttempts', function (): void {
-        $result = runFailingJobOnce(new ConfigDefaultFailingJob(), priorAttempts: 4, configMaxAttempts: 5);
+        $result = runFailingJobOnce(new ConfigDefaultFailingJob(), 4, 5);
 
         expect($result['queue']->releasedWithDelays)->toBeEmpty()
             ->and($result['queue']->deleted)->toBeTrue()
@@ -1142,7 +1142,7 @@ describe('Worker max attempts', function (): void {
 
     it('prefers the job maxAttempts over queue.max_attempts', function (): void {
         // FailingTestJob declares maxAttempts = 2 while config allows 10
-        $result = runFailingJobOnce(new FailingTestJob(), priorAttempts: 1, configMaxAttempts: 10);
+        $result = runFailingJobOnce(new FailingTestJob(), 1, 10);
 
         expect($result['queue']->releasedWithDelays)->toBeEmpty()
             ->and($result['failed']->count())->toBe(1);
@@ -1151,7 +1151,7 @@ describe('Worker max attempts', function (): void {
     it('records the failed job with the time from the injected clock', function (): void {
         $clock = new FakeClock('2026-03-01 09:15:00 UTC');
 
-        $result = runFailingJobOnce(new FailingTestJob(), priorAttempts: 1, configMaxAttempts: 10, clock: $clock);
+        $result = runFailingJobOnce(new FailingTestJob(), 1, 10, $clock);
 
         expect($result['failed']->find('job-1')?->failedAt)->toEqual(new DateTimeImmutable('2026-03-01 09:15:00 UTC'));
     });
@@ -1261,14 +1261,14 @@ describe('Worker backoff (RetryPolicy::backoffFor)', function (): void {
     });
 
     it('releases a failed job with the backoffFor delay', function (): void {
-        $result = runFailingJobOnce(new BackoffFailingJob([3, 9]), priorAttempts: 1, configMaxAttempts: 5);
+        $result = runFailingJobOnce(new BackoffFailingJob([3, 9]), 1, 5);
 
         // Attempt 2 fails, so the second list entry applies
         expect($result['queue']->releasedWithDelays)->toBe([9]);
     });
 
     it('releases a job with a high attempt count and keeps the worker going', function (): void {
-        $result = runFailingJobOnce(new BackoffFailingJob(), priorAttempts: 5000, configMaxAttempts: 10000);
+        $result = runFailingJobOnce(new BackoffFailingJob(), 5000, 10000);
 
         expect($result['queue']->releasedWithDelays)->toBe([86400])
             ->and($result['failed']->count())->toBe(0);
@@ -1401,9 +1401,9 @@ class PauseRecordingWorker extends Worker
             $config,
             $runner,
             new RetryPolicy($config, new FakeClock()),
-            clock: new FakeClock(),
-            logger: $logger,
-            requestStateResetter: $requestStateResetter ?? new RequestStateResetter(new Container()),
+            new FakeClock(),
+            $logger,
+            $requestStateResetter ?? new RequestStateResetter(new Container()),
         );
     }
 
@@ -1453,7 +1453,7 @@ describe('Worker blocking pop', function (): void {
         $log = new RecordingLog();
         $queue = new MultiQueueRecordingQueue(['emails' => []], $log);
 
-        createPauseRecordingWorker($queue, $log)->work(queues: ['emails'], once: true);
+        createPauseRecordingWorker($queue, $log)->work(['emails'], true);
 
         expect($queue->popCalls)->toBe([['queue' => 'emails', 'block' => true]]);
     });
@@ -1471,7 +1471,7 @@ describe('Worker blocking pop', function (): void {
         $log = new RecordingLog();
         $queue = new MultiQueueRecordingQueue(['high' => [], 'default' => [], 'low' => []], $log);
 
-        createPauseRecordingWorker($queue, $log)->work(queues: ['high', 'default', 'low'], once: true);
+        createPauseRecordingWorker($queue, $log)->work(['high', 'default', 'low'], true);
 
         expect($queue->popCalls)->toBe([
             ['queue' => 'high', 'block' => false],
@@ -1489,7 +1489,7 @@ describe('Worker priority queues', function (): void {
             'high' => [namedJob('high-1', $log), namedJob('high-2', $log)],
         ], $log);
 
-        createPauseRecordingWorker($queue, $log)->work(queues: ['high', 'low'], sleep: Duration::fromSeconds(0));
+        createPauseRecordingWorker($queue, $log)->work(['high', 'low'], sleep: Duration::fromSeconds(0));
 
         $handled = array_values(array_filter(
             $log->entries,
@@ -1506,7 +1506,7 @@ describe('Worker priority queues', function (): void {
             'low' => [namedJob('low-1', $log)],
         ], $log);
 
-        createPauseRecordingWorker($queue, $log)->work(queues: ['high', 'low'], sleep: Duration::fromSeconds(0));
+        createPauseRecordingWorker($queue, $log)->work(['high', 'low'], sleep: Duration::fromSeconds(0));
 
         expect($log->entries)->toBe([
             'pop:high', 'pop:low', 'handle:low-1',
@@ -1523,7 +1523,7 @@ describe('Worker priority queues', function (): void {
         ], $log);
 
         createPauseRecordingWorker($queue, $log)->work(
-            queues: ['high', 'default', 'low'],
+            ['high', 'default', 'low'],
             sleep: Duration::fromSeconds(5),
         );
 
@@ -1540,7 +1540,7 @@ describe('Worker priority queues', function (): void {
             'low' => [namedJob('low-1', $log)],
         ], $log);
 
-        createPauseRecordingWorker($queue, $log)->work(queues: ['high', 'low'], once: true);
+        createPauseRecordingWorker($queue, $log)->work(['high', 'low'], true);
 
         expect($log->entries)->toBe(['pop:high', 'handle:high-1'])
             ->and($queue->jobs['low'])->toHaveCount(1);
@@ -1550,7 +1550,7 @@ describe('Worker priority queues', function (): void {
         $log = new RecordingLog();
         $queue = new MultiQueueRecordingQueue(['high' => [], 'low' => []], $log);
 
-        createPauseRecordingWorker($queue, $log)->work(queues: ['high', 'low'], once: true);
+        createPauseRecordingWorker($queue, $log)->work(['high', 'low'], true);
 
         expect($log->entries)->toBe(['pop:high', 'pop:low']);
     });
@@ -1559,19 +1559,19 @@ describe('Worker priority queues', function (): void {
         $log = new RecordingLog();
         $queue = new MultiQueueRecordingQueue([
             'high' => [],
-            'low' => [namedJob('low-fail', $log, fails: true)],
+            'low' => [namedJob('low-fail', $log, true)],
         ], $log);
         $failed = createTestFailedJobRepository();
 
         createPauseRecordingWorker($queue, $log, $failed, ['queue.max_attempts' => 1])
-            ->work(queues: ['high', 'low'], once: true);
+            ->work(['high', 'low'], true);
 
         expect($failed->find('low-fail')?->queue)->toBe('low');
     });
 
     it('records the config default queue when no queues are given', function (): void {
         $log = new RecordingLog();
-        $queue = new MultiQueueRecordingQueue(['default' => [namedJob('default-fail', $log, fails: true)]], $log);
+        $queue = new MultiQueueRecordingQueue(['default' => [namedJob('default-fail', $log, true)]], $log);
         $failed = createTestFailedJobRepository();
 
         createPauseRecordingWorker($queue, $log, $failed, ['queue.max_attempts' => 1, 'queue.queue' => 'emails'])
@@ -1611,7 +1611,7 @@ describe('Worker priority queues', function (): void {
         $log = new RecordingLog();
         $worker = createPauseRecordingWorker(new MultiQueueRecordingQueue([], $log), $log);
 
-        expect(fn () => $worker->work(queues: [], once: true))
+        expect(fn () => $worker->work([], true))
             ->toThrow(QueueException::class, 'No queues given');
     });
 
@@ -1619,7 +1619,7 @@ describe('Worker priority queues', function (): void {
         $log = new RecordingLog();
         $worker = createPauseRecordingWorker(new MultiQueueRecordingQueue([], $log), $log);
 
-        expect(fn () => $worker->work(queues: $queues, once: true))
+        expect(fn () => $worker->work($queues, true))
             ->toThrow(QueueException::class, 'Invalid queue name');
     })->with([
         'blank' => [['high', ' ']],
@@ -1795,14 +1795,14 @@ function runJobsOnLastAttempt(
             new JobRunner($container, new FakeEventDispatcher()),
             new FakeEventDispatcher(),
             new FakeClock(),
-            logger: new FakeLogger(),
+            new FakeLogger(),
         ),
         createTestQueueConfig(),
         new JobRunner($container, new FakeEventDispatcher()),
         new RetryPolicy(createTestQueueConfig(), new FakeClock()),
-        clock: new FakeClock(),
-        logger: new FakeLogger(),
-        requestStateResetter: new RequestStateResetter(new Container()),
+        new FakeClock(),
+        new FakeLogger(),
+        new RequestStateResetter(new Container()),
     );
     $stopJob->worker = $worker;
 
@@ -1815,7 +1815,7 @@ describe('Worker failed job serialization', function (): void {
     it(
         'stores a job with a service parameter that always fails in the failed-job repository at maxAttempts',
         function (): void {
-            $result = runJobsOnLastAttempt([new RecordingServiceJob(fails: true)], createWorkerServiceContainer());
+            $result = runJobsOnLastAttempt([new RecordingServiceJob(true)], createWorkerServiceContainer());
 
             $failedJob = $result['failed']->find('job-0');
             $stored = unserialize(createWorkerTestEnvelope()->verifyAndUnwrap($failedJob->payload));
@@ -1827,7 +1827,7 @@ describe('Worker failed job serialization', function (): void {
     );
 
     it('keeps working after a job with a service parameter fails for the last time', function (): void {
-        $result = runJobsOnLastAttempt([new RecordingServiceJob(fails: true)], createWorkerServiceContainer());
+        $result = runJobsOnLastAttempt([new RecordingServiceJob(true)], createWorkerServiceContainer());
 
         expect($result['queue']->deleted)->toBe(['job-0', 'stop-worker'])
             ->and($result['queue']->released)->toBeEmpty();
@@ -1861,7 +1861,7 @@ describe('Worker failed job serialization', function (): void {
     it('deletes a job that cannot be serialized from the queue and keeps working', function (): void {
         $result = runJobsOnLastAttempt([
             new ClosureHoldingFailingJob(fn (): null => null),
-            new RecordingServiceJob(fails: true),
+            new RecordingServiceJob(true),
         ], createWorkerServiceContainer());
 
         expect($result['queue']->deleted)->toBe(['job-0', 'job-1', 'stop-worker'])
@@ -1901,14 +1901,14 @@ function runJobsOnFirstAttempt(
             new JobRunner(new Container(), new FakeEventDispatcher()),
             new FakeEventDispatcher(),
             new FakeClock(),
-            logger: new FakeLogger(),
+            new FakeLogger(),
         ),
         createTestQueueConfig($configValues),
         new JobRunner(new Container(), new FakeEventDispatcher()),
         new RetryPolicy(createTestQueueConfig($configValues), new FakeClock()),
-        clock: new FakeClock(),
-        logger: new FakeLogger(),
-        requestStateResetter: new RequestStateResetter(new Container()),
+        new FakeClock(),
+        new FakeLogger(),
+        new RequestStateResetter(new Container()),
     );
     $stopJob->worker = $worker;
 
@@ -2063,7 +2063,7 @@ describe('Worker pop failures', function (): void {
             createTestFailedJobRepository(),
             createTestQueueConfig(),
             $log,
-            stopAfterPauses: 2,
+            2,
         );
 
         $worker->work(sleep: Duration::fromSeconds(7));
@@ -2159,14 +2159,14 @@ describe('Worker and JobRunner', function (): void {
                 $runner,
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             createTestQueueConfig(),
             $runner,
             new RetryPolicy(createTestQueueConfig(), new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         )->work(once: true);
 
         expect($runner->ran)->toBe([$job])
@@ -2189,19 +2189,19 @@ describe('Worker and JobRunner', function (): void {
                 $runner,
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             createTestQueueConfig(),
             $runner,
             new RetryPolicy(createTestQueueConfig(), new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         );
 
-        $worker->work(queues: ['default', 'engine'], once: true);
+        $worker->work(['default', 'engine'], true);
         $queue->push($defaultJob);
-        $worker->work(queues: ['default', 'engine'], once: true);
+        $worker->work(['default', 'engine'], true);
 
         $processing = $events->dispatched(JobProcessingEvent::class);
         $processed = $events->dispatched(JobProcessedEvent::class);
@@ -2225,14 +2225,14 @@ describe('Worker and JobRunner', function (): void {
                 new JobRunner(new Container(), new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             createTestQueueConfig(['queue.max_attempts' => 3]),
             new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy(createTestQueueConfig(['queue.max_attempts' => 3]), new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         )->work(once: true);
 
         expect($queue->releasedJobs)->toBe([$job])
@@ -2306,9 +2306,9 @@ function runFailableJobs(
         createTestQueueConfig(['queue.max_attempts' => $maxAttempts]),
         $runner,
         new RetryPolicy(createTestQueueConfig(['queue.max_attempts' => $maxAttempts]), new FakeClock()),
-        clock: new FakeClock(),
-        logger: $logger,
-        requestStateResetter: new RequestStateResetter(new Container()),
+        new FakeClock(),
+        $logger,
+        new RequestStateResetter(new Container()),
     );
     $stopJob->worker = $worker;
 
@@ -2321,7 +2321,7 @@ describe('Worker failure hook', function (): void {
     it('does not call failed() on an attempt that is released for a retry', function (): void {
         $job = new FailableFailingJob();
 
-        ['queue' => $queue, 'events' => $events] = runFailableJobs([$job], priorAttempts: 0);
+        ['queue' => $queue, 'events' => $events] = runFailableJobs([$job], 0);
 
         expect($job->failedWith)->toBeEmpty()
             ->and($queue->released)->toBe(['job-0'])
@@ -2331,7 +2331,7 @@ describe('Worker failure hook', function (): void {
     it('calls failed() with the exception on the last attempt, then deletes the job', function (): void {
         $job = new FailableFailingJob();
 
-        ['queue' => $queue] = runFailableJobs([$job], priorAttempts: 2);
+        ['queue' => $queue] = runFailableJobs([$job], 2);
 
         expect($job->failedWith)->toHaveCount(1)
             ->and($job->failedWith[0]->getMessage())->toBe('failable job failed')
@@ -2341,7 +2341,7 @@ describe('Worker failure hook', function (): void {
     it('dispatches JobFailedEvent with the exception and the queue on the last attempt', function (): void {
         $job = new FailableFailingJob();
 
-        ['events' => $events] = runFailableJobs([$job], priorAttempts: 2);
+        ['events' => $events] = runFailableJobs([$job], 2);
 
         $failed = $events->dispatched(JobFailedEvent::class);
 
@@ -2352,9 +2352,9 @@ describe('Worker failure hook', function (): void {
     });
 
     it('calls failed() when the job cannot be retried because its backoff is invalid', function (): void {
-        $job = new FailableFailingJob(backoff: -5);
+        $job = new FailableFailingJob(-5);
 
-        ['queue' => $queue] = runFailableJobs([$job], priorAttempts: 0);
+        ['queue' => $queue] = runFailableJobs([$job], 0);
 
         expect($job->failedWith)->toHaveCount(1)
             ->and($queue->released)->toBeEmpty()
@@ -2364,7 +2364,7 @@ describe('Worker failure hook', function (): void {
     it('logs a throwing failed(), still dispatches JobFailedEvent, and keeps processing jobs', function (): void {
         $broken = new FailableFailingJob(failedThrows: true);
         $next = new FailableFailingJob();
-        $result = runFailableJobs([$broken, $next], priorAttempts: 2);
+        $result = runFailableJobs([$broken, $next], 2);
         $logged = implode("\n", array_column($result['logger']->entriesForLevel(LogLevel::Error), 'message'));
 
         expect($logged)->toContain('FailableFailingJob')
@@ -2581,9 +2581,9 @@ function runOrderRecordedJob(
         $config,
         new JobRunner(new Container(), new FakeEventDispatcher()),
         new RetryPolicy($config, new FakeClock()),
-        clock: new FakeClock(),
-        logger: $logger,
-        requestStateResetter: createRecordingResetter($log, $resetFailure, $failResetFromCall),
+        new FakeClock(),
+        $logger,
+        createRecordingResetter($log, $resetFailure, $failResetFromCall),
     )->work(once: true);
 }
 
@@ -2591,7 +2591,7 @@ describe('Worker state reset after an attempt', function (): void {
     it('resets after a failed attempt before releasing the job for retry', function (): void {
         $log = new RecordingLog();
 
-        runOrderRecordedJob(namedJob('a', $log, fails: true), $log);
+        runOrderRecordedJob(namedJob('a', $log, true), $log);
 
         expect($log->entries)->toBe(['reset', 'pop:null', 'handle:a', 'reset', 'release']);
     });
@@ -2599,7 +2599,7 @@ describe('Worker state reset after an attempt', function (): void {
     it('resets after a failed attempt before the failed job handler runs', function (): void {
         $log = new RecordingLog();
 
-        runOrderRecordedJob(namedJob('a', $log, fails: true), $log, maxAttempts: 1);
+        runOrderRecordedJob(namedJob('a', $log, true), $log, 1);
 
         expect($log->entries)->toBe(['reset', 'pop:null', 'handle:a', 'reset', 'store', 'delete']);
     });
@@ -2621,7 +2621,7 @@ describe('Worker state reset after an attempt', function (): void {
             $logger = new FakeLogger();
 
             expect(fn () => runOrderRecordedJob(
-                namedJob('a', $log, fails: true),
+                namedJob('a', $log, true),
                 $log,
                 resetFailure: new RuntimeException('rollback failed'),
                 failResetFromCall: 2,

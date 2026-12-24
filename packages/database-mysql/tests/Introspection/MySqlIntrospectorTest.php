@@ -699,7 +699,7 @@ describe('MySqlIntrospector', function (): void {
     it('does not read check constraints on MySQL', function (): void {
         $connection = mariaDbLongtextConnection(
             [['CONSTRAINT_NAME' => 'meta', 'CHECK_CLAUSE' => 'json_valid(`meta`)']],
-            version: '8.4.3',
+            '8.4.3',
         );
 
         $columns = new MySqlIntrospector($connection, 'testdb')->getColumns('items');
@@ -877,7 +877,7 @@ describe('MySqlIntrospector', function (): void {
 
         $table = new MySqlIntrospector($connection, 'testdb')->getIndexes('users');
 
-        expect($table)->toEqual([new Index(name: 'email', columns: ['email'], type: IndexType::Unique)]);
+        expect($table)->toEqual([new Index('email', ['email'], IndexType::Unique)]);
     });
 
     it('detects unique indexes', function (): void {

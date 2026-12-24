@@ -122,10 +122,9 @@ class Env
     public static function int(
         string $name,
         int $default,
-        ?int $min = null,
-        ?int $max = null,
+        ?Range $range = null,
     ): int {
-        return self::nullableInt($name, $default, $min, $max) ?? $default;
+        return self::nullableInt($name, $default, $range) ?? $default;
     }
 
     /**
@@ -134,8 +133,7 @@ class Env
     public static function nullableInt(
         string $name,
         ?int $default = null,
-        ?int $min = null,
-        ?int $max = null,
+        ?Range $range = null,
     ): ?int {
         $raw = self::readTyped($name);
 
@@ -152,13 +150,13 @@ class Env
                 suggestion: sprintf(
                     'Set %s to a whole number written with digits only (no units, decimals or exponents)%s, or remove it to use the default (%s).',
                     $name,
-                    self::rangeHint($min, $max),
+                    self::rangeHint($range),
                     self::describeDefault($default),
                 ),
             );
         }
 
-        self::assertInRange($name, $raw, $value, $min, $max);
+        self::assertInRange($name, $raw, $value, $range);
 
         return $value;
     }
@@ -169,8 +167,7 @@ class Env
     public static function float(
         string $name,
         float $default,
-        ?float $min = null,
-        ?float $max = null,
+        ?Range $range = null,
     ): float {
         $raw = self::readTyped($name);
 
@@ -187,13 +184,13 @@ class Env
                 suggestion: sprintf(
                     'Set %s to a number such as 1.5 (use a dot as the decimal separator, no units)%s, or remove it to use the default (%s).',
                     $name,
-                    self::rangeHint($min, $max),
+                    self::rangeHint($range),
                     self::describeDefault($default),
                 ),
             );
         }
 
-        self::assertInRange($name, $raw, $value, $min, $max);
+        self::assertInRange($name, $raw, $value, $range);
 
         return $value;
     }
@@ -342,44 +339,40 @@ class Env
         string $name,
         string $raw,
         int|float $value,
-        int|float|null $min,
-        int|float|null $max,
+        ?Range $range,
     ): void {
-        $belowMin = $min !== null
-            && $value < $min;
-        $aboveMax = $max !== null
-            && $value > $max;
-
         if (
-            !$belowMin
-            && !$aboveMax
+            $range === null
+            || $range->contains($value)
         ) {
             return;
         }
 
         $message = match (true) {
-            $min !== null
-                && $max !== null => sprintf(
+            $range->min !== null
+                && $range->max !== null => sprintf(
                     'Environment variable "%s" must be between %s and %s',
                     $name,
-                    $min,
-                    $max,
+                    $range->min,
+                    $range->max,
                 ),
-            $belowMin => sprintf('Environment variable "%s" must be at least %s', $name, $min),
-            default => sprintf('Environment variable "%s" must be at most %s', $name, $max),
+            $range->min !== null => sprintf('Environment variable "%s" must be at least %s', $name, $range->min),
+            default => sprintf('Environment variable "%s" must be at most %s', $name, $range->max),
         };
 
         throw new ConfigException(
             message: $message,
             context: sprintf('Got "%s"', $raw),
-            suggestion: sprintf('Set %s to a value%s.', $name, self::rangeHint($min, $max)),
+            suggestion: sprintf('Set %s to a value%s.', $name, self::rangeHint($range)),
         );
     }
 
     private static function rangeHint(
-        int|float|null $min,
-        int|float|null $max,
+        ?Range $range,
     ): string {
+        $min = $range?->min;
+        $max = $range?->max;
+
         return match (true) {
             $min !== null
                 && $max !== null => sprintf(' from %s to %s', $min, $max),

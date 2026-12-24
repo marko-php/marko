@@ -71,7 +71,7 @@ class TwoFactorHarness
         $this->session->start();
         $this->events = new FakeEventDispatcher();
         $this->persister = new FakeUserPersister();
-        $this->user = new TwoFactorUser(id: 7);
+        $this->user = new TwoFactorUser(7);
         $this->container = new Container();
         $this->container->instance(UserProviderInterface::class, new FakeUserProvider([7 => $this->user]));
         $this->container->instance(UserPersisterInterface::class, $this->persister);
@@ -130,14 +130,14 @@ class TwoFactorHarness
     {
         if ($this->manager === null) {
             $this->manager = new TwoFactorManager(
-                authManager: $this->authManager(),
-                authConfig: $this->authConfig,
-                userPersisterResolver: new UserPersisterResolver($this->authConfig, $this->container),
-                totp: $this->totp(),
-                twoFactorConfig: $this->twoFactorConfig(),
-                eventDispatcher: $this->events,
-                clock: $this->clock,
-                cache: $this->cache(),
+                $this->authManager(),
+                $this->authConfig,
+                new UserPersisterResolver($this->authConfig, $this->container),
+                $this->totp(),
+                $this->twoFactorConfig(),
+                $this->events,
+                $this->clock,
+                $this->cache(),
             );
         }
 
@@ -150,13 +150,13 @@ class TwoFactorHarness
             // Resolved lazily: TwoFactorLoginChallenge needs the manager, which needs this AuthManager
             $this->container->bind(TwoFactorManagerInterface::class, fn (): TwoFactorManager => $this->manager());
             $this->authManager = new AuthManager(
-                config: $this->authConfig,
-                session: $this->session,
-                providerResolver: new UserProviderResolver($this->authConfig, $this->container),
-                eventDispatcher: $this->events,
-                cookieJar: new FakeCookieJar(),
-                rememberTokenManager: new RememberTokenManager($this->clock),
-                objectFactory: $this->container,
+                $this->authConfig,
+                $this->session,
+                new UserProviderResolver($this->authConfig, $this->container),
+                $this->events,
+                new FakeCookieJar(),
+                new RememberTokenManager($this->clock),
+                $this->container,
                 userPersisterResolver: new UserPersisterResolver($this->authConfig, $this->container),
                 loginChallengeResolver: new LoginChallengeResolver($this->container),
             );
@@ -168,13 +168,13 @@ class TwoFactorHarness
     public function challenge(): TwoFactorChallenge
     {
         return new TwoFactorChallenge(
-            authManager: $this->authManager(),
-            twoFactorManager: $this->manager(),
-            twoFactorConfig: $this->twoFactorConfig(),
-            rateLimiter: new RateLimiter($this->cache(), $this->clock),
-            eventDispatcher: $this->events,
-            cache: $this->cache(),
-            clock: $this->clock,
+            $this->authManager(),
+            $this->manager(),
+            $this->twoFactorConfig(),
+            new RateLimiter($this->cache(), $this->clock),
+            $this->events,
+            $this->cache(),
+            $this->clock,
         );
     }
 

@@ -105,14 +105,14 @@ it('returns correct message for number', function () {
 });
 
 it('accepts a numeric string at or above the minimum in numeric mode', function () {
-    $rule = new Min(18, numeric: true);
+    $rule = new Min(18, true);
 
     expect($rule->passes('age', '25', []))->toBeTrue()
         ->and($rule->passes('age', '18', []))->toBeTrue();
 });
 
 it('rejects a numeric string below the minimum in numeric mode', function () {
-    $rule = new Min(18, numeric: true);
+    $rule = new Min(18, true);
 
     expect($rule->passes('age', '5', []))->toBeFalse();
 });
@@ -132,7 +132,7 @@ it('counts array items for the min and between rules on an array value', functio
 });
 
 it('produces a value-oriented failure message for a numeric string in numeric mode', function () {
-    $rule = new Min(18, numeric: true);
+    $rule = new Min(18, true);
 
     expect($rule->message('age', '5'))->toBe('The age field must be at least 18.');
 });

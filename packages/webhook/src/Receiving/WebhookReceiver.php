@@ -48,7 +48,10 @@ class WebhookReceiver implements WebhookReceiverInterface
         $body = $request->body();
 
         if (strlen($body) > $this->webhookConfig->maxBodyBytes) {
-            throw WebhookPayloadTooLargeException::forBody(strlen($body), $this->webhookConfig->maxBodyBytes);
+            throw WebhookPayloadTooLargeException::forBody(
+                size: strlen($body),
+                maxBodyBytes: $this->webhookConfig->maxBodyBytes,
+            );
         }
 
         $signature = $request->header('X-Webhook-Signature') ?? '';
@@ -70,7 +73,11 @@ class WebhookReceiver implements WebhookReceiverInterface
         $now = $this->clock->now()->getTimestamp();
 
         if (abs($now - $ts) > Durations::toSeconds($this->webhookConfig->timestampTolerance)) {
-            throw InvalidSignatureException::staleTimestamp($ts, $this->webhookConfig->timestampTolerance, $now);
+            throw InvalidSignatureException::staleTimestamp(
+                timestamp: $ts,
+                tolerance: $this->webhookConfig->timestampTolerance,
+                now: $now,
+            );
         }
 
         if (!$this->verifier->verify(

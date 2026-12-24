@@ -54,11 +54,11 @@ class EmailVerifierHarness
     public function __construct()
     {
         $this->clock = new FakeClock('2026-10-31 12:00:00');
-        $this->guard = new FakeGuard(name: 'session');
+        $this->guard = new FakeGuard('session');
         $this->notifier = new RecordingVerificationNotifier();
         $this->persister = new FakeUserPersister();
         $this->events = new FakeEventDispatcher();
-        $this->user = new VerifiableUser(id: 7, email: 'ada@example.com');
+        $this->user = new VerifiableUser(7, 'ada@example.com');
 
         $authConfig = new AuthConfig(new FakeConfigRepository([
             'authentication.guards' => ['session' => ['driver' => 'session', 'provider' => 'users']],
@@ -76,10 +76,10 @@ class EmailVerifierHarness
         ]));
         $routes = new RouteCollection();
         $routes->add(new RouteDefinition(
-            method: 'GET',
-            path: '/email/verify/confirm',
-            controller: 'VerificationController',
-            action: 'verify',
+            'GET',
+            '/email/verify/confirm',
+            'VerificationController',
+            'verify',
             name: 'verification.verify',
         ));
         $container = new Container();
@@ -87,14 +87,14 @@ class EmailVerifierHarness
         $cache = new FakeCache($this->clock);
 
         $this->verifier = new EmailVerifier(
-            authConfig: $authConfig,
-            currentUser: new CurrentVerifiableUser($this->guard),
-            userPersisterResolver: new UserPersisterResolver($authConfig, $container),
-            urlSigner: new HmacUrlSigner(new UrlGenerator($routes, $routingConfig), $routingConfig, $this->clock),
-            verificationNotifier: $this->notifier,
-            rateLimiter: new RateLimiter($cache, $this->clock),
-            eventDispatcher: $this->events,
-            clock: $this->clock,
+            $authConfig,
+            new CurrentVerifiableUser($this->guard),
+            new UserPersisterResolver($authConfig, $container),
+            new HmacUrlSigner(new UrlGenerator($routes, $routingConfig), $routingConfig, $this->clock),
+            $this->notifier,
+            new RateLimiter($cache, $this->clock),
+            $this->events,
+            $this->clock,
         );
     }
 
@@ -125,13 +125,13 @@ class EmailVerifierHarness
         parse_str($parts['query'] ?? '', $query);
 
         return new Request(
-            server: [
+            [
                 'REQUEST_METHOD' => 'GET',
                 'REQUEST_URI' => $parts['path'] . '?' . ($parts['query'] ?? ''),
                 'HTTP_HOST' => $parts['host'],
                 'HTTPS' => 'on',
             ],
-            query: $query,
+            $query,
         );
     }
 }
@@ -234,7 +234,7 @@ it('rejects a link once the user changed their email', function (): void {
 
 it('rejects a valid link sent to another user', function (): void {
     $harness = new EmailVerifierHarness();
-    $other = new VerifiableUser(id: 8, email: 'grace@example.com');
+    $other = new VerifiableUser(8, 'grace@example.com');
     $harness->verifier()->sendVerificationLink($other);
     $request = $harness->click($harness->notifier->sent[0]['url']);
 
@@ -283,7 +283,7 @@ it('throttles each user separately', function (): void {
     $verifier = $harness->verifier();
 
     $verifier->sendVerificationLink($harness->user);
-    $other = $verifier->sendVerificationLink(new VerifiableUser(id: 8, email: 'grace@example.com'));
+    $other = $verifier->sendVerificationLink(new VerifiableUser(8, 'grace@example.com'));
 
     expect($other)->toBe(VerificationLinkStatus::Sent)
         ->and($harness->notifier->sent)->toHaveCount(2);
@@ -312,7 +312,7 @@ it(
     function (): void {
         $harness = new EmailVerifierHarness();
         $request = $harness->click($harness->sendLink());
-        $harness->guard->setUser(new FakeAuthenticatable(id: 7));
+        $harness->guard->setUser(new FakeAuthenticatable(7));
 
         expect(fn () => $harness->verifier()->verify($request))
             ->toThrow(AuthException::class, 'does not implement Marko\Authentication\MustVerifyEmailInterface');

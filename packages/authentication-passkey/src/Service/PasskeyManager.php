@@ -84,9 +84,9 @@ readonly class PasskeyManager
         $this->passkeyCredentialRepository->delete($passkey);
 
         $this->eventDispatcher->dispatch(new PasskeyDeletedEvent(
-            user: $user,
-            credential: $passkey,
-            guard: $this->passkeyGuard->guard()->getName(),
+            $user,
+            $passkey,
+            $this->passkeyGuard->guard()->getName(),
         ));
     }
 

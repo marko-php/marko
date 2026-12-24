@@ -492,7 +492,7 @@ it('throws a descriptive exception when entities in the batch are not all the sa
 
 it('rolls back all rows when any insert fails (within a transaction)', function (): void {
     $log = [];
-    $connection = makeBatchTransactionConnection($log, failInsert: true);
+    $connection = makeBatchTransactionConnection($log, true);
     $repository = new BatchUserRepository($connection, new EntityMetadataFactory(), new EntityHydrator());
 
     $user1 = new BatchUser();

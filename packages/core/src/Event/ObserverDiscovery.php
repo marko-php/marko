@@ -81,10 +81,10 @@ readonly class ObserverDiscovery
 
             $attribute = $attributes[0]->newInstance();
             $observers[] = new ObserverDefinition(
-                observerClass: $className,
-                eventClass: $attribute->event,
-                priority: $attribute->priority,
-                async: $attribute->async,
+                $className,
+                $attribute->event,
+                $attribute->priority,
+                $attribute->async,
             );
         }
 

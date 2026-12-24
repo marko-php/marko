@@ -61,7 +61,7 @@ function webhookModuleRequest(): Request
     $body = '{"event":"order.created"}';
 
     return new Request(
-        server: [
+        [
             'HTTP_X_WEBHOOK_ID' => 'delivery-1',
             'HTTP_X_WEBHOOK_SIGNATURE' => WebhookSignature::sign($body, 'my-signing-secret', 1767268800, 'delivery-1'),
             'HTTP_X_WEBHOOK_TIMESTAMP' => '1767268800',

@@ -75,8 +75,8 @@ function workerTestContainer(
         $module = require "$packages/$package/module.php";
 
         $registry->registerModule(new ModuleManifest(
-            name: "marko/$package",
-            version: '1.0.0',
+            "marko/$package",
+            '1.0.0',
             bindings: $module['bindings'],
             arguments: $module['arguments'] ?? [],
             source: 'vendor',
@@ -209,7 +209,7 @@ describe('database queue worker regressions', function (): void {
     it('honours a job-level maxAttempts over queue.max_attempts end to end', function (): void {
         $connection = SqliteConnection::withQueueTables();
         $container = workerTestContainer($connection, ['queue.max_attempts' => 5]);
-        $container->get(QueueInterface::class)->push(new AlwaysFailingJob(maxAttempts: 2));
+        $container->get(QueueInterface::class)->push(new AlwaysFailingJob(2));
 
         drainWithWorker($container, $connection);
 

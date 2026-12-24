@@ -86,7 +86,7 @@ abstract class Job implements JobInterface
         ?Duration $delay = null,
     ): void {
         if ($delay?->negative) {
-            throw QueueException::invalidReleaseDelay(static::class, $delay);
+            throw QueueException::invalidReleaseDelay(jobClass: static::class, delay: $delay);
         }
 
         $this->releaseDelay = $delay === null ? 0 : Durations::toSeconds($delay);

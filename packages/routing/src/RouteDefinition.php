@@ -206,7 +206,7 @@ readonly class RouteDefinition
             $char = $path[$offset];
 
             if ($char === '}') {
-                throw RouteException::invalidParameter($path, '}', 'Unmatched closing brace');
+                throw RouteException::invalidParameter(path: $path, parameter: '}', reason: 'Unmatched closing brace');
             }
 
             if ($char !== '{') {
@@ -227,9 +227,9 @@ readonly class RouteDefinition
 
             if (isset($seen[$token['parameter']])) {
                 throw RouteException::invalidParameter(
-                    $path,
-                    (string) $token['parameter'],
-                    'The parameter name is used more than once',
+                    path: $path,
+                    parameter: (string) $token['parameter'],
+                    reason: 'The parameter name is used more than once',
                 );
             }
 
@@ -274,7 +274,11 @@ readonly class RouteDefinition
             }
         }
 
-        throw RouteException::invalidParameter($path, substr($path, $open), 'Missing closing brace');
+        throw RouteException::invalidParameter(
+            path: $path,
+            parameter: substr($path, $open),
+            reason: 'Missing closing brace',
+        );
     }
 
     /**
@@ -300,9 +304,9 @@ readonly class RouteDefinition
 
         if (preg_match(self::NAME_PATTERN, $name) !== 1) {
             throw RouteException::invalidParameter(
-                $path,
-                $name,
-                'Parameter names must start with a letter or underscore and contain only letters, digits and underscores',
+                path: $path,
+                parameter: $name,
+                reason: 'Parameter names must start with a letter or underscore and contain only letters, digits and underscores',
             );
         }
 
@@ -322,7 +326,12 @@ readonly class RouteDefinition
         string $constraint,
     ): void {
         if ($constraint === '') {
-            throw RouteException::invalidConstraint($path, $name, $constraint, 'The constraint is empty');
+            throw RouteException::invalidConstraint(
+                path: $path,
+                parameter: $name,
+                constraint: $constraint,
+                reason: 'The constraint is empty',
+            );
         }
 
         $escaped = $this->escapeDelimiter($constraint);
@@ -341,7 +350,12 @@ readonly class RouteDefinition
         }
 
         if (!$valid) {
-            throw RouteException::invalidConstraint($path, $name, $constraint, $compileError ?? preg_last_error_msg());
+            throw RouteException::invalidConstraint(
+                path: $path,
+                parameter: $name,
+                constraint: $constraint,
+                reason: $compileError ?? preg_last_error_msg(),
+            );
         }
 
         // An empty alternative always matches, and PREG_UNMATCHED_AS_NULL reports
@@ -349,7 +363,7 @@ readonly class RouteDefinition
         preg_match('#(?:' . $escaped . ')|#', '', $matches, PREG_UNMATCHED_AS_NULL);
 
         if (count($matches) > 1) {
-            throw RouteException::capturingGroupInConstraint($path, $name, $constraint);
+            throw RouteException::capturingGroupInConstraint(path: $path, parameter: $name, constraint: $constraint);
         }
     }
 
@@ -375,7 +389,7 @@ readonly class RouteDefinition
             !$isLast
             || !$startsSegment
         ) {
-            throw RouteException::catchAllNotFinal($this->path, $name);
+            throw RouteException::catchAllNotFinal(path: $this->path, parameter: $name);
         }
     }
 

@@ -32,8 +32,8 @@ function makeCompilerTestModule(
     return [
         'dir' => $tempDir,
         'manifest' => new ModuleManifest(
-            name: $name,
-            version: '1.0.0',
+            $name,
+            '1.0.0',
             path: $tempDir,
             source: $source,
         ),

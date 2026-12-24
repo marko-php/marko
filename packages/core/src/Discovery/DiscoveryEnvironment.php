@@ -40,11 +40,11 @@ class DiscoveryEnvironment
 
         $token = strtolower(trim($value));
 
-        if (in_array($token, self::TRUE_VALUES, strict: true)) {
+        if (in_array($token, self::TRUE_VALUES, true)) {
             return true;
         }
 
-        if (in_array($token, self::FALSE_VALUES, strict: true)) {
+        if (in_array($token, self::FALSE_VALUES, true)) {
             return false;
         }
 

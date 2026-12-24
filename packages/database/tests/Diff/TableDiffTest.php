@@ -14,44 +14,44 @@ use ReflectionClass;
 
 describe('TableDiff', function (): void {
     it('creates readonly TableDiff value object', function (): void {
-        $diff = new TableDiff(tableName: 'posts');
+        $diff = new TableDiff('posts');
 
         $reflection = new ReflectionClass($diff);
         expect($reflection->isReadOnly())->toBeTrue();
     });
 
     it('stores all diff components', function (): void {
-        $columnsToAdd = [new Column(name: 'slug', type: 'VARCHAR')];
-        $columnsToDrop = [new Column(name: 'old_field', type: 'TEXT')];
-        $columnsToModify = ['title' => new Column(name: 'title', type: 'TEXT')];
-        $indexesToAdd = [new Index(name: 'idx_slug', columns: ['slug'])];
-        $indexesToDrop = [new Index(name: 'idx_old', columns: ['old_field'])];
+        $columnsToAdd = [new Column('slug', 'VARCHAR')];
+        $columnsToDrop = [new Column('old_field', 'TEXT')];
+        $columnsToModify = ['title' => new Column('title', 'TEXT')];
+        $indexesToAdd = [new Index('idx_slug', ['slug'])];
+        $indexesToDrop = [new Index('idx_old', ['old_field'])];
         $foreignKeysToAdd = [
             new ForeignKey(
-                name: 'fk_user',
-                columns: ['user_id'],
-                referencedTable: 'users',
-                referencedColumns: ['id'],
+                'fk_user',
+                ['user_id'],
+                'users',
+                ['id'],
             ),
         ];
         $foreignKeysToDrop = [
             new ForeignKey(
-                name: 'fk_old',
-                columns: ['old_id'],
-                referencedTable: 'old_table',
-                referencedColumns: ['id'],
+                'fk_old',
+                ['old_id'],
+                'old_table',
+                ['id'],
             ),
         ];
 
         $diff = new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: $columnsToAdd,
-            columnsToDrop: $columnsToDrop,
-            columnsToModify: $columnsToModify,
-            indexesToAdd: $indexesToAdd,
-            indexesToDrop: $indexesToDrop,
-            foreignKeysToAdd: $foreignKeysToAdd,
-            foreignKeysToDrop: $foreignKeysToDrop,
+            'posts',
+            $columnsToAdd,
+            $columnsToDrop,
+            $columnsToModify,
+            $indexesToAdd,
+            $indexesToDrop,
+            $foreignKeysToAdd,
+            $foreignKeysToDrop,
         );
 
         expect($diff->tableName)
@@ -67,19 +67,19 @@ describe('TableDiff', function (): void {
 
     it('defaults columnsToModifyFrom to an empty array', function (): void {
         $diff = new TableDiff(
-            tableName: 'posts',
-            columnsToModify: ['title' => new Column(name: 'title', type: 'TEXT')],
+            'posts',
+            columnsToModify: ['title' => new Column('title', 'TEXT')],
         );
 
         expect($diff->columnsToModifyFrom)->toBeEmpty();
     });
 
     it('returns the previous definition of a modified column', function (): void {
-        $previous = new Column(name: 'title', type: 'VARCHAR');
+        $previous = new Column('title', 'VARCHAR');
 
         $diff = new TableDiff(
-            tableName: 'posts',
-            columnsToModify: ['title' => new Column(name: 'title', type: 'TEXT')],
+            'posts',
+            columnsToModify: ['title' => new Column('title', 'TEXT')],
             columnsToModifyFrom: ['title' => $previous],
         );
 
@@ -90,8 +90,8 @@ describe('TableDiff', function (): void {
         'throws a MigrationException naming the table and column when the previous definition is missing',
         function (): void {
             $diff = new TableDiff(
-                tableName: 'posts',
-                columnsToModify: ['title' => new Column(name: 'title', type: 'TEXT')],
+                'posts',
+                columnsToModify: ['title' => new Column('title', 'TEXT')],
             );
 
             expect(fn () => $diff->previousColumn('title'))->toThrow(
@@ -102,14 +102,14 @@ describe('TableDiff', function (): void {
     );
 
     it('reports isEmpty correctly', function (): void {
-        $emptyDiff = new TableDiff(tableName: 'posts');
+        $emptyDiff = new TableDiff('posts');
         $diffWithAddColumn = new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: [new Column(name: 'slug', type: 'VARCHAR')],
+            'posts',
+            [new Column('slug', 'VARCHAR')],
         );
         $diffWithDropIndex = new TableDiff(
-            tableName: 'posts',
-            indexesToDrop: [new Index(name: 'idx_old', columns: ['old'])],
+            'posts',
+            indexesToDrop: [new Index('idx_old', ['old'])],
         );
 
         expect($emptyDiff->isEmpty())->toBeTrue()
@@ -118,27 +118,27 @@ describe('TableDiff', function (): void {
     });
 
     it('reports hasDestructiveChanges correctly', function (): void {
-        $emptyDiff = new TableDiff(tableName: 'posts');
+        $emptyDiff = new TableDiff('posts');
         $diffWithAddColumn = new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: [new Column(name: 'slug', type: 'VARCHAR')],
+            'posts',
+            [new Column('slug', 'VARCHAR')],
         );
         $diffWithDropColumn = new TableDiff(
-            tableName: 'posts',
-            columnsToDrop: [new Column(name: 'old', type: 'VARCHAR')],
+            'posts',
+            columnsToDrop: [new Column('old', 'VARCHAR')],
         );
         $diffWithDropIndex = new TableDiff(
-            tableName: 'posts',
-            indexesToDrop: [new Index(name: 'idx_old', columns: ['old'])],
+            'posts',
+            indexesToDrop: [new Index('idx_old', ['old'])],
         );
         $diffWithDropFk = new TableDiff(
-            tableName: 'posts',
+            'posts',
             foreignKeysToDrop: [
                 new ForeignKey(
-                    name: 'fk_old',
-                    columns: ['old_id'],
-                    referencedTable: 'old',
-                    referencedColumns: ['id'],
+                    'fk_old',
+                    ['old_id'],
+                    'old',
+                    ['id'],
                 ),
             ],
         );
@@ -152,15 +152,15 @@ describe('TableDiff', function (): void {
 
     it('returns destructive changes list', function (): void {
         $diff = new TableDiff(
-            tableName: 'posts',
-            columnsToDrop: [new Column(name: 'old_col', type: 'VARCHAR')],
-            indexesToDrop: [new Index(name: 'idx_old', columns: ['old_col'])],
+            'posts',
+            columnsToDrop: [new Column('old_col', 'VARCHAR')],
+            indexesToDrop: [new Index('idx_old', ['old_col'])],
             foreignKeysToDrop: [
                 new ForeignKey(
-                    name: 'fk_old',
-                    columns: ['old_id'],
-                    referencedTable: 'old',
-                    referencedColumns: ['id'],
+                    'fk_old',
+                    ['old_id'],
+                    'old',
+                    ['id'],
                 ),
             ],
         );
@@ -175,10 +175,10 @@ describe('TableDiff', function (): void {
 
     it('returns summary lines', function (): void {
         $diff = new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: [new Column(name: 'slug', type: 'VARCHAR')],
-            columnsToModify: ['title' => new Column(name: 'title', type: 'TEXT')],
-            indexesToAdd: [new Index(name: 'idx_slug', columns: ['slug'])],
+            'posts',
+            [new Column('slug', 'VARCHAR')],
+            columnsToModify: ['title' => new Column('title', 'TEXT')],
+            indexesToAdd: [new Index('idx_slug', ['slug'])],
         );
 
         $lines = $diff->getSummaryLines();
@@ -190,26 +190,26 @@ describe('TableDiff', function (): void {
     });
 
     it('defaults the current primary key to an empty list', function (): void {
-        expect(new TableDiff(tableName: 'posts')->currentPrimaryKey)->toBeEmpty();
+        expect(new TableDiff('posts')->currentPrimaryKey)->toBeEmpty();
     });
 
     it('keeps the current primary key out of isEmpty so a key alone is no change', function (): void {
-        expect(new TableDiff(tableName: 'posts', currentPrimaryKey: ['id'])->isEmpty())->toBeTrue();
+        expect(new TableDiff('posts', currentPrimaryKey: ['id'])->isEmpty())->toBeTrue();
     });
 
     it('accepts primary key columns added to a table without a primary key', function (): void {
-        $diff = new TableDiff(tableName: 'post_tags', columnsToAdd: [
-            new Column(name: 'id', type: 'int', primaryKey: true, autoIncrement: true),
+        $diff = new TableDiff('post_tags', [
+            new Column('id', 'int', primaryKey: true, autoIncrement: true),
         ]);
 
         expect(fn () => $diff->assertSupportedPrimaryKeyChange('MySQL'))->not->toThrow(MigrationException::class);
     });
 
     it('keeps the current table and current primary key on the destructive-only diff', function (): void {
-        $currentTable = new Table(name: 'posts', columns: [new Column(name: 'id', type: 'int', primaryKey: true)]);
+        $currentTable = new Table('posts', [new Column('id', 'int', primaryKey: true)]);
         $diff = new TableDiff(
-            tableName: 'posts',
-            columnsToDrop: [new Column(name: 'old', type: 'text')],
+            'posts',
+            columnsToDrop: [new Column('old', 'text')],
             currentPrimaryKey: ['id'],
             currentTable: $currentTable,
         );
@@ -222,8 +222,8 @@ describe('TableDiff', function (): void {
 
     it('treats a diff whose only content is the current table as empty', function (): void {
         $diff = new TableDiff(
-            tableName: 'posts',
-            currentTable: new Table(name: 'posts', columns: [new Column(name: 'id', type: 'int')]),
+            'posts',
+            currentTable: new Table('posts', [new Column('id', 'int')]),
         );
 
         expect($diff->isEmpty())->toBeTrue()
@@ -234,8 +234,8 @@ describe('TableDiff', function (): void {
 
     it('accepts dropping every column of the current primary key', function (): void {
         $diff = new TableDiff(
-            tableName: 'posts',
-            columnsToDrop: [new Column(name: 'id', type: 'int', primaryKey: true)],
+            'posts',
+            columnsToDrop: [new Column('id', 'int', primaryKey: true)],
             currentPrimaryKey: ['id'],
         );
 
@@ -244,8 +244,8 @@ describe('TableDiff', function (): void {
 
     it('refuses primary key columns added to a table that already has a primary key', function (): void {
         $diff = new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: [new Column(name: 'uuid', type: 'uuid', primaryKey: true)],
+            'posts',
+            [new Column('uuid', 'uuid', primaryKey: true)],
             currentPrimaryKey: ['id'],
         );
 
@@ -257,9 +257,9 @@ describe('TableDiff', function (): void {
 
     it('refuses a new primary key even when the diff drops the current key columns', function (): void {
         $diff = new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: [new Column(name: 'uuid', type: 'uuid', primaryKey: true)],
-            columnsToDrop: [new Column(name: 'id', type: 'int', primaryKey: true)],
+            'posts',
+            [new Column('uuid', 'uuid', primaryKey: true)],
+            [new Column('id', 'int', primaryKey: true)],
             currentPrimaryKey: ['id'],
         );
 
@@ -271,8 +271,8 @@ describe('TableDiff', function (): void {
 
     it('refuses dropping part of a composite primary key', function (): void {
         $diff = new TableDiff(
-            tableName: 'post_tags',
-            columnsToDrop: [new Column(name: 'tag_id', type: 'int', primaryKey: true)],
+            'post_tags',
+            columnsToDrop: [new Column('tag_id', 'int', primaryKey: true)],
             currentPrimaryKey: ['post_id', 'tag_id'],
         );
 

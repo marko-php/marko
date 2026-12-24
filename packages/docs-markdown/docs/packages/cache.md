@@ -195,7 +195,7 @@ use Time\Duration;
 it('expires a cached value after its ttl', function (): void {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
     $cache = new FakeCache($clock);
-    $cache->set('product.42', 'cached', ttl: Duration::fromSeconds(60));
+    $cache->set('product.42', 'cached', Duration::fromSeconds(60));
 
     $clock->travel('+60 seconds');
     expect($cache->get('product.42'))->toBe('cached');

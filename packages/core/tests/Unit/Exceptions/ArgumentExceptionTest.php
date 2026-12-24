@@ -6,7 +6,11 @@ use Marko\Core\Exceptions\ArgumentException;
 use Marko\Core\Exceptions\MarkoException;
 
 it('names the class, the unknown parameter and the valid parameter names', function (): void {
-    $exception = ArgumentException::unknownParameter('App\Mailer', 'hots', ['host', 'port']);
+    $exception = ArgumentException::unknownParameter(
+        class: 'App\Mailer',
+        parameter: 'hots',
+        availableParameters: ['host', 'port'],
+    );
 
     expect($exception)
         ->toBeInstanceOf(MarkoException::class)
@@ -28,7 +32,7 @@ it('tells the reader to key arguments by the concrete class when given an interf
 });
 
 it('explains that a closure-bound class never receives arguments', function (): void {
-    $exception = ArgumentException::closureBound('App\Mailer', ['app/mail (priority 10)']);
+    $exception = ArgumentException::closureBound(class: 'App\Mailer', modules: ['app/mail (priority 10)']);
 
     expect($exception->getMessage())
         ->toContain('App\Mailer')
@@ -39,7 +43,7 @@ it('explains that a closure-bound class never receives arguments', function (): 
 });
 
 it('asks for a closure factory when the parameter type is ambiguous', function (): void {
-    $exception = ArgumentException::ambiguousType('App\Mailer', 'transport', 'int|string');
+    $exception = ArgumentException::ambiguousType(class: 'App\Mailer', parameter: 'transport', type: 'int|string');
 
     expect($exception->getMessage())
         ->toContain('App\Mailer')
@@ -50,7 +54,12 @@ it('asks for a closure factory when the parameter type is ambiguous', function (
 });
 
 it('reports the expected and actual types on a literal type mismatch', function (): void {
-    $exception = ArgumentException::typeMismatch('App\Mailer', 'port', 'int', 'string');
+    $exception = ArgumentException::typeMismatch(
+        class: 'App\Mailer',
+        parameter: 'port',
+        expectedType: 'int',
+        actualType: 'string',
+    );
 
     expect($exception->getMessage())
         ->toContain('App\Mailer')
@@ -63,10 +72,10 @@ it('reports the expected and actual types on a literal type mismatch', function 
 
 it('reports the class that does not satisfy the parameter type', function (): void {
     $exception = ArgumentException::classDoesNotSatisfyType(
-        'App\Mailer',
-        'transport',
-        'App\TransportInterface',
-        'App\Other',
+        class: 'App\Mailer',
+        parameter: 'transport',
+        expectedType: 'App\TransportInterface',
+        givenClass: 'App\Other',
     );
 
     expect($exception->getMessage())
@@ -80,10 +89,10 @@ it('reports the class that does not satisfy the parameter type', function (): vo
 
 it('names the replaced class when an inherited argument has no matching parameter', function (): void {
     $exception = ArgumentException::unknownInheritedParameter(
-        'App\FastMailer',
-        'hots',
-        'App\Mailer',
-        ['host', 'port'],
+        replacement: 'App\FastMailer',
+        parameter: 'hots',
+        replacedClass: 'App\Mailer',
+        availableParameters: ['host', 'port'],
     );
 
     expect($exception->getMessage())
@@ -96,7 +105,7 @@ it('names the replaced class when an inherited argument has no matching paramete
 });
 
 it('explains that arguments on a class rebound to another class never apply', function (): void {
-    $exception = ArgumentException::reboundClass('App\Mailer', 'App\SmtpMailer');
+    $exception = ArgumentException::reboundClass(class: 'App\Mailer', boundTo: 'App\SmtpMailer');
 
     expect($exception->getMessage())
         ->toContain('App\Mailer')
@@ -109,11 +118,21 @@ it('names make() in the errors a runtime value can cause', function (): void {
     $exceptions = [
         ArgumentException::closureBound('App\Mailer'),
         ArgumentException::noConstructor('App\Mailer'),
-        ArgumentException::unknownParameter('App\Mailer', 'hots', ['host']),
-        ArgumentException::typeMismatch('App\Mailer', 'port', 'int', 'string'),
-        ArgumentException::classDoesNotSatisfyType('App\Mailer', 'transport', 'App\TransportInterface', 'App\Other'),
-        ArgumentException::ambiguousType('App\Mailer', 'transport', 'int|string'),
-        ArgumentException::variadicParameter('App\Mailer', 'hosts'),
+        ArgumentException::unknownParameter(class: 'App\Mailer', parameter: 'hots', availableParameters: ['host']),
+        ArgumentException::typeMismatch(
+            class: 'App\Mailer',
+            parameter: 'port',
+            expectedType: 'int',
+            actualType: 'string',
+        ),
+        ArgumentException::classDoesNotSatisfyType(
+            class: 'App\Mailer',
+            parameter: 'transport',
+            expectedType: 'App\TransportInterface',
+            givenClass: 'App\Other',
+        ),
+        ArgumentException::ambiguousType(class: 'App\Mailer', parameter: 'transport', type: 'int|string'),
+        ArgumentException::variadicParameter(class: 'App\Mailer', parameter: 'hosts'),
     ];
 
     foreach ($exceptions as $exception) {

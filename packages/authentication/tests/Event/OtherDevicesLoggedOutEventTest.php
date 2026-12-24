@@ -7,11 +7,11 @@ use Marko\Core\Event\Event;
 use Marko\Testing\Fake\FakeAuthenticatable;
 
 it('creates OtherDevicesLoggedOutEvent with user and guard name', function (): void {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
 
     $event = new OtherDevicesLoggedOutEvent(
-        user: $user,
-        guard: 'web',
+        $user,
+        'web',
     );
 
     expect($event)->toBeInstanceOf(Event::class)

@@ -282,11 +282,11 @@ readonly class PluginListCommand implements CommandInterface
         ?string $module,
     ): PluginChainEntry {
         return new PluginChainEntry(
-            pluginClass: $entry->pluginClass,
-            module: $entry->module,
-            enabled: $entry->enabled,
-            placedBy: $module,
-            switchedBy: $entry->switchedBy,
+            $entry->pluginClass,
+            $entry->module,
+            $entry->enabled,
+            $module,
+            $entry->switchedBy,
         );
     }
 

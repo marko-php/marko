@@ -96,11 +96,11 @@ test('DatabaseFailedJobRepository store saves failed job', function (): void {
     $repository = new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC'));
 
     $failedJob = new FailedJob(
-        id: 'failed-123',
-        queue: 'default',
-        payload: '{"class":"TestJob","data":{}}',
-        exception: 'RuntimeException: Test error',
-        failedAt: new DateTimeImmutable('2024-01-15 10:30:00'),
+        'failed-123',
+        'default',
+        '{"class":"TestJob","data":{}}',
+        'RuntimeException: Test error',
+        new DateTimeImmutable('2024-01-15 10:30:00'),
     );
 
     $repository->store($failedJob);
@@ -115,7 +115,7 @@ test('DatabaseFailedJobRepository store saves failed job', function (): void {
 });
 
 test('DatabaseFailedJobRepository all retrieves all failed jobs', function (): void {
-    $connection = createMockConnection(queryResults: [
+    $connection = createMockConnection([
         [
             [
                 'id' => 'failed-1',
@@ -148,7 +148,7 @@ test('DatabaseFailedJobRepository all retrieves all failed jobs', function (): v
 });
 
 test('DatabaseFailedJobRepository find retrieves by ID', function (): void {
-    $connection = createMockConnection(queryResults: [
+    $connection = createMockConnection([
         [
             [
                 'id' => 'failed-123',
@@ -171,7 +171,7 @@ test('DatabaseFailedJobRepository find retrieves by ID', function (): void {
 });
 
 test('DatabaseFailedJobRepository find returns null for non-existent ID', function (): void {
-    $connection = createMockConnection(queryResults: [[]]);
+    $connection = createMockConnection([[]]);
     $repository = new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC'));
 
     $failedJob = $repository->find('non-existent');
@@ -215,7 +215,7 @@ test('DatabaseFailedJobRepository clear removes all', function (): void {
 });
 
 test('DatabaseFailedJobRepository count returns total', function (): void {
-    $connection = createMockConnection(queryResults: [
+    $connection = createMockConnection([
         [['count' => 42]],
     ]);
     $repository = new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC'));
@@ -240,11 +240,11 @@ test('DatabaseFailedJobRepository stores exception details', function (): void {
         . 'Previous: PDOException: SQLSTATE[HY000] [2002] Connection refused';
 
     $failedJob = new FailedJob(
-        id: 'failed-detail-test',
-        queue: 'critical',
-        payload: '{"class":"ImportantJob","data":{"userId":123}}',
-        exception: $exceptionMessage,
-        failedAt: new DateTimeImmutable('2024-01-15 14:30:00'),
+        'failed-detail-test',
+        'critical',
+        '{"class":"ImportantJob","data":{"userId":123}}',
+        $exceptionMessage,
+        new DateTimeImmutable('2024-01-15 14:30:00'),
     );
 
     $repository->store($failedJob);
@@ -274,18 +274,18 @@ describe('DatabaseFailedJobRepository database timezone', function (): void {
         $repository = new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC'));
 
         $repository->store(new FailedJob(
-            id: 'failed-ny',
-            queue: 'default',
-            payload: 'payload',
-            exception: 'RuntimeException: boom',
-            failedAt: new DateTimeImmutable('2026-03-14 11:09:26', new DateTimeZone('America/New_York')),
+            'failed-ny',
+            'default',
+            'payload',
+            'RuntimeException: boom',
+            new DateTimeImmutable('2026-03-14 11:09:26', new DateTimeZone('America/New_York')),
         ));
 
         expect($connection->executedStatements[0]['bindings'][4])->toBe('2026-03-14 15:09:26');
     });
 
     it('reads failed_at back as a time in the database timezone whatever the PHP default timezone', function (): void {
-        $connection = createMockConnection(queryResults: [[[
+        $connection = createMockConnection([[[
             'id' => 'failed-ny',
             'queue' => 'default',
             'payload' => 'payload',
@@ -315,11 +315,11 @@ describe('DatabaseFailedJobRepository database timezone', function (): void {
 
         try {
             $repository->store(new FailedJob(
-                id: 'failed-round-trip',
-                queue: 'default',
-                payload: 'payload',
-                exception: 'RuntimeException: boom',
-                failedAt: $failedAt,
+                'failed-round-trip',
+                'default',
+                'payload',
+                'RuntimeException: boom',
+                $failedAt,
             ));
             $found = $repository->find('failed-round-trip');
         } finally {

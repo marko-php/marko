@@ -7,7 +7,7 @@ use Marko\Core\Attributes\Before;
 use Marko\Core\Attributes\Plugin;
 
 it('creates Plugin attribute with target class parameter', function (): void {
-    $attribute = new Plugin(target: 'App\Services\UserService');
+    $attribute = new Plugin('App\Services\UserService');
 
     expect($attribute->target)->toBe('App\Services\UserService');
 });
@@ -25,13 +25,13 @@ it('creates the Before and After attributes with only a method', function (): vo
 });
 
 it('creates Before attribute with optional method parameter', function (): void {
-    $attribute = new Before(method: 'beforeSave');
+    $attribute = new Before('beforeSave');
 
     expect($attribute->method)->toBe('beforeSave');
 });
 
 it('creates After attribute with optional method parameter', function (): void {
-    $attribute = new After(method: 'afterSave');
+    $attribute = new After('afterSave');
 
     expect($attribute->method)->toBe('afterSave');
 });

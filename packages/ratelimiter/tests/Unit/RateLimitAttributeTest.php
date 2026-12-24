@@ -13,7 +13,7 @@ describe('RateLimit attribute', function (): void {
     });
 
     it('exposes the declared limits and bucket name', function (): void {
-        $rateLimit = new RateLimit(maxAttempts: 5, decaySeconds: 30, name: 'login');
+        $rateLimit = new RateLimit(5, 30, 'login');
 
         expect($rateLimit->maxAttempts)->toBe(5)
             ->and($rateLimit->decaySeconds)->toBe(30)
@@ -29,7 +29,7 @@ describe('RateLimit attribute', function (): void {
     });
 
     it('rejects a non-positive maxAttempts or decaySeconds', function (): void {
-        expect(fn (): RateLimit => new RateLimit(maxAttempts: 0))
+        expect(fn (): RateLimit => new RateLimit(0))
             ->toThrow(RateLimitException::class, 'maxAttempts')
             ->and(fn (): RateLimit => new RateLimit(decaySeconds: -1))
             ->toThrow(RateLimitException::class, 'decaySeconds');

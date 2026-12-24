@@ -11,8 +11,8 @@ describe('guard capability exceptions', function (): void {
         'makes the guard capability exceptions AuthExceptions and UnsupportedFeatureExceptionInterfaces',
         function (): void {
             foreach ([
-                AuthException::otherDeviceLogoutUnsupported('api', 'TokenGuard'),
-                AuthException::challengesNotSupported('api', 'token'),
+                AuthException::otherDeviceLogoutUnsupported(guard: 'api', guardClass: 'TokenGuard'),
+                AuthException::challengesNotSupported(guard: 'api', driver: 'token'),
             ] as $exception) {
                 expect($exception)
                     ->toBeInstanceOf(UnsupportedAuthFeatureException::class)
@@ -23,8 +23,8 @@ describe('guard capability exceptions', function (): void {
     );
 
     it('reports the feature and driver of each capability exception', function (): void {
-        $logout = AuthException::otherDeviceLogoutUnsupported('api', 'TokenGuard');
-        $challenges = AuthException::challengesNotSupported('api', 'token');
+        $logout = AuthException::otherDeviceLogoutUnsupported(guard: 'api', guardClass: 'TokenGuard');
+        $challenges = AuthException::challengesNotSupported(guard: 'api', driver: 'token');
 
         expect($logout->getFeature())->toBe('logoutOtherDevices()')
             ->and($logout->getDriver())->toBe('TokenGuard')
@@ -33,8 +33,8 @@ describe('guard capability exceptions', function (): void {
     });
 
     it('keeps the existing exception messages, contexts and suggestions', function (): void {
-        $logout = AuthException::otherDeviceLogoutUnsupported('api', 'TokenGuard');
-        $challenges = AuthException::challengesNotSupported('api', 'token');
+        $logout = AuthException::otherDeviceLogoutUnsupported(guard: 'api', guardClass: 'TokenGuard');
+        $challenges = AuthException::challengesNotSupported(guard: 'api', driver: 'token');
 
         expect($logout->getMessage())->toBe("Guard 'api' cannot log out other devices")
             ->and($logout->getContext())->toContain('TokenGuard does not implement')

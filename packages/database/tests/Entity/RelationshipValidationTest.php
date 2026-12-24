@@ -377,9 +377,9 @@ function makeValidationLoader(
     $metadataFactory ??= new EntityMetadataFactory();
 
     return new RelationshipLoader(
-        entityMetadataFactory: $metadataFactory,
-        entityHydrator: new EntityHydrator(),
-        queryBuilderFactory: makeValidationQbFactory(),
+        $metadataFactory,
+        new EntityHydrator(),
+        makeValidationQbFactory(),
     );
 }
 
@@ -424,11 +424,11 @@ it('throws when BelongsToMany is missing pivot class', function (): void {
 
     // When pivotClass doesn't extend Entity, it should throw during load
     $relationship = new RelationshipMetadata(
-        propertyName: 'roles',
-        type: RelationshipType::BelongsToMany,
-        relatedClass: ValidationUser::class,
-        foreignKey: 'user_id',
-        relatedKey: 'role_id',
+        'roles',
+        RelationshipType::BelongsToMany,
+        ValidationUser::class,
+        'user_id',
+        'role_id',
     );
 
     $loader = makeValidationLoader();
@@ -492,10 +492,10 @@ it('throws when loading undefined relationship name', function (): void {
     // relationship name is passed to Repository::with() before load() is called.
     // This validates that asking to load a non-existent relationship fails loudly.
     $exception = RepositoryException::unknownRelationship(
-        ValidationUser::class,
-        'nonExistent',
-        ['roles'],
-        "with('nonExistent') on repository 'SomeRepository'",
+        entityClass: ValidationUser::class,
+        relationshipName: 'nonExistent',
+        availableRelationships: ['roles'],
+        call: "with('nonExistent') on repository 'SomeRepository'",
     );
 
     expect($exception)->toBeInstanceOf(RepositoryException::class)
@@ -507,36 +507,36 @@ it('throws when RelationshipLoader has no query builder factory', function (): v
     // A BelongsToMany relationship with a null pivotClass is a misconfiguration
     // that RelationshipLoader detects at load time and throws EntityException.
     $metadata = new EntityMetadata(
-        entityClass: ValidationUser::class,
-        tableName: 'validation_users',
-        primaryKey: 'id',
-        properties: [
+        ValidationUser::class,
+        'validation_users',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
         ],
         relationships: [
             'roles' => new RelationshipMetadata(
-                propertyName: 'roles',
-                type: RelationshipType::BelongsToMany,
-                relatedClass: ValidationUser::class,
-                foreignKey: 'user_id',
-                relatedKey: 'role_id',
+                'roles',
+                RelationshipType::BelongsToMany,
+                ValidationUser::class,
+                'user_id',
+                'role_id',
             ),
         ],
     );
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'roles',
-        type: RelationshipType::BelongsToMany,
-        relatedClass: ValidationUser::class,
-        foreignKey: 'user_id',
-        relatedKey: 'role_id',
+        'roles',
+        RelationshipType::BelongsToMany,
+        ValidationUser::class,
+        'user_id',
+        'role_id',
     );
 
     $user = new ValidationUser();
@@ -554,18 +554,18 @@ it('throws when with is called with a relationship name that does not exist on t
     // Use the existing RepositoryException::unknownRelationship path (already implemented in Repository::with())
     // We verify directly that RepositoryException is thrown when using unknown name
     expect(fn () => RepositoryException::unknownRelationship(
-        ValidationUser::class,
-        'nonExistentRelation',
-        ['roles'],
-        "with('nonExistentRelation') on repository 'SomeRepository'",
+        entityClass: ValidationUser::class,
+        relationshipName: 'nonExistentRelation',
+        availableRelationships: ['roles'],
+        call: "with('nonExistentRelation') on repository 'SomeRepository'",
     ))->not->toThrow(Throwable::class);
 
     // Verify the exception message contains the right info
     $exception = RepositoryException::unknownRelationship(
-        ValidationUser::class,
-        'nonExistentRelation',
-        ['roles'],
-        "with('nonExistentRelation') on repository 'SomeRepository'",
+        entityClass: ValidationUser::class,
+        relationshipName: 'nonExistentRelation',
+        availableRelationships: ['roles'],
+        call: "with('nonExistentRelation') on repository 'SomeRepository'",
     );
 
     expect($exception)->toBeInstanceOf(RepositoryException::class)
@@ -574,10 +574,10 @@ it('throws when with is called with a relationship name that does not exist on t
 
 it('includes entity class and invalid relationship name in error message', function (): void {
     $exception = RepositoryException::unknownRelationship(
-        ValidationUser::class,
-        'missingRel',
-        ['roles'],
-        "with('missingRel') on repository 'SomeRepository'",
+        entityClass: ValidationUser::class,
+        relationshipName: 'missingRel',
+        availableRelationships: ['roles'],
+        call: "with('missingRel') on repository 'SomeRepository'",
     );
 
     expect($exception->getMessage())->toContain(ValidationUser::class)

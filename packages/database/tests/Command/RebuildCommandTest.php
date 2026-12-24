@@ -25,9 +25,9 @@ function executeRebuildCommand(
 ): array {
     return runRebuildCommand(
         new RebuildCommand(
-            migrator: $migrator,
-            destructiveCommandGuard: Helpers::createDestructiveCommandGuard($environment, $prompter),
-            dataMigrator: $dataMigrator ?? Helpers::createRecordingDataMigrator(),
+            $migrator,
+            Helpers::createDestructiveCommandGuard($environment, $prompter),
+            $dataMigrator ?? Helpers::createRecordingDataMigrator(),
         ),
         $arguments,
     );
@@ -103,7 +103,7 @@ it('runs in staging with --force when nobody can answer', function (): void {
 
 it('asks for confirmation with --force when interactive', function (bool $answer): void {
     $migrator = Helpers::createResettingMigrator();
-    $prompter = new FakeConfirmationPrompter(answers: [$answer]);
+    $prompter = new FakeConfirmationPrompter([$answer]);
 
     $result = executeRebuildCommand($migrator, 'staging', ['marko', 'db:rebuild', '--force'], $prompter);
 
@@ -168,8 +168,8 @@ it('refuses to rebuild without a data migrator when data migrations are recorded
     );
 
     $result = runRebuildCommand(new RebuildCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('local'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('local'),
     ));
 
     expect($result['exitCode'])->toBe(1)
@@ -186,8 +186,8 @@ it('rebuilds without a data migrator when no data migration is recorded', functi
     );
 
     $result = runRebuildCommand(new RebuildCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('local'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('local'),
     ));
 
     expect($result['exitCode'])->toBe(0)

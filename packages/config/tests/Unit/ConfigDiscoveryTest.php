@@ -11,8 +11,8 @@ it('can be instantiated with ConfigLoader and ConfigMerger', function () {
     $merger = new ConfigMerger();
 
     $discovery = new ConfigDiscovery(
-        loader: $loader,
-        merger: $merger,
+        $loader,
+        $merger,
     );
 
     expect($discovery)->toBeInstanceOf(ConfigDiscovery::class);
@@ -22,15 +22,15 @@ it('discovers config from a single module', function () {
     $loader = new ConfigLoader();
     $merger = new ConfigMerger();
     $discovery = new ConfigDiscovery(
-        loader: $loader,
-        merger: $merger,
+        $loader,
+        $merger,
     );
 
     $modulePaths = [__DIR__ . '/fixtures/discovery/module-a'];
 
     $result = $discovery->discover(
-        modulePaths: $modulePaths,
-        rootConfigPath: __DIR__ . '/fixtures/discovery/empty-root',
+        $modulePaths,
+        __DIR__ . '/fixtures/discovery/empty-root',
     );
 
     expect($result)->toBe([
@@ -45,8 +45,8 @@ it('merges overlapping config from multiple modules', function () {
     $loader = new ConfigLoader();
     $merger = new ConfigMerger();
     $discovery = new ConfigDiscovery(
-        loader: $loader,
-        merger: $merger,
+        $loader,
+        $merger,
     );
 
     $modulePaths = [
@@ -55,8 +55,8 @@ it('merges overlapping config from multiple modules', function () {
     ];
 
     $result = $discovery->discover(
-        modulePaths: $modulePaths,
-        rootConfigPath: __DIR__ . '/fixtures/discovery/empty-root',
+        $modulePaths,
+        __DIR__ . '/fixtures/discovery/empty-root',
     );
 
     expect($result)->toBe([
@@ -72,8 +72,8 @@ it('skips modules without config directory', function () {
     $loader = new ConfigLoader();
     $merger = new ConfigMerger();
     $discovery = new ConfigDiscovery(
-        loader: $loader,
-        merger: $merger,
+        $loader,
+        $merger,
     );
 
     $modulePaths = [
@@ -82,8 +82,8 @@ it('skips modules without config directory', function () {
     ];
 
     $result = $discovery->discover(
-        modulePaths: $modulePaths,
-        rootConfigPath: __DIR__ . '/fixtures/discovery/empty-root',
+        $modulePaths,
+        __DIR__ . '/fixtures/discovery/empty-root',
     );
 
     expect($result)->toBe([
@@ -98,15 +98,15 @@ it('root config overrides module config', function () {
     $loader = new ConfigLoader();
     $merger = new ConfigMerger();
     $discovery = new ConfigDiscovery(
-        loader: $loader,
-        merger: $merger,
+        $loader,
+        $merger,
     );
 
     $modulePaths = [__DIR__ . '/fixtures/discovery/module-a'];
 
     $result = $discovery->discover(
-        modulePaths: $modulePaths,
-        rootConfigPath: __DIR__ . '/fixtures/discovery/root-config',
+        $modulePaths,
+        __DIR__ . '/fixtures/discovery/root-config',
     );
 
     expect($result)->toBe([
@@ -121,15 +121,15 @@ it('loads multiple config files per module', function () {
     $loader = new ConfigLoader();
     $merger = new ConfigMerger();
     $discovery = new ConfigDiscovery(
-        loader: $loader,
-        merger: $merger,
+        $loader,
+        $merger,
     );
 
     $modulePaths = [__DIR__ . '/fixtures/discovery/module-multi-config'];
 
     $result = $discovery->discover(
-        modulePaths: $modulePaths,
-        rootConfigPath: __DIR__ . '/fixtures/discovery/empty-root',
+        $modulePaths,
+        __DIR__ . '/fixtures/discovery/empty-root',
     );
 
     expect($result)->toBe([
@@ -148,8 +148,8 @@ it('respects priority order: later modules override earlier, root overrides all'
     $loader = new ConfigLoader();
     $merger = new ConfigMerger();
     $discovery = new ConfigDiscovery(
-        loader: $loader,
-        merger: $merger,
+        $loader,
+        $merger,
     );
 
     // Priority order: module-a < module-b < root-config
@@ -159,8 +159,8 @@ it('respects priority order: later modules override earlier, root overrides all'
     ];
 
     $result = $discovery->discover(
-        modulePaths: $modulePaths,
-        rootConfigPath: __DIR__ . '/fixtures/discovery/root-config',
+        $modulePaths,
+        __DIR__ . '/fixtures/discovery/root-config',
     );
 
     // module-a: host=localhost, port=3306

@@ -31,9 +31,9 @@ readonly class HiddenResponsePlainAccount
 
 it('accepts status code, headers, and body', function (): void {
     $response = new Response(
-        body: 'Hello World',
-        statusCode: 201,
-        headers: ['X-Custom-Header' => 'custom-value'],
+        'Hello World',
+        201,
+        ['X-Custom-Header' => 'custom-value'],
     );
 
     expect($response->body())->toBe('Hello World')
@@ -42,7 +42,7 @@ it('accepts status code, headers, and body', function (): void {
 });
 
 it('defaults to 200 status code', function (): void {
-    $response = new Response(body: 'Hello');
+    $response = new Response('Hello');
 
     expect($response->statusCode())->toBe(200)
         ->and($response->headers())->toBeEmpty();
@@ -85,8 +85,8 @@ it('leaves a date that the app formatted itself as it is', function (): void {
 });
 
 it('leaves a hidden property out of a json response', function (): void {
-    $account = new HiddenResponseAccount(name: 'Alice', password: 'secret');
-    $plain = new HiddenResponsePlainAccount(name: 'Bob', password: 'secret');
+    $account = new HiddenResponseAccount('Alice', 'secret');
+    $plain = new HiddenResponsePlainAccount('Bob', 'secret');
 
     expect(Response::json($account)->body())->toBe('{"name":"Alice"}')
         ->and(Response::json($plain)->body())->toBe('{"name":"Bob"}')
@@ -137,7 +137,7 @@ it('creates redirect response with custom status code', function (): void {
 });
 
 it('returns a new instance from withHeader leaving the original unchanged', function (): void {
-    $response = new Response(body: 'Hello');
+    $response = new Response('Hello');
 
     $decorated = $response->withHeader('X-Custom-Header', 'custom-value');
 
@@ -146,7 +146,7 @@ it('returns a new instance from withHeader leaving the original unchanged', func
 });
 
 it('merges the new header into the existing headers', function (): void {
-    $response = new Response(body: 'Hello', headers: ['X-Existing' => 'existing-value']);
+    $response = new Response('Hello', headers: ['X-Existing' => 'existing-value']);
 
     $decorated = $response->withHeader('X-Custom-Header', 'custom-value');
 
@@ -157,7 +157,7 @@ it('merges the new header into the existing headers', function (): void {
 });
 
 it('merges a map of headers with withHeaders', function (): void {
-    $response = new Response(body: 'Hello', headers: ['X-Existing' => 'existing-value']);
+    $response = new Response('Hello', headers: ['X-Existing' => 'existing-value']);
 
     $decorated = $response->withHeaders([
         'X-First' => 'first-value',
@@ -172,7 +172,7 @@ it('merges a map of headers with withHeaders', function (): void {
 });
 
 it('returns a new instance from withStatus leaving the original unchanged', function (): void {
-    $response = new Response(body: 'Hello', statusCode: 200);
+    $response = new Response('Hello', 200);
 
     $decorated = $response->withStatus(404);
 
@@ -182,8 +182,8 @@ it('returns a new instance from withStatus leaving the original unchanged', func
 });
 
 it('returns a new instance from withCookie leaving the original unchanged', function (): void {
-    $response = new Response(body: 'Hello');
-    $cookie = new Cookie(name: 'session_id', value: 'abc123');
+    $response = new Response('Hello');
+    $cookie = new Cookie('session_id', 'abc123');
 
     $decorated = $response->withCookie($cookie);
 
@@ -192,10 +192,10 @@ it('returns a new instance from withCookie leaving the original unchanged', func
 });
 
 it('accumulates cookies that differ in name path or domain', function (): void {
-    $response = new Response(body: 'Hello');
-    $sessionCookie = new Cookie(name: 'session_id', value: 'abc123');
-    $adminPathCookie = new Cookie(name: 'session_id', value: 'def456', path: '/admin');
-    $apiDomainCookie = new Cookie(name: 'session_id', value: 'ghi789', domain: 'api.example.com');
+    $response = new Response('Hello');
+    $sessionCookie = new Cookie('session_id', 'abc123');
+    $adminPathCookie = new Cookie('session_id', 'def456', path: '/admin');
+    $apiDomainCookie = new Cookie('session_id', 'ghi789', domain: 'api.example.com');
 
     $decorated = $response
         ->withCookie($sessionCookie)
@@ -206,9 +206,9 @@ it('accumulates cookies that differ in name path or domain', function (): void {
 });
 
 it('replaces a cookie matching an existing name path and domain', function (): void {
-    $response = new Response(body: 'Hello');
-    $original = new Cookie(name: 'session_id', value: 'abc123', path: '/', domain: 'example.com');
-    $replacement = new Cookie(name: 'session_id', value: 'xyz999', path: '/', domain: 'example.com');
+    $response = new Response('Hello');
+    $original = new Cookie('session_id', 'abc123', path: '/', domain: 'example.com');
+    $replacement = new Cookie('session_id', 'xyz999', path: '/', domain: 'example.com');
 
     $decorated = $response
         ->withCookie($original)
@@ -218,8 +218,8 @@ it('replaces a cookie matching an existing name path and domain', function (): v
 });
 
 it('keeps cookies out of the headers collection', function (): void {
-    $response = new Response(body: 'Hello', headers: ['X-Existing' => 'existing-value']);
-    $cookie = new Cookie(name: 'session_id', value: 'abc123');
+    $response = new Response('Hello', headers: ['X-Existing' => 'existing-value']);
+    $cookie = new Cookie('session_id', 'abc123');
 
     $decorated = $response->withCookie($cookie);
 
@@ -228,9 +228,9 @@ it('keeps cookies out of the headers collection', function (): void {
 
 it('outputs headers and body when sent', function (): void {
     $response = new Response(
-        body: 'Hello World',
-        statusCode: 201,
-        headers: ['X-Custom-Header' => 'custom-value'],
+        'Hello World',
+        201,
+        ['X-Custom-Header' => 'custom-value'],
     );
 
     ob_start();
@@ -242,7 +242,7 @@ it('outputs headers and body when sent', function (): void {
 
 it('returns regular headers as name colon value lines', function (): void {
     $response = new Response(
-        body: 'Hello',
+        'Hello',
         headers: ['X-Custom-Header' => 'custom-value', 'Content-Type' => 'text/plain'],
     );
 
@@ -253,9 +253,9 @@ it('returns regular headers as name colon value lines', function (): void {
 });
 
 it('returns a distinct set-cookie line for each cookie', function (): void {
-    $response = new Response(body: 'Hello');
-    $sessionCookie = new Cookie(name: 'session_id', value: 'abc123');
-    $csrfCookie = new Cookie(name: 'csrf_token', value: 'def456');
+    $response = new Response('Hello');
+    $sessionCookie = new Cookie('session_id', 'abc123');
+    $csrfCookie = new Cookie('csrf_token', 'def456');
 
     $decorated = $response
         ->withCookie($sessionCookie)
@@ -268,16 +268,16 @@ it('returns a distinct set-cookie line for each cookie', function (): void {
 });
 
 it('returns only regular header lines when the response has no cookies', function (): void {
-    $response = new Response(body: 'Hello', headers: ['X-Custom-Header' => 'custom-value']);
+    $response = new Response('Hello', headers: ['X-Custom-Header' => 'custom-value']);
 
     expect($response->headerLines())->toBe(['X-Custom-Header: custom-value']);
 });
 
 it('preserves cookie order in the emitted lines', function (): void {
-    $response = new Response(body: 'Hello');
-    $thirdCookie = new Cookie(name: 'third', value: '3');
-    $firstCookie = new Cookie(name: 'first', value: '1');
-    $secondCookie = new Cookie(name: 'second', value: '2');
+    $response = new Response('Hello');
+    $thirdCookie = new Cookie('third', '3');
+    $firstCookie = new Cookie('first', '1');
+    $secondCookie = new Cookie('second', '2');
 
     $decorated = $response
         ->withCookie($thirdCookie)
@@ -293,8 +293,8 @@ it('preserves cookie order in the emitted lines', function (): void {
 
 describe('withoutBody', function (): void {
     it('removes the body while keeping status headers and cookies', function (): void {
-        $cookie = new Cookie(name: 'session_id', value: 'abc123');
-        $response = new Response(body: 'Hello', statusCode: 201, headers: ['X-Custom' => 'value'])
+        $cookie = new Cookie('session_id', 'abc123');
+        $response = new Response('Hello', 201, ['X-Custom' => 'value'])
             ->withCookie($cookie);
 
         $stripped = $response->withoutBody();
@@ -313,14 +313,14 @@ describe('withoutBody', function (): void {
     });
 
     it('reports whether the body was omitted', function (): void {
-        $response = new Response(body: '');
+        $response = new Response('');
 
         expect($response->isBodyOmitted())->toBeFalse()
             ->and($response->withoutBody()->isBodyOmitted())->toBeTrue();
     });
 
     it('outputs nothing when a response without body is sent', function (): void {
-        $response = new Response(body: 'Hello World')->withoutBody();
+        $response = new Response('Hello World')->withoutBody();
 
         ob_start();
         $response->send();
@@ -332,10 +332,10 @@ describe('withoutBody', function (): void {
 
 describe('header emission', function (): void {
     it('emits one set-cookie header per cookie without replacing the previous one', function (): void {
-        $sessionCookie = new Cookie(name: 'marko_session', value: 'abc', path: '/');
-        $rememberCookie = new Cookie(name: 'remember_session', value: 'sel:val', path: '/');
+        $sessionCookie = new Cookie('marko_session', 'abc', path: '/');
+        $rememberCookie = new Cookie('remember_session', 'sel:val', path: '/');
 
-        $response = new HeaderRecordingResponse(body: 'ok')
+        $response = new HeaderRecordingResponse('ok')
             ->withCookie($sessionCookie)
             ->withCookie($rememberCookie);
 
@@ -350,10 +350,10 @@ describe('header emission', function (): void {
     });
 
     it('emits regular headers replacing any earlier header of the same name', function (): void {
-        $cookie = new Cookie(name: 'session_id', value: 'abc123');
+        $cookie = new Cookie('session_id', 'abc123');
 
         $response = new HeaderRecordingResponse(
-            body: 'ok',
+            'ok',
             headers: ['Content-Type' => 'text/plain', 'X-Custom-Header' => 'custom-value'],
         )->withCookie($cookie);
 
@@ -369,8 +369,8 @@ describe('header emission', function (): void {
     });
 
     it('emits no headers once headers have already been sent', function (): void {
-        $response = new HeaderRecordingResponse(body: 'ok')
-            ->withCookie(new Cookie(name: 'a', value: '1'));
+        $response = new HeaderRecordingResponse('ok')
+            ->withCookie(new Cookie('a', '1'));
         $response->headersSent = true;
 
         ob_start();

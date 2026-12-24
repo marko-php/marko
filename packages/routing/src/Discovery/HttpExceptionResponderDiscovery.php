@@ -131,17 +131,17 @@ readonly class HttpExceptionResponderDiscovery
 
         foreach ($methods as $method) {
             if (!in_array($method, RouteCollection::METHOD_ORDER, true)) {
-                throw HttpExceptionResponderException::unknownMethod($className, $method);
+                throw HttpExceptionResponderException::unknownMethod(className: $className, method: $method);
             }
         }
 
         /** @var class-string<HttpExceptionResponderInterface> $className */
         return new HttpExceptionResponderDefinition(
-            className: $className,
-            priority: $attribute->priority,
-            exceptions: $exceptions,
-            methods: $methods,
-            paths: $this->asList($className, 'path', $attribute->path),
+            $className,
+            $attribute->priority,
+            $exceptions,
+            $methods,
+            $this->asList($className, 'path', $attribute->path),
         );
     }
 
@@ -156,11 +156,17 @@ readonly class HttpExceptionResponderDiscovery
             !class_exists($exceptionClass)
             && !interface_exists($exceptionClass)
         ) {
-            throw HttpExceptionResponderException::unknownExceptionClass($className, $exceptionClass);
+            throw HttpExceptionResponderException::unknownExceptionClass(
+                className: $className,
+                exceptionClass: $exceptionClass,
+            );
         }
 
         if (!is_a($exceptionClass, HttpExceptionInterface::class, true)) {
-            throw HttpExceptionResponderException::notAnHttpException($className, $exceptionClass);
+            throw HttpExceptionResponderException::notAnHttpException(
+                className: $className,
+                exceptionClass: $exceptionClass,
+            );
         }
     }
 
@@ -186,7 +192,7 @@ readonly class HttpExceptionResponderDiscovery
             $list === []
             || in_array('', $list, true)
         ) {
-            throw HttpExceptionResponderException::emptyFilter($className, $filter);
+            throw HttpExceptionResponderException::emptyFilter(className: $className, filter: $filter);
         }
 
         /** @var list<string> $list */

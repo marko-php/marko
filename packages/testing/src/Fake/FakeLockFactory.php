@@ -92,7 +92,7 @@ readonly class FakeLockFactory implements LockFactoryInterface
             return;
         }
 
-        throw AssertionFailedException::expectedLockAcquired($name, $this->store->acquired);
+        throw AssertionFailedException::expectedLockAcquired(name: $name, acquired: $this->store->acquired);
     }
 
     /**
@@ -127,7 +127,11 @@ readonly class FakeLockFactory implements LockFactoryInterface
             return;
         }
 
-        throw AssertionFailedException::expectedLockReleased($name, $problem, $this->store->acquired);
+        throw AssertionFailedException::expectedLockReleased(
+            name: $name,
+            problem: $problem,
+            acquired: $this->store->acquired,
+        );
     }
 
     private function releaseProblem(

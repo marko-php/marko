@@ -51,7 +51,10 @@ class SessionProbe
         int $requestSequence,
     ): void {
         if ($requestSequence !== $this->client->requestCount()) {
-            throw TestClientException::staleResponse($requestSequence, $this->client->requestCount());
+            throw TestClientException::staleResponse(
+                requestSequence: $requestSequence,
+                latestSequence: $this->client->requestCount(),
+            );
         }
     }
 

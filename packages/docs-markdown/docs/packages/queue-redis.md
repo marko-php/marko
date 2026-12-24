@@ -21,11 +21,12 @@ The package ships `config/queue-redis.php`:
 
 ```php title="config/queue-redis.php"
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'connection' => 'default',
     'prefix' => Env::string('QUEUE_REDIS_PREFIX', 'marko:'),
-    'block_for' => Env::int('QUEUE_REDIS_BLOCK_FOR', 0, min: 0),
+    'block_for' => Env::int('QUEUE_REDIS_BLOCK_FOR', 0, Range::atLeast(0)),
 ];
 ```
 

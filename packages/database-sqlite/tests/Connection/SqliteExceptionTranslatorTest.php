@@ -160,7 +160,7 @@ describe('SqliteExceptionTranslator', function (): void {
                 . "INSERT INTO users (email) VALUES ('a')",
                 'INSERT INTO users (email) VALUES (?)',
                 ['a'],
-                extendedCodes: false,
+                false,
             );
 
             expect($real)->toBeInstanceOf(UniqueConstraintViolationException::class)

@@ -33,7 +33,7 @@ class CronExpression
         $parts = explode(' ', trim($expression));
 
         if (count($parts) !== 5) {
-            throw InvalidCronExpressionException::wrongFieldCount($expression, count($parts));
+            throw InvalidCronExpressionException::wrongFieldCount(expression: $expression, actual: count($parts));
         }
 
         foreach ($parts as $position => $field) {
@@ -102,7 +102,7 @@ class CronExpression
                 && ctype_digit($found[1])
             )
         ) {
-            throw InvalidCronExpressionException::unparseableField($part, $expression);
+            throw InvalidCronExpressionException::unparseableField(field: $part, expression: $expression);
         }
 
         $bounds = $found[1] === '*' ? [] : explode('-', $found[1]);
@@ -115,11 +115,11 @@ class CronExpression
                 || $number > $maximum
             ) {
                 throw InvalidCronExpressionException::valueOutOfRange(
-                    $fieldName,
-                    $bound,
-                    $minimum,
-                    $maximum,
-                    $expression,
+                    fieldName: $fieldName,
+                    value: $bound,
+                    minimum: $minimum,
+                    maximum: $maximum,
+                    expression: $expression,
                 );
             }
         }
@@ -128,14 +128,14 @@ class CronExpression
             count($bounds) === 2
             && self::toNumber($bounds[0]) > self::toNumber($bounds[1])
         ) {
-            throw InvalidCronExpressionException::descendingRange($found[1], $expression);
+            throw InvalidCronExpressionException::descendingRange(range: $found[1], expression: $expression);
         }
 
         if (
             isset($found[2])
             && self::toNumber($found[2]) < 1
         ) {
-            throw InvalidCronExpressionException::invalidStep($part, $expression);
+            throw InvalidCronExpressionException::invalidStep(part: $part, expression: $expression);
         }
     }
 

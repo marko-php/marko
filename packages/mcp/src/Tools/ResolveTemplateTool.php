@@ -19,14 +19,14 @@ readonly class ResolveTemplateTool implements ToolHandlerInterface
         IndexCache $index,
     ): ToolDefinition {
         return new ToolDefinition(
-            name: 'resolve_template',
-            description: "Find the absolute file path for a template using 'module::template/path' syntax",
-            inputSchema: [
+            'resolve_template',
+            "Find the absolute file path for a template using 'module::template/path' syntax",
+            [
                 'type' => 'object',
                 'properties' => ['template' => ['type' => 'string']],
                 'required' => ['template'],
             ],
-            handler: new self($index),
+            new self($index),
         );
     }
 

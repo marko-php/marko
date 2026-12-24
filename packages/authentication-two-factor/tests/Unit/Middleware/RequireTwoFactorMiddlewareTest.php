@@ -28,15 +28,15 @@ function requireTwoFactorMiddleware(
     TwoFactorHarness $harness,
 ): RequireTwoFactorMiddleware {
     return new RequireTwoFactorMiddleware(
-        authManager: $harness->authManager(),
-        twoFactorManager: $harness->manager(),
-        twoFactorConfig: $harness->twoFactorConfig(),
+        $harness->authManager(),
+        $harness->manager(),
+        $harness->twoFactorConfig(),
     );
 }
 
 function okResponse(): Closure
 {
-    return fn (Request $request): Response => new Response(body: 'ok');
+    return fn (Request $request): Response => new Response('ok');
 }
 
 it('is middleware', function (): void {
@@ -70,7 +70,7 @@ it('rejects a JSON request from an unconfirmed user with a 403', function (): vo
 
     try {
         requireTwoFactorMiddleware($harness)->handle(
-            new Request(server: ['HTTP_ACCEPT' => 'application/json']),
+            new Request(['HTTP_ACCEPT' => 'application/json']),
             okResponse(),
         );
     } catch (TwoFactorRequiredException $exception) {
@@ -87,7 +87,7 @@ it('rejects a JSON body without an Accept header from an unconfirmed user with a
     $harness->authManager()->guard()->login($harness->user);
 
     expect(fn () => requireTwoFactorMiddleware($harness)->handle(
-        new Request(server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json']),
+        new Request(['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json']),
         okResponse(),
     ))->toThrow(TwoFactorRequiredException::class);
 });
@@ -100,7 +100,7 @@ it('fails loudly for a user entity without two-factor support', function (): voi
     $harness = new TwoFactorHarness();
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $container = new Container();
     $container->instance(UserProviderInterface::class, new FakeUserProvider([1 => $user]));
     $config = new AuthConfig(new FakeConfigRepository([
@@ -109,13 +109,13 @@ it('fails loudly for a user entity without two-factor support', function (): voi
         'authentication.guards' => ['web' => ['driver' => 'session']],
     ]));
     $authManager = new AuthManager(
-        config: $config,
-        session: $session,
-        providerResolver: new UserProviderResolver($config, $container),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: $container,
+        $config,
+        $session,
+        new UserProviderResolver($config, $container),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        $container,
     );
     $authManager->guard()->login($user);
 

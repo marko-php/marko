@@ -251,24 +251,24 @@ describe('Entity to Migration Workflow', function (): void {
 
         // Current database state (existing table)
         $existingTable = new SchemaTable(
-            name: 'workflow_users',
-            columns: [
-                new SchemaColumn(name: 'id', type: 'INT', primaryKey: true, autoIncrement: true),
-                new SchemaColumn(name: 'name', type: 'VARCHAR', length: 255),
+            'workflow_users',
+            [
+                new SchemaColumn('id', 'INT', primaryKey: true, autoIncrement: true),
+                new SchemaColumn('name', 'VARCHAR', 255),
             ],
-            indexes: [],
+            [],
         );
 
         // Entity-defined schema (has new columns)
         $newTable = new SchemaTable(
-            name: 'workflow_users',
-            columns: [
-                new SchemaColumn(name: 'id', type: 'INT', primaryKey: true, autoIncrement: true),
-                new SchemaColumn(name: 'name', type: 'VARCHAR', length: 255),
-                new SchemaColumn(name: 'email', type: 'VARCHAR', length: 255),
-                new SchemaColumn(name: 'is_active', type: 'BOOLEAN'),
+            'workflow_users',
+            [
+                new SchemaColumn('id', 'INT', primaryKey: true, autoIncrement: true),
+                new SchemaColumn('name', 'VARCHAR', 255),
+                new SchemaColumn('email', 'VARCHAR', 255),
+                new SchemaColumn('is_active', 'BOOLEAN'),
             ],
-            indexes: [],
+            [],
         );
 
         $diff = $diffCalculator->calculate(
@@ -296,23 +296,23 @@ describe('Entity to Migration Workflow', function (): void {
 
         // Current database state (has extra column)
         $existingTable = new SchemaTable(
-            name: 'workflow_users',
-            columns: [
-                new SchemaColumn(name: 'id', type: 'INT', primaryKey: true),
-                new SchemaColumn(name: 'name', type: 'VARCHAR', length: 255),
-                new SchemaColumn(name: 'deprecated_field', type: 'VARCHAR', length: 255),
+            'workflow_users',
+            [
+                new SchemaColumn('id', 'INT', primaryKey: true),
+                new SchemaColumn('name', 'VARCHAR', 255),
+                new SchemaColumn('deprecated_field', 'VARCHAR', 255),
             ],
-            indexes: [],
+            [],
         );
 
         // Entity-defined schema (removed deprecated_field)
         $newTable = new SchemaTable(
-            name: 'workflow_users',
-            columns: [
-                new SchemaColumn(name: 'id', type: 'INT', primaryKey: true),
-                new SchemaColumn(name: 'name', type: 'VARCHAR', length: 255),
+            'workflow_users',
+            [
+                new SchemaColumn('id', 'INT', primaryKey: true),
+                new SchemaColumn('name', 'VARCHAR', 255),
             ],
-            indexes: [],
+            [],
         );
 
         $diff = $diffCalculator->calculate(
@@ -333,11 +333,11 @@ describe('Entity to Migration Workflow', function (): void {
         $diffCalculator = new DiffCalculator();
 
         $newTable = new SchemaTable(
-            name: 'new_table',
-            columns: [
-                new SchemaColumn(name: 'id', type: 'INT', primaryKey: true),
+            'new_table',
+            [
+                new SchemaColumn('id', 'INT', primaryKey: true),
             ],
-            indexes: [],
+            [],
         );
 
         $diff = $diffCalculator->calculate(
@@ -354,11 +354,11 @@ describe('Entity to Migration Workflow', function (): void {
         $diffCalculator = new DiffCalculator();
 
         $existingTable = new SchemaTable(
-            name: 'old_table',
-            columns: [
-                new SchemaColumn(name: 'id', type: 'INT', primaryKey: true),
+            'old_table',
+            [
+                new SchemaColumn('id', 'INT', primaryKey: true),
             ],
-            indexes: [],
+            [],
         );
 
         // Tables in DB but not in entity schema are left alone

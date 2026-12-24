@@ -17,14 +17,14 @@ function loggerFactoryWith(
     array $config,
 ): LoggerFactory {
     return new LoggerFactory(
-        config: new LogConfig(new FakeConfigRepository([
+        new LogConfig(new FakeConfigRepository([
             'log.handler_map' => [
                 'file' => RecordingHandler::class,
                 'stream' => SecondRecordingHandler::class,
             ],
             ...$config,
         ]), new ProjectPaths('/project')),
-        container: $container,
+        $container,
     );
 }
 

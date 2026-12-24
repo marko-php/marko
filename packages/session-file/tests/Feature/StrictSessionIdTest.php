@@ -129,7 +129,7 @@ function strictFileSessionHarness(
     string $path,
     ?SessionIdGenerator $sessionIdGenerator = null,
 ): array {
-    $config = SessionConfigFactory::create(path: $path);
+    $config = SessionConfigFactory::create($path);
     $clock = new FakeClock();
     $handler = new RecordingFileSessionHandler(
         new FileSessionHandler(
@@ -159,7 +159,7 @@ function strictFileSessionRequest(
     callable $controller,
 ): Response {
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
         cookies: $sessionId === null ? [] : ['marko_session' => $sessionId],
     );
 

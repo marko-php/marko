@@ -39,12 +39,12 @@ function healthCheck(
         public function check(): HealthResult
         {
             return new HealthResult(
-                name: $this->name,
-                status: $this->status,
-                message: $this->message,
-                metadata: [],
-                duration: 0.1,
-                exception: $this->exception,
+                $this->name,
+                $this->status,
+                $this->message,
+                [],
+                0.1,
+                $this->exception,
             );
         }
     };
@@ -171,10 +171,10 @@ it('responds 404 when the secret does not match', function (Request $request) {
     expect(fn () => healthController($registry, 's3cret')->index($request))
         ->toThrow(fn (HttpException $e) => expect($e->getStatusCode())->toBe(404));
 })->with([
-    'wrong header' => [new Request(server: ['HTTP_X_HEALTH_SECRET' => 'wrong'])],
+    'wrong header' => [new Request(['HTTP_X_HEALTH_SECRET' => 'wrong'])],
     'wrong query' => [new Request(query: ['secret' => 'wrong'])],
     'array query' => [new Request(query: ['secret' => ['s3cret']])],
-    'empty header' => [new Request(server: ['HTTP_X_HEALTH_SECRET' => ''])],
+    'empty header' => [new Request(['HTTP_X_HEALTH_SECRET' => ''])],
 ]);
 
 it('serves the report when the secret matches', function (Request $request) {
@@ -186,7 +186,7 @@ it('serves the report when the secret matches', function (Request $request) {
     expect($response->statusCode())->toBe(200)
         ->and(json_decode($response->body(), true)['status'])->toBe('healthy');
 })->with([
-    'X-Health-Secret header' => [new Request(server: ['HTTP_X_HEALTH_SECRET' => 's3cret'])],
+    'X-Health-Secret header' => [new Request(['HTTP_X_HEALTH_SECRET' => 's3cret'])],
     'secret query parameter' => [new Request(query: ['secret' => 's3cret'])],
 ]);
 

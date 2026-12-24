@@ -22,7 +22,7 @@ function corsRequest(
     string $uri = '/',
     array $server = [],
 ): Request {
-    return new Request(server: [
+    return new Request([
         'REQUEST_METHOD' => $method,
         'REQUEST_URI' => $uri,
         'HTTP_ORIGIN' => 'https://example.com',
@@ -159,10 +159,10 @@ function corsRouter(): Router
 {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/api/items',
-        controller: CorsTestController::class,
-        action: 'store',
+        'POST',
+        '/api/items',
+        CorsTestController::class,
+        'store',
     ));
 
     $container = new Container(new PreferenceRegistry());
@@ -173,9 +173,9 @@ function corsRouter(): Router
     $container->instance(CorsTestController::class, new CorsTestController());
 
     return new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
-        globalMiddleware: [CorsMiddleware::class],
+        new RouteMatcher($routes),
+        $container,
+        [CorsMiddleware::class],
     );
 }
 

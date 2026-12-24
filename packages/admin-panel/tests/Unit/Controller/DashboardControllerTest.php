@@ -138,14 +138,14 @@ function createDashboardSection(
     int $sortOrder = 0,
 ): StubAdminSection {
     return new StubAdminSection(
-        id: $id,
-        label: $label,
+        $id,
+        $label,
         sortOrder: $sortOrder,
         menuItems: [
             new MenuItem(
-                id: "$id-index",
-                label: $label,
-                url: "/admin/$id",
+                "$id-index",
+                $label,
+                "/admin/$id",
                 permission: "$id.view",
             ),
         ],
@@ -167,7 +167,7 @@ function createDashboardAdminUser(
     $user->email = 'admin@example.com';
     $user->password = 'hashed';
     $user->name = 'Admin User';
-    $user->setRoles(roles: [$role], permissionKeys: $permissionKeys);
+    $user->setRoles([$role], $permissionKeys);
 
     return $user;
 }
@@ -192,18 +192,18 @@ function createDashboardController(
     $container = new Container();
 
     return new DashboardController(
-        view: $view,
-        menuBuilder: new AdminMenuBuilder($registry),
-        adminGuard: new FixedAdminGuardResolver($guard),
-        config: new AdminPanelConfig(new FakeConfigRepository([
+        $view,
+        new AdminMenuBuilder($registry),
+        new FixedAdminGuardResolver($guard),
+        new AdminPanelConfig(new FakeConfigRepository([
             'admin-panel.page_title' => $pageTitle,
         ])),
-        dashboardWidgetRenderer: new DashboardWidgetRenderer(
+        new DashboardWidgetRenderer(
             $widgetRegistry ?? new DashboardWidgetRegistry($container),
             new AppEnvironment(),
             $container,
         ),
-        session: $session ?? new FakeSession(),
+        $session ?? new FakeSession(),
     );
 }
 
@@ -219,11 +219,11 @@ it('requires authentication via AdminAuthMiddleware for dashboard', function ():
 it('renders dashboard template with registered sections on GET /admin', function (): void {
     $view = new StubView();
     $registry = new StubSectionRegistry();
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
 
     $registry->register(createDashboardSection('catalog', 'Catalog'));
     $registry->register(createDashboardSection('content', 'Content'));
-    $guard->setUser(createDashboardAdminUser(superAdmin: true));
+    $guard->setUser(createDashboardAdminUser(true));
 
     $response = createDashboardController($view, $registry, $guard)->index(new Request());
 
@@ -238,12 +238,12 @@ it('renders dashboard template with registered sections on GET /admin', function
 it('passes admin sections to dashboard template for display', function (): void {
     $view = new StubView();
     $registry = new StubSectionRegistry();
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
 
     $registry->register(createDashboardSection('catalog', 'Catalog', 10));
     $registry->register(createDashboardSection('content', 'Content', 20));
     $registry->register(createDashboardSection('settings', 'Settings', 30));
-    $guard->setUser(createDashboardAdminUser(superAdmin: true));
+    $guard->setUser(createDashboardAdminUser(true));
 
     createDashboardController($view, $registry, $guard)->index(new Request());
 
@@ -259,7 +259,7 @@ it('passes admin sections to dashboard template for display', function (): void 
 it('shows a low-privilege admin only the sections they have permission for', function (): void {
     $view = new StubView();
     $registry = new StubSectionRegistry();
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
 
     $registry->register(createDashboardSection('catalog', 'Catalog'));
     $registry->register(createDashboardSection('content', 'Content'));
@@ -277,10 +277,10 @@ it('shows a low-privilege admin only the sections they have permission for', fun
 it('shows no sections to an authenticated user that is not an admin user', function (): void {
     $view = new StubView();
     $registry = new StubSectionRegistry();
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
 
     $registry->register(createDashboardSection('catalog', 'Catalog'));
-    $guard->setUser(new FakeAuthenticatable(id: 9));
+    $guard->setUser(new FakeAuthenticatable(9));
 
     createDashboardController($view, $registry, $guard)->index(new Request());
 
@@ -290,9 +290,9 @@ it('shows no sections to an authenticated user that is not an admin user', funct
 it('passes current user to base layout template', function (): void {
     $view = new StubView();
     $registry = new StubSectionRegistry();
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
 
-    $user = createDashboardAdminUser(superAdmin: true);
+    $user = createDashboardAdminUser(true);
     $guard->setUser($user);
 
     createDashboardController($view, $registry, $guard)->index(new Request());
@@ -305,11 +305,11 @@ it('passes current user to base layout template', function (): void {
 it('passes the configured admin-panel.page_title to the template as pageTitle', function (): void {
     $view = new StubView();
     $registry = new StubSectionRegistry();
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
 
-    $guard->setUser(createDashboardAdminUser(superAdmin: true));
+    $guard->setUser(createDashboardAdminUser(true));
 
-    createDashboardController($view, $registry, $guard, pageTitle: 'Acme Back Office')->index(new Request());
+    createDashboardController($view, $registry, $guard, 'Acme Back Office')->index(new Request());
 
     expect($view->lastData)->toHaveKey('pageTitle')
         ->and($view->lastData['pageTitle'])->toBe('Acme Back Office');
@@ -318,11 +318,11 @@ it('passes the configured admin-panel.page_title to the template as pageTitle', 
 it('passes the menu items the user may see to the dashboard template', function (): void {
     $view = new StubView();
     $registry = new StubSectionRegistry();
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
 
     $registry->register(createDashboardSection('catalog', 'Catalog', 10));
     $registry->register(createDashboardSection('content', 'Content', 20));
-    $guard->setUser(createDashboardAdminUser(superAdmin: true));
+    $guard->setUser(createDashboardAdminUser(true));
 
     createDashboardController($view, $registry, $guard)->index(new Request());
 
@@ -337,7 +337,7 @@ it('passes the menu items the user may see to the dashboard template', function 
 it('leaves out menu items the user has no permission for', function (): void {
     $view = new StubView();
     $registry = new StubSectionRegistry();
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
 
     $registry->register(createDashboardSection('catalog', 'Catalog', 10));
     $registry->register(createDashboardSection('content', 'Content', 20));
@@ -354,7 +354,7 @@ it('leaves out menu items the user has no permission for', function (): void {
 it('passes an empty list when no section has an accessible item', function (): void {
     $view = new StubView();
     $registry = new StubSectionRegistry();
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
 
     $registry->register(createDashboardSection('catalog', 'Catalog', 10));
     $registry->register(createDashboardSection('content', 'Content', 20));
@@ -369,10 +369,10 @@ it('passes an empty list when no section has an accessible item', function (): v
 it('passes no menu items for a user that is not an admin user', function (): void {
     $view = new StubView();
     $registry = new StubSectionRegistry();
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
 
     $registry->register(createDashboardSection('catalog', 'Catalog'));
-    $guard->setUser(new FakeAuthenticatable(id: 9));
+    $guard->setUser(new FakeAuthenticatable(9));
 
     createDashboardController($view, $registry, $guard)->index(new Request());
 
@@ -382,17 +382,17 @@ it('passes no menu items for a user that is not an admin user', function (): voi
 
 it('passes no widgets for a user that is not an admin user', function (): void {
     $view = new StubView();
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
     $widgetRegistry = new DashboardWidgetRegistry(new Container());
 
     $widgetRegistry->registerDefinition(new DashboardWidgetDefinition(
-        className: StubDashboardWidget::class,
-        id: 'stub',
-        label: 'Stub',
-        permission: '',
-        sortOrder: 0,
+        StubDashboardWidget::class,
+        'stub',
+        'Stub',
+        '',
+        0,
     ));
-    $guard->setUser(new FakeAuthenticatable(id: 9));
+    $guard->setUser(new FakeAuthenticatable(9));
 
     createDashboardController($view, new StubSectionRegistry(), $guard, widgetRegistry: $widgetRegistry)
         ->index(new Request());
@@ -403,10 +403,10 @@ it('passes no widgets for a user that is not an admin user', function (): void {
 
 it('passes the flash messages to the dashboard and clears them', function (): void {
     $view = new StubView();
-    $guard = new FakeGuard(name: 'admin', attemptResult: false);
+    $guard = new FakeGuard('admin', false);
     $session = new FakeSession();
 
-    $guard->setUser(createDashboardAdminUser(superAdmin: true));
+    $guard->setUser(createDashboardAdminUser(true));
     $session->flash()->add('success', 'Saved.');
     $session->flash()->add('info', 'Heads up.');
 

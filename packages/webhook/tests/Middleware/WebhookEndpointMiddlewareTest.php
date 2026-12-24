@@ -32,20 +32,20 @@ class OrdersWebhookController
     public function receive(
         Request $request,
     ): Response {
-        return new Response(body: 'processed ' . $request->json('event'));
+        return new Response('processed ' . $request->json('event'));
     }
 
     /** @noinspection PhpUnused - Invoked via the router */
     #[WebhookEndpoint(secretKey: 'webhook.secrets.missing')]
     public function unconfigured(): Response
     {
-        return new Response(body: 'processed');
+        return new Response('processed');
     }
 
     /** @noinspection PhpUnused - Invoked via the router */
     public function status(): Response
     {
-        return new Response(body: 'ok');
+        return new Response('ok');
     }
 }
 
@@ -55,7 +55,7 @@ class ClassLevelWebhookController
     /** @noinspection PhpUnused - Invoked via the router */
     public function receive(): Response
     {
-        return new Response(body: 'processed');
+        return new Response('processed');
     }
 }
 
@@ -67,7 +67,7 @@ class PreferredOrdersWebhookController extends OrdersWebhookController
     public function receive(
         Request $request,
     ): Response {
-        return new Response(body: 'preferred');
+        return new Response('preferred');
     }
 }
 
@@ -102,9 +102,9 @@ function webhookEndpointRouter(
     );
 
     return new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
-        globalMiddleware: [WebhookEndpointMiddleware::class],
+        new RouteMatcher($routes),
+        $container,
+        [WebhookEndpointMiddleware::class],
     );
 }
 
@@ -117,7 +117,7 @@ function webhookEndpointRequest(
     array $headers,
 ): Request {
     return new Request(
-        server: [
+        [
             'REQUEST_METHOD' => 'POST',
             'REQUEST_URI' => $path,
             'CONTENT_TYPE' => 'application/json',

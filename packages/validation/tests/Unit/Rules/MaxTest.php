@@ -112,7 +112,7 @@ it('returns correct message for number', function () {
 });
 
 it('compares numerically for the max rule on a numeric string in numeric mode', function () {
-    $rule = new Max(100, numeric: true);
+    $rule = new Max(100, true);
 
     expect($rule->passes('age', '50', []))->toBeTrue()
         ->and($rule->passes('age', '150', []))->toBeFalse();

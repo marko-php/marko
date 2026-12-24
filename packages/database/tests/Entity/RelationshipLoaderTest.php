@@ -109,28 +109,28 @@ class LoaderAuthorWithCollection extends Entity
 function makeUserMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: LoaderUser::class,
-        tableName: 'users',
-        primaryKey: 'id',
-        properties: [
+        LoaderUser::class,
+        'users',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'name' => new PropertyMetadata(
-                name: 'name',
-                columnName: 'name',
-                type: 'string',
+                'name',
+                'name',
+                'string',
             ),
             'countryId' => new PropertyMetadata(
-                name: 'countryId',
-                columnName: 'country_id',
-                type: 'int',
-                nullable: true,
+                'countryId',
+                'country_id',
+                'int',
+                true,
             ),
         ],
     );
@@ -139,27 +139,27 @@ function makeUserMetadata(): EntityMetadata
 function makeProfileMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: LoaderProfile::class,
-        tableName: 'profiles',
-        primaryKey: 'id',
-        properties: [
+        LoaderProfile::class,
+        'profiles',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'userId' => new PropertyMetadata(
-                name: 'userId',
-                columnName: 'user_id',
-                type: 'int',
+                'userId',
+                'user_id',
+                'int',
             ),
             'bio' => new PropertyMetadata(
-                name: 'bio',
-                columnName: 'bio',
-                type: 'string',
+                'bio',
+                'bio',
+                'string',
             ),
         ],
     );
@@ -168,27 +168,27 @@ function makeProfileMetadata(): EntityMetadata
 function makePostMetadataForLoader(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: LoaderPost::class,
-        tableName: 'posts',
-        primaryKey: 'id',
-        properties: [
+        LoaderPost::class,
+        'posts',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'userId' => new PropertyMetadata(
-                name: 'userId',
-                columnName: 'user_id',
-                type: 'int',
+                'userId',
+                'user_id',
+                'int',
             ),
             'title' => new PropertyMetadata(
-                name: 'title',
-                columnName: 'title',
-                type: 'string',
+                'title',
+                'title',
+                'string',
             ),
         ],
     );
@@ -197,22 +197,22 @@ function makePostMetadataForLoader(): EntityMetadata
 function makeAuthorWithCollectionMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: LoaderAuthorWithCollection::class,
-        tableName: 'authors',
-        primaryKey: 'id',
-        properties: [
+        LoaderAuthorWithCollection::class,
+        'authors',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'name' => new PropertyMetadata(
-                name: 'name',
-                columnName: 'name',
-                type: 'string',
+                'name',
+                'name',
+                'string',
             ),
         ],
     );
@@ -221,22 +221,22 @@ function makeAuthorWithCollectionMetadata(): EntityMetadata
 function makeCountryMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: LoaderCountry::class,
-        tableName: 'countries',
-        primaryKey: 'id',
-        properties: [
+        LoaderCountry::class,
+        'countries',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'name' => new PropertyMetadata(
-                name: 'name',
-                columnName: 'name',
-                type: 'string',
+                'name',
+                'name',
+                'string',
             ),
         ],
     );
@@ -949,9 +949,9 @@ function makeLoader(
     $metadataFactory ??= new EntityMetadataFactory();
 
     return new RelationshipLoader(
-        entityMetadataFactory: $metadataFactory,
-        entityHydrator: new EntityHydrator(),
-        queryBuilderFactory: $factory,
+        $metadataFactory,
+        new EntityHydrator(),
+        $factory,
     );
 }
 
@@ -981,10 +981,10 @@ it('loads BelongsTo relationship for a single entity', function (): void {
     $user->countryId = 10;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'country',
-        type: RelationshipType::BelongsTo,
-        relatedClass: LoaderCountry::class,
-        foreignKey: 'countryId',
+        'country',
+        RelationshipType::BelongsTo,
+        LoaderCountry::class,
+        'countryId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1017,10 +1017,10 @@ it('batch loads BelongsTo relationship for multiple entities', function (): void
     $user2->countryId = 20;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'country',
-        type: RelationshipType::BelongsTo,
-        relatedClass: LoaderCountry::class,
-        foreignKey: 'countryId',
+        'country',
+        RelationshipType::BelongsTo,
+        LoaderCountry::class,
+        'countryId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1051,10 +1051,10 @@ it('sets BelongsTo property to null when related entity not found', function ():
     $user->countryId = 999;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'country',
-        type: RelationshipType::BelongsTo,
-        relatedClass: LoaderCountry::class,
-        foreignKey: 'countryId',
+        'country',
+        RelationshipType::BelongsTo,
+        LoaderCountry::class,
+        'countryId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1083,10 +1083,10 @@ it('deduplicates foreign key values in batch query', function (): void {
     $user2->countryId = 10;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'country',
-        type: RelationshipType::BelongsTo,
-        relatedClass: LoaderCountry::class,
-        foreignKey: 'countryId',
+        'country',
+        RelationshipType::BelongsTo,
+        LoaderCountry::class,
+        'countryId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1114,10 +1114,10 @@ it('loads HasOne relationship for a single entity', function (): void {
     $user->id = 1;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'profile',
-        type: RelationshipType::HasOne,
-        relatedClass: LoaderProfile::class,
-        foreignKey: 'userId',
+        'profile',
+        RelationshipType::HasOne,
+        LoaderProfile::class,
+        'userId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1148,10 +1148,10 @@ it('batch loads HasOne relationship for multiple entities', function (): void {
     $user2->id = 2;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'profile',
-        type: RelationshipType::HasOne,
-        relatedClass: LoaderProfile::class,
-        foreignKey: 'userId',
+        'profile',
+        RelationshipType::HasOne,
+        LoaderProfile::class,
+        'userId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1181,10 +1181,10 @@ it('sets HasOne property to null when related entity not found', function (): vo
     $user->id = 1;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'profile',
-        type: RelationshipType::HasOne,
-        relatedClass: LoaderProfile::class,
-        foreignKey: 'userId',
+        'profile',
+        RelationshipType::HasOne,
+        LoaderProfile::class,
+        'userId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1210,10 +1210,10 @@ it('loads HasMany relationship for a single entity', function (): void {
     $user->id = 1;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'posts',
-        type: RelationshipType::HasMany,
-        relatedClass: LoaderPost::class,
-        foreignKey: 'userId',
+        'posts',
+        RelationshipType::HasMany,
+        LoaderPost::class,
+        'userId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1246,10 +1246,10 @@ it('batch loads HasMany relationship for multiple entities', function (): void {
     $user2->id = 2;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'posts',
-        type: RelationshipType::HasMany,
-        relatedClass: LoaderPost::class,
-        foreignKey: 'userId',
+        'posts',
+        RelationshipType::HasMany,
+        LoaderPost::class,
+        'userId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1279,10 +1279,10 @@ it('sets HasMany property to empty array when no related entities found', functi
     $user->id = 1;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'posts',
-        type: RelationshipType::HasMany,
-        relatedClass: LoaderPost::class,
-        foreignKey: 'userId',
+        'posts',
+        RelationshipType::HasMany,
+        LoaderPost::class,
+        'userId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1312,10 +1312,10 @@ it('groups HasMany results by foreign key value', function (): void {
     $user3->id = 3;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'posts',
-        type: RelationshipType::HasMany,
-        relatedClass: LoaderPost::class,
-        foreignKey: 'userId',
+        'posts',
+        RelationshipType::HasMany,
+        LoaderPost::class,
+        'userId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1351,10 +1351,10 @@ it('executes single query for same relationship across multiple entities', funct
     $user2->id = 2;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'profile',
-        type: RelationshipType::HasOne,
-        relatedClass: LoaderProfile::class,
-        foreignKey: 'userId',
+        'profile',
+        RelationshipType::HasOne,
+        LoaderProfile::class,
+        'userId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1380,10 +1380,10 @@ it('skips loading when all foreign key values are null', function (): void {
     $user->countryId = null;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'country',
-        type: RelationshipType::BelongsTo,
-        relatedClass: LoaderCountry::class,
-        foreignKey: 'countryId',
+        'country',
+        RelationshipType::BelongsTo,
+        LoaderCountry::class,
+        'countryId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1410,17 +1410,17 @@ it('loads multiple different relationships in separate queries', function (): vo
     $user->countryId = 10;
 
     $profileRelationship = new RelationshipMetadata(
-        propertyName: 'profile',
-        type: RelationshipType::HasOne,
-        relatedClass: LoaderProfile::class,
-        foreignKey: 'userId',
+        'profile',
+        RelationshipType::HasOne,
+        LoaderProfile::class,
+        'userId',
     );
 
     $countryRelationship = new RelationshipMetadata(
-        propertyName: 'country',
-        type: RelationshipType::BelongsTo,
-        relatedClass: LoaderCountry::class,
-        foreignKey: 'countryId',
+        'country',
+        RelationshipType::BelongsTo,
+        LoaderCountry::class,
+        'countryId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1450,10 +1450,10 @@ it('hydrates related entities with correct types', function (): void {
     $user->id = 1;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'profile',
-        type: RelationshipType::HasOne,
-        relatedClass: LoaderProfile::class,
-        foreignKey: 'userId',
+        'profile',
+        RelationshipType::HasOne,
+        LoaderProfile::class,
+        'userId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1484,10 +1484,10 @@ it('sets related entity properties via reflection', function (): void {
     $user->id = 1;
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'posts',
-        type: RelationshipType::HasMany,
-        relatedClass: LoaderPost::class,
-        foreignKey: 'userId',
+        'posts',
+        RelationshipType::HasMany,
+        LoaderPost::class,
+        'userId',
     );
 
     $userMeta = makeUserMetadata();
@@ -1522,10 +1522,10 @@ it('wraps HasMany results in EntityCollection when property is typed as EntityCo
     $author->name = 'Alice';
 
     $relationship = new RelationshipMetadata(
-        propertyName: 'posts',
-        type: RelationshipType::HasMany,
-        relatedClass: LoaderPost::class,
-        foreignKey: 'userId',
+        'posts',
+        RelationshipType::HasMany,
+        LoaderPost::class,
+        'userId',
     );
 
     $authorMeta = makeAuthorWithCollectionMetadata();
@@ -1559,10 +1559,10 @@ it(
         $author->name = 'Alice';
 
         $relationship = new RelationshipMetadata(
-            propertyName: 'posts',
-            type: RelationshipType::HasMany,
-            relatedClass: LoaderPost::class,
-            foreignKey: 'userId',
+            'posts',
+            RelationshipType::HasMany,
+            LoaderPost::class,
+            'userId',
         );
 
         $authorMeta = makeAuthorWithCollectionMetadata();

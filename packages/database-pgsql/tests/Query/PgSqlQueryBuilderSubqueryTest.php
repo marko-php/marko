@@ -75,7 +75,7 @@ describe('PgSqlQueryBuilder aliased table', function (): void {
     });
 
     it('compiles an aliased table in aggregates, UPDATE and DELETE', function (): void {
-        $connection = new MockConnection(queryReturn: [['aggregate' => 3]]);
+        $connection = new MockConnection([['aggregate' => 3]]);
 
         (new PgSqlQueryBuilder($connection))->table('users', 'u')->where('u.id', '>', 1)->count();
         expect($connection->lastQuerySql)->toBe('SELECT COUNT(*) as aggregate FROM "users" AS "u" WHERE "u"."id" > ?');
@@ -178,7 +178,7 @@ describe('PgSqlQueryBuilder whereExists', function (): void {
     });
 
     it('honors whereExists in aggregates and DELETE', function (): void {
-        $connection = new MockConnection(queryReturn: [['aggregate' => 1]]);
+        $connection = new MockConnection([['aggregate' => 1]]);
         $exists = fn (QueryBuilderInterface $q) => $q->table('posts', 'p')
             ->whereColumn('p.user_id', '=', 'users.id')
             ->where('p.flagged', '=', true);

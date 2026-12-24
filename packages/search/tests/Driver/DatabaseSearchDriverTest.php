@@ -53,8 +53,8 @@ function databaseSearchConfig(
     int $maxOffset = 10000,
 ): SearchConfig {
     return new SearchConfig(
-        maxPerPage: $maxPerPage,
-        maxOffset: $maxOffset,
+        $maxPerPage,
+        $maxOffset,
     );
 }
 

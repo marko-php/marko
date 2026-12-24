@@ -15,11 +15,12 @@ Configuration lives in PHP files that return arrays:
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'driver' => 'pgsql',
     'host' => Env::string('DB_HOST', 'localhost'),
-    'port' => Env::int('DB_PORT', 5432, min: 1, max: 65535),
+    'port' => Env::int('DB_PORT', 5432, Range::between(1, 65535)),
     'database' => Env::string('DB_DATABASE', 'marko'),
     'username' => Env::string('DB_USERNAME', 'marko'),
     'password' => Env::string('DB_PASSWORD', ''),

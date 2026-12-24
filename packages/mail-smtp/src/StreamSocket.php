@@ -61,16 +61,20 @@ class StreamSocket implements SocketInterface
             $reason,
             function () use ($address, $connectTimeout, &$errno, &$errstr): mixed {
                 return stream_socket_client(
-                    address: $address,
-                    error_code: $errno,
-                    error_message: $errstr,
-                    timeout: $connectTimeout,
+                    $address,
+                    $errno,
+                    $errstr,
+                    $connectTimeout,
                 );
             },
         );
 
         if ($stream === false) {
-            throw TransportException::connectionFailed($host, $port, $errstr !== '' ? $errstr : $reason);
+            throw TransportException::connectionFailed(
+                host: $host,
+                port: $port,
+                reason: $errstr !== '' ? $errstr : $reason,
+            );
         }
 
         $this->stream = $stream;
@@ -110,7 +114,7 @@ class StreamSocket implements SocketInterface
 
             // fgets() can return the partial bytes read before a stall, so check after every read
             if (stream_get_meta_data($this->stream)['timed_out']) {
-                throw TransportException::readTimedOut($this->closeAndGetHost(), $this->timeout);
+                throw TransportException::readTimedOut(host: $this->closeAndGetHost(), timeout: $this->timeout);
             }
 
             if ($line === false) {
@@ -122,11 +126,14 @@ class StreamSocket implements SocketInterface
                 strlen($line) === self::MAX_LINE_LENGTH
                 && !str_ends_with($line, "\n")
             ) {
-                throw TransportException::replyTooLong($this->closeAndGetHost(), self::MAX_LINE_LENGTH);
+                throw TransportException::replyTooLong(host: $this->closeAndGetHost(), limit: self::MAX_LINE_LENGTH);
             }
 
             if (++$lineCount > self::MAX_REPLY_LINES) {
-                throw TransportException::tooManyReplyLines($this->closeAndGetHost(), self::MAX_REPLY_LINES);
+                throw TransportException::tooManyReplyLines(
+                    host: $this->closeAndGetHost(),
+                    limit: self::MAX_REPLY_LINES,
+                );
             }
 
             $response .= $line;
@@ -183,14 +190,14 @@ class StreamSocket implements SocketInterface
         $result = ErrorCapture::run(
             $reason,
             fn (): bool|int => stream_socket_enable_crypto(
-                stream: $this->stream,
-                enable: true,
-                crypto_method: STREAM_CRYPTO_METHOD_TLS_CLIENT,
+                $this->stream,
+                true,
+                STREAM_CRYPTO_METHOD_TLS_CLIENT,
             ),
         );
 
         if ($result !== true) {
-            throw TransportException::tlsFailed($this->host ?? 'unknown host', $reason);
+            throw TransportException::tlsFailed(host: $this->host ?? 'unknown host', reason: $reason);
         }
 
         return true;

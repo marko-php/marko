@@ -79,9 +79,9 @@ function signingKeySigner(
     ]));
 
     return new HmacUrlSigner(
-        urlGenerator: new UrlGenerator(new RouteCollection(), $config),
-        routingConfig: $config,
-        clock: new FakeClock('2026-10-31 12:00:00'),
+        new UrlGenerator(new RouteCollection(), $config),
+        $config,
+        new FakeClock('2026-10-31 12:00:00'),
     );
 }
 
@@ -96,13 +96,13 @@ function signingKeyRequest(
     parse_str($parts['query'], $query);
 
     return new Request(
-        server: [
+        [
             'REQUEST_METHOD' => 'GET',
             'REQUEST_URI' => $parts['path'] . '?' . $parts['query'],
             'HTTP_HOST' => $parts['host'],
             'HTTPS' => 'on',
         ],
-        query: $query,
+        $query,
     );
 }
 

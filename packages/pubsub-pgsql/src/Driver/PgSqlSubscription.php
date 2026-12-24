@@ -59,8 +59,8 @@ readonly class PgSqlSubscription implements Subscription
                 $notification = $iterator->getValue();
 
                 yield new Message(
-                    channel: substr($notification->channel, strlen($this->prefix)),
-                    payload: $notification->payload,
+                    substr($notification->channel, strlen($this->prefix)),
+                    $notification->payload,
                 );
             }
         } finally {

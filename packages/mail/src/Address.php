@@ -36,7 +36,7 @@ readonly class Address
                 || str_contains($name, "\n")
             )
         ) {
-            throw MessageException::headerInjection('display name', $name);
+            throw MessageException::headerInjection(field: 'display name', value: $name);
         }
     }
 

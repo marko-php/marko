@@ -42,8 +42,8 @@ function twigPrecompileProject(
         }
 
         $manifests[] = new ModuleManifest(
-            name: "$source/blog",
-            version: '1.0.0',
+            "$source/blog",
+            '1.0.0',
             path: "$root/$source",
             source: $source,
         );
@@ -66,13 +66,13 @@ function twigPrecompileProject(
         'resolver' => $resolver,
         'factory' => fn (bool $autoRefresh): TwigEngineFactory => new TwigEngineFactory(
             new TwigViewConfig(
-                cacheDirectory: "$root/cache",
-                extension: '.twig',
-                autoRefresh: $autoRefresh,
-                strictVariables: true,
-                autoescape: 'html',
-                debug: false,
-                charset: 'UTF-8',
+                "$root/cache",
+                '.twig',
+                $autoRefresh,
+                true,
+                'html',
+                false,
+                'UTF-8',
             ),
             ViewProviders::extension(),
             new CacheDirectoryGuard(new ProjectPaths(sys_get_temp_dir())),

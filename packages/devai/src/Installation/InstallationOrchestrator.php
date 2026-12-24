@@ -82,7 +82,7 @@ class InstallationOrchestrator
 
         $agents = $this->registry->all($projectRoot);
         $markoBin = $this->resolveMarkoBin($projectRoot);
-        $mcp = new McpRegistration(serverName: 'marko-mcp', command: $markoBin, args: ['mcp:serve']);
+        $mcp = new McpRegistration('marko-mcp', $markoBin, ['mcp:serve']);
 
         $installCtx = $ctx->withInstallData($agentsMd, $skills, $previous['handed'], $mcp);
 
@@ -173,7 +173,7 @@ class InstallationOrchestrator
         $unknown = array_values(array_diff($ctx->selectedAgents, $valid));
 
         if ($unknown !== []) {
-            throw DevAiInstallException::unknownAgents($unknown, $valid);
+            throw DevAiInstallException::unknownAgents(unknown: $unknown, valid: $valid);
         }
     }
 

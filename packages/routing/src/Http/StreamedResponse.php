@@ -26,7 +26,7 @@ class StreamedResponse extends AbstractStreamedResponse
         int $statusCode = 200,
         array $headers = [],
     ) {
-        parent::__construct(statusCode: $statusCode, headers: $headers);
+        parent::__construct($statusCode, $headers);
 
         $this->callback = $callback(...);
     }

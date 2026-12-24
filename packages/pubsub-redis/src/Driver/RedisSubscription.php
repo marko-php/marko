@@ -103,20 +103,24 @@ readonly class RedisSubscription implements Subscription
             if ($pattern !== null) {
                 foreach ($amphpSubscription as [$payload, $matchedChannel]) {
                     $strippedChannel = $this->stripPrefix($matchedChannel);
-                    yield new Message(channel: $strippedChannel, payload: $payload, pattern: $pattern);
+                    yield new Message($strippedChannel, $payload, $pattern);
                 }
 
                 return;
             }
 
             foreach ($amphpSubscription as $payload) {
-                yield new Message(channel: (string) $channel, payload: $payload);
+                yield new Message((string) $channel, $payload);
             }
         } catch (DisposedException) {
             return;
         } catch (RedisConnectionException $exception) {
             throw $this->connection?->connectionFailed($exception)
-                ?? PubSubException::connectionFailed('redis', $exception->getMessage(), $exception);
+                ?? PubSubException::connectionFailed(
+                    driver: 'redis',
+                    reason: $exception->getMessage(),
+                    previous: $exception,
+                );
         }
     }
 

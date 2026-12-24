@@ -166,7 +166,7 @@ readonly class MiddlewarePipeline
             $this->failureLog()->write(
                 [['The unhandled exception handler could not be built', $lookupFailure]],
                 $exception,
-                writesOriginal: false,
+                false,
             );
             $handled[$exception] = new HandlerNotBuilt();
 
@@ -186,7 +186,7 @@ readonly class MiddlewarePipeline
                 $this->failureLog()->write(
                     [['The unhandled exception handler failed to render an exception', $renderFailure]],
                     $exception,
-                    writesOriginal: false,
+                    false,
                 );
             }
 

@@ -30,9 +30,9 @@ function pgsqlModifyColumnTable(
     Column ...$columns,
 ): Table {
     return new Table(
-        name: 'modify_column_posts',
-        columns: [
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
+        'modify_column_posts',
+        [
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
             ...$columns,
         ],
     );
@@ -54,8 +54,8 @@ beforeEach(function (): void {
     $this->introspector = new PgSqlIntrospector($this->connection);
 
     $this->original = pgsqlModifyColumnTable(
-        new Column(name: 'status', type: 'varchar', length: 20, default: 'draft'),
-        new Column(name: 'title', type: 'varchar', length: 255, nullable: true),
+        new Column('status', 'varchar', 20, default: 'draft'),
+        new Column('title', 'varchar', 255, true),
     );
     $this->connection->execute($this->generator->generateCreateTable($this->original));
 
@@ -81,8 +81,8 @@ afterEach(function (): void {
 describe('PostgreSQL column modification migrations', function (): void {
     it('yields an empty diff after applying a generated default change', function (): void {
         $entityTable = pgsqlModifyColumnTable(
-            new Column(name: 'status', type: 'varchar', length: 20, default: 'live'),
-            new Column(name: 'title', type: 'varchar', length: 255, nullable: true),
+            new Column('status', 'varchar', 20, default: 'live'),
+            new Column('title', 'varchar', 255, true),
         );
 
         $diff = ($this->diffAgainst)($entityTable);
@@ -95,8 +95,8 @@ describe('PostgreSQL column modification migrations', function (): void {
 
     it('yields an empty diff after applying a generated nullability change', function (): void {
         $entityTable = pgsqlModifyColumnTable(
-            new Column(name: 'status', type: 'varchar', length: 20, default: 'draft'),
-            new Column(name: 'title', type: 'varchar', length: 255),
+            new Column('status', 'varchar', 20, default: 'draft'),
+            new Column('title', 'varchar', 255),
         );
 
         $diff = ($this->diffAgainst)($entityTable);
@@ -109,8 +109,8 @@ describe('PostgreSQL column modification migrations', function (): void {
 
     it('keeps the database default when the entity declares none and only nullability changes', function (): void {
         $entityTable = pgsqlModifyColumnTable(
-            new Column(name: 'status', type: 'varchar', length: 20, nullable: true),
-            new Column(name: 'title', type: 'varchar', length: 255, nullable: true),
+            new Column('status', 'varchar', 20, true),
+            new Column('title', 'varchar', 255, true),
         );
 
         $diff = ($this->diffAgainst)($entityTable);
@@ -125,8 +125,8 @@ describe('PostgreSQL column modification migrations', function (): void {
 
     it('restores the original columns when the down migration runs', function (): void {
         $entityTable = pgsqlModifyColumnTable(
-            new Column(name: 'status', type: 'text', nullable: true, default: 'live'),
-            new Column(name: 'title', type: 'varchar', length: 255),
+            new Column('status', 'text', nullable: true, default: 'live'),
+            new Column('title', 'varchar', 255),
         );
 
         $diff = ($this->diffAgainst)($entityTable);

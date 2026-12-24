@@ -22,8 +22,8 @@ class RoomPresenceAuthorizer implements PresenceChannelAuthorizerInterface
         }
 
         return new PresenceMember(
-            id: $user->getAuthIdentifier(),
-            info: ['room' => $params['roomId']],
+            $user->getAuthIdentifier(),
+            ['room' => $params['roomId']],
         );
     }
 }

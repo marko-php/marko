@@ -83,11 +83,11 @@ function makeInstallCmdOrchestrator(
     $runner ??= devaiRunner();
 
     return new InstallationOrchestrator(
-        registry: new AgentRegistry($runner),
-        agentsRenderer: new AgentsMdRenderer(),
-        guidelinesAggregator: new GuidelinesAggregator(devaiWalker(), '/dev/null'),
-        skillsDistributor: new SkillsDistributor(devaiWalker(), '/dev/null'),
-        runner: $runner,
+        new AgentRegistry($runner),
+        new AgentsMdRenderer(),
+        new GuidelinesAggregator(devaiWalker(), '/dev/null'),
+        new SkillsDistributor(devaiWalker(), '/dev/null'),
+        $runner,
     );
 }
 
@@ -102,11 +102,11 @@ function makeInstallCmd(
     ?AgentRegistry $registry = null,
 ): InstallCommand {
     return new InstallCommand(
-        orchestrator: $orchestrator,
-        registry: $registry ?? new AgentRegistry(devaiRunner()),
-        docsDriverResolver: $resolver,
-        confirmationPrompter: $prompter,
-        commandRunner: $runner,
+        $orchestrator,
+        $registry ?? new AgentRegistry(devaiRunner()),
+        $resolver,
+        $prompter,
+        $runner,
     );
 }
 
@@ -205,12 +205,12 @@ it('offers to install the recommended driver and runs composer require on yes', 
     chdir($this->tempRoot);
 
     $runner = makeInstallCmdRunner();
-    $prompter = new FakeConfirmationPrompter(answers: [true]);
+    $prompter = new FakeConfirmationPrompter([true]);
     $cmd = makeInstallCmd(
-        orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
-        resolver: new DocsDriverResolver(),
-        prompter: $prompter,
-        runner: $runner,
+        makeInstallCmdOrchestrator($this->tempRoot),
+        new DocsDriverResolver(),
+        $prompter,
+        $runner,
     );
 
     ['output' => $output] = makeInstallCmdOutput();
@@ -231,10 +231,10 @@ it('does not install anything when the user answers no', function (): void {
 
     $runner = makeInstallCmdRunner();
     $cmd = makeInstallCmd(
-        orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
-        resolver: new DocsDriverResolver(),
-        prompter: new FakeConfirmationPrompter(answers: [false]),
-        runner: $runner,
+        makeInstallCmdOrchestrator($this->tempRoot),
+        new DocsDriverResolver(),
+        new FakeConfirmationPrompter([false]),
+        $runner,
     );
 
     $cmd->execute(new Input(['marko', 'devai:install', '--agents=codex']), new Output(fopen('php://memory', 'r+')));
@@ -251,10 +251,10 @@ it('does not prompt or install when the session is not interactive', function ()
 
     $runner = makeInstallCmdRunner();
     $cmd = makeInstallCmd(
-        orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
-        resolver: new DocsDriverResolver(),
-        prompter: new FakeConfirmationPrompter(interactive: false),
-        runner: $runner,
+        makeInstallCmdOrchestrator($this->tempRoot),
+        new DocsDriverResolver(),
+        new FakeConfirmationPrompter(interactive: false),
+        $runner,
     );
 
     $cmd->execute(new Input(['marko', 'devai:install', '--agents=codex']), new Output(fopen('php://memory', 'r+')));
@@ -272,10 +272,10 @@ it('does not prompt when a docs driver is already installed', function (): void 
 
     $runner = makeInstallCmdRunner();
     $cmd = makeInstallCmd(
-        orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
-        resolver: new DocsDriverResolver(),
-        prompter: new FakeConfirmationPrompter(answers: [true]),
-        runner: $runner,
+        makeInstallCmdOrchestrator($this->tempRoot),
+        new DocsDriverResolver(),
+        new FakeConfirmationPrompter([true]),
+        $runner,
     );
 
     $cmd->execute(new Input(['marko', 'devai:install', '--agents=codex']), new Output(fopen('php://memory', 'r+')));
@@ -290,12 +290,12 @@ it('writes a helpful message when composer is not on PATH', function (): void {
     ]);
     chdir($this->tempRoot);
 
-    $runner = makeInstallCmdRunner(composerOnPath: false);
+    $runner = makeInstallCmdRunner(false);
     $cmd = makeInstallCmd(
-        orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
-        resolver: new DocsDriverResolver(),
-        prompter: new FakeConfirmationPrompter(answers: [true]),
-        runner: $runner,
+        makeInstallCmdOrchestrator($this->tempRoot),
+        new DocsDriverResolver(),
+        new FakeConfirmationPrompter([true]),
+        $runner,
     );
 
     ['stream' => $stream, 'output' => $output] = makeInstallCmdOutput();
@@ -314,10 +314,10 @@ it('writes a helpful message and does not throw when composer require exits non-
 
     $runner = makeInstallCmdRunner(requireExitCode: 1);
     $cmd = makeInstallCmd(
-        orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
-        resolver: new DocsDriverResolver(),
-        prompter: new FakeConfirmationPrompter(answers: [true]),
-        runner: $runner,
+        makeInstallCmdOrchestrator($this->tempRoot),
+        new DocsDriverResolver(),
+        new FakeConfirmationPrompter([true]),
+        $runner,
     );
 
     ['stream' => $stream, 'output' => $output] = makeInstallCmdOutput();
@@ -345,12 +345,12 @@ function runClaudeInstallWithNpm(
     array $extraArgs = [],
 ): array {
     chdir($tempRoot);
-    $runner = makeInstallCmdRunner(composerOnPath: false, npmOnPath: true);
+    $runner = makeInstallCmdRunner(false, npmOnPath: true);
     $cmd = makeInstallCmd(
-        orchestrator: makeInstallCmdOrchestrator($tempRoot, $runner),
-        resolver: new DocsDriverResolver(),
-        prompter: $prompter,
-        runner: $runner,
+        makeInstallCmdOrchestrator($tempRoot, $runner),
+        new DocsDriverResolver(),
+        $prompter,
+        $runner,
     );
 
     ['stream' => $stream, 'output' => $output] = makeInstallCmdOutput();
@@ -370,7 +370,7 @@ function installCmdNpmCalls(
 }
 
 it('asks before installing the pinned intelephense globally and installs it on yes', function (): void {
-    $prompter = new FakeConfirmationPrompter(answers: [true]);
+    $prompter = new FakeConfirmationPrompter([true]);
 
     ['runner' => $runner] = runClaudeInstallWithNpm($this->tempRoot, $prompter);
 
@@ -381,7 +381,7 @@ it('asks before installing the pinned intelephense globally and installs it on y
 });
 
 it('skips the global intelephense install when the user declines and says how to install it later', function (): void {
-    $prompter = new FakeConfirmationPrompter(answers: [false]);
+    $prompter = new FakeConfirmationPrompter([false]);
 
     ['runner' => $runner, 'text' => $text] = runClaudeInstallWithNpm($this->tempRoot, $prompter);
 
@@ -429,13 +429,13 @@ it('installs intelephense without asking during a non-interactive install when -
 it('honours --skip-lsp-deps when agents are auto-detected', function (): void {
     chdir($this->tempRoot);
     $prompter = new FakeConfirmationPrompter();
-    $runner = makeInstallCmdRunner(composerOnPath: false, npmOnPath: true);
+    $runner = makeInstallCmdRunner(false, npmOnPath: true);
     $cmd = makeInstallCmd(
-        orchestrator: makeInstallCmdOrchestrator($this->tempRoot, $runner),
-        resolver: new DocsDriverResolver(),
-        prompter: $prompter,
-        runner: $runner,
-        registry: new AgentRegistry(devaiRunner(onPath: true)),
+        makeInstallCmdOrchestrator($this->tempRoot, $runner),
+        new DocsDriverResolver(),
+        $prompter,
+        $runner,
+        new AgentRegistry(devaiRunner(true)),
     );
 
     $cmd->execute(
@@ -465,10 +465,10 @@ function installCmdFailure(
     chdir($tempRoot);
     $runner ??= makeInstallCmdRunner();
     $cmd = makeInstallCmd(
-        orchestrator: makeInstallCmdOrchestrator($tempRoot, $runner),
-        resolver: new DocsDriverResolver(),
-        prompter: $prompter ?? new FakeConfirmationPrompter(),
-        runner: $runner,
+        makeInstallCmdOrchestrator($tempRoot, $runner),
+        new DocsDriverResolver(),
+        $prompter ?? new FakeConfirmationPrompter(),
+        $runner,
     );
 
     try {
@@ -503,7 +503,7 @@ it('does not offer to install a docs driver when there is nothing to install', f
     writeInstallCmdKnownDrivers($this->tempRoot, [
         'marko/docs-fts' => 'Full-text search driver (recommended)',
     ]);
-    $prompter = new FakeConfirmationPrompter(answers: [true]);
+    $prompter = new FakeConfirmationPrompter([true]);
     $runner = makeInstallCmdRunner();
 
     installCmdFailure($this->tempRoot, $arguments, $prompter, $runner);
@@ -516,8 +516,8 @@ it('does not offer to install a docs driver when there is nothing to install', f
 ]);
 
 it('does not ask to install intelephense when an agent name is unknown', function (): void {
-    $prompter = new FakeConfirmationPrompter(answers: [true]);
-    $runner = makeInstallCmdRunner(composerOnPath: false, npmOnPath: true);
+    $prompter = new FakeConfirmationPrompter([true]);
+    $runner = makeInstallCmdRunner(false, npmOnPath: true);
 
     installCmdFailure($this->tempRoot, ['--agents=claude-code,claud'], $prompter, $runner);
 
@@ -527,12 +527,12 @@ it('does not ask to install intelephense when an agent name is unknown', functio
 
 it('trims spaces in --agents', function (): void {
     chdir($this->tempRoot);
-    $runner = makeInstallCmdRunner(composerOnPath: false);
+    $runner = makeInstallCmdRunner(false);
     $cmd = makeInstallCmd(
-        orchestrator: makeInstallCmdOrchestrator($this->tempRoot, $runner),
-        resolver: new DocsDriverResolver(),
-        prompter: new FakeConfirmationPrompter(interactive: false),
-        runner: $runner,
+        makeInstallCmdOrchestrator($this->tempRoot, $runner),
+        new DocsDriverResolver(),
+        new FakeConfirmationPrompter(interactive: false),
+        $runner,
     );
 
     $cmd->execute(
@@ -552,10 +552,10 @@ it('prints a multi-instance config-isolation tip when Claude Code is installed',
     chdir($this->tempRoot);
 
     $cmd = makeInstallCmd(
-        orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
-        resolver: new DocsDriverResolver(),
-        prompter: new FakeConfirmationPrompter(interactive: false),
-        runner: makeInstallCmdRunner(),
+        makeInstallCmdOrchestrator($this->tempRoot),
+        new DocsDriverResolver(),
+        new FakeConfirmationPrompter(interactive: false),
+        makeInstallCmdRunner(),
     );
 
     ['stream' => $stream, 'output' => $output] = makeInstallCmdOutput();
@@ -573,10 +573,10 @@ it('does not print the Claude Code tip when only non-Claude agents are installed
     chdir($this->tempRoot);
 
     $cmd = makeInstallCmd(
-        orchestrator: makeInstallCmdOrchestrator($this->tempRoot),
-        resolver: new DocsDriverResolver(),
-        prompter: new FakeConfirmationPrompter(interactive: false),
-        runner: makeInstallCmdRunner(),
+        makeInstallCmdOrchestrator($this->tempRoot),
+        new DocsDriverResolver(),
+        new FakeConfirmationPrompter(interactive: false),
+        makeInstallCmdRunner(),
     );
 
     ['stream' => $stream, 'output' => $output] = makeInstallCmdOutput();
@@ -606,10 +606,10 @@ it('reports the failed agent and exits with 1 when its mcp.json cannot be read',
     chdir($this->tempRoot);
     $runner = devaiRunner();
     $cmd = makeInstallCmd(
-        orchestrator: makeInstallCmdOrchestrator($this->tempRoot, $runner),
-        resolver: new DocsDriverResolver(),
-        prompter: new FakeConfirmationPrompter(interactive: false),
-        runner: $runner,
+        makeInstallCmdOrchestrator($this->tempRoot, $runner),
+        new DocsDriverResolver(),
+        new FakeConfirmationPrompter(interactive: false),
+        $runner,
     );
     ['stream' => $stream, 'output' => $output] = makeInstallCmdOutput();
 

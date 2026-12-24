@@ -119,9 +119,9 @@ describe('an application with an empty encryption key', function (): void {
     ): void {
         $base = emptyKeyBootProject($key);
         $app = new Application(
-            vendorPath: "$base/vendor",
-            modulesPath: "$base/modules",
-            appPath: "$base/app",
+            "$base/vendor",
+            "$base/modules",
+            "$base/app",
         );
         EmptyKeyBootLedger::$app = $app;
 

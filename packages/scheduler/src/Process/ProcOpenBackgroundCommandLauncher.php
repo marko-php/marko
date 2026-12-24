@@ -83,7 +83,10 @@ readonly class ProcOpenBackgroundCommandLauncher implements BackgroundCommandLau
         }
 
         if ($process === false) {
-            throw SchedulerException::backgroundLaunchFailed($command, $error ?? 'proc_open() failed');
+            throw SchedulerException::backgroundLaunchFailed(
+                command: $command,
+                reason: $error ?? 'proc_open() failed',
+            );
         }
 
         // Waits only for the shell, which exits as soon as it has put the command in the background.
@@ -91,8 +94,8 @@ readonly class ProcOpenBackgroundCommandLauncher implements BackgroundCommandLau
 
         if ($shellExitCode !== 0) {
             throw SchedulerException::backgroundLaunchFailed(
-                $command,
-                "the launching shell exited with code $shellExitCode",
+                command: $command,
+                reason: "the launching shell exited with code $shellExitCode",
             );
         }
     }

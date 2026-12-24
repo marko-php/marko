@@ -146,7 +146,7 @@ describe('Request files', function (): void {
     it('preserves files and json through withRoute()', function (): void {
         $avatar = new UploadedFile('/tmp/phpMe', 'me.png', 'image/png', 10);
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json'],
+            ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json'],
             body: '{"title":"Hello"}',
             files: ['avatar' => $avatar],
         );

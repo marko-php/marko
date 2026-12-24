@@ -58,49 +58,49 @@ it('targets only classes with Command attribute', function (): void {
 });
 
 it('accepts aliases parameter in Command attribute', function (): void {
-    $command = new Command(name: 'test:cmd', aliases: ['cmd', 'tc']);
+    $command = new Command('test:cmd', aliases: ['cmd', 'tc']);
 
     expect($command->aliases)->toBe(['cmd', 'tc']);
 });
 
 it('defaults aliases to empty array when not provided', function (): void {
-    $command = new Command(name: 'test:cmd');
+    $command = new Command('test:cmd');
 
     expect($command->aliases)->toBeEmpty();
 });
 
 it('accepts flags parameter in Command attribute', function (): void {
-    $command = new Command(name: 'queue:retry', flags: ['all', 'force']);
+    $command = new Command('queue:retry', flags: ['all', 'force']);
 
     expect($command->flags)->toBe(['all', 'force']);
 });
 
 it('defaults flags to an empty list when not provided', function (): void {
-    $command = new Command(name: 'test:cmd');
+    $command = new Command('test:cmd');
 
     expect($command->flags)->toBe([]);
 });
 
 it('accepts value-taking options in Command attribute', function (): void {
-    $command = new Command(name: 'queue:work', options: ['queue', 'sleep']);
+    $command = new Command('queue:work', options: ['queue', 'sleep']);
 
     expect($command->options)->toBe(['queue', 'sleep']);
 });
 
 it('defaults options to an empty list when not provided', function (): void {
-    $command = new Command(name: 'test:cmd');
+    $command = new Command('test:cmd');
 
     expect($command->options)->toBe([]);
 });
 
 it('accepts the destructive marker in Command attribute', function (): void {
-    $command = new Command(name: 'cache:clear', destructive: true);
+    $command = new Command('cache:clear', destructive: true);
 
     expect($command->destructive)->toBeTrue();
 });
 
 it('defaults destructive to false when not provided', function (): void {
-    $command = new Command(name: 'test:cmd');
+    $command = new Command('test:cmd');
 
     expect($command->destructive)->toBeFalse();
 });

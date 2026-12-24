@@ -40,8 +40,8 @@ class PasswordConfirmationHarness
         $this->clock = new FakeClock('2026-06-01 12:00:00');
         $this->session = new FakeSession();
         $this->session->start();
-        $this->hasher = new BcryptPasswordHasher(cost: 4);
-        $this->user = new FakeAuthenticatable(id: 7, password: $this->hasher->hash('secret'));
+        $this->hasher = new BcryptPasswordHasher(4);
+        $this->user = new FakeAuthenticatable(7, $this->hasher->hash('secret'));
     }
 
     public function confirmation(): PasswordConfirmation
@@ -56,11 +56,11 @@ class PasswordConfirmationHarness
         $cache = new FakeCache($this->clock);
 
         return new PasswordConfirmation(
-            passwordVerifier: new PasswordVerifier($this->hasher),
-            session: $this->session,
-            clock: $this->clock,
-            rateLimiter: new RateLimiter($cache, $this->clock),
-            authConfig: $authConfig,
+            new PasswordVerifier($this->hasher),
+            $this->session,
+            $this->clock,
+            new RateLimiter($cache, $this->clock),
+            $authConfig,
         );
     }
 }
@@ -142,7 +142,7 @@ it('throttles confirmation attempts per user', function (): void {
             ->and($harness->session->has('auth.password_confirmed_at'))->toBeFalse();
     }
 
-    $otherUser = new FakeAuthenticatable(id: 8, password: 'irrelevant');
+    $otherUser = new FakeAuthenticatable(8, 'irrelevant');
 
     expect($confirmation->confirm($otherUser, 'wrong'))->toBeFalse();
 });

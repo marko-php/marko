@@ -65,21 +65,21 @@ function sidebarProject(
         'extra' => ['marko' => ['module' => true]],
     ]));
     file_put_contents("$src/CatalogSection.php", sidebarSectionClass(
-        namespace: $namespace,
-        class: 'CatalogSection',
-        id: 'catalog',
-        sortOrder: 10,
-        items: [
+        $namespace,
+        'CatalogSection',
+        'catalog',
+        10,
+        [
             ['products', 'Products', '/admin/products', 'catalog.products.view'],
             ['prices', 'Prices', '/admin/prices', 'catalog.prices.view'],
         ],
     ));
     file_put_contents("$src/SalesSection.php", sidebarSectionClass(
-        namespace: $namespace,
-        class: 'SalesSection',
-        id: 'sales',
-        sortOrder: 20,
-        items: [
+        $namespace,
+        'SalesSection',
+        'sales',
+        20,
+        [
             ['orders', 'Orders', '/admin/orders', 'sales.orders.view'],
         ],
     ));
@@ -148,7 +148,7 @@ function sidebarAdminUser(): AdminUser
     $user->email = 'admin@example.com';
     $user->password = 'hashed';
     $user->name = 'Admin User';
-    $user->setRoles(roles: [$role], permissionKeys: ['catalog.products.view', 'sales.orders.view']);
+    $user->setRoles([$role], ['catalog.products.view', 'sales.orders.view']);
 
     return $user;
 }

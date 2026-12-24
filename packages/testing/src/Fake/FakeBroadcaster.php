@@ -83,7 +83,10 @@ class FakeBroadcaster implements BroadcasterInterface
         }
 
         if ($matches === []) {
-            throw AssertionFailedException::expectedContains('broadcast', $this->describe($channel, $event));
+            throw AssertionFailedException::expectedContains(
+                type: 'broadcast',
+                needle: $this->describe($channel, $event),
+            );
         }
 
         AssertionCounter::passed();
@@ -97,7 +100,10 @@ class FakeBroadcaster implements BroadcasterInterface
         string $event,
     ): void {
         if ($this->broadcastsOf($channel, $event) !== []) {
-            throw AssertionFailedException::unexpectedContains('broadcast', $this->describe($channel, $event));
+            throw AssertionFailedException::unexpectedContains(
+                type: 'broadcast',
+                needle: $this->describe($channel, $event),
+            );
         }
 
         AssertionCounter::passed();
@@ -112,7 +118,7 @@ class FakeBroadcaster implements BroadcasterInterface
         $actual = count($this->broadcasts);
 
         if ($actual !== $expected) {
-            throw AssertionFailedException::expectedCount('broadcasts', $expected, $actual);
+            throw AssertionFailedException::expectedCount(type: 'broadcasts', expected: $expected, actual: $actual);
         }
 
         AssertionCounter::passed();

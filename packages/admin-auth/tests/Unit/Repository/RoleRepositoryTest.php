@@ -378,7 +378,7 @@ it('wraps the delete and insert in one transaction when the connection supports 
 
 it('rolls back and leaves permissions unchanged when an insert fails mid-sync', function (): void {
     $txLog = [];
-    $connection = createRoleSavepointConnection($txLog, failOnPermissionId: 20);
+    $connection = createRoleSavepointConnection($txLog, 20);
     $connection->execute('INSERT INTO "role_permissions" ("role_id", "permission_id") VALUES (1, 1), (1, 2)');
     $metadataFactory = new EntityMetadataFactory();
     $hydrator = new EntityHydrator();

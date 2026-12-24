@@ -8,11 +8,11 @@ use Marko\Log\LogRecord;
 it('stores all properties immutably', function () {
     $datetime = new DateTimeImmutable('2026-01-21 10:30:00');
     $record = new LogRecord(
-        level: LogLevel::Error,
-        message: 'Test message',
-        context: ['key' => 'value'],
-        datetime: $datetime,
-        channel: 'app',
+        LogLevel::Error,
+        'Test message',
+        ['key' => 'value'],
+        $datetime,
+        'app',
     );
 
     expect($record->level)->toBe(LogLevel::Error)
@@ -24,11 +24,11 @@ it('stores all properties immutably', function () {
 
 it('interpolates placeholders in message', function () {
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'User {username} logged in from {ip}',
-        context: ['username' => 'john', 'ip' => '192.168.1.1'],
-        datetime: new DateTimeImmutable(),
-        channel: 'app',
+        LogLevel::Info,
+        'User {username} logged in from {ip}',
+        ['username' => 'john', 'ip' => '192.168.1.1'],
+        new DateTimeImmutable(),
+        'app',
     );
 
     expect($record->interpolatedMessage())->toBe('User john logged in from 192.168.1.1');
@@ -36,11 +36,11 @@ it('interpolates placeholders in message', function () {
 
 it('returns original message when no placeholders', function () {
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Simple message without placeholders',
-        context: ['key' => 'value'],
-        datetime: new DateTimeImmutable(),
-        channel: 'app',
+        LogLevel::Info,
+        'Simple message without placeholders',
+        ['key' => 'value'],
+        new DateTimeImmutable(),
+        'app',
     );
 
     expect($record->interpolatedMessage())->toBe('Simple message without placeholders');
@@ -48,11 +48,11 @@ it('returns original message when no placeholders', function () {
 
 it('returns original message when context is empty', function () {
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Message with {placeholder}',
-        context: [],
-        datetime: new DateTimeImmutable(),
-        channel: 'app',
+        LogLevel::Info,
+        'Message with {placeholder}',
+        [],
+        new DateTimeImmutable(),
+        'app',
     );
 
     expect($record->interpolatedMessage())->toBe('Message with {placeholder}');
@@ -60,11 +60,11 @@ it('returns original message when context is empty', function () {
 
 it('handles numeric context values', function () {
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Order {order_id} has {count} items',
-        context: ['order_id' => 123, 'count' => 5],
-        datetime: new DateTimeImmutable(),
-        channel: 'app',
+        LogLevel::Info,
+        'Order {order_id} has {count} items',
+        ['order_id' => 123, 'count' => 5],
+        new DateTimeImmutable(),
+        'app',
     );
 
     expect($record->interpolatedMessage())->toBe('Order 123 has 5 items');
@@ -72,11 +72,11 @@ it('handles numeric context values', function () {
 
 it('handles float context values', function () {
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Total: {amount}',
-        context: ['amount' => 99.99],
-        datetime: new DateTimeImmutable(),
-        channel: 'app',
+        LogLevel::Info,
+        'Total: {amount}',
+        ['amount' => 99.99],
+        new DateTimeImmutable(),
+        'app',
     );
 
     expect($record->interpolatedMessage())->toBe('Total: 99.99');
@@ -84,11 +84,11 @@ it('handles float context values', function () {
 
 it('ignores non-stringable context values', function () {
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Data: {array}',
-        context: ['array' => ['nested' => 'value']],
-        datetime: new DateTimeImmutable(),
-        channel: 'app',
+        LogLevel::Info,
+        'Data: {array}',
+        ['array' => ['nested' => 'value']],
+        new DateTimeImmutable(),
+        'app',
     );
 
     expect($record->interpolatedMessage())->toBe('Data: {array}');
@@ -96,11 +96,11 @@ it('ignores non-stringable context values', function () {
 
 it('returns context as JSON', function () {
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Test',
-        context: ['user_id' => 42, 'action' => 'login'],
-        datetime: new DateTimeImmutable(),
-        channel: 'app',
+        LogLevel::Info,
+        'Test',
+        ['user_id' => 42, 'action' => 'login'],
+        new DateTimeImmutable(),
+        'app',
     );
 
     expect($record->contextAsJson())->toBe('{"user_id":42,"action":"login"}');
@@ -108,11 +108,11 @@ it('returns context as JSON', function () {
 
 it('returns empty string when context is empty', function () {
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Test',
-        context: [],
-        datetime: new DateTimeImmutable(),
-        channel: 'app',
+        LogLevel::Info,
+        'Test',
+        [],
+        new DateTimeImmutable(),
+        'app',
     );
 
     expect($record->contextAsJson())->toBe('');
@@ -120,11 +120,11 @@ it('returns empty string when context is empty', function () {
 
 it('preserves unicode in context JSON', function () {
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Test',
-        context: ['name' => '日本語'],
-        datetime: new DateTimeImmutable(),
-        channel: 'app',
+        LogLevel::Info,
+        'Test',
+        ['name' => '日本語'],
+        new DateTimeImmutable(),
+        'app',
     );
 
     expect($record->contextAsJson())->toBe('{"name":"日本語"}');
@@ -140,11 +140,11 @@ it('handles stringable objects in interpolation', function () {
     };
 
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Value: {obj}',
-        context: ['obj' => $stringable],
-        datetime: new DateTimeImmutable(),
-        channel: 'app',
+        LogLevel::Info,
+        'Value: {obj}',
+        ['obj' => $stringable],
+        new DateTimeImmutable(),
+        'app',
     );
 
     expect($record->interpolatedMessage())->toBe('Value: stringable-value');
@@ -184,11 +184,11 @@ function interpolationRecord(
     array $context,
 ): LogRecord {
     return new LogRecord(
-        level: LogLevel::Error,
-        message: 'Failed: {exception}',
-        context: $context,
-        datetime: new DateTimeImmutable(),
-        channel: 'app',
+        LogLevel::Error,
+        'Failed: {exception}',
+        $context,
+        new DateTimeImmutable(),
+        'app',
     );
 }
 

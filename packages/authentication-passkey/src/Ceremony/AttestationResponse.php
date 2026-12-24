@@ -32,10 +32,10 @@ readonly class AttestationResponse
         $payload = CredentialPayload::fromArray($credential);
 
         return new self(
-            credentialId: $payload->credentialId,
-            clientData: $payload->clientData(),
-            attestationObject: $payload->binary('attestationObject'),
-            transports: $payload->transports(),
+            $payload->credentialId,
+            $payload->clientData(),
+            $payload->binary('attestationObject'),
+            $payload->transports(),
         );
     }
 }

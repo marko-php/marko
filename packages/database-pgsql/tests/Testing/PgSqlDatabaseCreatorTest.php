@@ -43,7 +43,7 @@ describe('PgSqlDatabaseCreator', function (): void {
     });
 
     it('does not create a PostgreSQL database that exists', function (): void {
-        $factory = new RecordingConnectionFactory(new RecordingConnection(rows: [['?column?' => 1]]));
+        $factory = new RecordingConnectionFactory(new RecordingConnection([['?column?' => 1]]));
         $creator = new PgSqlDatabaseCreator(
             new AppEnvironment(['APP_ENV' => 'testing']),
             $factory,

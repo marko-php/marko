@@ -55,7 +55,7 @@ class FooController
     public function index(): Response
     {
         return new Response(
-            body: 'Hello from Foo!',
+            'Hello from Foo!',
         );
     }
 }

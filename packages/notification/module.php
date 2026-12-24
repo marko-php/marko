@@ -57,7 +57,7 @@ return [
             $manager->register(
                 'database',
                 static fn (): ChannelInterface => $container->get(DatabaseChannel::class),
-                batch: true,
+                true,
             );
         }
     },

@@ -41,7 +41,7 @@ class CastResolver
         }
 
         if (!is_a($castClass, CastInterface::class, true)) {
-            throw EntityException::castClassInvalid($castClass, "Resolving cast '$castClass'");
+            throw EntityException::castClassInvalid(castClass: $castClass, context: "Resolving cast '$castClass'");
         }
 
         $cast = $this->container !== null
@@ -49,7 +49,7 @@ class CastResolver
             : $this->instantiate($castClass);
 
         if (!$cast instanceof CastInterface) {
-            throw EntityException::castClassInvalid($cast::class, "Resolving cast '$castClass'");
+            throw EntityException::castClassInvalid(castClass: $cast::class, context: "Resolving cast '$castClass'");
         }
 
         return $this->casts[$castClass] = $cast;
@@ -66,7 +66,7 @@ class CastResolver
         try {
             return $this->container->get($castClass);
         } catch (Throwable $e) {
-            throw EntityException::castResolutionFailed($castClass, $e);
+            throw EntityException::castResolutionFailed(castClass: $castClass, previous: $e);
         }
     }
 

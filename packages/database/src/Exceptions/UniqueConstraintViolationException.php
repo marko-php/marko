@@ -28,14 +28,14 @@ class UniqueConstraintViolationException extends ConstraintViolationException im
         ?string $column = null,
     ): self {
         return new self(
-            message: self::describe('Unique', $constraintName, $table),
+            message: self::describe(kind: 'Unique', constraintName: $constraintName, table: $table),
             sql: $sql,
             bindings: $bindings,
             sqlState: self::sqlStateOf($previous),
             constraintName: $constraintName,
             table: $table,
             column: $column,
-            context: self::contextFor($sql, $bindings),
+            context: self::contextFor(sql: $sql, bindings: $bindings),
             suggestion: 'Check for an existing row first (e.g. with the repository\'s existsBy()), or catch '
                 . 'UniqueConstraintViolationException and report the conflict to the user',
             previous: $previous,

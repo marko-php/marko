@@ -84,27 +84,27 @@ it(
         $session->start();
         $tokenManager = new CsrfTokenManager($session);
         $csrf = new CsrfMiddleware(
-            tokenManager: $tokenManager,
-            session: $session,
-            sessionConfig: SessionConfigFactory::create(),
+            $tokenManager,
+            $session,
+            SessionConfigFactory::create(),
         );
         $controller = new LoginController(
-            view: new TokenFieldView(),
-            adminGuard: new FixedAdminGuardResolver(new PasswordCheckingGuard(name: 'admin')),
-            adminConfig: new StaticAdminConfig(),
-            csrfTokenManager: $tokenManager,
-            intendedUrl: new AdminIntendedUrl($session),
+            new TokenFieldView(),
+            new FixedAdminGuardResolver(new PasswordCheckingGuard('admin')),
+            new StaticAdminConfig(),
+            $tokenManager,
+            new AdminIntendedUrl($session),
         );
 
         $form = $csrf->handle(
-            new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/login']),
+            new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/login']),
             fn (Request $request): Response => $controller->showLoginForm($request),
         );
         $initialToken = tokenFromForm($form);
 
         $failed = $csrf->handle(
             new Request(
-                server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/admin/login'],
+                ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/admin/login'],
                 post: ['_token' => $initialToken, 'email' => 'admin@example.com', 'password' => 'wrong-password'],
             ),
             fn (Request $request): Response => $controller->authenticate($request),
@@ -113,7 +113,7 @@ it(
 
         $retry = $csrf->handle(
             new Request(
-                server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/admin/login'],
+                ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/admin/login'],
                 post: ['_token' => $rerenderedToken, 'email' => 'admin@example.com', 'password' => 'correct-password'],
             ),
             fn (Request $request): Response => $controller->authenticate($request),

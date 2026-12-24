@@ -32,7 +32,7 @@ it('starts a session and sets a session cookie end-to-end with the file driver i
 
     try {
         $sessionConfig = SessionConfigFactory::create(
-            path: $sessionPath,
+            $sessionPath,
             cookieName: 'MARKO_SESSION',
             cookieSecure: false,
             gcProbability: 1,
@@ -46,7 +46,7 @@ it('starts a session and sets a session cookie end-to-end with the file driver i
         $session = new Session($handler, $sessionConfig);
         $middleware = new SessionMiddleware($session, $sessionConfig, new SystemClock());
 
-        $request = new Request(server: [
+        $request = new Request([
             'REQUEST_METHOD' => 'GET',
             'REQUEST_URI' => '/',
         ]);

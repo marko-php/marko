@@ -63,13 +63,13 @@ it('returns ranked DocsResult list for a valid query', function (): void {
 });
 
 it('respects the query limit parameter', function (): void {
-    $results = $this->search->search(new DocsQuery('installation', limit: 1));
+    $results = $this->search->search(new DocsQuery('installation', 1));
 
     expect($results)->toHaveCount(1);
 });
 
 it('clamps a negative or zero docs search limit to one result', function (int $limit): void {
-    $results = $this->search->search(new DocsQuery('installation', limit: $limit));
+    $results = $this->search->search(new DocsQuery('installation', $limit));
 
     expect($results)->toHaveCount(1);
 })->with([-1, 0])->issue(419);
@@ -86,7 +86,7 @@ it('clamps a docs search limit above fifty', function (): void {
     $indexPath = $this->tempDir . '/many.sqlite';
     new FtsIndexBuilder($repo)->build($indexPath);
 
-    $results = new FtsSearch($repo, $indexPath)->search(new DocsQuery('wordmatch', limit: 1000));
+    $results = new FtsSearch($repo, $indexPath)->search(new DocsQuery('wordmatch', 1000));
 
     expect($results)->toHaveCount(50);
 })->issue(419);

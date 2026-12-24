@@ -32,7 +32,7 @@ readonly class UnreadablePostRequest extends Request
 function unreadablePost(
     array $headers = [],
 ): Request {
-    return new UnreadablePostRequest(server: array_replace([
+    return new UnreadablePostRequest(array_replace([
         'REQUEST_METHOD' => 'POST',
         'REQUEST_URI' => '/register',
         'HTTP_HOST' => 'example.com',

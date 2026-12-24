@@ -632,8 +632,8 @@ it('defaults boot to null when not specified in module.php', function (): void {
 
 it('ModuleManifest exposes a globalMiddleware property defaulting to empty array', function (): void {
     $manifest = new ModuleManifest(
-        name: 'acme/test',
-        version: '1.0.0',
+        'acme/test',
+        '1.0.0',
     );
 
     expect($manifest->globalMiddleware)
@@ -643,8 +643,8 @@ it('ModuleManifest exposes a globalMiddleware property defaulting to empty array
 
 it('ModuleManifest defaults extra to an empty array when not specified', function (): void {
     $manifest = new ModuleManifest(
-        name: 'acme/test',
-        version: '1.0.0',
+        'acme/test',
+        '1.0.0',
     );
 
     expect($manifest->extra)
@@ -709,8 +709,8 @@ it('ManifestParser populates the extra field from composer.json data', function 
 
 it('ModuleManifest exposes the extra array from composer.json', function (): void {
     $manifest = new ModuleManifest(
-        name: 'acme/test',
-        version: '1.0.0',
+        'acme/test',
+        '1.0.0',
         extra: ['marko' => ['templates_for' => 'marko/admin-panel']],
     );
 

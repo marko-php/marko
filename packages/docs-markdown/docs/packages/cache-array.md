@@ -111,7 +111,7 @@ $cache = new ArrayCacheDriver(
     new CacheOperations(),
 );
 
-$cache->set('report', $report, ttl: Duration::fromMinutes(5));
+$cache->set('report', $report, Duration::fromMinutes(5));
 $clock->travel('+301 seconds');
 
 $cache->has('report'); // false

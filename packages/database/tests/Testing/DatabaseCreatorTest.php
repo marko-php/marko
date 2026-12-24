@@ -84,7 +84,7 @@ it('creates a database that does not exist in a testing environment', function (
 
 it('leaves an existing database alone', function (): void {
     $log = new CreatorLog();
-    $creator = new RecordingDatabaseCreator(testingEnvironment(), $log, databaseExists: true);
+    $creator = new RecordingDatabaseCreator(testingEnvironment(), $log, true);
 
     $created = $creator->createIfMissing(creatorConfig());
 

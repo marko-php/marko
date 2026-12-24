@@ -10,9 +10,9 @@ function pusherSpecSignature(): PusherSignature
 {
     // Credentials from the published Pusher HTTP API and channel authorization examples.
     return new PusherSignature(new PusherConfig(
-        appId: '3',
-        key: '278d425bdf160c739803',
-        secret: '7ad3773142a6692b25b8',
+        '3',
+        '278d425bdf160c739803',
+        '7ad3773142a6692b25b8',
     ));
 }
 
@@ -58,7 +58,7 @@ describe('PusherSignature', function (): void {
     });
 
     it('requires credentials before signing a presence channel', function (): void {
-        $signature = new PusherSignature(new PusherConfig(appId: '3', key: 'k', secret: ''));
+        $signature = new PusherSignature(new PusherConfig('3', 'k', ''));
 
         expect(fn () => $signature->presenceChannelAuth('1234.1234', 'presence-foobar', '{"user_id":1}'))
             ->toThrow(PusherException::class);

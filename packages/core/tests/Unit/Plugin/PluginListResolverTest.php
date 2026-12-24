@@ -18,12 +18,12 @@ function listStatement(
     string $timing = 'before',
 ): PluginListStatement {
     return new PluginListStatement(
-        module: $module,
-        source: $source,
-        targetClass: TARGET,
-        method: 'place',
-        timing: $timing,
-        plugins: [OtherPlugins::class],
+        $module,
+        $source,
+        TARGET,
+        'place',
+        $timing,
+        [OtherPlugins::class],
     );
 }
 

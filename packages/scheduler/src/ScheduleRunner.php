@@ -55,7 +55,7 @@ readonly class ScheduleRunner
         if ($dueTasks === []) {
             $output->writeLine('No scheduled tasks are due.');
 
-            return new ScheduleRunResult(executed: 0, failed: 0, skipped: 0);
+            return new ScheduleRunResult(0, 0, 0);
         }
 
         $executed = 0;
@@ -170,12 +170,12 @@ readonly class ScheduleRunner
         }
 
         return new ScheduleRunResult(
-            executed: $executed,
-            failed: $failed,
-            skipped: $skipped,
-            skippedByCondition: $skippedByCondition,
-            launched: $launched,
-            skippedByServer: $skippedByServer,
+            $executed,
+            $failed,
+            $skipped,
+            $skippedByCondition,
+            $launched,
+            $skippedByServer,
         );
     }
 
@@ -189,7 +189,7 @@ readonly class ScheduleRunner
         $exitCode = $this->commandRunner->run($command->name, $command->input(), $output);
 
         if ($exitCode !== 0) {
-            throw SchedulerException::commandFailed($command->name, $exitCode);
+            throw SchedulerException::commandFailed(command: $command->name, exitCode: $exitCode);
         }
     }
 

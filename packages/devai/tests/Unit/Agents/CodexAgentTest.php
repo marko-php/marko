@@ -12,8 +12,8 @@ it('reports name as codex', function (): void {
 });
 
 it('detects installation when codex binary is on PATH', function (): void {
-    expect((new CodexAgent(devaiRunner(onPath: true)))->isInstalled())->toBeTrue()
-        ->and((new CodexAgent(devaiRunner(onPath: false)))->isInstalled())->toBeFalse();
+    expect((new CodexAgent(devaiRunner(true)))->isInstalled())->toBeTrue()
+        ->and((new CodexAgent(devaiRunner(false)))->isInstalled())->toBeFalse();
 });
 
 it('implements AgentInterface', function (): void {

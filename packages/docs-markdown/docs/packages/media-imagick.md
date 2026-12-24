@@ -104,10 +104,10 @@ class ThumbnailService
     public function resize(string $imagePath): string
     {
         return $this->imageProcessor->resize(
-            imagePath: $imagePath,
-            width: 800,
-            height: 600,
-            maintainAspect: true,
+            $imagePath,
+            800,
+            600,
+            true,
         );
     }
 }

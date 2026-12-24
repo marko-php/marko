@@ -18,27 +18,27 @@ describe('MySQL Integration', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 'users',
-            columns: [
+            'users',
+            [
                 new Column(
-                    name: 'id',
-                    type: 'INT',
+                    'id',
+                    'INT',
                     primaryKey: true,
                     autoIncrement: true,
                 ),
                 new Column(
-                    name: 'email',
-                    type: 'VARCHAR',
-                    length: 255,
+                    'email',
+                    'VARCHAR',
+                    255,
                     unique: true,
                 ),
                 new Column(
-                    name: 'is_active',
-                    type: 'BOOLEAN',
+                    'is_active',
+                    'BOOLEAN',
                     default: true,
                 ),
             ],
-            indexes: [],
+            [],
         );
 
         $sql = $generator->generateCreateTable($table);
@@ -56,14 +56,14 @@ describe('MySQL Integration', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 'test_types',
-            columns: [
-                new Column(name: 'id', type: 'INT', primaryKey: true),
-                new Column(name: 'is_active', type: 'BOOLEAN'),
-                new Column(name: 'data', type: 'JSON'),
-                new Column(name: 'created_at', type: 'DATETIME'),
+            'test_types',
+            [
+                new Column('id', 'INT', primaryKey: true),
+                new Column('is_active', 'BOOLEAN'),
+                new Column('data', 'JSON'),
+                new Column('created_at', 'DATETIME'),
             ],
-            indexes: [],
+            [],
         );
 
         $sql = $generator->generateCreateTable($table);
@@ -79,20 +79,20 @@ describe('MySQL Integration', function (): void {
         $generator = new MySqlGenerator();
 
         $diff = new SchemaDiff(
-            tablesToCreate: [],
-            tablesToDrop: [],
-            tablesToAlter: [
+            [],
+            [],
+            [
                 'users' => new TableDiff(
-                    tableName: 'users',
-                    columnsToAdd: [
-                        new Column(name: 'phone', type: 'VARCHAR', length: 20),
+                    'users',
+                    [
+                        new Column('phone', 'VARCHAR', 20),
                     ],
-                    columnsToDrop: [],
-                    columnsToModify: [],
-                    indexesToAdd: [],
-                    indexesToDrop: [],
-                    foreignKeysToAdd: [],
-                    foreignKeysToDrop: [],
+                    [],
+                    [],
+                    [],
+                    [],
+                    [],
+                    [],
                 ),
             ],
         );
@@ -110,9 +110,9 @@ describe('MySQL Integration', function (): void {
         $generator = new MySqlGenerator();
 
         $index = new Index(
-            name: 'idx_email',
-            columns: ['email'],
-            type: IndexType::Unique,
+            'idx_email',
+            ['email'],
+            IndexType::Unique,
         );
 
         $sql = $generator->generateAddIndex('users', $index);
@@ -127,12 +127,12 @@ describe('MySQL Integration', function (): void {
         $generator = new MySqlGenerator();
 
         $foreignKey = new ForeignKey(
-            name: 'fk_user_id',
-            columns: ['user_id'],
-            referencedTable: 'users',
-            referencedColumns: ['id'],
-            onDelete: 'CASCADE',
-            onUpdate: 'SET NULL',
+            'fk_user_id',
+            ['user_id'],
+            'users',
+            ['id'],
+            'CASCADE',
+            'SET NULL',
         );
 
         $sql = $generator->generateAddForeignKey('posts', $foreignKey);
@@ -161,19 +161,19 @@ describe('MySQL Integration', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 'products',
-            columns: [
-                new Column(name: 'id', type: 'INT', primaryKey: true, autoIncrement: true),
-                new Column(name: 'name', type: 'VARCHAR', length: 255),
-                new Column(name: 'price', type: 'DECIMAL'),
-                new Column(name: 'stock', type: 'INT', default: 0),
+            'products',
+            [
+                new Column('id', 'INT', primaryKey: true, autoIncrement: true),
+                new Column('name', 'VARCHAR', 255),
+                new Column('price', 'DECIMAL'),
+                new Column('stock', 'INT', default: 0),
             ],
-            indexes: [
-                new Index(name: 'idx_name', columns: ['name'], type: IndexType::Btree),
+            [
+                new Index('idx_name', ['name'], IndexType::Btree),
             ],
         );
 
-        $diff = new SchemaDiff(tablesToCreate: [$table]);
+        $diff = new SchemaDiff([$table]);
 
         $upStatements = $generator->generateUp($diff);
         $downStatements = $generator->generateDown($diff);
@@ -188,8 +188,8 @@ describe('MySQL Integration', function (): void {
     it('generates MySQL-specific column modifications', function (): void {
         $generator = new MySqlGenerator();
 
-        $oldColumn = new Column(name: 'status', type: 'VARCHAR', length: 20);
-        $newColumn = new Column(name: 'status', type: 'VARCHAR', length: 50);
+        $oldColumn = new Column('status', 'VARCHAR', 20);
+        $newColumn = new Column('status', 'VARCHAR', 50);
 
         $sql = $generator->generateModifyColumn('orders', $newColumn, $oldColumn);
 
@@ -205,13 +205,13 @@ describe('MySQL Integration', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 'nullable_test',
-            columns: [
-                new Column(name: 'id', type: 'INT', primaryKey: true),
-                new Column(name: 'optional_field', type: 'VARCHAR', length: 100, nullable: true),
-                new Column(name: 'required_field', type: 'VARCHAR', length: 100, nullable: false),
+            'nullable_test',
+            [
+                new Column('id', 'INT', primaryKey: true),
+                new Column('optional_field', 'VARCHAR', 100, true),
+                new Column('required_field', 'VARCHAR', 100, false),
             ],
-            indexes: [],
+            [],
         );
 
         $sql = $generator->generateCreateTable($table);
@@ -225,14 +225,14 @@ describe('MySQL Integration', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 'defaults_test',
-            columns: [
-                new Column(name: 'id', type: 'INT', primaryKey: true),
-                new Column(name: 'status', type: 'VARCHAR', length: 20, default: 'pending'),
-                new Column(name: 'count', type: 'INT', default: 0),
-                new Column(name: 'is_active', type: 'BOOLEAN', default: true),
+            'defaults_test',
+            [
+                new Column('id', 'INT', primaryKey: true),
+                new Column('status', 'VARCHAR', 20, default: 'pending'),
+                new Column('count', 'INT', default: 0),
+                new Column('is_active', 'BOOLEAN', default: true),
             ],
-            indexes: [],
+            [],
         );
 
         $sql = $generator->generateCreateTable($table);

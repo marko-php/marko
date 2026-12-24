@@ -22,7 +22,7 @@ it('implements IntendedUrlInterface', function (): void {
 it('remembers the path and query string of a GET request and pulls it once', function (): void {
     $intendedUrl = new IntendedUrl(intendedUrlTestSession());
 
-    $intendedUrl->remember(new Request(server: [
+    $intendedUrl->remember(new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/settings/two-factor?tab=setup',
     ]));
@@ -37,9 +37,9 @@ it('returns the default when nothing is remembered', function (): void {
 
 it('forgets the intended URL on a non-GET request', function (): void {
     $intendedUrl = new IntendedUrl(intendedUrlTestSession());
-    $intendedUrl->remember(new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/settings']));
+    $intendedUrl->remember(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/settings']));
 
-    $intendedUrl->remember(new Request(server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/account/delete']));
+    $intendedUrl->remember(new Request(['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/account/delete']));
 
     expect($intendedUrl->pull('/home'))->toBe('/home');
 });
@@ -47,7 +47,7 @@ it('forgets the intended URL on a non-GET request', function (): void {
 it('collapses leading slashes and backslashes so the URL stays on this host', function (string $uri): void {
     $intendedUrl = new IntendedUrl(intendedUrlTestSession());
 
-    $intendedUrl->remember(new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri]));
+    $intendedUrl->remember(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri]));
 
     expect($intendedUrl->pull('/home'))->toBe('/evil.example/path');
 })->with([
@@ -61,7 +61,7 @@ it(
     function (string $uri, string $expected): void {
         $intendedUrl = new IntendedUrl(intendedUrlTestSession());
 
-        $intendedUrl->remember(new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri]));
+        $intendedUrl->remember(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri]));
 
         expect($intendedUrl->pull('/home'))->toBe($expected);
     },

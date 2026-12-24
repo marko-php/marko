@@ -30,20 +30,20 @@ class PostController
     #[Can('create-post')]
     public function create(): Response
     {
-        return new Response(body: 'created', statusCode: 200);
+        return new Response('created', 200);
     }
 
     /** @noinspection PhpUnused - Read via reflection by the middleware */
     public function index(): Response
     {
-        return new Response(body: 'index', statusCode: 200);
+        return new Response('index', 200);
     }
 
     /** @noinspection PhpUnused - Read via reflection by the middleware */
     #[Can('update', 'App\\Entity\\Post')]
     public function update(): Response
     {
-        return new Response(body: 'updated', statusCode: 200);
+        return new Response('updated', 200);
     }
 }
 
@@ -112,13 +112,13 @@ class MiddlewareStatelessGuard extends FakeGuard implements StatelessGuardInterf
 function createMiddlewareGate(
     ?FakeGuard $guard = null,
 ): Gate {
-    $defaultGuard = $guard ?? new FakeGuard(name: 'middleware-test', attemptResult: false);
+    $defaultGuard = $guard ?? new FakeGuard('middleware-test', false);
 
     return new Gate(
-        guard: fn (): GuardInterface => $defaultGuard,
-        policyRegistry: new PolicyRegistry(),
-        gateHookRegistry: GateHooks::registry(),
-        eventDispatcher: new FakeEventDispatcher(),
+        fn (): GuardInterface => $defaultGuard,
+        new PolicyRegistry(),
+        GateHooks::registry(),
+        new FakeEventDispatcher(),
     );
 }
 
@@ -127,8 +127,8 @@ function createAuthMiddleware(
     FakeGuard $guard,
 ): AuthorizationMiddleware {
     return new AuthorizationMiddleware(
-        gate: fn (): GateInterface => $gate,
-        guard: fn (): GuardInterface => $guard,
+        fn (): GateInterface => $gate,
+        fn (): GuardInterface => $guard,
     );
 }
 
@@ -150,12 +150,12 @@ class FactorySpy
     public function middleware(): AuthorizationMiddleware
     {
         return new AuthorizationMiddleware(
-            gate: function (): GateInterface {
+            function (): GateInterface {
                 $this->gateCalls++;
 
                 return $this->gate;
             },
-            guard: function (): GuardInterface {
+            function (): GuardInterface {
                 $this->guardCalls++;
 
                 return $this->guard;
@@ -171,22 +171,22 @@ function createRoutedRequest(
     string $action,
     array $server = [],
 ): Request {
-    return new Request(server: $server)->withRoute(PostController::class, $action);
+    return new Request($server)->withRoute(PostController::class, $action);
 }
 
 function createSuccessfulNext(): callable
 {
-    return fn (Request $r): Response => new Response(body: 'success', statusCode: 200);
+    return fn (Request $r): Response => new Response('success', 200);
 }
 
 it('allows request when gate allows the ability', function (): void {
-    $guard = new FakeGuard(name: 'middleware-test', attemptResult: false);
+    $guard = new FakeGuard('middleware-test', false);
     $guard->setUser(new MiddlewareStubUser());
 
-    $gate = createMiddlewareGate(guard: $guard);
+    $gate = createMiddlewareGate($guard);
     $gate->define('create-post', fn (?AuthorizableInterface $user): bool => true);
 
-    $middleware = createAuthMiddleware(gate: $gate, guard: $guard);
+    $middleware = createAuthMiddleware($gate, $guard);
 
     $request = createRoutedRequest('create');
     $response = $middleware->handle($request, createSuccessfulNext());
@@ -196,26 +196,26 @@ it('allows request when gate allows the ability', function (): void {
 });
 
 it('throws a 403 AuthorizationException when gate denies the ability', function (): void {
-    $guard = new FakeGuard(name: 'middleware-test', attemptResult: false);
+    $guard = new FakeGuard('middleware-test', false);
     $guard->setUser(new MiddlewareStubUser());
 
-    $gate = createMiddlewareGate(guard: $guard);
+    $gate = createMiddlewareGate($guard);
     $gate->define('create-post', fn (?AuthorizableInterface $user): bool => false);
 
-    $middleware = createAuthMiddleware(gate: $gate, guard: $guard);
+    $middleware = createAuthMiddleware($gate, $guard);
 
     expect(fn () => $middleware->handle(createRoutedRequest('create'), createSuccessfulNext()))
         ->toThrow(AuthorizationException::class);
 });
 
 it('carries the ability and entity class on the thrown AuthorizationException', function (): void {
-    $guard = new FakeGuard(name: 'middleware-test', attemptResult: false);
+    $guard = new FakeGuard('middleware-test', false);
     $guard->setUser(new MiddlewareStubUser());
 
-    $gate = createMiddlewareGate(guard: $guard);
+    $gate = createMiddlewareGate($guard);
     $gate->define('update', fn (?AuthorizableInterface $user, mixed ...$args): bool => false);
 
-    $middleware = createAuthMiddleware(gate: $gate, guard: $guard);
+    $middleware = createAuthMiddleware($gate, $guard);
 
     try {
         $middleware->handle(createRoutedRequest('update'), createSuccessfulNext());
@@ -228,12 +228,12 @@ it('carries the ability and entity class on the thrown AuthorizationException', 
 });
 
 it('skips authorization when no Can attribute is present', function (): void {
-    $guard = new FakeGuard(name: 'middleware-test', attemptResult: false);
+    $guard = new FakeGuard('middleware-test', false);
     $guard->setUser(new MiddlewareStubUser());
 
-    $gate = createMiddlewareGate(guard: $guard);
+    $gate = createMiddlewareGate($guard);
 
-    $middleware = createAuthMiddleware(gate: $gate, guard: $guard);
+    $middleware = createAuthMiddleware($gate, $guard);
 
     $request = createRoutedRequest('index');
     $response = $middleware->handle($request, createSuccessfulNext());
@@ -243,14 +243,14 @@ it('skips authorization when no Can attribute is present', function (): void {
 });
 
 it('reads Can attribute from controller method via reflection', function (): void {
-    $guard = new FakeGuard(name: 'middleware-test', attemptResult: false);
+    $guard = new FakeGuard('middleware-test', false);
     $guard->setUser(new MiddlewareStubUser());
 
-    $gate = createMiddlewareGate(guard: $guard);
+    $gate = createMiddlewareGate($guard);
     // Define the ability that matches the #[Can('create-post')] attribute
     $gate->define('create-post', fn (?AuthorizableInterface $user): bool => true);
 
-    $middleware = createAuthMiddleware(gate: $gate, guard: $guard);
+    $middleware = createAuthMiddleware($gate, $guard);
 
     $request = createRoutedRequest('create');
     $response = $middleware->handle($request, createSuccessfulNext());
@@ -260,12 +260,12 @@ it('reads Can attribute from controller method via reflection', function (): voi
 });
 
 it('throws a 401 HttpException when user is not authenticated', function (): void {
-    $guard = new FakeGuard(name: 'middleware-test', attemptResult: false); // No user set
+    $guard = new FakeGuard('middleware-test', false); // No user set
 
-    $gate = createMiddlewareGate(guard: $guard);
+    $gate = createMiddlewareGate($guard);
     $gate->define('create-post', fn (?AuthorizableInterface $user): bool => true);
 
-    $middleware = createAuthMiddleware(gate: $gate, guard: $guard);
+    $middleware = createAuthMiddleware($gate, $guard);
 
     try {
         $middleware->handle(createRoutedRequest('create'), createSuccessfulNext());
@@ -276,9 +276,9 @@ it('throws a 401 HttpException when user is not authenticated', function (): voi
 });
 
 it("sends the stateless guard's WWW-Authenticate challenge on a 401 for a guest", function (): void {
-    $guard = new MiddlewareStatelessGuard(name: 'api', attemptResult: false); // No user set
+    $guard = new MiddlewareStatelessGuard('api', false); // No user set
 
-    $middleware = createAuthMiddleware(gate: createMiddlewareGate(guard: $guard), guard: $guard);
+    $middleware = createAuthMiddleware(createMiddlewareGate($guard), $guard);
 
     try {
         $middleware->handle(createRoutedRequest('create'), createSuccessfulNext());
@@ -291,9 +291,9 @@ it("sends the stateless guard's WWW-Authenticate challenge on a 401 for a guest"
 });
 
 it('sends no WWW-Authenticate header on a 401 for a guest on a stateful guard', function (): void {
-    $guard = new FakeGuard(name: 'web', attemptResult: false); // No user set
+    $guard = new FakeGuard('web', false); // No user set
 
-    $middleware = createAuthMiddleware(gate: createMiddlewareGate(guard: $guard), guard: $guard);
+    $middleware = createAuthMiddleware(createMiddlewareGate($guard), $guard);
 
     try {
         $middleware->handle(createRoutedRequest('create'), createSuccessfulNext());
@@ -305,10 +305,10 @@ it('sends no WWW-Authenticate header on a 401 for a guest on a stateful guard', 
 });
 
 it('passes entity class from Can attribute to gate', function (): void {
-    $guard = new FakeGuard(name: 'middleware-test', attemptResult: false);
+    $guard = new FakeGuard('middleware-test', false);
     $guard->setUser(new MiddlewareStubUser());
 
-    $gate = createMiddlewareGate(guard: $guard);
+    $gate = createMiddlewareGate($guard);
 
     // Define the ability that will receive the entity class as argument
     $receivedArgs = [];
@@ -318,7 +318,7 @@ it('passes entity class from Can attribute to gate', function (): void {
         return true;
     });
 
-    $middleware = createAuthMiddleware(gate: $gate, guard: $guard);
+    $middleware = createAuthMiddleware($gate, $guard);
 
     $request = createRoutedRequest('update');
     $response = $middleware->handle($request, createSuccessfulNext());
@@ -328,9 +328,9 @@ it('passes entity class from Can attribute to gate', function (): void {
 });
 
 it('passes through when the request has no matched route', function (): void {
-    $guard = new FakeGuard(name: 'middleware-test', attemptResult: false); // No user set
+    $guard = new FakeGuard('middleware-test', false); // No user set
 
-    $middleware = createAuthMiddleware(gate: createMiddlewareGate(guard: $guard), guard: $guard);
+    $middleware = createAuthMiddleware(createMiddlewareGate($guard), $guard);
 
     $response = $middleware->handle(new Request(), createSuccessfulNext());
 
@@ -339,13 +339,13 @@ it('passes through when the request has no matched route', function (): void {
 });
 
 it('reuses the resolved Can attribute for repeated requests to the same action', function (): void {
-    $guard = new FakeGuard(name: 'middleware-test', attemptResult: false);
+    $guard = new FakeGuard('middleware-test', false);
     $guard->setUser(new MiddlewareStubUser());
 
-    $gate = createMiddlewareGate(guard: $guard);
+    $gate = createMiddlewareGate($guard);
     $gate->define('create-post', fn (?AuthorizableInterface $user): bool => false);
 
-    $middleware = createAuthMiddleware(gate: $gate, guard: $guard);
+    $middleware = createAuthMiddleware($gate, $guard);
 
     $denied = 0;
 
@@ -364,8 +364,8 @@ it('reuses the resolved Can attribute for repeated requests to the same action',
 });
 
 it('never calls the gate or guard factory for a route without Can', function (): void {
-    $guard = new FakeGuard(name: 'middleware-test', attemptResult: false);
-    $spy = new FactorySpy(gate: createMiddlewareGate(guard: $guard), guard: $guard);
+    $guard = new FakeGuard('middleware-test', false);
+    $spy = new FactorySpy(createMiddlewareGate($guard), $guard);
     $middleware = $spy->middleware();
 
     $response = $middleware->handle(createRoutedRequest('index'), createSuccessfulNext());
@@ -376,8 +376,8 @@ it('never calls the gate or guard factory for a route without Can', function ():
 });
 
 it('never calls the gate or guard factory for an unmatched request', function (): void {
-    $guard = new FakeGuard(name: 'middleware-test', attemptResult: false);
-    $spy = new FactorySpy(gate: createMiddlewareGate(guard: $guard), guard: $guard);
+    $guard = new FakeGuard('middleware-test', false);
+    $spy = new FactorySpy(createMiddlewareGate($guard), $guard);
     $middleware = $spy->middleware();
 
     $response = $middleware->handle(new Request(), createSuccessfulNext());
@@ -388,11 +388,11 @@ it('never calls the gate or guard factory for an unmatched request', function ()
 });
 
 it('resolves the gate once and the guard on every Can request', function (): void {
-    $guard = new FakeGuard(name: 'middleware-test', attemptResult: false);
+    $guard = new FakeGuard('middleware-test', false);
     $guard->setUser(new MiddlewareStubUser());
-    $gate = createMiddlewareGate(guard: $guard);
+    $gate = createMiddlewareGate($guard);
     $gate->define('create-post', fn (?AuthorizableInterface $user): bool => true);
-    $spy = new FactorySpy(gate: $gate, guard: $guard);
+    $spy = new FactorySpy($gate, $guard);
     $middleware = $spy->middleware();
 
     $first = $middleware->handle(createRoutedRequest('create'), createSuccessfulNext());
@@ -405,8 +405,8 @@ it('resolves the gate once and the guard on every Can request', function (): voi
 });
 
 it('never calls the gate factory when the guard reports a guest', function (): void {
-    $guard = new FakeGuard(name: 'middleware-test', attemptResult: false); // No user set
-    $spy = new FactorySpy(gate: createMiddlewareGate(guard: $guard), guard: $guard);
+    $guard = new FakeGuard('middleware-test', false); // No user set
+    $spy = new FactorySpy(createMiddlewareGate($guard), $guard);
     $middleware = $spy->middleware();
 
     expect(fn () => $middleware->handle(createRoutedRequest('create'), createSuccessfulNext()))
@@ -416,15 +416,15 @@ it('never calls the gate factory when the guard reports a guest', function (): v
 });
 
 it('retries a factory that threw on the next Can request instead of caching the failure', function (): void {
-    $guard = new FakeGuard(name: 'middleware-test', attemptResult: false);
+    $guard = new FakeGuard('middleware-test', false);
     $guard->setUser(new MiddlewareStubUser());
-    $gate = createMiddlewareGate(guard: $guard);
+    $gate = createMiddlewareGate($guard);
     $gate->define('create-post', fn (?AuthorizableInterface $user): bool => true);
     $guardCalls = 0;
 
     $middleware = new AuthorizationMiddleware(
-        gate: fn (): GateInterface => $gate,
-        guard: function () use (&$guardCalls, $guard): GuardInterface {
+        fn (): GateInterface => $gate,
+        function () use (&$guardCalls, $guard): GuardInterface {
             if (++$guardCalls === 1) {
                 throw new RuntimeException('Guard not configured yet');
             }

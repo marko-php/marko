@@ -37,9 +37,9 @@ class DependencyResolver
                 && !$this->isSameDirectory($namesake->path, $module->path)
             ) {
                 throw ModuleException::duplicateModuleName(
-                    $module->name,
-                    $namesake->path,
-                    $module->path,
+                    moduleName: $module->name,
+                    firstPath: $namesake->path,
+                    secondPath: $module->path,
                 );
             }
 
@@ -62,7 +62,10 @@ class DependencyResolver
                     !isset($modulesByName[$dependency])
                     && in_array($dependency, $disabledNames, true)
                 ) {
-                    throw MissingDependencyException::dependencyDisabled($module->name, $dependency);
+                    throw MissingDependencyException::dependencyDisabled(
+                        moduleName: $module->name,
+                        dependencyName: $dependency,
+                    );
                 }
             }
         }

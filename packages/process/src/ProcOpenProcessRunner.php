@@ -79,11 +79,11 @@ readonly class ProcOpenProcessRunner implements ProcessRunnerInterface
         }
 
         return new ProcessResult(
-            exitCode: $status['signaled'] ? 128 + $status['termsig'] : $status['exitcode'],
-            stdout: $pipes->stdout,
-            stderr: $pipes->stderr,
-            timedOut: $timedOut,
-            command: $command,
+            $status['signaled'] ? 128 + $status['termsig'] : $status['exitcode'],
+            $pipes->stdout,
+            $pipes->stderr,
+            $timedOut,
+            $command,
         );
     }
 
@@ -227,7 +227,7 @@ readonly class ProcOpenProcessRunner implements ProcessRunnerInterface
         string $reason,
     ): ProcessException {
         if (!str_contains($reason, 'No such file or directory')) {
-            return ProcessException::startFailed($executable, $reason);
+            return ProcessException::startFailed(executable: $executable, reason: $reason);
         }
 
         // A name with a slash that is an existing file: what is missing is the interpreter in its `#!` line.

@@ -42,7 +42,7 @@ function sectionControllerContainer(
     bool $withAdminAuthModule,
 ): Container {
     $container = new Container();
-    $container->instance(AdminGuardResolver::class, new FixedAdminGuardResolver(new FakeGuard(name: 'admin')));
+    $container->instance(AdminGuardResolver::class, new FixedAdminGuardResolver(new FakeGuard('admin')));
     $container->instance(AdminConfigInterface::class, new SectionWiringAdminConfig());
     $container->instance(AdminSectionRegistryInterface::class, new AdminSectionRegistry($container));
 
@@ -51,8 +51,8 @@ function sectionControllerContainer(
             . '/module.php';
 
         new BindingRegistry($container)->registerModule(new ModuleManifest(
-            name: 'marko/admin-auth',
-            version: '1.0.0',
+            'marko/admin-auth',
+            '1.0.0',
             bindings: $module['bindings'],
             singletons: $module['singletons'],
             arguments: $module['arguments'],
@@ -65,13 +65,13 @@ function sectionControllerContainer(
 it(
     'builds SectionController from the admin-auth module bindings without an app-level registry binding',
     function (): void {
-        expect(sectionControllerContainer(withAdminAuthModule: true)->get(SectionController::class))
+        expect(sectionControllerContainer(true)->get(SectionController::class))
             ->toBeInstanceOf(SectionController::class);
     },
 );
 
 it('injects the same PermissionRegistry instance into SectionController and AdminAuthMiddleware', function (): void {
-    $container = sectionControllerContainer(withAdminAuthModule: true);
+    $container = sectionControllerContainer(true);
     $registry = $container->get(PermissionRegistryInterface::class);
 
     $controllerRegistry = new ReflectionProperty(SectionController::class, 'permissionRegistry')
@@ -84,6 +84,6 @@ it('injects the same PermissionRegistry instance into SectionController and Admi
 });
 
 it('fails to build SectionController when no module binds PermissionRegistryInterface', function (): void {
-    expect(fn () => sectionControllerContainer(withAdminAuthModule: false)->get(SectionController::class))
+    expect(fn () => sectionControllerContainer(false)->get(SectionController::class))
         ->toThrow(BindingException::class);
 });

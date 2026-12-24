@@ -112,7 +112,7 @@ describe('SqliteQueryBuilder', function (): void {
     });
 
     it('still throws a lock exception outside a transaction', function (): void {
-        $connection = new SqliteRecordingConnection(open: false);
+        $connection = new SqliteRecordingConnection(false);
 
         expect(fn () => new SqliteQueryBuilder($connection)->table('users')->lockForUpdate()->get())
             ->toThrow(LockException::class);

@@ -76,7 +76,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
         private ?RateLimitKeyResolverInterface $rateLimitKeyResolver = null,
     ) {
         if ($maxAttempts < 1) {
-            throw AuthException::invalidThrottleLimit('max_attempts', (string) $maxAttempts);
+            throw AuthException::invalidThrottleLimit(name: 'max_attempts', value: (string) $maxAttempts);
         }
 
         $this->decay = $this->positive($decay ?? Duration::fromSeconds(self::DEFAULT_DECAY_SECONDS), 'decay_seconds');
@@ -109,7 +109,10 @@ readonly class LoginThrottle implements LoginThrottleInterface
         $secondsLeft = $lockedUntil - $this->clock->now()->getTimestamp();
 
         if ($secondsLeft > 0) {
-            throw TooManyLoginAttemptsException::lockedOut($guard, Duration::fromSeconds($secondsLeft));
+            throw TooManyLoginAttemptsException::lockedOut(
+                guard: $guard,
+                retryAfter: Duration::fromSeconds($secondsLeft),
+            );
         }
     }
 
@@ -196,7 +199,7 @@ readonly class LoginThrottle implements LoginThrottleInterface
             $duration->negative
             || $duration == Duration::fromSeconds(0)
         ) {
-            throw AuthException::invalidThrottleLimit($name, Durations::describe($duration));
+            throw AuthException::invalidThrottleLimit(name: $name, value: Durations::describe($duration));
         }
 
         return $duration;

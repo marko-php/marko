@@ -329,8 +329,8 @@ class RuleParser
         }
 
         return new Distinct(
-            strict: in_array('strict', $options, true),
-            ignoreCase: in_array('ignore_case', $options, true),
+            in_array('strict', $options, true),
+            in_array('ignore_case', $options, true),
         );
     }
 

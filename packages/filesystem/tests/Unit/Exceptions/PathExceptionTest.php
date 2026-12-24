@@ -20,7 +20,7 @@ it('creates traversal attempt exception', function () {
 });
 
 it('creates invalid path exception', function () {
-    $exception = PathException::invalidPath('bad*path', 'Contains invalid characters');
+    $exception = PathException::invalidPath(path: 'bad*path', reason: 'Contains invalid characters');
 
     expect($exception->getMessage())->toBe("Invalid path: 'bad*path'")
         ->and($exception->getContext())->toBe('Contains invalid characters');

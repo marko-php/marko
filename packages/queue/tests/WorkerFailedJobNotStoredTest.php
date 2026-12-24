@@ -204,7 +204,7 @@ function createNotStoredWorker(
 ): array {
     $logger = new FakeLogger();
     $envelope = new JobEnvelope(
-        EncryptionConfigs::create(key: 'worker-not-stored-key'),
+        EncryptionConfigs::create('worker-not-stored-key'),
     );
     $config = new QueueConfig(new FakeConfigRepository([
         'queue.queue' => 'default',
@@ -284,13 +284,13 @@ describe('Worker when a failed job cannot be stored', function (): void {
 
     it('rethrows FailedJobNotStoredException from pop() instead of logging it and polling again', function (): void {
         $notStored = FailedJobNotStoredException::failedJobNotStored(
-            'App\Jobs\SendInvoice',
-            'job-7',
-            'default',
-            new RuntimeException('attempts used up'),
-            new RuntimeException('failed_jobs is unreachable'),
+            jobClass: 'App\Jobs\SendInvoice',
+            jobId: 'job-7',
+            queue: 'default',
+            jobException: new RuntimeException('attempts used up'),
+            storageError: new RuntimeException('failed_jobs is unreachable'),
         );
-        $queue = new NotStoredRecordingQueue([], popError: $notStored);
+        $queue = new NotStoredRecordingQueue([], $notStored);
         ['worker' => $worker, 'logger' => $logger] = createNotStoredWorker($queue);
 
         expect(fn () => $worker->work())->toThrow($notStored)
@@ -301,7 +301,7 @@ describe('Worker when a failed job cannot be stored', function (): void {
     });
 
     it('still logs and polls again after any other pop failure', function (): void {
-        $queue = new NotStoredRecordingQueue([], popError: new RuntimeException('Broker connection lost'));
+        $queue = new NotStoredRecordingQueue([], new RuntimeException('Broker connection lost'));
         ['worker' => $worker, 'logger' => $logger] = createNotStoredWorker($queue);
 
         $worker->work();
@@ -316,7 +316,7 @@ describe('Worker when a failed job cannot be stored', function (): void {
         $queue = new NotStoredRecordingQueue([notStoredJob('slow', fn () => $process->fireTimer())]);
         ['worker' => $worker, 'logger' => $logger] = createNotStoredWorker($queue, $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(5)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(5)));
 
         $critical = $logger->entriesForLevel(LogLevel::Critical);
 

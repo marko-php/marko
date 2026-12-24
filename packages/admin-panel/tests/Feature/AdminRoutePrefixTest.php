@@ -179,7 +179,7 @@ function prefixFollow(
 function prefixCompileDiscoveryCache(
     string $base,
 ): void {
-    $app = new Application(vendorPath: "$base/vendor", modulesPath: "$base/modules", appPath: "$base/app");
+    $app = new Application("$base/vendor", "$base/modules", "$base/app");
 
     try {
         $app->initialize(false);

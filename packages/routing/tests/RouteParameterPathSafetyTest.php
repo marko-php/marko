@@ -13,10 +13,10 @@ function pathSafetyMatcher(
 
     foreach ($paths as $index => $path) {
         $collection->add(new RouteDefinition(
-            method: 'GET',
-            path: $path,
-            controller: 'FileController',
-            action: 'action' . $index,
+            'GET',
+            $path,
+            'FileController',
+            'action' . $index,
         ));
     }
 
@@ -91,7 +91,7 @@ describe('route parameter path safety', function (): void {
     });
 
     it('reports whether a decoded value is safe for a parameter', function (): void {
-        $route = new RouteDefinition(method: 'GET', path: '/f/{dir}/{path*}', controller: 'C', action: 'a');
+        $route = new RouteDefinition('GET', '/f/{dir}/{path*}', 'C', 'a');
 
         expect($route->acceptsValue('dir', 'reports'))->toBeTrue()
             ->and($route->acceptsValue('dir', 'a/b'))->toBeFalse()

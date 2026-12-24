@@ -191,7 +191,7 @@ it('still runs reads read-only when writes are enabled but allowWrite is not set
 });
 
 it('runs a write unguarded with a loud warning when config and both flags allow it', function (): void {
-    ['tool' => $tool, 'connection' => $connection] = makeQueryTool([['affected' => 1]], writesEnabled: true);
+    ['tool' => $tool, 'connection' => $connection] = makeQueryTool([['affected' => 1]], true);
 
     $result = $tool->handle([
         'sql' => 'DELETE FROM users WHERE id = 1',

@@ -14,10 +14,10 @@ composer require marko/pagination
 use Marko\Pagination\OffsetPaginator;
 
 $paginator = new OffsetPaginator(
-    items: $items,
-    total: 150,
-    perPage: 15,
-    currentPage: 3,
+    $items,
+    150,
+    15,
+    3,
 );
 
 $paginator->hasMorePages(); // true

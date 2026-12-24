@@ -45,7 +45,7 @@ class RedisConnectionFactory implements RedisConnectionFactoryInterface
         $configured = array_keys($this->config->getArray('redis.connections'));
 
         if (!in_array($name, $configured, true)) {
-            throw RedisConnectionException::unknownConnection($name, $configured);
+            throw RedisConnectionException::unknownConnection(name: $name, configured: $configured);
         }
 
         $key = "redis.connections.$name";

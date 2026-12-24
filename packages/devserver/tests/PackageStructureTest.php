@@ -33,7 +33,7 @@ it('has module.php with marko module marker', function (): void {
 });
 
 it('has DevServerException extending MarkoException', function (): void {
-    $exception = DevServerException::processFailedToStart('php', 'php -S localhost:8000');
+    $exception = DevServerException::processFailedToStart(name: 'php', command: 'php -S localhost:8000');
 
     expect($exception)->toBeInstanceOf(DevServerException::class)
         ->toBeInstanceOf(MarkoException::class)

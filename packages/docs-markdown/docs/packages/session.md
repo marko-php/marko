@@ -130,7 +130,7 @@ class PostController
     {
         // ...delete the post
 
-        return $this->messageResponder->success('Post deleted.', redirectTo: 'posts.index');
+        return $this->messageResponder->success('Post deleted.', 'posts.index');
     }
 }
 ```
@@ -318,7 +318,7 @@ Excluding `SessionMiddleware` requires a session driver (`marko/session-file` or
 
 ### Long-Running Processes
 
-`Session` implements `Marko\Core\Contracts\ResettableInterface`. In a long-running worker (e.g. Swoole, RoadRunner), call `reset()` between requests to clear the cached session ID, data, and flash bag so one request's session state is never reused for the next:
+`Session` implements `Marko\Core\Contracts\ResettableInterface`. In a long-running worker (e.g. RoadRunner), call `reset()` between requests to clear the cached session ID, data, and flash bag so one request's session state is never reused for the next:
 
 ```php
 use Marko\Core\Contracts\ResettableInterface;

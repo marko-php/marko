@@ -28,10 +28,11 @@ BROADCASTING_AMPHP_ALLOWED_ORIGINS=https://example.com
 
 ```php title="config/broadcasting-amphp.php"
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'host' => Env::string('BROADCASTING_AMPHP_HOST', '0.0.0.0'),
-    'port' => Env::int('BROADCASTING_AMPHP_PORT', 8085, min: 1, max: 65535),
+    'port' => Env::int('BROADCASTING_AMPHP_PORT', 8085, Range::between(1, 65535)),
     'path' => Env::string('BROADCASTING_AMPHP_PATH', '/stream'),
     'health_path' => Env::string('BROADCASTING_AMPHP_HEALTH_PATH', '/health'),
     'health_detail' => Env::bool('BROADCASTING_AMPHP_HEALTH_DETAIL', false),
@@ -39,16 +40,16 @@ return [
     'public_url' => Env::string('BROADCASTING_AMPHP_PUBLIC_URL', 'http://localhost:8085'),
     'channel_prefix' => Env::string('BROADCASTING_AMPHP_CHANNEL_PREFIX', 'broadcast.'),
     'app_key' => Env::string('BROADCASTING_AMPHP_APP_KEY', ''),
-    'heartbeat' => Env::int('BROADCASTING_AMPHP_HEARTBEAT', 15, min: 0),
-    'replay_buffer' => Env::int('BROADCASTING_AMPHP_REPLAY_BUFFER', 100, min: 0),
-    'replay_ttl' => Env::int('BROADCASTING_AMPHP_REPLAY_TTL', 300, min: 0),
-    'max_connections' => Env::int('BROADCASTING_AMPHP_MAX_CONNECTIONS', 10000, min: 0),
-    'max_connections_per_ip' => Env::int('BROADCASTING_AMPHP_MAX_CONNECTIONS_PER_IP', 100, min: 0),
-    'idle_timeout' => Env::int('BROADCASTING_AMPHP_IDLE_TIMEOUT', 10, min: 1),
+    'heartbeat' => Env::int('BROADCASTING_AMPHP_HEARTBEAT', 15, Range::atLeast(0)),
+    'replay_buffer' => Env::int('BROADCASTING_AMPHP_REPLAY_BUFFER', 100, Range::atLeast(0)),
+    'replay_ttl' => Env::int('BROADCASTING_AMPHP_REPLAY_TTL', 300, Range::atLeast(0)),
+    'max_connections' => Env::int('BROADCASTING_AMPHP_MAX_CONNECTIONS', 10000, Range::atLeast(0)),
+    'max_connections_per_ip' => Env::int('BROADCASTING_AMPHP_MAX_CONNECTIONS_PER_IP', 100, Range::atLeast(0)),
+    'idle_timeout' => Env::int('BROADCASTING_AMPHP_IDLE_TIMEOUT', 10, Range::atLeast(1)),
     'allowed_origins' => Env::list('BROADCASTING_AMPHP_ALLOWED_ORIGINS', ['*']),
     'trusted_proxies' => Env::list('BROADCASTING_AMPHP_TRUSTED_PROXIES', []),
-    'token_ttl' => Env::int('BROADCASTING_AMPHP_TOKEN_TTL', 3600, min: 0),
-    'log_interval' => Env::int('BROADCASTING_AMPHP_LOG_INTERVAL', 60, min: 0),
+    'token_ttl' => Env::int('BROADCASTING_AMPHP_TOKEN_TTL', 3600, Range::atLeast(0)),
+    'log_interval' => Env::int('BROADCASTING_AMPHP_LOG_INTERVAL', 60, Range::atLeast(0)),
 ];
 ```
 

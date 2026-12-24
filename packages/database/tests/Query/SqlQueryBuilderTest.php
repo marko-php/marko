@@ -133,7 +133,7 @@ describe('SqlQueryBuilder', function (): void {
             ->and(fn () => bracketBuilder($connection)->table('users')->skipLocked()->get())
             ->toThrow(LockException::class)
             ->and(
-                fn () => bracketBuilder(new RecordingQueryConnection(open: false))->table(
+                fn () => bracketBuilder(new RecordingQueryConnection(false))->table(
                     'users',
                 )->sharedLock()->get(),
             )

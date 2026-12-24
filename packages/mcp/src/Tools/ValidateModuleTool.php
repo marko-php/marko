@@ -16,14 +16,14 @@ readonly class ValidateModuleTool implements ToolHandlerInterface
         IndexCache $index,
     ): ToolDefinition {
         return new ToolDefinition(
-            name: 'validate_module',
-            description: 'Run consistency checks on a Marko module and return diagnostics',
-            inputSchema: [
+            'validate_module',
+            'Run consistency checks on a Marko module and return diagnostics',
+            [
                 'type' => 'object',
                 'properties' => ['module' => ['type' => 'string']],
                 'required' => ['module'],
             ],
-            handler: new self($index),
+            new self($index),
         );
     }
 

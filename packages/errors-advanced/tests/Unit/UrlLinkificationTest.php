@@ -38,7 +38,7 @@ function createMarkoExceptionWith(
     string $context = '',
     string $suggestion = '',
 ): MarkoException {
-    return new class ($message, $context, $suggestion) extends MarkoException
+    return new class (message: $message, contextText: $context, suggestionText: $suggestion) extends MarkoException
     {
         public function __construct(
             string $message,
@@ -125,7 +125,7 @@ describe('URL Linkification - Context and Suggestion Rendering', function (): vo
 describe('URL Linkification - URL Detection and Rendering', function (): void {
     it('renders http URLs as anchor tags with target blank and noopener noreferrer', function (): void {
         [$formatter, $report] = createFormatterWithReport(
-            message: 'See http://example.com for details',
+            'See http://example.com for details',
         );
 
         $output = $formatter->format($report);
@@ -137,7 +137,7 @@ describe('URL Linkification - URL Detection and Rendering', function (): void {
 
     it('renders https URLs as anchor tags', function (): void {
         [$formatter, $report] = createFormatterWithReport(
-            message: 'See https://example.com/docs for details',
+            'See https://example.com/docs for details',
         );
 
         $output = $formatter->format($report);
@@ -149,7 +149,7 @@ describe('URL Linkification - URL Detection and Rendering', function (): void {
 
     it('htmlspecialchars-escapes non-URL text portions', function (): void {
         [$formatter, $report] = createFormatterWithReport(
-            message: 'Error: <script>alert(1)</script>',
+            'Error: <script>alert(1)</script>',
         );
 
         $output = $formatter->format($report);
@@ -160,7 +160,7 @@ describe('URL Linkification - URL Detection and Rendering', function (): void {
 
     it('preserves URLs inside mixed text correctly', function (): void {
         [$formatter, $report] = createFormatterWithReport(
-            message: 'Visit https://docs.example.com/guide and read the docs.',
+            'Visit https://docs.example.com/guide and read the docs.',
         );
 
         $output = $formatter->format($report);
@@ -174,7 +174,7 @@ describe('URL Linkification - URL Detection and Rendering', function (): void {
         'does not linkify text that looks URL-ish but lacks a protocol (e.g., www.example.com without http)',
         function (): void {
             [$formatter, $report] = createFormatterWithReport(
-                message: 'Visit www.example.com for help',
+                'Visit www.example.com for help',
             );
 
             $output = $formatter->format($report);
@@ -186,7 +186,7 @@ describe('URL Linkification - URL Detection and Rendering', function (): void {
 
     it('trims trailing punctuation from URL matches (period, comma, etc.)', function (): void {
         [$formatter, $report] = createFormatterWithReport(
-            message: 'See https://example.com/docs. For more info, visit https://example.com/help, and check https://example.com/faq!',
+            'See https://example.com/docs. For more info, visit https://example.com/help, and check https://example.com/faq!',
         );
 
         $output = $formatter->format($report);
@@ -201,7 +201,7 @@ describe('URL Linkification - URL Detection and Rendering', function (): void {
 
     it('escapes HTML special characters within the URL itself (defense against malformed input)', function (): void {
         [$formatter, $report] = createFormatterWithReport(
-            message: 'See https://example.com/search?q=a&b=c for results',
+            'See https://example.com/search?q=a&b=c for results',
         );
 
         $output = $formatter->format($report);
@@ -212,7 +212,7 @@ describe('URL Linkification - URL Detection and Rendering', function (): void {
 
     it('does not double-escape when the input has no URLs', function (): void {
         [$formatter, $report] = createFormatterWithReport(
-            message: 'The value \'foo\' & "bar" are invalid',
+            'The value \'foo\' & "bar" are invalid',
         );
 
         $output = $formatter->format($report);

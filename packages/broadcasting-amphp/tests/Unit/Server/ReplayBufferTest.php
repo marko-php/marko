@@ -12,7 +12,7 @@ function replayBuffer(
     int $size = 3,
     ?Duration $ttl = null,
 ): ReplayBuffer {
-    return new ReplayBuffer(size: $size, ttl: $ttl ?? Duration::fromSeconds(60), clock: $clock);
+    return new ReplayBuffer($size, $ttl ?? Duration::fromSeconds(60), $clock);
 }
 
 /**
@@ -41,7 +41,7 @@ describe('ReplayBuffer', function (): void {
 
     it('returns events after a sequence in order', function (): void {
         $clock = new FakeClock('@0');
-        $buffer = replayBuffer($clock, size: 10);
+        $buffer = replayBuffer($clock, 10);
         $buffer->openChannel('a');
 
         foreach (['e1', 'e2', 'e3', 'e4'] as $id) {
@@ -54,7 +54,7 @@ describe('ReplayBuffer', function (): void {
 
     it('keeps at most replay_buffer events', function (): void {
         $clock = new FakeClock('@0');
-        $buffer = replayBuffer($clock, size: 2);
+        $buffer = replayBuffer($clock, 2);
         $buffer->openChannel('a');
 
         foreach (['e1', 'e2', 'e3', 'e4'] as $id) {
@@ -67,7 +67,7 @@ describe('ReplayBuffer', function (): void {
 
     it('reports whether it can replay from a sequence', function (): void {
         $clock = new FakeClock('@0');
-        $buffer = replayBuffer($clock, size: 2);
+        $buffer = replayBuffer($clock, 2);
         $buffer->openChannel('a');
 
         foreach (['e1', 'e2', 'e3', 'e4'] as $id) {
@@ -95,7 +95,7 @@ describe('ReplayBuffer', function (): void {
 
     it('returns null (reset) when the last event id is unknown or too old', function (): void {
         $clock = new FakeClock('@0');
-        $buffer = replayBuffer($clock, size: 2);
+        $buffer = replayBuffer($clock, 2);
         $buffer->openChannel('a');
 
         foreach (['e1', 'e2', 'e3'] as $id) {
@@ -108,7 +108,7 @@ describe('ReplayBuffer', function (): void {
 
     it('evicts events older than replay_ttl', function (): void {
         $clock = new FakeClock('@0');
-        $buffer = replayBuffer($clock, size: 10, ttl: Duration::fromSeconds(60));
+        $buffer = replayBuffer($clock, 10, Duration::fromSeconds(60));
         $buffer->openChannel('a');
         $buffer->record('a', 'e1', 'x', '{}');
         $clock->travel('+30 seconds');
@@ -122,7 +122,7 @@ describe('ReplayBuffer', function (): void {
 
     it('evicts replay events once the injected clock passes the ttl', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00.250000 UTC');
-        $buffer = replayBuffer($clock, size: 10, ttl: Duration::fromSeconds(60));
+        $buffer = replayBuffer($clock, 10, Duration::fromSeconds(60));
         $buffer->openChannel('a');
         $event = $buffer->record('a', 'e1', 'x', '{}');
 
@@ -138,7 +138,7 @@ describe('ReplayBuffer', function (): void {
 
     it('drops a buffered event once the replay ttl Duration has passed', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-        $buffer = replayBuffer($clock, size: 10, ttl: Duration::fromMilliseconds(1500));
+        $buffer = replayBuffer($clock, 10, Duration::fromMilliseconds(1500));
         $buffer->openChannel('a');
         $buffer->record('a', 'e1', 'x', '{}');
 
@@ -153,7 +153,7 @@ describe('ReplayBuffer', function (): void {
 
     it('merges events from several channels in sequence order', function (): void {
         $clock = new FakeClock('@0');
-        $buffer = replayBuffer($clock, size: 10);
+        $buffer = replayBuffer($clock, 10);
         $buffer->openChannel('a');
         $buffer->openChannel('b');
         $buffer->openChannel('c');
@@ -168,7 +168,7 @@ describe('ReplayBuffer', function (): void {
 
     it('cannot replay a channel subscribed after the last event id', function (): void {
         $clock = new FakeClock('@0');
-        $buffer = replayBuffer($clock, size: 10);
+        $buffer = replayBuffer($clock, 10);
         $buffer->openChannel('a');
         $buffer->record('a', 'a1', 'x', '{}');
         $buffer->record('a', 'a2', 'x', '{}');
@@ -181,7 +181,7 @@ describe('ReplayBuffer', function (): void {
 
     it("forgets a channel's history when the channel is dropped", function (): void {
         $clock = new FakeClock('@0');
-        $buffer = replayBuffer($clock, size: 10);
+        $buffer = replayBuffer($clock, 10);
         $buffer->openChannel('a');
         $buffer->record('a', 'e1', 'x', '{}');
         $buffer->record('a', 'e2', 'x', '{}');
@@ -195,7 +195,7 @@ describe('ReplayBuffer', function (): void {
 
     it('resets every Last-Event-ID when replay_buffer is 0', function (): void {
         $clock = new FakeClock('@0');
-        $buffer = replayBuffer($clock, size: 0);
+        $buffer = replayBuffer($clock, 0);
         $buffer->openChannel('a');
         $buffer->record('a', 'e1', 'x', '{}');
 

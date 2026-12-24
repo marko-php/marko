@@ -17,8 +17,8 @@ class ConfigCollector implements CollectorInterface
         Debugbar $debugbar,
     ): array {
         $config = $this->mask(
-            values: $debugbar->config()->all(),
-            patterns: $debugbar->configArray('debugbar.options.config.masked', []),
+            $debugbar->config()->all(),
+            $debugbar->configArray('debugbar.options.config.masked', []),
         );
 
         return [

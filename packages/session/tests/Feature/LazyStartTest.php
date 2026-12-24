@@ -201,7 +201,7 @@ function lazyGet(
     ?string $sessionCookie = null,
 ): Request {
     return new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path],
         cookies: $sessionCookie === null ? [] : ['marko_session' => $sessionCookie],
     );
 }

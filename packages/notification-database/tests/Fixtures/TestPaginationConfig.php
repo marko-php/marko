@@ -16,8 +16,8 @@ class TestPaginationConfig
         int $maxPerPage = 100,
     ): PaginationConfig {
         return new PaginationConfig(
-            perPage: $perPage,
-            maxPerPage: $maxPerPage,
+            $perPage,
+            $maxPerPage,
         );
     }
 }

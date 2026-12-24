@@ -61,7 +61,7 @@ it('registers run_console_command tool delegating to the CLI dispatcher', functi
         'stderr' => '',
     ], [new CommandDefinition('GreetCommand', 'greet')]);
 
-    $definition = RunConsoleCommandTool::definition($dispatcher, allowedCommands: ['greet']);
+    $definition = RunConsoleCommandTool::definition($dispatcher, ['greet']);
 
     expect($definition->name)->toBe('run_console_command');
 
@@ -77,7 +77,7 @@ it('refuses a command that is not in the allowlist without dispatching it', func
         new CommandDefinition('CacheClearCommand', 'cache:clear'),
     ]);
 
-    $result = RunConsoleCommandTool::definition($dispatcher, allowedCommands: ['route:list'])
+    $result = RunConsoleCommandTool::definition($dispatcher, ['route:list'])
         ->handler->handle(['command' => 'cache:clear']);
 
     expect($result['isError'] ?? false)->toBeTrue()
@@ -101,7 +101,7 @@ it('runs an alias of an allowlisted command', function (): void {
         new CommandDefinition('DevStatusCommand', 'dev:status', aliases: ['status']),
     ]);
 
-    $result = RunConsoleCommandTool::definition($dispatcher, allowedCommands: ['dev:status'])
+    $result = RunConsoleCommandTool::definition($dispatcher, ['dev:status'])
         ->handler->handle(['command' => 'status']);
 
     expect($result['isError'] ?? false)->toBeFalse()
@@ -111,7 +111,7 @@ it('runs an alias of an allowlisted command', function (): void {
 it('dispatches an allowlisted command that the dispatcher has no definition for', function (): void {
     $dispatcher = makeDispatcher(okResult());
 
-    $result = RunConsoleCommandTool::definition($dispatcher, allowedCommands: ['ghost:run'])
+    $result = RunConsoleCommandTool::definition($dispatcher, ['ghost:run'])
         ->handler->handle(['command' => 'ghost:run']);
 
     expect($result['isError'] ?? false)->toBeFalse()
@@ -123,7 +123,7 @@ it('refuses an allowlisted destructive command even when the agent passes --forc
         new CommandDefinition('ResetCommand', 'db:reset', flags: ['force'], destructive: true),
     ]);
 
-    $result = RunConsoleCommandTool::definition($dispatcher, allowedCommands: ['db:reset'])
+    $result = RunConsoleCommandTool::definition($dispatcher, ['db:reset'])
         ->handler->handle(['command' => 'db:reset', 'args' => ['--force']]);
 
     expect($result['isError'] ?? false)->toBeTrue()
@@ -137,7 +137,7 @@ it('refuses an allowlisted destructive command that has no force flag', function
         new CommandDefinition('CacheClearCommand', 'cache:clear', destructive: true),
     ]);
 
-    $result = RunConsoleCommandTool::definition($dispatcher, allowedCommands: ['cache:clear'])
+    $result = RunConsoleCommandTool::definition($dispatcher, ['cache:clear'])
         ->handler->handle(['command' => 'cache:clear']);
 
     expect($result['isError'] ?? false)->toBeTrue()
@@ -151,7 +151,7 @@ it('refuses a destructive command reached through an allowlisted alias', functio
         new CommandDefinition('CacheClearCommand', 'cache:clear', aliases: ['cc'], destructive: true),
     ]);
 
-    $result = RunConsoleCommandTool::definition($dispatcher, allowedCommands: ['cc'])
+    $result = RunConsoleCommandTool::definition($dispatcher, ['cc'])
         ->handler->handle(['command' => 'cc']);
 
     expect($result['isError'] ?? false)->toBeTrue()
@@ -164,7 +164,7 @@ it('runs an allowlisted command that declares a force flag but is not marked des
         new CommandDefinition('ScaffoldCommand', 'app:scaffold', flags: ['force']),
     ]);
 
-    $result = RunConsoleCommandTool::definition($dispatcher, allowedCommands: ['app:scaffold'])
+    $result = RunConsoleCommandTool::definition($dispatcher, ['app:scaffold'])
         ->handler->handle(['command' => 'app:scaffold', 'args' => ['--force']]);
 
     expect($result['isError'] ?? false)->toBeFalse()
@@ -178,8 +178,8 @@ it('runs an allowlisted destructive command when allow_destructive is enabled', 
 
     $result = RunConsoleCommandTool::definition(
         $dispatcher,
-        allowedCommands: ['db:reset'],
-        allowDestructive: true,
+        ['db:reset'],
+        true,
     )->handler->handle(['command' => 'db:reset', 'args' => ['--force']]);
 
     expect($result['isError'] ?? false)->toBeFalse()
@@ -193,8 +193,8 @@ it('does not run a destructive command just because allow_destructive is enabled
 
     $result = RunConsoleCommandTool::definition(
         $dispatcher,
-        allowedCommands: ['route:list'],
-        allowDestructive: true,
+        ['route:list'],
+        true,
     )->handler->handle(['command' => 'db:reset', 'args' => ['--force']]);
 
     expect($result['isError'] ?? false)->toBeTrue()
@@ -204,7 +204,7 @@ it('does not run a destructive command just because allow_destructive is enabled
 it('lists the allowed commands in the tool description', function (): void {
     $definition = RunConsoleCommandTool::definition(
         makeDispatcher(okResult()),
-        allowedCommands: ['route:list', 'module:list'],
+        ['route:list', 'module:list'],
     );
 
     expect($definition->description)->toContain('route:list, module:list');
@@ -214,7 +214,7 @@ it('allows plugin:list through the console command tool by default', function ()
     $config = require dirname(__DIR__, 4) . '/config/mcp.php';
     $dispatcher = makeDispatcher(okResult(), [new CommandDefinition('PluginListCommand', 'plugin:list')]);
 
-    $result = RunConsoleCommandTool::definition($dispatcher, allowedCommands: $config['console']['allowed_commands'])
+    $result = RunConsoleCommandTool::definition($dispatcher, $config['console']['allowed_commands'])
         ->handler->handle(['command' => 'plugin:list']);
 
     expect($result['isError'] ?? false)->toBeFalse()

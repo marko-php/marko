@@ -187,7 +187,7 @@ $value = $config->get('auth.defaults.guard'); // 'web'
 ```php
 use Marko\Testing\Fake\FakeAuthenticatable;
 
-$user = new FakeAuthenticatable(id: 1, password: 'hashed-secret');
+$user = new FakeAuthenticatable(1, 'hashed-secret');
 
 $user->getAuthIdentifier(); // 1
 $user->getAuthPassword();   // 'hashed-secret'
@@ -199,7 +199,7 @@ $user->getAuthPassword();   // 'hashed-secret'
 use Marko\Testing\Fake\FakeUserProvider;
 use Marko\Testing\Fake\FakeAuthenticatable;
 
-$user = new FakeAuthenticatable(id: 1);
+$user = new FakeAuthenticatable(1);
 $provider = new FakeUserProvider([1 => $user]);
 
 $found = $provider->retrieveById(1); // returns $user
@@ -211,10 +211,10 @@ $found = $provider->retrieveById(1); // returns $user
 use Marko\Testing\Fake\FakeGuard;
 use Marko\Testing\Fake\FakeAuthenticatable;
 
-$guard = new FakeGuard(name: 'web', attemptResult: true);
+$guard = new FakeGuard('web', true);
 
 // Set a user directly
-$user = new FakeAuthenticatable(id: 1);
+$user = new FakeAuthenticatable(1);
 $guard->setUser($user);
 $guard->assertAuthenticated();
 

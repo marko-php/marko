@@ -36,7 +36,7 @@ test('MailException::noDriverInstalled() method is removed', function () {
 });
 
 test('MailException has invalidSmtpValue factory method rendering any value safely', function () {
-    $exception = MailException::invalidSmtpValue('encryption', null, ['ssl', 'tls', 'none']);
+    $exception = MailException::invalidSmtpValue(key: 'encryption', value: null, allowed: ['ssl', 'tls', 'none']);
 
     expect($exception)
         ->toBeInstanceOf(MailException::class)

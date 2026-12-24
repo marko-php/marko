@@ -39,14 +39,14 @@ it('implements CommandInterface', function (): void {
 it('outputs all registered commands', function (): void {
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: 'App\Commands\FooCommand',
-        name: 'foo',
-        description: 'Foo command',
+        'App\Commands\FooCommand',
+        'foo',
+        'Foo command',
     ));
     $registry->register(new CommandDefinition(
-        commandClass: 'App\Commands\BarCommand',
-        name: 'bar',
-        description: 'Bar command',
+        'App\Commands\BarCommand',
+        'bar',
+        'Bar command',
     ));
 
     $command = new ListCommand($registry);
@@ -67,14 +67,14 @@ it('outputs all registered commands', function (): void {
 it('displays command name and description for each command', function (): void {
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: 'App\Commands\ListCommand',
-        name: 'list',
-        description: 'Show all available commands',
+        'App\Commands\ListCommand',
+        'list',
+        'Show all available commands',
     ));
     $registry->register(new CommandDefinition(
-        commandClass: 'App\Commands\ModuleListCommand',
-        name: 'module:list',
-        description: 'Show all modules and their status',
+        'App\Commands\ModuleListCommand',
+        'module:list',
+        'Show all modules and their status',
     ));
 
     $command = new ListCommand($registry);
@@ -97,9 +97,9 @@ it('displays command name and description for each command', function (): void {
 it('returns exit code 0 on success', function (): void {
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: 'App\Commands\FooCommand',
-        name: 'foo',
-        description: 'Foo command',
+        'App\Commands\FooCommand',
+        'foo',
+        'Foo command',
     ));
 
     $command = new ListCommand($registry);
@@ -116,14 +116,14 @@ it('returns exit code 0 on success', function (): void {
 it('formats output with aligned columns', function (): void {
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: 'App\Commands\ListCommand',
-        name: 'list',
-        description: 'Show all available commands',
+        'App\Commands\ListCommand',
+        'list',
+        'Show all available commands',
     ));
     $registry->register(new CommandDefinition(
-        commandClass: 'App\Commands\ModuleListCommand',
-        name: 'module:list',
-        description: 'Show all modules and their status',
+        'App\Commands\ModuleListCommand',
+        'module:list',
+        'Show all modules and their status',
     ));
 
     $command = new ListCommand($registry);
@@ -162,10 +162,10 @@ it('formats output with aligned columns', function (): void {
 it('displays alias in parentheses after command name', function (): void {
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: 'App\Commands\DevUpCommand',
-        name: 'dev:up',
-        description: 'Start the development environment',
-        aliases: ['up'],
+        'App\Commands\DevUpCommand',
+        'dev:up',
+        'Start the development environment',
+        ['up'],
     ));
 
     $command = new ListCommand($registry);
@@ -185,10 +185,10 @@ it('displays alias in parentheses after command name', function (): void {
 it('displays multiple aliases separated by commas', function (): void {
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: 'App\Commands\DevUpCommand',
-        name: 'dev:up',
-        description: 'Start the development environment',
-        aliases: ['up', 'start'],
+        'App\Commands\DevUpCommand',
+        'dev:up',
+        'Start the development environment',
+        ['up', 'start'],
     ));
 
     $command = new ListCommand($registry);
@@ -208,9 +208,9 @@ it('displays multiple aliases separated by commas', function (): void {
 it('does not show parentheses for commands without aliases', function (): void {
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: 'App\Commands\ListCommand',
-        name: 'list',
-        description: 'Show all available commands',
+        'App\Commands\ListCommand',
+        'list',
+        'Show all available commands',
     ));
 
     $command = new ListCommand($registry);
@@ -231,15 +231,15 @@ it('does not show parentheses for commands without aliases', function (): void {
 it('aligns descriptions correctly when some commands have aliases', function (): void {
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: 'App\Commands\DevUpCommand',
-        name: 'dev:up',
-        description: 'Start the development environment',
-        aliases: ['up'],
+        'App\Commands\DevUpCommand',
+        'dev:up',
+        'Start the development environment',
+        ['up'],
     ));
     $registry->register(new CommandDefinition(
-        commandClass: 'App\Commands\ListCommand',
-        name: 'list',
-        description: 'Show all available commands',
+        'App\Commands\ListCommand',
+        'list',
+        'Show all available commands',
     ));
 
     $command = new ListCommand($registry);

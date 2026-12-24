@@ -470,11 +470,11 @@ function makeRqb(
     ?RelationshipLoader $loader = null,
 ): RepositoryQueryBuilder {
     return new RepositoryQueryBuilder(
-        queryBuilder: $stubBuilder,
-        hydrator: new EntityHydrator(),
-        metadata: makeRqbMetadata(),
-        entityClass: RqbUser::class,
-        relationshipLoader: $loader,
+        $stubBuilder,
+        new EntityHydrator(),
+        makeRqbMetadata(),
+        RqbUser::class,
+        $loader,
     );
 }
 

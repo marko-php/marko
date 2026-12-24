@@ -57,8 +57,8 @@ class DashboardController
     public function index(Request $request): Response
     {
         return $this->inertia->render(
-            request: $request,
-            component: 'Dashboard',
+            $request,
+            'Dashboard',
         );
     }
 }

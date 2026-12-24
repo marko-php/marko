@@ -62,7 +62,10 @@ readonly class QueryConnectionFactory
         $connection = $this->connectionFactory->make($config);
 
         if ($connection->driverName() !== $config->driver) {
-            throw McpException::queryConnectionDriverMismatch($config->driver, $connection->driverName());
+            throw McpException::queryConnectionDriverMismatch(
+                configured: $config->driver,
+                installed: $connection->driverName(),
+            );
         }
 
         return $connection;

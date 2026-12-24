@@ -41,8 +41,8 @@ PHP;
 
     // Create module manifest
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -79,8 +79,8 @@ PHP;
     file_put_contents($tempDir . '/src/NotACommand.php', $classCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -101,8 +101,8 @@ it('ignores directories without src folder', function (): void {
     mkdir($tempDir, 0755, true);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -146,8 +146,8 @@ PHP;
     file_put_contents($tempDir . '/src/DefinitionCommand.php', $commandCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -193,8 +193,8 @@ PHP;
     file_put_contents($tempDir . '/src/GreetCommand.php', $commandCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -240,8 +240,8 @@ PHP;
     file_put_contents($tempDir . '/src/DescribeCommand.php', $commandCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -280,8 +280,8 @@ PHP;
     file_put_contents($tempDir . '/src/MissingExecuteCommand.php', $commandCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -322,8 +322,8 @@ PHP;
     file_put_contents($tempDir . '/src/NoInterfaceCommand.php', $commandCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -368,8 +368,8 @@ PHP;
     file_put_contents($tempDir . '/src/AliasedCommand.php', $commandCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -415,8 +415,8 @@ PHP;
     file_put_contents($tempDir . '/src/FlaggedCommand.php', $commandCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -487,8 +487,8 @@ PHP;
     file_put_contents($tempDir . '/src/StatusCommand.php', $safeCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -540,8 +540,8 @@ PHP;
     file_put_contents($tempDir . '/src/NoAliasCommand.php', $commandCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -587,8 +587,8 @@ PHP;
     file_put_contents($tempDir . '/src/MigrateCommand.php', $commandCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -665,14 +665,14 @@ PHP;
 
     // Create module manifests
     $manifest1 = new ModuleManifest(
-        name: 'test/module-a',
-        version: '1.0.0',
+        'test/module-a',
+        '1.0.0',
         path: $tempDir1,
     );
 
     $manifest2 = new ModuleManifest(
-        name: 'test/module-b',
-        version: '1.0.0',
+        'test/module-b',
+        '1.0.0',
         path: $tempDir2,
     );
 

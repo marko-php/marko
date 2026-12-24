@@ -10,16 +10,16 @@ use Marko\Core\Module\ModuleManifest;
 
 it('sorts modules with no dependencies in discovery order', function (): void {
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
     );
     $moduleB = new ModuleManifest(
-        name: 'vendor/module-b',
-        version: '1.0.0',
+        'vendor/module-b',
+        '1.0.0',
     );
     $moduleC = new ModuleManifest(
-        name: 'vendor/module-c',
-        version: '1.0.0',
+        'vendor/module-c',
+        '1.0.0',
     );
 
     $resolver = new DependencyResolver();
@@ -33,12 +33,12 @@ it('sorts modules with no dependencies in discovery order', function (): void {
 it('loads required modules before dependents', function (): void {
     // Module B requires Module A (via composer.json require)
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
     );
     $moduleB = new ModuleManifest(
-        name: 'vendor/module-b',
-        version: '1.0.0',
+        'vendor/module-b',
+        '1.0.0',
         require: ['vendor/module-a' => '^1.0'],
     );
 
@@ -54,12 +54,12 @@ it('loads required modules before dependents', function (): void {
 it('respects sequence after hints for load ordering', function (): void {
     // Module B wants to load after Module A (soft hint, not hard dependency)
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
     );
     $moduleB = new ModuleManifest(
-        name: 'vendor/module-b',
-        version: '1.0.0',
+        'vendor/module-b',
+        '1.0.0',
         after: ['vendor/module-a'],
     );
 
@@ -75,13 +75,13 @@ it('respects sequence after hints for load ordering', function (): void {
 it('respects sequence before hints for load ordering', function (): void {
     // Module A wants to load before Module B (soft hint)
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
         before: ['vendor/module-b'],
     );
     $moduleB = new ModuleManifest(
-        name: 'vendor/module-b',
-        version: '1.0.0',
+        'vendor/module-b',
+        '1.0.0',
     );
 
     $resolver = new DependencyResolver();
@@ -96,13 +96,13 @@ it('respects sequence before hints for load ordering', function (): void {
 it('throws CircularDependencyException when modules have circular require', function (): void {
     // A requires B, B requires A
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
         require: ['vendor/module-b' => '^1.0'],
     );
     $moduleB = new ModuleManifest(
-        name: 'vendor/module-b',
-        version: '1.0.0',
+        'vendor/module-b',
+        '1.0.0',
         require: ['vendor/module-a' => '^1.0'],
     );
 
@@ -115,18 +115,18 @@ it('throws CircularDependencyException when modules have circular require', func
 it('includes cycle path in CircularDependencyException message', function (): void {
     // A -> B -> C -> A (cycle)
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
         require: ['vendor/module-b' => '^1.0'],
     );
     $moduleB = new ModuleManifest(
-        name: 'vendor/module-b',
-        version: '1.0.0',
+        'vendor/module-b',
+        '1.0.0',
         require: ['vendor/module-c' => '^1.0'],
     );
     $moduleC = new ModuleManifest(
-        name: 'vendor/module-c',
-        version: '1.0.0',
+        'vendor/module-c',
+        '1.0.0',
         require: ['vendor/module-a' => '^1.0'],
     );
 
@@ -153,8 +153,8 @@ it('ignores dependencies that are not Marko modules', function (): void {
     // Module A requires a package that isn't in our modules list
     // This could be a regular Composer package like psr/container
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
         require: ['psr/container' => '^2.0'],
     );
 
@@ -168,17 +168,17 @@ it('ignores dependencies that are not Marko modules', function (): void {
 
 it('filters out disabled modules from load order', function (): void {
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
     );
     $moduleB = new ModuleManifest(
-        name: 'vendor/module-b',
-        version: '1.0.0',
-        enabled: false, // Disabled
+        'vendor/module-b',
+        '1.0.0',
+        false, // Disabled
     );
     $moduleC = new ModuleManifest(
-        name: 'vendor/module-c',
-        version: '1.0.0',
+        'vendor/module-c',
+        '1.0.0',
     );
 
     $resolver = new DependencyResolver();
@@ -195,14 +195,14 @@ it('filters out disabled modules from load order', function (): void {
 it('throws MissingDependencyException when enabled module requires disabled module', function (): void {
     // Module A (enabled) requires Module B (disabled)
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
         require: ['vendor/module-b' => '^1.0'],
     );
     $moduleB = new ModuleManifest(
-        name: 'vendor/module-b',
-        version: '1.0.0',
-        enabled: false, // Disabled
+        'vendor/module-b',
+        '1.0.0',
+        false, // Disabled
     );
 
     $resolver = new DependencyResolver();
@@ -229,28 +229,28 @@ it('handles complex dependency graphs correctly', function (): void {
     // acme/blog requires marko/database and wants to load after marko/routing
     // acme/admin requires acme/blog and marko/routing
     $core = new ModuleManifest(
-        name: 'marko/core',
-        version: '1.0.0',
+        'marko/core',
+        '1.0.0',
     );
     $database = new ModuleManifest(
-        name: 'marko/database',
-        version: '1.0.0',
+        'marko/database',
+        '1.0.0',
         require: ['marko/core' => '^1.0'],
     );
     $routing = new ModuleManifest(
-        name: 'marko/routing',
-        version: '1.0.0',
+        'marko/routing',
+        '1.0.0',
         require: ['marko/core' => '^1.0'],
     );
     $blog = new ModuleManifest(
-        name: 'acme/blog',
-        version: '1.0.0',
+        'acme/blog',
+        '1.0.0',
         require: ['marko/database' => '^1.0'],
         after: ['marko/routing'],
     );
     $admin = new ModuleManifest(
-        name: 'acme/admin',
-        version: '1.0.0',
+        'acme/admin',
+        '1.0.0',
         require: [
             'acme/blog' => '^1.0',
             'marko/routing' => '^1.0',
@@ -285,14 +285,14 @@ it('handles complex dependency graphs correctly', function (): void {
 
 it('returns ModuleManifest objects in final load order', function (): void {
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
         path: '/path/to/module-a',
         source: 'vendor',
     );
     $moduleB = new ModuleManifest(
-        name: 'vendor/module-b',
-        version: '2.0.0',
+        'vendor/module-b',
+        '2.0.0',
         require: ['vendor/module-a' => '^1.0'],
         path: '/path/to/module-b',
         source: 'modules',
@@ -320,14 +320,14 @@ it('returns ModuleManifest objects in final load order', function (): void {
 
 it('states the dependency is present but disabled rather than not installed', function (): void {
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
         require: ['vendor/module-b' => '^1.0'],
     );
     $moduleB = new ModuleManifest(
-        name: 'vendor/module-b',
-        version: '1.0.0',
-        enabled: false,
+        'vendor/module-b',
+        '1.0.0',
+        false,
     );
 
     $resolver = new DependencyResolver();
@@ -351,14 +351,14 @@ it(
     function (): void {
         // Module A declares both after: [B] and before: [B] — an unsatisfiable ordering deadlock
         $moduleA = new ModuleManifest(
-            name: 'vendor/module-a',
-            version: '1.0.0',
+            'vendor/module-a',
+            '1.0.0',
             after: ['vendor/module-b'],
             before: ['vendor/module-b'],
         );
         $moduleB = new ModuleManifest(
-            name: 'vendor/module-b',
-            version: '1.0.0',
+            'vendor/module-b',
+            '1.0.0',
         );
 
         $resolver = new DependencyResolver();
@@ -373,14 +373,14 @@ it(
     function (): void {
         // Module A declares both after: [B] and before: [B] — unsatisfiable
         $moduleA = new ModuleManifest(
-            name: 'vendor/module-a',
-            version: '1.0.0',
+            'vendor/module-a',
+            '1.0.0',
             after: ['vendor/module-b'],
             before: ['vendor/module-b'],
         );
         $moduleB = new ModuleManifest(
-            name: 'vendor/module-b',
-            version: '1.0.0',
+            'vendor/module-b',
+            '1.0.0',
         );
 
         $resolver = new DependencyResolver();
@@ -404,13 +404,13 @@ it(
 it('throws a circular dependency error with a populated chain for a real two-module require cycle', function (): void {
     // A requires B, B requires A — a real cycle via require
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
         require: ['vendor/module-b' => '^1.0'],
     );
     $moduleB = new ModuleManifest(
-        name: 'vendor/module-b',
-        version: '1.0.0',
+        'vendor/module-b',
+        '1.0.0',
         require: ['vendor/module-a' => '^1.0'],
     );
 
@@ -434,18 +434,18 @@ it('throws a circular dependency error with a populated chain for a real two-mod
 it('includes every node of the cycle in the chain for a real three-module require cycle', function (): void {
     // A requires B, B requires C, C requires A
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
         require: ['vendor/module-b' => '^1.0'],
     );
     $moduleB = new ModuleManifest(
-        name: 'vendor/module-b',
-        version: '1.0.0',
+        'vendor/module-b',
+        '1.0.0',
         require: ['vendor/module-c' => '^1.0'],
     );
     $moduleC = new ModuleManifest(
-        name: 'vendor/module-c',
-        version: '1.0.0',
+        'vendor/module-c',
+        '1.0.0',
         require: ['vendor/module-a' => '^1.0'],
     );
 
@@ -469,12 +469,12 @@ it('includes every node of the cycle in the chain for a real three-module requir
 
 it('resolves successfully and throws nothing when every dependency is satisfied', function (): void {
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
     );
     $moduleB = new ModuleManifest(
-        name: 'vendor/module-b',
-        version: '1.0.0',
+        'vendor/module-b',
+        '1.0.0',
         require: ['vendor/module-a' => '^1.0'],
     );
 
@@ -490,8 +490,8 @@ it(
     'still resolves successfully when an enabled module requires a non-marko composer package (absent from the module list)',
     function (): void {
         $moduleA = new ModuleManifest(
-            name: 'vendor/module-a',
-            version: '1.0.0',
+            'vendor/module-a',
+            '1.0.0',
             require: ['psr/container' => '^2.0', 'symfony/http-foundation' => '^6.0'],
         );
 
@@ -505,14 +505,14 @@ it(
 
 it('throws a missing dependency error naming a module that requires a disabled dependency', function (): void {
     $moduleA = new ModuleManifest(
-        name: 'vendor/module-a',
-        version: '1.0.0',
+        'vendor/module-a',
+        '1.0.0',
         require: ['vendor/module-b' => '^1.0'],
     );
     $moduleB = new ModuleManifest(
-        name: 'vendor/module-b',
-        version: '1.0.0',
-        enabled: false,
+        'vendor/module-b',
+        '1.0.0',
+        false,
     );
 
     $resolver = new DependencyResolver();
@@ -522,7 +522,7 @@ it('throws a missing dependency error naming a module that requires a disabled d
 });
 
 it('does not take two namesakes without a directory for one module', function (): void {
-    $manifest = new ModuleManifest(name: 'vendor/module-a', version: '1.0.0');
+    $manifest = new ModuleManifest('vendor/module-a', '1.0.0');
 
     expect(fn (): array => new DependencyResolver()->resolve([$manifest, $manifest]))
         ->toThrow(ModuleException::class, "Two enabled modules are named 'vendor/module-a'");

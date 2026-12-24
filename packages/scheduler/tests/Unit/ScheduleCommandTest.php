@@ -28,7 +28,7 @@ it('registers a command task with its name and arguments', function (): void {
 
 it('accepts a command registered under an alias', function (): void {
     $registry = new CommandRegistry();
-    $registry->register(new CommandDefinition(commandClass: 'App\\Prune', name: 'app:prune', aliases: ['prune']));
+    $registry->register(new CommandDefinition('App\\Prune', 'app:prune', aliases: ['prune']));
 
     $task = SchedulerFactory::schedule($registry)->command('prune');
 

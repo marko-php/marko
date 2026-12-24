@@ -18,7 +18,7 @@ function createTestSessionConfig(
     int $lifetime = 120,
 ): SessionConfig {
     return SessionConfigFactory::create(
-        lifetimeMinutes: $lifetime,
+        $lifetime,
         cookieName: 'PHPSESSID',
         cookieSecure: false,
         gcProbability: 1,
@@ -291,7 +291,7 @@ it('sets session.gc_maxlifetime to the lifetime in whole seconds', function (): 
     $shipped = require dirname(__DIR__, 2) . '/config/session.php';
     $session = new Session(
         createInMemorySessionHandler(),
-        createTestSessionConfig(lifetime: $shipped['lifetime']),
+        createTestSessionConfig($shipped['lifetime']),
     );
 
     $session->start();
@@ -304,7 +304,7 @@ it('sets session.gc_maxlifetime to the lifetime in whole seconds', function (): 
 });
 
 it('sets session.gc_maxlifetime to 0 for a lifetime of 0', function (): void {
-    $session = new Session(createInMemorySessionHandler(), createTestSessionConfig(lifetime: 0));
+    $session = new Session(createInMemorySessionHandler(), createTestSessionConfig(0));
 
     $session->start();
 

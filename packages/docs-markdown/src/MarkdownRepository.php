@@ -55,12 +55,12 @@ class MarkdownRepository
                 $resolvedRoot === false
                 || !str_starts_with($resolvedCandidate, $resolvedRoot . DIRECTORY_SEPARATOR)
             ) {
-                throw DocsMarkdownException::pathTraversal($id, $this->docsPath);
+                throw DocsMarkdownException::pathTraversal(id: $id, docsPath: $this->docsPath);
             }
         }
 
         if (!file_exists($filePath)) {
-            throw DocsMarkdownException::pageNotFound($id, $this->docsPath);
+            throw DocsMarkdownException::pageNotFound(id: $id, docsPath: $this->docsPath);
         }
 
         return (string) file_get_contents($filePath);

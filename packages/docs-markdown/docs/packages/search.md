@@ -92,14 +92,14 @@ use SortDirection;
 
 $criteria = SearchCriteria::create('php tutorial')
     ->withFilter(new SearchFilter(
-        field: 'status',
-        operator: FilterOperator::Equals,
-        value: 'published',
+        'status',
+        FilterOperator::Equals,
+        'published',
     ))
     ->withFilter(new SearchFilter(
-        field: 'category',
-        operator: FilterOperator::In,
-        value: ['php', 'backend'],
+        'category',
+        FilterOperator::In,
+        ['php', 'backend'],
     ))
     ->withSort('created_at', SortDirection::Descending)
     ->withPage(2)

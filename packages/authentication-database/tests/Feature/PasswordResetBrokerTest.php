@@ -34,7 +34,7 @@ use Marko\Testing\Fake\FakeUserProvider;
 beforeEach(function (): void {
     $this->clock = new FakeClock(new DateTimeImmutable('2026-10-06 12:00:00 UTC'));
     $this->connection = new SqlitePasswordResetTokenConnection();
-    $this->user = new ResettableUser(id: 7);
+    $this->user = new ResettableUser(7);
     $this->persister = new FakeUserPersister();
     $this->notifier = new class () implements ResetLinkNotifierInterface
     {
@@ -59,18 +59,18 @@ beforeEach(function (): void {
     $cache = new FakeCache($this->clock);
 
     $this->broker = new PasswordResetBroker(
-        authConfig: $authConfig,
-        userProviderResolver: new UserProviderResolver($authConfig, $container),
-        userPersisterResolver: new UserPersisterResolver($authConfig, $container),
-        passwordResetTokenRepository: PasswordResetTokenTable::repository(
+        $authConfig,
+        new UserProviderResolver($authConfig, $container),
+        new UserPersisterResolver($authConfig, $container),
+        PasswordResetTokenTable::repository(
             $this->connection,
             new PgSqlQueryBuilderFactory($this->connection, new Container()),
         ),
-        resetLinkNotifier: $this->notifier,
-        passwordHasher: new BcryptPasswordHasher(cost: 4),
-        rateLimiter: new RateLimiter($cache, $this->clock),
-        eventDispatcher: new FakeEventDispatcher(),
-        clock: $this->clock,
+        $this->notifier,
+        new BcryptPasswordHasher(4),
+        new RateLimiter($cache, $this->clock),
+        new FakeEventDispatcher(),
+        $this->clock,
     );
 });
 
@@ -92,7 +92,7 @@ function brokerBehindStaleReplica(
     )
         ->store(7, hash('sha256', $token), $clock->now());
     $container = new Container();
-    $container->instance(UserProviderInterface::class, new FakeUserProvider([7 => new ResettableUser(id: 7)]));
+    $container->instance(UserProviderInterface::class, new FakeUserProvider([7 => new ResettableUser(7)]));
     $container->instance(UserPersisterInterface::class, new FakeUserPersister());
     $authConfig = new AuthConfig(new FakeConfigRepository([
         'authentication.password_reset.provider' => 'users',
@@ -102,24 +102,24 @@ function brokerBehindStaleReplica(
     $cache = new FakeCache($clock);
 
     return new PasswordResetBroker(
-        authConfig: $authConfig,
-        userProviderResolver: new UserProviderResolver($authConfig, $container),
-        userPersisterResolver: new UserPersisterResolver($authConfig, $container),
-        passwordResetTokenRepository: PasswordResetTokenTable::repository(
+        $authConfig,
+        new UserProviderResolver($authConfig, $container),
+        new UserPersisterResolver($authConfig, $container),
+        PasswordResetTokenTable::repository(
             $connection,
             new PgSqlQueryBuilderFactory($connection, new Container()),
         ),
-        resetLinkNotifier: new class () implements ResetLinkNotifierInterface
+        new class () implements ResetLinkNotifierInterface
         {
             public function send(
                 CanResetPasswordInterface $user,
                 string $token,
             ): void {}
         },
-        passwordHasher: new BcryptPasswordHasher(cost: 4),
-        rateLimiter: new RateLimiter($cache, $clock),
-        eventDispatcher: new FakeEventDispatcher(),
-        clock: $clock,
+        new BcryptPasswordHasher(4),
+        new RateLimiter($cache, $clock),
+        new FakeEventDispatcher(),
+        $clock,
     );
 }
 

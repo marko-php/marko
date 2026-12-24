@@ -19,10 +19,10 @@ function discoveredViewProviders(
     $discovery = new ViewProviderDiscovery();
 
     return new DiscoveredViewProviders(
-        cachedDiscovery: $cachedDiscovery,
-        viewProviderCacheContributor: new ViewProviderCacheContributor($discovery),
-        viewProviderDiscovery: $discovery,
-        moduleRepository: new ModuleRepository($modules),
+        $cachedDiscovery,
+        new ViewProviderCacheContributor($discovery),
+        $discovery,
+        new ModuleRepository($modules),
     );
 }
 
@@ -36,7 +36,7 @@ describe('DiscoveredViewProviders', function (): void {
                     'view_data' => [],
                 ],
             ]),
-            new ModuleManifest(name: 'marko/view', version: '1.0.0', path: dirname(__DIR__, 2)),
+            new ModuleManifest('marko/view', '1.0.0', path: dirname(__DIR__, 2)),
         );
 
         expect($providers->classes()->templateFunctionProviders)->toBe([GreetingFunctionProvider::class]);
@@ -45,7 +45,7 @@ describe('DiscoveredViewProviders', function (): void {
     it('scans the enabled modules on a live boot', function (): void {
         $providers = discoveredViewProviders(
             new CachedDiscovery(),
-            new ModuleManifest(name: 'marko/view', version: '1.0.0', path: dirname(__DIR__, 2)),
+            new ModuleManifest('marko/view', '1.0.0', path: dirname(__DIR__, 2)),
         );
 
         expect($providers->classes()->templateFunctionProviders)->toEqualCanonicalizing(

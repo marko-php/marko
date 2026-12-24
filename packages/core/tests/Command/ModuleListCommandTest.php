@@ -59,9 +59,9 @@ it('implements CommandInterface', function (): void {
 
 it('outputs all discovered modules', function (): void {
     $modules = [
-        new ModuleManifest(name: 'marko/core', version: '1.0.0', source: 'vendor'),
-        new ModuleManifest(name: 'marko/routing', version: '1.0.0', source: 'vendor'),
-        new ModuleManifest(name: 'app/blog', version: '1.0.0', source: 'app'),
+        new ModuleManifest('marko/core', '1.0.0', source: 'vendor'),
+        new ModuleManifest('marko/routing', '1.0.0', source: 'vendor'),
+        new ModuleManifest('app/blog', '1.0.0', source: 'app'),
     ];
 
     $command = new ModuleListCommand(createModuleRepository($modules));
@@ -82,8 +82,8 @@ it('outputs all discovered modules', function (): void {
 
 it('displays module name for each module', function (): void {
     $modules = [
-        new ModuleManifest(name: 'marko/core', version: '1.0.0', source: 'vendor'),
-        new ModuleManifest(name: 'custom/module', version: '1.0.0', source: 'modules'),
+        new ModuleManifest('marko/core', '1.0.0', source: 'vendor'),
+        new ModuleManifest('custom/module', '1.0.0', source: 'modules'),
     ];
 
     $command = new ModuleListCommand(createModuleRepository($modules));
@@ -104,9 +104,9 @@ it('displays module name for each module', function (): void {
 
 it('displays module source for each module', function (): void {
     $modules = [
-        new ModuleManifest(name: 'marko/core', version: '1.0.0', source: 'vendor'),
-        new ModuleManifest(name: 'custom/module', version: '1.0.0', source: 'modules'),
-        new ModuleManifest(name: 'app/blog', version: '1.0.0', source: 'app'),
+        new ModuleManifest('marko/core', '1.0.0', source: 'vendor'),
+        new ModuleManifest('custom/module', '1.0.0', source: 'modules'),
+        new ModuleManifest('app/blog', '1.0.0', source: 'app'),
     ];
 
     $command = new ModuleListCommand(createModuleRepository($modules));
@@ -128,8 +128,8 @@ it('displays module source for each module', function (): void {
 
 it('displays enabled status for each module', function (): void {
     $modules = [
-        new ModuleManifest(name: 'marko/core', version: '1.0.0', source: 'vendor', enabled: true),
-        new ModuleManifest(name: 'disabled/module', version: '1.0.0', source: 'vendor', enabled: false),
+        new ModuleManifest('marko/core', '1.0.0', true, source: 'vendor'),
+        new ModuleManifest('disabled/module', '1.0.0', false, source: 'vendor'),
     ];
 
     $command = new ModuleListCommand(createModuleRepository($modules));
@@ -150,7 +150,7 @@ it('displays enabled status for each module', function (): void {
 
 it('returns exit code 0 on success', function (): void {
     $modules = [
-        new ModuleManifest(name: 'marko/core', version: '1.0.0', source: 'vendor'),
+        new ModuleManifest('marko/core', '1.0.0', source: 'vendor'),
     ];
 
     $command = new ModuleListCommand(createModuleRepository($modules));
@@ -166,9 +166,9 @@ it('returns exit code 0 on success', function (): void {
 
 it('formats output with aligned columns', function (): void {
     $modules = [
-        new ModuleManifest(name: 'marko/core', version: '1.0.0', source: 'vendor', enabled: true),
-        new ModuleManifest(name: 'marko/routing', version: '1.0.0', source: 'vendor', enabled: true),
-        new ModuleManifest(name: 'custom/blog', version: '1.0.0', source: 'app', enabled: false),
+        new ModuleManifest('marko/core', '1.0.0', true, source: 'vendor'),
+        new ModuleManifest('marko/routing', '1.0.0', true, source: 'vendor'),
+        new ModuleManifest('custom/blog', '1.0.0', false, source: 'app'),
     ];
 
     $command = new ModuleListCommand(createModuleRepository($modules));

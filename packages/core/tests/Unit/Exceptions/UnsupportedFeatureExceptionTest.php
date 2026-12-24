@@ -75,7 +75,12 @@ it('creates an UnsupportedFeatureException for a driver with a suggestion', func
         driver: 'SQLite',
         suggestion: 'Use the pgsql driver',
     );
-    $custom = UnsupportedFeatureException::forDriver('Row locks', 'SQLite', 'Use pgsql', 'While locking');
+    $custom = UnsupportedFeatureException::forDriver(
+        feature: 'Row locks',
+        driver: 'SQLite',
+        suggestion: 'Use pgsql',
+        context: 'While locking',
+    );
 
     expect($exception->getMessage())->toBe('Row locks is not supported by the SQLite driver')
         ->and($exception->getContext())->toBe('While using Row locks on the SQLite driver')
@@ -84,7 +89,11 @@ it('creates an UnsupportedFeatureException for a driver with a suggestion', func
 });
 
 it('exposes the feature and driver through the interface', function (): void {
-    $exception = UnsupportedFeatureException::forDriver('Row locks', 'SQLite', 'Use pgsql');
+    $exception = UnsupportedFeatureException::forDriver(
+        feature: 'Row locks',
+        driver: 'SQLite',
+        suggestion: 'Use pgsql',
+    );
 
     expect($exception)->toBeInstanceOf(UnsupportedFeatureExceptionInterface::class)
         ->and($exception->getFeature())->toBe('Row locks')
@@ -93,7 +102,12 @@ it('exposes the feature and driver through the interface', function (): void {
 
 it('is a MarkoException and keeps the previous throwable', function (): void {
     $previous = new RuntimeException('root cause');
-    $exception = UnsupportedFeatureException::forDriver('Row locks', 'SQLite', 'Use pgsql', previous: $previous);
+    $exception = UnsupportedFeatureException::forDriver(
+        feature: 'Row locks',
+        driver: 'SQLite',
+        suggestion: 'Use pgsql',
+        previous: $previous,
+    );
 
     expect($exception)->toBeInstanceOf(MarkoException::class)
         ->and($exception->getPrevious())->toBe($previous);

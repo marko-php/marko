@@ -260,13 +260,13 @@ final class Helpers
         $introspector ??= self::createStubIntrospector($tables);
 
         return new DiffCommand(
-            discovery: self::createStubEntityDiscovery($entities),
-            introspector: $introspector,
-            schemaRegistry: new SchemaRegistry(new EntityMetadataFactory(), new SchemaBuilder()),
-            diffCalculator: $diffCalculator ?? new DiffCalculator(),
-            paths: new ProjectPaths('/test'),
-            expressionDefaultCanonicalizer: new ExpressionDefaultCanonicalizer($introspector),
-            connection: $connection,
+            self::createStubEntityDiscovery($entities),
+            $introspector,
+            new SchemaRegistry(new EntityMetadataFactory(), new SchemaBuilder()),
+            $diffCalculator ?? new DiffCalculator(),
+            new ProjectPaths('/test'),
+            new ExpressionDefaultCanonicalizer($introspector),
+            $connection,
         );
     }
 
@@ -295,8 +295,8 @@ final class Helpers
         ?ConfirmationPrompterInterface $confirmationPrompter = null,
     ): DestructiveCommandGuard {
         return new DestructiveCommandGuard(
-            appEnvironment: new AppEnvironment($environment === null ? [] : ['APP_ENV' => $environment]),
-            confirmationPrompter: $confirmationPrompter ?? new FakeConfirmationPrompter(interactive: false),
+            new AppEnvironment($environment === null ? [] : ['APP_ENV' => $environment]),
+            $confirmationPrompter ?? new FakeConfirmationPrompter(interactive: false),
         );
     }
 

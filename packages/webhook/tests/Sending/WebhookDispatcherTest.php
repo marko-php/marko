@@ -30,10 +30,10 @@ use stdClass;
 describe('WebhookDispatcher', function (): void {
     it('signs the payload with the clock timestamp', function (): void {
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['order_id' => 123],
-            secret: 'my-signing-secret',
+            'https://example.com/webhook',
+            'order.created',
+            ['order_id' => 123],
+            'my-signing-secret',
         );
 
         $jsonBody = json_encode(['event' => $payload->event, 'data' => $payload->data]);
@@ -141,7 +141,7 @@ describe('WebhookDispatcher', function (): void {
         $dispatcher = new WebhookDispatcher(
             $httpClient,
             new FakeClock(),
-            webhookDispatcherConfig(timeout: 7),
+            webhookDispatcherConfig(7),
             FakeHostResolver::policy(),
         );
         $dispatcher->dispatch(webhookDispatcherPayload());
@@ -311,10 +311,10 @@ describe('WebhookDispatcher', function (): void {
             FakeHostResolver::policy(),
         );
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['name' => "invalid \xB1\x31 utf-8"],
-            secret: 'my-signing-secret',
+            'https://example.com/webhook',
+            'order.created',
+            ['name' => "invalid \xB1\x31 utf-8"],
+            'my-signing-secret',
         );
 
         expect(fn () => $dispatcher->dispatch($payload))
@@ -336,10 +336,10 @@ describe('WebhookDispatcher', function (): void {
         $data = new stdClass();
         $data->self = $data;
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['order' => $data],
-            secret: 'my-signing-secret',
+            'https://example.com/webhook',
+            'order.created',
+            ['order' => $data],
+            'my-signing-secret',
         );
 
         expect(fn () => $dispatcher->dispatch($payload))
@@ -356,10 +356,10 @@ describe('WebhookDispatcher', function (): void {
             FakeHostResolver::policy(),
         );
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['placed_at' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York'))],
-            secret: 'my-signing-secret',
+            'https://example.com/webhook',
+            'order.created',
+            ['placed_at' => new DateTimeImmutable('2026-12-18 09:30:00', new DateTimeZone('America/New_York'))],
+            'my-signing-secret',
         );
 
         $dispatcher->dispatch($payload);
@@ -382,10 +382,10 @@ function webhookDispatcherPayload(
     string $url = 'https://example.com/webhook',
 ): WebhookPayload {
     return new WebhookPayload(
-        url: $url,
-        event: 'order.created',
-        data: ['order_id' => 123],
-        secret: 'my-signing-secret',
+        $url,
+        'order.created',
+        ['order_id' => 123],
+        'my-signing-secret',
     );
 }
 
@@ -393,5 +393,5 @@ function webhookDispatcherConfig(
     int $timeout = 30,
     int $maxResponseBytes = 65536,
 ): WebhookConfig {
-    return WebhookConfigs::create(timeout: $timeout, maxResponseBytes: $maxResponseBytes);
+    return WebhookConfigs::create($timeout, maxResponseBytes: $maxResponseBytes);
 }

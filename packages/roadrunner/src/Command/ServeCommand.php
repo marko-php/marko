@@ -54,8 +54,8 @@ readonly class ServeCommand implements CommandInterface
             $output->writeLine("Using existing config: $configPath");
         } else {
             file_put_contents($configPath, RrYamlTemplate::render(
-                basePath: $this->paths->base,
-                maxRequestSize: $this->configRepository->getInt(self::MAX_REQUEST_SIZE_CONFIG_KEY),
+                $this->paths->base,
+                $this->configRepository->getInt(self::MAX_REQUEST_SIZE_CONFIG_KEY),
             ));
             $output->writeLine("Created default config: $configPath");
         }

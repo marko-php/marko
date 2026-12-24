@@ -127,8 +127,8 @@ it('checks hasPermission against loaded roles', function (): void {
     $editorRole->slug = 'editor';
 
     $user->setRoles(
-        roles: [$editorRole],
-        permissionKeys: ['posts.create', 'posts.edit'],
+        [$editorRole],
+        ['posts.create', 'posts.edit'],
     );
 
     expect($user->hasPermission('posts.create'))->toBeTrue()
@@ -149,7 +149,7 @@ it('returns true for any permission when user has super admin role', function ()
     $superAdminRole->isSuperAdmin = '1';
 
     $user->setRoles(
-        roles: [$superAdminRole],
+        [$superAdminRole],
     );
 
     expect($user->hasPermission('posts.create'))->toBeTrue()
@@ -175,7 +175,7 @@ it('checks hasRole by role slug', function (): void {
     $moderatorRole->slug = 'moderator';
 
     $user->setRoles(
-        roles: [$editorRole, $moderatorRole],
+        [$editorRole, $moderatorRole],
     );
 
     expect($user->hasRole('editor'))->toBeTrue()

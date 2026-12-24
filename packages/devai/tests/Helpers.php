@@ -106,8 +106,8 @@ if (!function_exists('devaiTempDir')) {
         ?McpRegistration $mcp = null,
     ): InstallationContext {
         return new InstallationContext(
-            selectedAgents: [],
-            force: $force,
+            [],
+            $force,
             skipLspDeps: $skipLspDeps,
             guidelines: new GuidelinesContent($guidelinesBody),
             skills: $skills,

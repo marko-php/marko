@@ -25,16 +25,16 @@ describe('WebhookDeliveryService', function (): void {
         );
 
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['order_id' => 123],
-            secret: 'my-secret',
+            'https://example.com/webhook',
+            'order.created',
+            ['order_id' => 123],
+            'my-secret',
         );
 
         $response = new WebhookResponse(
-            statusCode: 200,
-            body: 'OK',
-            successful: true,
+            200,
+            'OK',
+            true,
         );
 
         $service->recordSuccess($payload, $response, 1);
@@ -62,10 +62,10 @@ describe('WebhookDeliveryService', function (): void {
         );
 
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['order_id' => 123],
-            secret: 'my-secret',
+            'https://example.com/webhook',
+            'order.created',
+            ['order_id' => 123],
+            'my-secret',
         );
 
         $service->recordFailure($payload, 'Connection timed out', 2);
@@ -89,10 +89,10 @@ describe('WebhookDeliveryService', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00');
         $service = new WebhookDeliveryService($repository, $clock, DatabaseTimezoneConfig::fromName('UTC'));
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: [],
-            secret: 'my-secret',
+            'https://example.com/webhook',
+            'order.created',
+            [],
+            'my-secret',
         );
 
         $service->recordFailure($payload, 'first failure', 1);
@@ -113,16 +113,16 @@ describe('WebhookDeliveryService', function (): void {
         );
 
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['order_id' => 123],
-            secret: 'my-secret',
+            'https://example.com/webhook',
+            'order.created',
+            ['order_id' => 123],
+            'my-secret',
         );
 
         $response = new WebhookResponse(
-            statusCode: 500,
-            body: '<html>' . str_repeat('x', 2000) . '</html>',
-            successful: false,
+            500,
+            '<html>' . str_repeat('x', 2000) . '</html>',
+            false,
         );
 
         $service->recordRejection($payload, $response, 2);
@@ -165,13 +165,13 @@ function recordedSuccessBody(
 
     $service = new WebhookDeliveryService($repository, new FakeClock(), DatabaseTimezoneConfig::fromName('UTC'));
     $payload = new WebhookPayload(
-        url: 'https://example.com/webhook',
-        event: 'order.created',
-        data: [],
-        secret: 'my-secret',
+        'https://example.com/webhook',
+        'order.created',
+        [],
+        'my-secret',
     );
 
-    $service->recordSuccess($payload, new WebhookResponse(statusCode: 200, body: $body, successful: true), 1);
+    $service->recordSuccess($payload, new WebhookResponse(200, $body, true), 1);
 
     return $repository->saved[0]->responseBody;
 }

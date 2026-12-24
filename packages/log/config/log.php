@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     // Handlers that receive every record, in order: 'file' (marko/log-file), 'stream' (marko/log-stream).
@@ -19,8 +20,8 @@ return [
     'format' => '[{datetime}] {channel}.{level}: {message} {context}',
     'date_format' => 'Y-m-d H:i:s',
     // Days to keep log files, 0 keeps them forever.
-    'max_files' => Env::int('LOG_MAX_FILES', 30, min: 0),
-    'max_file_size' => Env::int('LOG_MAX_FILE_SIZE', 10 * 1024 * 1024, min: 1),
+    'max_files' => Env::int('LOG_MAX_FILES', 30, Range::atLeast(0)),
+    'max_file_size' => Env::int('LOG_MAX_FILE_SIZE', 10 * 1024 * 1024, Range::atLeast(1)),
     'escape_newlines' => true,
     // Context keys (at any depth, including public properties of logged objects) whose values are
     // written as [redacted]. Matching ignores case and '-', '_' and spaces, so rememberToken,

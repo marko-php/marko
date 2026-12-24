@@ -149,8 +149,8 @@ readonly class SseStream implements IteratorAggregate
                 $event = $this->eventFactory !== null
                     ? ($this->eventFactory)($message)
                     : new SseEvent(
-                        data: $message->payload,
-                        event: $message->channel,
+                        $message->payload,
+                        $message->channel,
                     );
                 yield $event->format();
                 $lastActivity = $this->now();

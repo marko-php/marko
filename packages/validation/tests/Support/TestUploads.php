@@ -89,11 +89,11 @@ class TestUploads
         file_put_contents($path, $contents);
 
         return new UploadedFile(
-            tempPath: $path,
-            clientFilename: $clientFilename,
-            clientMediaType: $clientMediaType,
-            size: strlen($contents),
-            error: $error,
+            $path,
+            $clientFilename,
+            $clientMediaType,
+            strlen($contents),
+            $error,
         );
     }
 }

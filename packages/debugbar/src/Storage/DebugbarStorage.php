@@ -47,9 +47,9 @@ class DebugbarStorage
                 // Another request may have created the directory first.
                 if (! is_dir($directory)) {
                     throw DebugbarStorageException::directoryNotCreatable(
-                        $directory,
-                        StreamContext::reason($e),
-                        $e,
+                        directory: $directory,
+                        reason: StreamContext::reason($e),
+                        previous: $e,
                     );
                 }
             }
@@ -235,11 +235,18 @@ class DebugbarStorage
                 ),
             );
         } catch (StreamException $e) {
-            throw DebugbarStorageException::fileNotWritable($file, StreamContext::reason($e), $e);
+            throw DebugbarStorageException::fileNotWritable(
+                file: $file,
+                reason: StreamContext::reason($e),
+                previous: $e,
+            );
         }
 
         if ($written === false) {
-            throw DebugbarStorageException::fileNotWritable($file, StreamContext::lastReason() ?? $warning);
+            throw DebugbarStorageException::fileNotWritable(
+                file: $file,
+                reason: StreamContext::lastReason() ?? $warning,
+            );
         }
 
         chmod($file, 0600);

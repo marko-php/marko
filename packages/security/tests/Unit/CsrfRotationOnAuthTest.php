@@ -48,18 +48,18 @@ function csrfRotatingGuard(
 
     $registry = new ObserverRegistry();
     $registry->register(new ObserverDefinition(
-        observerClass: RotateCsrfTokenOnLogin::class,
-        eventClass: LoginEvent::class,
+        RotateCsrfTokenOnLogin::class,
+        LoginEvent::class,
     ));
     $registry->register(new ObserverDefinition(
-        observerClass: RotateCsrfTokenOnLogout::class,
-        eventClass: LogoutEvent::class,
+        RotateCsrfTokenOnLogout::class,
+        LogoutEvent::class,
     ));
 
     return new SessionGuard(
-        session: $session,
-        provider: new FakeUserProvider([42 => new FakeAuthenticatable(id: 42)]),
-        name: 'web',
+        $session,
+        new FakeUserProvider([42 => new FakeAuthenticatable(42)]),
+        'web',
         eventDispatcher: new EventDispatcher($container, $registry),
     );
 }
@@ -78,7 +78,7 @@ class LoginOnTheWayMiddleware implements MiddlewareInterface
         Request $request,
         callable $next,
     ): Response {
-        $this->guard->login(new FakeAuthenticatable(id: 42));
+        $this->guard->login(new FakeAuthenticatable(42));
 
         return $next($request);
     }
@@ -112,7 +112,7 @@ describe('CSRF token rotation on login and logout', function (): void {
         $csrf = csrfRotationManager($session);
         $preLoginToken = $csrf->get();
 
-        csrfRotatingGuard($session, $csrf)->login(new FakeAuthenticatable(id: 42));
+        csrfRotatingGuard($session, $csrf)->login(new FakeAuthenticatable(42));
 
         expect($csrf->validate($preLoginToken))->toBeFalse()
             ->and($csrf->get())->not->toBe($preLoginToken);
@@ -125,11 +125,11 @@ describe('CSRF token rotation on login and logout', function (): void {
 
         $routes = new RouteCollection();
         $routes->add(new RouteDefinition(
-            method: 'POST',
-            path: '/account/email',
-            controller: RotationCsrfController::class,
-            action: 'update',
-            middleware: [LoginOnTheWayMiddleware::class],
+            'POST',
+            '/account/email',
+            RotationCsrfController::class,
+            'update',
+            [LoginOnTheWayMiddleware::class],
         ));
         $container = new Container();
         $container->instance(
@@ -139,13 +139,13 @@ describe('CSRF token rotation on login and logout', function (): void {
         $container->instance(CsrfMiddleware::class, Helpers::createCsrfMiddleware($csrf, $session));
         $container->instance(RotationCsrfController::class, new RotationCsrfController());
         $router = new Router(
-            matcher: new RouteMatcher($routes),
-            container: $container,
-            globalMiddleware: [CsrfMiddleware::class],
+            new RouteMatcher($routes),
+            $container,
+            [CsrfMiddleware::class],
         );
 
         $response = $router->handle(new Request(
-            server: [
+            [
                 'REQUEST_METHOD' => 'POST',
                 'REQUEST_URI' => '/account/email',
                 'HTTP_ACCEPT' => 'application/json',
@@ -164,7 +164,7 @@ describe('CSRF token rotation on login and logout', function (): void {
         $session->start();
         $csrf = csrfRotationManager($session);
         $guard = csrfRotatingGuard($session, $csrf);
-        $guard->login(new FakeAuthenticatable(id: 42));
+        $guard->login(new FakeAuthenticatable(42));
         $loggedInToken = $csrf->get();
 
         $guard->logout();
@@ -186,17 +186,17 @@ function csrfImpersonatingGuard(
 
     $registry = new ObserverRegistry();
     $registry->register(new ObserverDefinition(
-        observerClass: RotateCsrfTokenOnImpersonationStarted::class,
-        eventClass: ImpersonationStartedEvent::class,
+        RotateCsrfTokenOnImpersonationStarted::class,
+        ImpersonationStartedEvent::class,
     ));
 
     return new SessionGuard(
-        session: $session,
-        provider: new FakeUserProvider([
-            42 => new FakeAuthenticatable(id: 42),
-            43 => new FakeAuthenticatable(id: 43),
+        $session,
+        new FakeUserProvider([
+            42 => new FakeAuthenticatable(42),
+            43 => new FakeAuthenticatable(43),
         ]),
-        name: 'web',
+        'web',
         eventDispatcher: new EventDispatcher($container, $registry),
     );
 }
@@ -207,10 +207,10 @@ describe('CSRF token rotation on impersonation', function (): void {
         $session->start();
         $csrf = csrfRotationManager($session);
         $guard = csrfImpersonatingGuard($session, $csrf);
-        $guard->login(new FakeAuthenticatable(id: 42));
+        $guard->login(new FakeAuthenticatable(42));
         $administratorToken = $csrf->get();
 
-        $guard->impersonate(new FakeAuthenticatable(id: 43));
+        $guard->impersonate(new FakeAuthenticatable(43));
 
         expect($csrf->validate($administratorToken))->toBeFalse()
             ->and($csrf->get())->not->toBe($administratorToken);

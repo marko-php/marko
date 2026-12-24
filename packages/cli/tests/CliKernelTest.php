@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Cli\CliKernel;
 use Marko\Cli\ProjectFinder;
 use Marko\Core\Command\Output;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Marko\Core\Exceptions\MarkoException;
 
 function createTempProjectDir(): string
@@ -62,6 +63,19 @@ class TestProjectFinder extends ProjectFinder
     }
 }
 
+class CliDetailedDoubleException extends RuntimeException implements DetailedExceptionInterface
+{
+    public function getContext(): string
+    {
+        return 'While clearing the cache';
+    }
+
+    public function getSuggestion(): string
+    {
+        return 'Check the cache directory';
+    }
+}
+
 // Helper to create a mock application factory with commandRunner
 function createMockApplicationFactory(
     ?Closure $onBoot = null,
@@ -107,8 +121,8 @@ it('finds project root using ProjectFinder', function () {
         $projectFinder->findResult = $projectRoot;
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(),
+            $projectFinder,
+            createMockApplicationFactory(),
         );
 
         $kernel->run(['marko', 'list']);
@@ -128,7 +142,7 @@ it('throws ProjectNotFoundException when not in project', function () {
     $output = new Output($outputStream);
 
     $kernel = new CliKernel(
-        projectFinder: $projectFinder,
+        $projectFinder,
         output: $output,
     );
 
@@ -158,8 +172,8 @@ it('loads project autoloader from vendor/autoload.php', function () {
         $projectFinder->findResult = $projectRoot;
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(),
+            $projectFinder,
+            createMockApplicationFactory(),
         );
 
         // Reset the flag
@@ -189,8 +203,8 @@ it('boots project Application', function () {
         };
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(onBoot: $onBoot),
+            $projectFinder,
+            createMockApplicationFactory($onBoot),
         );
 
         $kernel->run(['marko', 'list']);
@@ -211,9 +225,9 @@ it('runs discovery:cache and discovery:clear with the cache bypassed in the CLI'
 
         $useCache = [];
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(
-                onBoot: function (bool $useDiscoveryCache) use (&$useCache): void {
+            $projectFinder,
+            createMockApplicationFactory(
+                function (bool $useDiscoveryCache) use (&$useCache): void {
                     $useCache[] = $useDiscoveryCache;
                 },
             ),
@@ -271,8 +285,8 @@ it('delegates command execution to Application commandRunner', function () {
         };
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: $applicationFactory,
+            $projectFinder,
+            $applicationFactory,
         );
 
         $kernel->run(['marko', 'cache:clear']);
@@ -305,8 +319,8 @@ it('returns exit code from command execution', function () {
         };
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(commandRunner: $mockCommandRunner),
+            $projectFinder,
+            createMockApplicationFactory(commandRunner: $mockCommandRunner),
         );
 
         $exitCode = $kernel->run(['marko', 'test']);
@@ -347,8 +361,8 @@ it('shows list command output when no command specified', function () {
         };
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(commandRunner: $mockCommandRunner),
+            $projectFinder,
+            createMockApplicationFactory(commandRunner: $mockCommandRunner),
         );
 
         // Run with just 'marko' (no command)
@@ -385,9 +399,9 @@ it('catches and displays exceptions with helpful messages', function () {
         };
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(commandRunner: $mockCommandRunner),
-            output: $output,
+            $projectFinder,
+            createMockApplicationFactory(commandRunner: $mockCommandRunner),
+            $output,
         );
 
         $exitCode = $kernel->run(['marko', 'test']);
@@ -405,6 +419,52 @@ it('catches and displays exceptions with helpful messages', function () {
         cleanupTempDir($projectRoot);
     }
 });
+
+it(
+    'shows the context and suggestion of an exception that implements DetailedExceptionInterface in the CLI',
+    function () {
+        $projectRoot = createTempProjectDir();
+        file_put_contents($projectRoot . '/vendor/autoload.php', '<?php return null;');
+
+        try {
+            $projectFinder = new TestProjectFinder();
+            $projectFinder->findResult = $projectRoot;
+            $outputStream = fopen('php://memory', 'r+');
+
+            $mockCommandRunner = new class ()
+            {
+                public function run(
+                    string $name,
+                    object $input,
+                    object $output,
+                ): int {
+                    throw new CliDetailedDoubleException('Could not clear the cache');
+                }
+            };
+
+            $kernel = new CliKernel(
+                $projectFinder,
+                createMockApplicationFactory(commandRunner: $mockCommandRunner),
+                new Output($outputStream),
+            );
+
+            $exitCode = $kernel->run(['marko', 'cache:clear']);
+
+            rewind($outputStream);
+
+            expect($exitCode)->toBe(1)
+                ->and(stream_get_contents($outputStream))->toBe(
+                    "\nError: Could not clear the cache\n"
+                    . "  Context: While clearing the cache\n"
+                    . "  Suggestion: Check the cache directory\n\n",
+                );
+
+            fclose($outputStream);
+        } finally {
+            cleanupTempDir($projectRoot);
+        }
+    },
+);
 
 it('shows the context and suggestion of a MarkoException thrown by a command', function () {
     $projectRoot = createTempProjectDir();
@@ -431,9 +491,9 @@ it('shows the context and suggestion of a MarkoException thrown by a command', f
         };
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(commandRunner: $mockCommandRunner),
-            output: new Output($outputStream),
+            $projectFinder,
+            createMockApplicationFactory(commandRunner: $mockCommandRunner),
+            new Output($outputStream),
         );
 
         $exitCode = $kernel->run(['marko', 'test', '--bogus']);

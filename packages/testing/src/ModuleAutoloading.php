@@ -41,9 +41,9 @@ class ModuleAutoloading
         }
 
         new ModuleAutoloader(
-            modulesPath: $projectRoot . '/modules',
-            appPath: $projectRoot . '/app',
-            parser: new ManifestParser(),
+            $projectRoot . '/modules',
+            $projectRoot . '/app',
+            new ManifestParser(),
         )->register();
 
         self::$registeredRoots[$projectRoot] = true;

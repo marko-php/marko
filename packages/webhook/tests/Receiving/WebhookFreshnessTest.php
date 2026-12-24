@@ -26,7 +26,7 @@ function makeFreshRequest(
         $server['HTTP_X_WEBHOOK_TIMESTAMP'] = (string) $timestamp;
     }
 
-    return new Request(server: $server, body: $body);
+    return new Request($server, body: $body);
 }
 
 function freshnessNow(): int
@@ -119,7 +119,7 @@ describe('WebhookReceiver freshness window', function (): void {
             $signature = WebhookSignature::sign($body, $secret, $realTimestamp, 'delivery-1');
 
             $request = new Request(
-                server: [
+                [
                     'HTTP_X_WEBHOOK_ID' => 'delivery-1',
                     'HTTP_X_WEBHOOK_SIGNATURE' => $signature,
                     'HTTP_X_WEBHOOK_TIMESTAMP' => (string) $tamperedTimestamp,
@@ -166,7 +166,7 @@ describe('WebhookReceiver freshness window', function (): void {
         $signature = WebhookSignature::sign($body, $secret, $timestamp, 'delivery-1');
 
         $request = new Request(
-            server: [
+            [
                 'HTTP_X_WEBHOOK_ID' => 'delivery-1',
                 'HTTP_X_WEBHOOK_SIGNATURE' => $signature,
                 'HTTP_X_WEBHOOK_TIMESTAMP' => (string) $timestamp,
@@ -191,7 +191,7 @@ describe('WebhookReceiver freshness window', function (): void {
             $signature = WebhookSignature::sign($body, $secret, $timestamp, 'delivery-1');
 
             $request = new Request(
-                server: [
+                [
                     'HTTP_X_WEBHOOK_ID' => 'delivery-1',
                     'HTTP_X_WEBHOOK_SIGNATURE' => $signature,
                     'HTTP_X_WEBHOOK_TIMESTAMP' => (string) $timestamp,

@@ -19,8 +19,8 @@ function iptService(
 ): object {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: IPT_DescribePlugin::class,
-        targetClass: $interface,
+        IPT_DescribePlugin::class,
+        $interface,
         afterMethods: ['describe' => ['pluginMethod' => 'describe']],
     ));
     $container = new Container();

@@ -231,7 +231,7 @@ PHP;
 
     it('displays context when available from MarkoException', function (): void {
         $exception = new MarkoException(
-            'Module failed to load',
+            message: 'Module failed to load',
             context: 'While loading module "blog" during application bootstrap',
         );
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -248,7 +248,7 @@ PHP;
 
     it('displays suggestion when available from MarkoException', function (): void {
         $exception = new MarkoException(
-            'Configuration file not found',
+            message: 'Configuration file not found',
             suggestion: 'Run "marko init" to create a default configuration file',
         );
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());

@@ -9,11 +9,11 @@ describe('FailedJob', function (): void {
         $failedAt = new DateTimeImmutable('2024-01-15 10:30:00');
 
         $failedJob = new FailedJob(
-            id: 'failed-123',
-            queue: 'default',
-            payload: 'serialized-job-data',
-            exception: 'Exception: Something went wrong',
-            failedAt: $failedAt,
+            'failed-123',
+            'default',
+            'serialized-job-data',
+            'Exception: Something went wrong',
+            $failedAt,
         );
 
         expect($failedJob->id)->toBe('failed-123')

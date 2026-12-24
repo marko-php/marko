@@ -71,8 +71,8 @@ class PreferenceDiscovery
             }
 
             $records[] = new PreferenceRecord(
-                replacement: $className,
-                replaces: $replaces,
+                $className,
+                $replaces,
             );
         }
 
@@ -107,7 +107,12 @@ class PreferenceDiscovery
             }
 
             if (!$parser->skipForSuggestedPackage($error->getFile(), $replaces, $missingClass)) {
-                throw ModuleException::missingClassInFile($error->getFile(), $replaces, $missingClass, $error);
+                throw ModuleException::missingClassInFile(
+                    filePath: $error->getFile(),
+                    className: $replaces,
+                    missingClass: $missingClass,
+                    previous: $error,
+                );
             }
 
             $isInterface = false;

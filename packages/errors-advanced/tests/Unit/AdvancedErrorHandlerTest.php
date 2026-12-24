@@ -8,6 +8,7 @@ use Marko\Errors\ErrorReport;
 use Marko\Errors\Severity;
 use Marko\ErrorsAdvanced\Tests\Fixtures\OutputSafeAdvancedErrorHandler;
 use Marko\ErrorsSimple\Environment;
+use Marko\ErrorsSimple\Tests\Fixtures\RecordingDeprecationLog;
 use Marko\Testing\Fake\FakeClock;
 
 /**
@@ -30,6 +31,21 @@ class TestableAdvancedHandler extends OutputSafeAdvancedErrorHandler
     }
 }
 
+/**
+ * Captures what the web SAPI would send to error_log.
+ */
+class ErrorLogCapturingAdvancedHandler extends OutputSafeAdvancedErrorHandler
+{
+    /** @var string[] */
+    public array $errorLogMessages = [];
+
+    protected function writeToErrorLog(
+        string $message,
+    ): void {
+        $this->errorLogMessages[] = $message;
+    }
+}
+
 function createTestErrorReportForHandler(
     ?Exception $exception = null,
 ): ErrorReport {
@@ -40,17 +56,17 @@ function createTestErrorReportForHandler(
 
 describe('AdvancedErrorHandler', function (): void {
     it('implements ErrorHandlerInterface', function (): void {
-        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock());
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), new RecordingDeprecationLog());
 
         expect($handler)->toBeInstanceOf(ErrorHandlerInterface::class);
     });
 
     it('uses PrettyHtmlFormatter for web', function (): void {
         $environment = new Environment(
-            sapi: 'apache',
-            envVars: ['MARKO_ENV' => 'development'],
+            'apache',
+            ['MARKO_ENV' => 'development'],
         );
-        $handler = new OutputSafeAdvancedErrorHandler(clock: new FakeClock(), environment: $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), new RecordingDeprecationLog(), $environment);
         $report = createTestErrorReportForHandler();
 
         ob_start();
@@ -64,10 +80,10 @@ describe('AdvancedErrorHandler', function (): void {
 
     it('uses TextFormatter for CLI', function (): void {
         $environment = new Environment(
-            sapi: 'cli',
-            envVars: ['MARKO_ENV' => 'development'],
+            'cli',
+            ['MARKO_ENV' => 'development'],
         );
-        $handler = new OutputSafeAdvancedErrorHandler(clock: new FakeClock(), environment: $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), new RecordingDeprecationLog(), $environment);
         $report = createTestErrorReportForHandler();
 
         ob_start();
@@ -91,13 +107,14 @@ describe('AdvancedErrorHandler', function (): void {
         };
 
         $environment = new Environment(
-            sapi: 'apache',
-            envVars: ['MARKO_ENV' => 'development'],
+            'apache',
+            ['MARKO_ENV' => 'development'],
         );
         $handler = new OutputSafeAdvancedErrorHandler(
-            clock: new FakeClock(),
-            environment: $environment,
-            prettyHtmlFormatter: $failingFormatter,
+            new FakeClock(),
+            new RecordingDeprecationLog(),
+            $environment,
+            $failingFormatter,
         );
         $report = createTestErrorReportForHandler();
 
@@ -113,10 +130,10 @@ describe('AdvancedErrorHandler', function (): void {
 
     it('handles ErrorReport correctly', function (): void {
         $environment = new Environment(
-            sapi: 'cli',
-            envVars: ['MARKO_ENV' => 'development'],
+            'cli',
+            ['MARKO_ENV' => 'development'],
         );
-        $handler = new OutputSafeAdvancedErrorHandler(clock: new FakeClock(), environment: $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), new RecordingDeprecationLog(), $environment);
         $exception = new Exception('Database connection failed');
 
         ob_start();
@@ -141,13 +158,14 @@ describe('AdvancedErrorHandler', function (): void {
         };
 
         $environment = new Environment(
-            sapi: 'apache',
-            envVars: ['MARKO_ENV' => 'development'],
+            'apache',
+            ['MARKO_ENV' => 'development'],
         );
         $handler = new OutputSafeAdvancedErrorHandler(
-            clock: new FakeClock(),
-            environment: $environment,
-            prettyHtmlFormatter: $failingFormatter,
+            new FakeClock(),
+            new RecordingDeprecationLog(),
+            $environment,
+            $failingFormatter,
         );
         $report = createTestErrorReportForHandler();
 
@@ -159,6 +177,96 @@ describe('AdvancedErrorHandler', function (): void {
         // Should have output from fallback formatter, not throw
         expect($output)->toContain('<html')
             ->and($output)->toContain('Test error message');
+    });
+
+    it('records a deprecation the advanced handler handles', function (): void {
+        $log = new RecordingDeprecationLog();
+        $handler = new ErrorLogCapturingAdvancedHandler(
+            new FakeClock(),
+            $log,
+            new Environment('fpm-fcgi', ['MARKO_ENV' => 'production']),
+        );
+        $originalLevel = error_reporting(E_ALL);
+
+        try {
+            $handler->handleError(E_USER_DEPRECATED, 'Old API', '/app/code.php', 7);
+        } finally {
+            error_reporting($originalLevel);
+        }
+
+        expect($log->recorded)->toHaveCount(1)
+            ->and($log->recorded[0]->message)->toBe('Old API')
+            ->and($log->recorded[0]->file)->toBe('/app/code.php')
+            ->and($log->recorded[0]->line)->toBe(7)
+            ->and($log->recorded[0]->severity)->toBe(Severity::Deprecated);
+    });
+
+    it('records a deprecation that error_reporting masks in the advanced handler', function (): void {
+        $log = new RecordingDeprecationLog();
+        $handler = new ErrorLogCapturingAdvancedHandler(
+            new FakeClock(),
+            $log,
+            new Environment('fpm-fcgi', ['MARKO_ENV' => 'production']),
+        );
+        $originalLevel = error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+
+        ob_start();
+
+        try {
+            $userResult = $handler->handleError(E_USER_DEPRECATED, 'Old API', '/app/code.php', 7);
+            $engineResult = $handler->handleError(E_DEPRECATED, 'Old syntax', '/app/code.php', 8);
+        } finally {
+            $output = ob_get_clean();
+            error_reporting($originalLevel);
+        }
+
+        expect($userResult)->toBeFalse()
+            ->and($engineResult)->toBeFalse()
+            ->and($output)->toBeEmpty()
+            ->and($handler->errorLogMessages)->toBeEmpty()
+            ->and(array_column($log->recorded, 'message'))->toBe(['Old API', 'Old syntax']);
+    });
+
+    it('does not record a deprecation suppressed with @ in the advanced handler', function (): void {
+        $log = new RecordingDeprecationLog();
+        $handler = new ErrorLogCapturingAdvancedHandler(
+            new FakeClock(),
+            $log,
+            new Environment('fpm-fcgi', ['MARKO_ENV' => 'production']),
+        );
+        // What @ leaves in error_reporting() inside an error handler
+        $originalLevel = error_reporting(
+            E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR,
+        );
+
+        try {
+            $result = $handler->handleError(E_USER_DEPRECATED, 'Old API', '/app/code.php', 7);
+        } finally {
+            error_reporting($originalLevel);
+        }
+
+        expect($result)->toBeFalse()
+            ->and($log->recorded)->toBeEmpty();
+    });
+
+    it('does not record a warning or a notice in the advanced handler', function (): void {
+        $log = new RecordingDeprecationLog();
+        $handler = new ErrorLogCapturingAdvancedHandler(
+            new FakeClock(),
+            $log,
+            new Environment('fpm-fcgi', ['MARKO_ENV' => 'production']),
+        );
+        $originalLevel = error_reporting(E_ALL);
+
+        try {
+            $handler->handleError(E_USER_WARNING, 'Disk almost full', '/app/code.php', 8);
+            $handler->handleError(E_USER_NOTICE, 'Cache was cold', '/app/code.php', 9);
+        } finally {
+            error_reporting($originalLevel);
+        }
+
+        expect($handler->errorLogMessages)->toHaveCount(2)
+            ->and($log->recorded)->toBeEmpty();
     });
 });
 
@@ -212,7 +320,7 @@ describe('AdvancedErrorHandler registration', function (): void {
     });
 
     it('installs an error handler and an exception handler when register() is called', function (): void {
-        $handler = new TestableAdvancedHandler(new FakeClock());
+        $handler = new TestableAdvancedHandler(new FakeClock(), new RecordingDeprecationLog());
         $handler->register();
 
         $currentExceptionHandler = set_exception_handler(fn () => null);
@@ -237,7 +345,7 @@ describe('AdvancedErrorHandler registration', function (): void {
         set_exception_handler(fn () => null);
         set_error_handler(fn () => true);
 
-        $handler = new TestableAdvancedHandler(new FakeClock());
+        $handler = new TestableAdvancedHandler(new FakeClock(), new RecordingDeprecationLog());
         $handler->register();
         $handler->unregister();
 
@@ -260,7 +368,7 @@ describe('AdvancedErrorHandler registration', function (): void {
         set_exception_handler($prevException);
         set_error_handler($prevError);
 
-        $handler = new TestableAdvancedHandler(new FakeClock());
+        $handler = new TestableAdvancedHandler(new FakeClock(), new RecordingDeprecationLog());
         $handler->register();
         $handler->unregister();
 
@@ -280,8 +388,9 @@ describe('AdvancedErrorHandler registration', function (): void {
     it('stamps error reports with the injected clock', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
         $handler = new TestableAdvancedHandler(
-            clock: $clock,
-            environment: new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']),
+            $clock,
+            new RecordingDeprecationLog(),
+            new Environment('cli', ['MARKO_ENV' => 'development']),
         );
 
         $originalLevel = error_reporting();
@@ -294,7 +403,7 @@ describe('AdvancedErrorHandler registration', function (): void {
 
     it('stamps exception reports with the injected clock', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-        $handler = new class ($clock) extends OutputSafeAdvancedErrorHandler
+        $handler = new class ($clock, new RecordingDeprecationLog()) extends OutputSafeAdvancedErrorHandler
         {
             public ?ErrorReport $handled = null;
 
@@ -312,8 +421,9 @@ describe('AdvancedErrorHandler registration', function (): void {
 
     it('reports a warning as non-fatal without halting execution or clearing output buffers', function (): void {
         $handler = new TestableAdvancedHandler(
-            clock: new FakeClock(),
-            environment: new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']),
+            new FakeClock(),
+            new RecordingDeprecationLog(),
+            new Environment('cli', ['MARKO_ENV' => 'development']),
         );
 
         $originalLevel = error_reporting();
@@ -337,8 +447,9 @@ describe('AdvancedErrorHandler registration', function (): void {
 
     it('reports a warning in the web SAPI through error_log instead of rendering a page', function (): void {
         $handler = new class (
-            clock: new FakeClock(),
-            environment: new Environment(sapi: 'fpm-fcgi', envVars: ['MARKO_ENV' => 'production']),
+            new FakeClock(),
+            new RecordingDeprecationLog(),
+            new Environment('fpm-fcgi', ['MARKO_ENV' => 'production']),
         ) extends OutputSafeAdvancedErrorHandler
         {
             /** @var array<string> */
@@ -377,8 +488,9 @@ describe('AdvancedErrorHandler registration', function (): void {
         'throws a warning in a development web request so the error page renders and the code stops',
         function (): void {
             $handler = new TestableAdvancedHandler(
-                clock: new FakeClock(),
-                environment: new Environment(sapi: 'fpm-fcgi', envVars: ['MARKO_ENV' => 'development']),
+                new FakeClock(),
+                new RecordingDeprecationLog(),
+                new Environment('fpm-fcgi', ['MARKO_ENV' => 'development']),
             );
 
             $originalLevel = error_reporting();
@@ -411,8 +523,9 @@ describe('AdvancedErrorHandler registration', function (): void {
 
     it('surfaces deprecations and notices without halting execution or clearing output buffers', function (): void {
         $handler = new TestableAdvancedHandler(
-            clock: new FakeClock(),
-            environment: new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']),
+            new FakeClock(),
+            new RecordingDeprecationLog(),
+            new Environment('cli', ['MARKO_ENV' => 'development']),
         );
 
         $originalLevel = error_reporting();
@@ -435,7 +548,7 @@ describe('AdvancedErrorHandler registration', function (): void {
     it(
         'respects error_reporting(): handleError() returns false for a level masked off by the current error_reporting setting',
         function (): void {
-            $handler = new TestableAdvancedHandler(new FakeClock());
+            $handler = new TestableAdvancedHandler(new FakeClock(), new RecordingDeprecationLog());
 
             $originalLevel = error_reporting();
             error_reporting(E_ERROR | E_WARNING);
@@ -449,7 +562,7 @@ describe('AdvancedErrorHandler registration', function (): void {
     );
 
     it('is idempotent: calling register() twice installs handlers only once', function (): void {
-        $handler = new TestableAdvancedHandler(new FakeClock());
+        $handler = new TestableAdvancedHandler(new FakeClock(), new RecordingDeprecationLog());
 
         $handler->register();
 
@@ -470,7 +583,7 @@ describe('AdvancedErrorHandler registration', function (): void {
     it(
         'registers a shutdown handler that surfaces a fatal error captured at shutdown (handleShutdown is idempotent and only acts on fatal error types)',
         function (): void {
-            $handler = new TestableAdvancedHandler(new FakeClock());
+            $handler = new TestableAdvancedHandler(new FakeClock(), new RecordingDeprecationLog());
 
             expect(method_exists($handler, 'handleShutdown'))->toBeTrue();
 
@@ -497,7 +610,7 @@ describe('AdvancedErrorHandler registration', function (): void {
     it(
         'each test restores prior handler state via unregister() so global handlers do not leak across the suite',
         function (): void {
-            $handler = new TestableAdvancedHandler(new FakeClock());
+            $handler = new TestableAdvancedHandler(new FakeClock(), new RecordingDeprecationLog());
 
             $handler->register();
             expect($handler->isRegistered())->toBeTrue();

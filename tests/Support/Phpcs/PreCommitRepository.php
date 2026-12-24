@@ -28,6 +28,7 @@ readonly class PreCommitRepository
         'rector.php',
         'tools/phpcs',
         'tools/fix-multiline-params.php',
+        'tools/rector',
     ];
 
     private function __construct(
@@ -57,9 +58,65 @@ readonly class PreCommitRepository
 
     public function stage(
         string $fixturePath,
+        string $stagedPath = self::STAGED_PATH,
     ): void {
-        $this->copy($fixturePath, $this->path . '/' . self::STAGED_PATH);
-        $this->mustRun(['git', 'add', self::STAGED_PATH]);
+        $this->copy($fixturePath, $this->path . '/' . $stagedPath);
+        $this->mustRun(['git', 'add', $stagedPath]);
+    }
+
+    public function workingContents(
+        string $relativePath,
+    ): string {
+        return (string) file_get_contents($this->path . '/' . $relativePath);
+    }
+
+    /**
+     * Commits what is staged. No hook runs, and the identity is passed in because CI has none.
+     */
+    public function commit(): void
+    {
+        $this->mustRun([
+            'git',
+            '-c',
+            'user.name=Fixture',
+            '-c',
+            'user.email=fixture@example.com',
+            '-c',
+            'commit.gpgsign=false',
+            'commit',
+            '--quiet',
+            '--no-verify',
+            '--message=Fixture',
+        ]);
+    }
+
+    /**
+     * Stages the rename of a committed file.
+     */
+    public function move(
+        string $from,
+        string $to,
+    ): void {
+        $this->makeDirectory(dirname($this->path . '/' . $to));
+        $this->mustRun(['git', 'mv', $from, $to]);
+    }
+
+    /**
+     * The status and paths of what is staged, with renames detected whatever the machine's git config says.
+     */
+    public function stagedStatus(): string
+    {
+        return $this->mustRun(['git', 'diff', '--cached', '--name-status', '--find-renames']);
+    }
+
+    /**
+     * Overwrites a file in the working copy, without staging it.
+     */
+    public function replace(
+        string $relativePath,
+        string $fixturePath,
+    ): void {
+        $this->copy($fixturePath, $this->path . '/' . $relativePath);
     }
 
     /**
@@ -72,9 +129,10 @@ readonly class PreCommitRepository
         return $this->run(['bash', '.githooks/pre-commit']);
     }
 
-    public function stagedContents(): string
-    {
-        return $this->mustRun(['git', 'show', ':' . self::STAGED_PATH]);
+    public function stagedContents(
+        string $stagedPath = self::STAGED_PATH,
+    ): string {
+        return $this->mustRun(['git', 'show', ':' . $stagedPath]);
     }
 
     public function remove(): void

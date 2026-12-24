@@ -48,7 +48,7 @@ readonly class GlobalLspInstallConsent
         $install = $this->confirmationPrompter->isInteractive()
             && $this->confirmationPrompter->confirm(
                 "Claude Code's PHP language server needs intelephense. Install $package globally with `npm install -g`?",
-                default: true,
+                true,
             );
 
         if ($install) {

@@ -30,18 +30,18 @@ function backtickQuotedQueue(
     $connection = SqliteConnection::withQueueTables($table);
     $connection->identifierDelimiter = '`';
     $queue = new DatabaseQueue(
-        connection: $connection,
-        jobEnvelope: new JobEnvelope(EncryptionConfigs::create(key: 'test-hmac-key-for-queue-database')),
-        failedJobHandler: TestFailedJobHandler::create(
+        $connection,
+        new JobEnvelope(EncryptionConfigs::create('test-hmac-key-for-queue-database')),
+        TestFailedJobHandler::create(
             new InMemoryFailedJobRepository(),
-            new JobEnvelope(EncryptionConfigs::create(key: 'test-hmac-key-for-queue-database')),
+            new JobEnvelope(EncryptionConfigs::create('test-hmac-key-for-queue-database')),
             new FakeClock('2026-10-05 12:00:00'),
         ),
-        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection, new Container()),
-        clock: new FakeClock('2026-10-05 12:00:00'),
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-        retryPolicy: TestRetryPolicy::create(),
-        table: $table,
+        new PgSqlQueryBuilderFactory($connection, new Container()),
+        new FakeClock('2026-10-05 12:00:00'),
+        DatabaseTimezoneConfig::fromName('UTC'),
+        TestRetryPolicy::create(),
+        $table,
     );
     $connection->statements = [];
 
@@ -94,11 +94,11 @@ describe('DatabaseFailedJobRepository identifier quoting', function (): void {
         $connection->statements = [];
 
         $repository->store(new FailedJob(
-            id: 'failed-1',
-            queue: 'default',
-            payload: 'payload',
-            exception: 'boom',
-            failedAt: new DateTimeImmutable('2026-10-05 12:00:00'),
+            'failed-1',
+            'default',
+            'payload',
+            'boom',
+            new DateTimeImmutable('2026-10-05 12:00:00'),
         ));
         $all = $repository->all();
         $found = $repository->find('failed-1');

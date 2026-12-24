@@ -60,7 +60,10 @@ it('accepts lowercase dotted role slugs and rejects uppercase, wildcards and whi
 });
 
 it('names the key and the declaring class in invalidPermissionKey', function (): void {
-    $exception = AdminAuthException::invalidPermissionKey('Posts.Edit', 'App\\Admin\\PostsSection');
+    $exception = AdminAuthException::invalidPermissionKey(
+        key: 'Posts.Edit',
+        declaringClass: 'App\\Admin\\PostsSection',
+    );
 
     expect($exception->getMessage())->toContain("'Posts.Edit'")
         ->and($exception->getMessage())->toContain("'App\\Admin\\PostsSection'")

@@ -122,7 +122,7 @@ function apiPrefixAdminUser(): AdminUser
     $user->email = 'admin@example.com';
     $user->password = 'hashed';
     $user->name = 'Admin User';
-    $user->setRoles(roles: [$role]);
+    $user->setRoles([$role]);
 
     return $user;
 }
@@ -133,7 +133,7 @@ function apiPrefixAdminUser(): AdminUser
 function apiPrefixCompileDiscoveryCache(
     string $base,
 ): void {
-    $app = new Application(vendorPath: "$base/vendor", modulesPath: "$base/modules", appPath: "$base/app");
+    $app = new Application("$base/vendor", "$base/modules", "$base/app");
 
     try {
         $app->initialize(false);

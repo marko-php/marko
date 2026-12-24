@@ -28,9 +28,9 @@ describe('Message', function (): void {
 
     it('creates Message with all properties accessible', function (): void {
         $message = new Message(
-            channel: 'notifications',
-            payload: '{"event":"user.created"}',
-            pattern: 'notif*',
+            'notifications',
+            '{"event":"user.created"}',
+            'notif*',
         );
 
         expect($message->channel)->toBe('notifications')

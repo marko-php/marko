@@ -5,6 +5,7 @@
 The following are handled automatically by the pre-commit toolchain (Rector, php-cs-fixer, PHPCS, fix-multiline-params). Do NOT spend time checking or fixing these — focus on the rules below that require judgment:
 
 - Constructor property promotion (Rector)
+- Positional arguments, and named arguments on Marko exception calls with two or more arguments (rule 18, Rector `PositionalArgumentsRector`; `composer rector:check` in CI)
 - Import organization, unused imports, alphabetization (php-cs-fixer)
 - Multiline method signatures with trailing commas (PHPCS + fix-multiline-params)
 - String interpolation curly brace removal (php-cs-fixer)
@@ -296,7 +297,7 @@ private function assertValidIdentifier(
     string $type,
 ): void {
     if (!preg_match(self::IDENTIFIER_PATTERN, $identifier)) {
-        throw SearchException::invalidIdentifier($identifier, $type);
+        throw SearchException::invalidIdentifier(identifier: $identifier, type: $type);
     }
 }
 ```
@@ -307,11 +308,11 @@ Sort directions are typed as `SortDirection` and written into SQL with `SortDire
 ```php
 // CORRECT
 $user = createTestAdminUser();
-$userRepo = createMockUserRepo(findReturn: $user);
+$userRepo = createMockUserRepo($user);
 
 // WRONG - passing values that match defaults
-$user = createTestAdminUser(id: 1, email: 'admin@example.com', name: 'Admin');
-$userRepo = createMockUserRepo(findReturn: null, rolesReturn: []);
+$user = createTestAdminUser(1, 'admin@example.com', 'Admin');
+$userRepo = createMockUserRepo(null, []);
 ```
 
 ### 13. No Magic Methods
@@ -378,6 +379,48 @@ return ($userAgent === null || $userAgent === '')
     : mb_substr($userAgent, 0, 255);
 ```
 
+### 17. One Way to Do Something
+A public API has one form. Don't add a second way to do what an existing method, attribute, option or return shape already does. If the existing way falls short, improve it, or replace it: deprecate the old form and remove it at the next breaking release. See "One Way to Do Something" in `.claude/architecture.md` for the test to apply.
+
+```php
+// WRONG - two return shapes for one job
+return [$price, 10.0, $currency];   // every argument, in order
+return ['discount' => 10.0];        // or only the changed ones, by name
+
+// CORRECT - one shape
+return [$price, 10.0, $currency];
+```
+
+### 18. Arguments Are Passed by Position
+Pass arguments by position, in the order of the signature. A name is written in three places:
+
+- **Attributes:** `#[Plugin(target: PriceCalculator::class)]`
+- **After a skipped optional parameter,** where PHP requires it: `new Column('email', 'varchar', unique: true)`. The arguments before the gap are positional.
+- **A Marko exception call with two or more arguments:** constructing one (`new`), or calling a static method on one through its class name, `self::` or `parent::`. Every argument is named, because `message`, `context` and `suggestion` are same-typed strings and nothing else catches a swap. With one argument the call is positional. A Marko exception is a class that implements `DetailedExceptionInterface`, or a throwable with both `getContext()` and `getSuggestion()`. A class whose constructor takes both a `context` and a `suggestion` (such as `UnsupportedFeature`, which carries an exception's texts) is constructed the same way.
+
+```php
+// CORRECT
+$manifest = $parser->parse($path, $source);
+throw BindingConflictException::multipleBindings(interface: $interface, modules: $modules);
+
+// WRONG - named with nothing skipped
+$manifest = $parser->parse(path: $path, source: $source);
+```
+
+Don't name an argument of an ordinary method unless a parameter before it is skipped: PHP matches the name against the method that actually runs, and a Preference, subclass or third-party driver may have renamed the parameter. For the same reason a call on `static` (`new static(...)`, `static::make(...)`) is never given names, and inside a Marko exception it is left exactly as written: at runtime `static` may be a subclass with other parameter names.
+
+You don't apply this by hand. `PositionalArgumentsRector` (`tools/rector/src`) rewrites calls in the pre-commit hook, and `composer rector:check` fails the CI `Lint` job when the rule would change a file under `packages/`.
+
+The rule leaves a call as written when it cannot rewrite it safely, and CI cannot see those calls, so write them in the right form yourself:
+
+- It cannot tell what is being called: an untyped receiver (a Pest `$this->property`, a value from `$container->get()`), a dynamic name, a method handled by `__call`, or a type whose classes disagree on the signature.
+- The call uses argument unpacking or partial application, or a variadic parameter collects the named argument.
+- Putting the arguments in signature order would change the order in which they are evaluated (an argument is a call or an interpolated string). Write such a call in signature order to begin with.
+
+After you change a signature, or make a class a Marko exception, run `composer rector` once: the hook only rewrites the files you stage, not the callers in other files, and CI checks them all.
+
+Parameter names are still part of the public API, because callers outside Marko may pass by name. Don't rename a parameter of a public or protected method outside a breaking release.
+
 ## Attribute Standards
 
 Attributes on classes, methods and properties go on their own line above the target. Stack multiple attributes vertically:
@@ -428,7 +471,7 @@ class BindingConflictException extends MarkoException
 | `context`    | Where it happened (help locate the issue) |
 | `suggestion` | How to fix it (guide toward the solution) |
 
-Use static factory methods for common cases. Include variable values in messages. Always use named parameters.
+Use static factory methods for common cases. Include variable values in messages. A call that constructs a Marko exception, or calls its static factory, with two or more arguments names every argument (rule 18); with one argument it is positional.
 
 An exception that must extend another class (for example `JsonException`) implements `Marko\Core\Exceptions\DetailedExceptionInterface` with `getContext()` and `getSuggestion()`, so the error page, error reports and logs still show both texts.
 
@@ -517,6 +560,8 @@ private function discoverObservers(): void
 
 The pre-commit hook (`.githooks/pre-commit`) runs: Rector → fix-multiline-params → PHP-CS-Fixer → PHPCBF → PHP-CS-Fixer → PHPCS.
 
+If Rector itself fails (a staged file it cannot parse, a broken `rector.php`), the hook stops the commit and shows Rector's output; nothing is re-staged. Fix the file, or add a file with a deliberate syntax error to `withSkip` in `rector.php`.
+
 The hook is installed automatically by `composer install` (and `composer update`): `tools/install-git-hooks.php` sets `core.hooksPath` to `.githooks`. Worktrees share the main repository's git config, so one install covers every checkout. The installer leaves a custom `core.hooksPath` alone and prints a warning, and skips quietly outside a git checkout or when git cannot run.
 
 Config files: `rector.php`, `.php-cs-fixer.php`, `phpcs.xml`, `tools/fix-multiline-params.php`, `tools/phpcs/Marko`
@@ -570,7 +615,7 @@ In config files, read environment variables through `Marko\Config\Env`, never wi
 
 ```php
 // CORRECT
-'default_ttl' => Env::int('PAGE_CACHE_TTL', 3600, min: 0),
+'default_ttl' => Env::int('PAGE_CACHE_TTL', 3600, Range::atLeast(0)),
 'cookie_secure' => Env::bool('MERCURE_COOKIE_SECURE', true),
 
 // WRONG - 'abc' becomes 0, 'ture' becomes false, silently

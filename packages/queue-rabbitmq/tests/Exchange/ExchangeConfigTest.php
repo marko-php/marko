@@ -7,8 +7,8 @@ use Marko\Queue\Rabbitmq\Exchange\ExchangeType;
 
 it('creates ExchangeConfig with required name and type', function (): void {
     $config = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     expect($config->name)->toBe('test-exchange')
@@ -19,11 +19,11 @@ it('creates ExchangeConfig with all options including arguments', function (): v
     $arguments = ['x-match' => 'all'];
 
     $config = new ExchangeConfig(
-        name: 'headers-exchange',
-        type: ExchangeType::Headers,
-        durable: false,
-        autoDelete: true,
-        arguments: $arguments,
+        'headers-exchange',
+        ExchangeType::Headers,
+        false,
+        true,
+        $arguments,
     );
 
     expect($config->name)->toBe('headers-exchange')
@@ -35,8 +35,8 @@ it('creates ExchangeConfig with all options including arguments', function (): v
 
 it('defaults to durable non-auto-delete exchange', function (): void {
     $config = new ExchangeConfig(
-        name: 'default-exchange',
-        type: ExchangeType::Fanout,
+        'default-exchange',
+        ExchangeType::Fanout,
     );
 
     expect($config->durable)->toBeTrue()

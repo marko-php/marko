@@ -117,7 +117,7 @@ describe('MySqlConnection exception translation', function (): void {
         $translator = new RecordingMySqlExceptionTranslator();
         $connection = sqliteBackedMySqlConnection($translator);
         $unreachable = new MySqlConnection(
-            SharedConnectionContainer::config(host: 'nonexistent.invalid.host'),
+            SharedConnectionContainer::config('nonexistent.invalid.host'),
             exceptionTranslator: $translator,
         );
 

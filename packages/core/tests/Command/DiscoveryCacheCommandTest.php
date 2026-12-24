@@ -148,10 +148,10 @@ it('reports module, middleware and section counts from discovery:cache', functio
 it('lists files discovery skipped because they reference an uninstalled Marko package', function (): void {
     DiscoverySkips::clear();
     DiscoverySkips::record(new DiscoverySkip(
-        filePath: '/app/src/Plugin/AuthPlugin.php',
-        className: 'App\\Plugin\\AuthPlugin',
-        missingClass: 'Marko\\Nope\\Foo',
-        missingPackage: 'marko/nope',
+        '/app/src/Plugin/AuthPlugin.php',
+        'App\\Plugin\\AuthPlugin',
+        'Marko\\Nope\\Foo',
+        'marko/nope',
     ));
 
     $dir = sys_get_temp_dir() . '/marko_cache_cmd_test_' . uniqid('', true);

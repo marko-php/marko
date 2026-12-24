@@ -736,9 +736,9 @@ describe('plugin interception', function (): void {
         $container->setPluginInterceptor($interceptor);
 
         $registry->register(new PluginDefinition(
-            pluginClass: PluggableServicePlugin::class,
-            targetClass: PluggableService::class,
-            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue']],
+            PluggableServicePlugin::class,
+            PluggableService::class,
+            ['getValue' => ['pluginMethod' => 'beforeGetValue']],
         ));
 
         $instance = $container->get(PluggableService::class);
@@ -766,9 +766,9 @@ describe('plugin interception', function (): void {
         $container->singleton(PluggableService::class);
 
         $registry->register(new PluginDefinition(
-            pluginClass: PluggableServicePlugin::class,
-            targetClass: PluggableService::class,
-            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue']],
+            PluggableServicePlugin::class,
+            PluggableService::class,
+            ['getValue' => ['pluginMethod' => 'beforeGetValue']],
         ));
 
         $instance1 = $container->get(PluggableService::class);
@@ -787,9 +787,9 @@ describe('plugin interception', function (): void {
         $container->bind(PluggableService::class, fn () => new PluggableService());
 
         $registry->register(new PluginDefinition(
-            pluginClass: PluggableServicePlugin::class,
-            targetClass: PluggableService::class,
-            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue']],
+            PluggableServicePlugin::class,
+            PluggableService::class,
+            ['getValue' => ['pluginMethod' => 'beforeGetValue']],
         ));
 
         $instance = $container->get(PluggableService::class);
@@ -804,9 +804,9 @@ describe('plugin interception', function (): void {
         $container->setPluginInterceptor($interceptor);
 
         $registry->register(new PluginDefinition(
-            pluginClass: PluggableServicePlugin::class,
-            targetClass: PluggableService::class,
-            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue']],
+            PluggableServicePlugin::class,
+            PluggableService::class,
+            ['getValue' => ['pluginMethod' => 'beforeGetValue']],
         ));
 
         $rawInstance = new PluggableService();
@@ -821,8 +821,8 @@ describe('plugin interception', function (): void {
     it('applies plugin proxy after preference resolution', function (): void {
         $preferenceRegistry = new PreferenceRegistry();
         $preferenceRegistry->register(
-            original: PluggableService::class,
-            replacement: PluginPreferredService::class,
+            PluggableService::class,
+            PluginPreferredService::class,
         );
 
         $container = new Container($preferenceRegistry);
@@ -831,9 +831,9 @@ describe('plugin interception', function (): void {
         $container->setPluginInterceptor($interceptor);
 
         $registry->register(new PluginDefinition(
-            pluginClass: PluggableServicePlugin::class,
-            targetClass: PluginPreferredService::class,
-            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue']],
+            PluggableServicePlugin::class,
+            PluginPreferredService::class,
+            ['getValue' => ['pluginMethod' => 'beforeGetValue']],
         ));
 
         $instance = $container->get(PluggableService::class);
@@ -927,9 +927,9 @@ describe('plugin interception - end to end', function (): void {
         $container->instance(E2eTrackingPlugin::class, $tracking);
 
         $registry->register(new PluginDefinition(
-            pluginClass: E2eTrackingPlugin::class,
-            targetClass: E2eService::class,
-            beforeMethods: ['getValue' => ['pluginMethod' => 'beforeGetValue']],
+            E2eTrackingPlugin::class,
+            E2eService::class,
+            ['getValue' => ['pluginMethod' => 'beforeGetValue']],
         ));
 
         $instance = $container->get(E2eService::class);
@@ -945,8 +945,8 @@ describe('plugin interception - end to end', function (): void {
         $container->setPluginInterceptor($interceptor);
 
         $registry->register(new PluginDefinition(
-            pluginClass: E2eAfterPlugin::class,
-            targetClass: E2eService::class,
+            E2eAfterPlugin::class,
+            E2eService::class,
             afterMethods: ['getValue' => ['pluginMethod' => 'afterGetValue']],
         ));
 
@@ -963,9 +963,9 @@ describe('plugin interception - end to end', function (): void {
         $container->setPluginInterceptor($interceptor);
 
         $registry->register(new PluginDefinition(
-            pluginClass: E2eBeforePlugin::class,
-            targetClass: E2eService::class,
-            beforeMethods: ['greet' => ['pluginMethod' => 'beforeGreet']],
+            E2eBeforePlugin::class,
+            E2eService::class,
+            ['greet' => ['pluginMethod' => 'beforeGreet']],
         ));
 
         $instance = $container->get(E2eService::class);
@@ -981,8 +981,8 @@ describe('plugin interception - end to end', function (): void {
         $container->setPluginInterceptor($interceptor);
 
         $registry->register(new PluginDefinition(
-            pluginClass: E2eAfterPlugin::class,
-            targetClass: E2eService::class,
+            E2eAfterPlugin::class,
+            E2eService::class,
             afterMethods: ['getValue' => ['pluginMethod' => 'afterGetValue']],
         ));
 
@@ -995,8 +995,8 @@ describe('plugin interception - end to end', function (): void {
     it('fires plugins on preference-resolved objects', function (): void {
         $preferenceRegistry = new PreferenceRegistry();
         $preferenceRegistry->register(
-            original: E2eConcreteService::class,
-            replacement: E2eReplacementService::class,
+            E2eConcreteService::class,
+            E2eReplacementService::class,
         );
 
         $container = new Container($preferenceRegistry);
@@ -1005,8 +1005,8 @@ describe('plugin interception - end to end', function (): void {
         $container->setPluginInterceptor($interceptor);
 
         $registry->register(new PluginDefinition(
-            pluginClass: E2eConcretePlugin::class,
-            targetClass: E2eReplacementService::class,
+            E2eConcretePlugin::class,
+            E2eReplacementService::class,
             afterMethods: ['compute' => ['pluginMethod' => 'afterCompute']],
         ));
 
@@ -1024,8 +1024,8 @@ describe('plugin interception - end to end', function (): void {
         $container->singleton(E2eService::class);
 
         $registry->register(new PluginDefinition(
-            pluginClass: E2eAfterPlugin::class,
-            targetClass: E2eService::class,
+            E2eAfterPlugin::class,
+            E2eService::class,
             afterMethods: ['getValue' => ['pluginMethod' => 'afterGetValue']],
         ));
 

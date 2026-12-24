@@ -10,7 +10,7 @@ use Marko\Routing\Http\Request;
 
 describe('EntityNotFoundException', function (): void {
     it('returns EntityNotFoundException from RepositoryException::entityNotFound', function (): void {
-        $exception = RepositoryException::entityNotFound('App\\Blog\\Entity\\Post', 42);
+        $exception = RepositoryException::entityNotFound(entityClass: 'App\\Blog\\Entity\\Post', id: 42);
 
         expect($exception)->toBeInstanceOf(EntityNotFoundException::class)
             ->and($exception->getMessage())->toBe("Entity 'App\\Blog\\Entity\\Post' with ID 42 not found")
@@ -22,7 +22,7 @@ describe('EntityNotFoundException', function (): void {
         $caught = null;
 
         try {
-            throw RepositoryException::entityNotFound('App\\Blog\\Entity\\Post', 'abc');
+            throw RepositoryException::entityNotFound(entityClass: 'App\\Blog\\Entity\\Post', id: 'abc');
         } catch (RepositoryException $e) {
             $caught = $e;
         }
@@ -31,7 +31,7 @@ describe('EntityNotFoundException', function (): void {
     });
 
     it('maps to 404 with a generic message', function (): void {
-        $exception = RepositoryException::entityNotFound('App\\Blog\\Entity\\Post', 42);
+        $exception = RepositoryException::entityNotFound(entityClass: 'App\\Blog\\Entity\\Post', id: 42);
 
         expect($exception)->toBeInstanceOf(HttpExceptionInterface::class)
             ->and($exception->getStatusCode())->toBe(404)
@@ -40,10 +40,10 @@ describe('EntityNotFoundException', function (): void {
     });
 
     it('renders 404 without leaking the entity class or ID', function (): void {
-        $exception = RepositoryException::entityNotFound('App\\Blog\\Entity\\Post', 987654);
+        $exception = RepositoryException::entityNotFound(entityClass: 'App\\Blog\\Entity\\Post', id: 987654);
         $renderer = new ExceptionRenderer();
 
-        $json = $renderer->render($exception, new Request(server: ['HTTP_ACCEPT' => 'application/json']));
+        $json = $renderer->render($exception, new Request(['HTTP_ACCEPT' => 'application/json']));
         $html = $renderer->render($exception, new Request());
 
         expect($json->statusCode())->toBe(404)

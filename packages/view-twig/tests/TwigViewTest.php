@@ -157,7 +157,7 @@ describe('TwigView', function (): void {
         file_put_contents($templatePath, '<p>{{ undefined_var }}</p>');
 
         $resolver = makeTwigResolver(['test::strict' => $templatePath]);
-        $env = makeTwigEnv($resolver, strictVariables: true);
+        $env = makeTwigEnv($resolver, true);
 
         $view = new TwigView($env, ViewProviders::merger());
 

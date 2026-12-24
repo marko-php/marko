@@ -15,8 +15,8 @@ it(
 
         $modules = [
             new ModuleManifest(
-                name: 'marko/admin-panel-latte',
-                version: '1.0.0',
+                'marko/admin-panel-latte',
+                '1.0.0',
                 path: $adminPanelLatteDir,
                 source: 'vendor',
                 extra: ['marko' => ['templates_for' => 'marko/admin-panel']],

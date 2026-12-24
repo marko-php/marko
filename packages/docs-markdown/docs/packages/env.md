@@ -69,10 +69,11 @@ Environment variables should only be referenced in [config](/docs/packages/confi
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'host' => Env::string('DB_HOST', 'localhost'),
-    'port' => Env::int('DB_PORT', 3306, min: 1, max: 65535),
+    'port' => Env::int('DB_PORT', 3306, Range::between(1, 65535)),
     'name' => Env::string('DB_NAME', 'marko'),
 ];
 ```
@@ -121,10 +122,11 @@ return [
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'hub_url' => Env::string('MERCURE_URL', 'http://localhost/.well-known/mercure'),
-    'subscriber_jwt_ttl' => Env::int('MERCURE_SUBSCRIBER_JWT_TTL', 3600, min: 0),
+    'subscriber_jwt_ttl' => Env::int('MERCURE_SUBSCRIBER_JWT_TTL', 3600, Range::atLeast(0)),
     'cookie_secure' => Env::bool('MERCURE_COOKIE_SECURE', true),
 ];
 ```
@@ -135,7 +137,7 @@ What each version does with the same `.env` values:
 |---|---|---|
 | `MERCURE_SUBSCRIBER_JWT_TTL=7200` | `7200` | `7200` |
 | `MERCURE_SUBSCRIBER_JWT_TTL=1h` | `(int) '1h'` is `1`, so tokens expire after one second | Throws `ConfigException`: `Environment variable "MERCURE_SUBSCRIBER_JWT_TTL" must be an integer`, `Got "1h"` |
-| `MERCURE_SUBSCRIBER_JWT_TTL=-5` | `-5` | Throws, because of `min: 0` |
+| `MERCURE_SUBSCRIBER_JWT_TTL=-5` | `-5` | Throws, because of `Range::atLeast(0)` |
 | `MERCURE_COOKIE_SECURE=off` | The string `'off'`, which is truthy, so the cookie stays secure when you meant to turn it off | `false` |
 | `MERCURE_COOKIE_SECURE=ture` | The string `'ture'`, accepted without complaint | Throws: `must be a boolean`, `Got "ture"`, listing the accepted values |
 | `MERCURE_COOKIE_SECURE=` (empty) | `''`, which is falsy | `true`, the default |

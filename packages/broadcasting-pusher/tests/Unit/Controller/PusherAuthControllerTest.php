@@ -68,13 +68,13 @@ function pusherAuthController(
     $guard->setUser($user);
 
     return new PusherAuthController(
-        pusherSignature: new PusherSignature(new PusherConfig(
-            appId: '3',
-            key: '278d425bdf160c739803',
-            secret: $secret,
+        new PusherSignature(new PusherConfig(
+            '3',
+            '278d425bdf160c739803',
+            $secret,
         )),
-        channelRegistry: $channelRegistry,
-        guard: $guard,
+        $channelRegistry,
+        $guard,
     );
 }
 
@@ -84,7 +84,7 @@ function pusherAuthController(
 function pusherAuthRequest(
     array $post,
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => 'POST'], post: $post);
+    return new Request(['REQUEST_METHOD' => 'POST'], post: $post);
 }
 
 describe('PusherAuthController', function (): void {
@@ -172,7 +172,7 @@ describe('PusherAuthController', function (): void {
     });
 
     it('lets a PusherException from missing credentials propagate instead of answering 403', function (): void {
-        expect(fn () => pusherAuthController(new FakeAuthenticatable(), secret: '')->authorize(
+        expect(fn () => pusherAuthController(new FakeAuthenticatable(), '')->authorize(
             pusherAuthRequest(['socket_id' => '1234.1234', 'channel_name' => 'private-foobar']),
         ))->toThrow(PusherException::class);
     });

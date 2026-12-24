@@ -77,9 +77,9 @@ readonly class PackageAllowlist
             || array_filter($value, 'is_string') !== $value
         ) {
             throw DevAiInstallException::invalidConfig(
-                self::ALLOW_PACKAGES_KEY,
-                'a list of package names (e.g. [\'acme/blog\'])',
-                $value,
+                key: self::ALLOW_PACKAGES_KEY,
+                expected: 'a list of package names (e.g. [\'acme/blog\'])',
+                value: $value,
             );
         }
 

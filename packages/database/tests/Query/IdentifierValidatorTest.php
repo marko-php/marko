@@ -167,7 +167,7 @@ describe('IdentifierValidator::assertNoDangerousPatterns', function (): void {
     it('rejects a # comment marker when the dialect treats # as a comment', function (): void {
         expect(fn () => IdentifierValidator::assertNoDangerousPatterns(
             "name = '' OR 1=1 #'",
-            hashStartsComment: true,
+            true,
         ))->toThrow(InvalidColumnException::class);
     });
 

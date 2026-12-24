@@ -123,17 +123,17 @@ function makeRoute(
     string $path = '/test',
 ): RouteDefinition {
     return new RouteDefinition(
-        method: 'GET',
-        path: $path,
-        controller: $controller,
-        action: $action,
+        'GET',
+        $path,
+        $controller,
+        $action,
     );
 }
 
 function makeRequest(
     string $path = '/test',
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path]);
+    return new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path]);
 }
 
 describe('LayoutMiddleware', function (): void {

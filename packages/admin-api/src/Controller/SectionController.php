@@ -54,7 +54,7 @@ readonly class SectionController
             $sections,
         );
 
-        return ApiResponse::success(data: $data);
+        return ApiResponse::success($data);
     }
 
     /**
@@ -95,7 +95,7 @@ readonly class SectionController
             )),
         );
 
-        return ApiResponse::success(data: [
+        return ApiResponse::success([
             'id' => $section->getId(),
             'label' => $section->getLabel(),
             'icon' => $section->getIcon(),

@@ -42,10 +42,10 @@ describe('named routes', function (): void {
     it('finds a route by name', function (): void {
         $collection = new RouteCollection();
         $route = new RouteDefinition(
-            method: 'GET',
-            path: '/posts/{id}',
-            controller: 'C',
-            action: 'show',
+            'GET',
+            '/posts/{id}',
+            'C',
+            'show',
             name: 'posts.show',
         );
         $collection->add($route);
@@ -58,10 +58,10 @@ describe('named routes', function (): void {
         $collection = new RouteCollection();
         $collection->add(
             new RouteDefinition(
-                method: 'GET',
-                path: '/posts',
-                controller: 'App\\PostController',
-                action: 'index',
+                'GET',
+                '/posts',
+                'App\\PostController',
+                'index',
                 name: 'posts',
             ),
         );
@@ -69,10 +69,10 @@ describe('named routes', function (): void {
         try {
             $collection->add(
                 new RouteDefinition(
-                    method: 'GET',
-                    path: '/articles',
-                    controller: 'App\\ArticleController',
-                    action: 'list',
+                    'GET',
+                    '/articles',
+                    'App\\ArticleController',
+                    'list',
                     name: 'posts',
                 ),
             );
@@ -103,12 +103,12 @@ describe('named routes', function (): void {
 
     it('copies every field when cloning a definition for another controller', function (): void {
         $route = new RouteDefinition(
-            method: 'GET',
-            path: '/posts/{id:\d+}',
-            controller: 'Parent',
-            action: 'show',
-            middleware: ['M'],
-            name: 'posts.show',
+            'GET',
+            '/posts/{id:\d+}',
+            'Parent',
+            'show',
+            ['M'],
+            'posts.show',
         );
 
         $copy = $route->withController('Child');

@@ -21,9 +21,9 @@ return [
             $base = $container->get(ProjectPaths::class)->base;
 
             return new ProcOpenBackgroundCommandLauncher(
-                phpBinary: PHP_BINARY,
-                markoBinary: $base . '/vendor/bin/marko',
-                workingDirectory: $base,
+                PHP_BINARY,
+                $base . '/vendor/bin/marko',
+                $base,
             );
         },
     ],

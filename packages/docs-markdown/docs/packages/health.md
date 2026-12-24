@@ -165,22 +165,22 @@ readonly class RedisHealthCheck implements HealthCheckInterface
             $duration = microtime(true) - $start;
 
             return new HealthResult(
-                name: $this->getName(),
-                status: HealthStatus::Healthy,
-                message: 'Redis connection successful',
-                metadata: [],
-                duration: $duration,
+                $this->getName(),
+                HealthStatus::Healthy,
+                'Redis connection successful',
+                [],
+                $duration,
             );
         } catch (Throwable $e) {
             $duration = microtime(true) - $start;
 
             return new HealthResult(
-                name: $this->getName(),
-                status: HealthStatus::Unhealthy,
-                message: 'Redis connection failed',
-                metadata: [],
-                duration: $duration,
-                exception: $e,
+                $this->getName(),
+                HealthStatus::Unhealthy,
+                'Redis connection failed',
+                [],
+                $duration,
+                $e,
             );
         }
     }

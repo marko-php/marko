@@ -68,7 +68,7 @@ readonly class LayoutProcessor implements LayoutProcessorInterface
                 $definition->slot !== null
                 && !in_array($definition->slot, $allDefinedSlots, true)
             ) {
-                throw SlotNotFoundException::forSlot($definition->slot, $layoutComponentClass);
+                throw SlotNotFoundException::forSlot(slot: $definition->slot, layout: $layoutComponentClass);
             }
         }
 
@@ -147,7 +147,7 @@ readonly class LayoutProcessor implements LayoutProcessorInterface
             $componentHtml,
             $matches,
         ) === 1) {
-            throw SlotNotFoundException::forUndeclaredSubSlot($matches[1], $componentClass);
+            throw SlotNotFoundException::forUndeclaredSubSlot(slot: $matches[1], component: $componentClass);
         }
     }
 
@@ -200,7 +200,7 @@ readonly class LayoutProcessor implements LayoutProcessorInterface
     ): void {
         if (in_array($slot, $visiting, true)) {
             $chain = [...$visiting, $slot];
-            throw CircularSlotException::forSlot($slot, $chain);
+            throw CircularSlotException::forSlot(slot: $slot, chain: $chain);
         }
 
         if (in_array($slot, $visited, true)) {

@@ -30,14 +30,14 @@ class LockTimeoutException extends QueryException
         string $sql,
         array $bindings,
     ): self {
-        $driverMessage = self::redact(self::firstLine($previous->getMessage()), $bindings);
+        $driverMessage = self::redact(text: self::firstLine($previous->getMessage()), bindings: $bindings);
 
         return new self(
             message: "Could not acquire a lock: $driverMessage",
             sql: $sql,
             bindings: $bindings,
             sqlState: self::sqlStateOf($previous),
-            context: self::contextFor($sql, $bindings),
+            context: self::contextFor(sql: $sql, bindings: $bindings),
             suggestion: 'Another transaction holds the lock. Catch LockTimeoutException to retry later or '
                 . 'report the row as busy, use skipLocked() to skip locked rows, or keep the transactions '
                 . 'that hold the lock shorter',

@@ -91,8 +91,8 @@ class IntegrationRabbitmq
     public static function connection(): RabbitmqConnection
     {
         return new RabbitmqConnection(
-            host: (string) self::host(),
-            port: self::port(),
+            (string) self::host(),
+            self::port(),
         );
     }
 
@@ -109,7 +109,7 @@ class IntegrationRabbitmq
 
     public static function envelope(): JobEnvelope
     {
-        return new JobEnvelope(EncryptionConfigs::create(key: 'test-hmac-key-for-queue-rabbitmq'));
+        return new JobEnvelope(EncryptionConfigs::create('test-hmac-key-for-queue-rabbitmq'));
     }
 
     public static function queue(
@@ -118,7 +118,7 @@ class IntegrationRabbitmq
     ): RabbitmqQueue {
         return new RabbitmqQueue(
             $connection,
-            new ExchangeConfig(name: $exchange, type: ExchangeType::Direct),
+            new ExchangeConfig($exchange, ExchangeType::Direct),
             self::envelope(),
         );
     }

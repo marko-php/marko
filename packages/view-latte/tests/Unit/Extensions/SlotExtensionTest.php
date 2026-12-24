@@ -182,7 +182,7 @@ describe('SlotExtension', function (): void {
         $viewConfig->method('cacheDirectory')->willReturn($cacheDir);
         $viewConfig->method('autoRefresh')->willReturn(true);
 
-        $latteViewConfig = new LatteViewConfig(strictTypes: true);
+        $latteViewConfig = new LatteViewConfig(true);
 
         $factory = new LatteEngineFactory(
             $viewConfig,

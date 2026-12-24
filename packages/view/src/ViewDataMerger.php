@@ -48,7 +48,11 @@ class ViewDataMerger implements ResettableInterface
         foreach ($this->resolvedProviders() as $providerClass => $provider) {
             foreach ($provider->data() as $key => $value) {
                 if (isset($owners[$key])) {
-                    throw ViewProviderException::duplicateDataKey((string) $key, $owners[$key], $providerClass);
+                    throw ViewProviderException::duplicateDataKey(
+                        key: (string) $key,
+                        firstProvider: $owners[$key],
+                        secondProvider: $providerClass,
+                    );
                 }
 
                 $owners[$key] = $providerClass;

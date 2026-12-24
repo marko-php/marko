@@ -51,14 +51,14 @@ function challengeAuthManager(
     ]));
 
     return new AuthManager(
-        config: $config,
-        session: $session,
-        providerResolver: BoundProviderResolver::for(new FakeUserProvider([1 => new FakeAuthenticatable(id: 1)])),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $config,
+        $session,
+        BoundProviderResolver::for(new FakeUserProvider([1 => new FakeAuthenticatable(1)])),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
         loginChallengeResolver: $withResolver ? new LoginChallengeResolver(new Container()) : null,
     );
 }
@@ -105,6 +105,6 @@ it('throws when a guard whose driver does not support challenges lists them', fu
 it('throws when challenges are configured but the manager has no challenge resolver', function (): void {
     challengeAuthManager(
         ['web' => ['driver' => 'session', 'challenges' => [AlwaysRequiredChallenge::class]]],
-        withResolver: false,
+        false,
     )->guard('web');
 })->throws(AuthException::class, "Guard 'web' lists login challenges, but AuthManager has no LoginChallengeResolver");

@@ -21,7 +21,9 @@ return new PackageCase(
             ->and($encryptor->decrypt($encrypted))->toBe('card 4242')
             ->and($encryptor->encrypt('card 4242'))->not->toBe($encrypted);
 
-        $payload['value'] = base64_encode('x' . substr((string) base64_decode($payload['value'], true), 1));
+        // Flip one bit of the first byte, so the value always differs from the original.
+        $value = (string) base64_decode($payload['value'], true);
+        $payload['value'] = base64_encode(chr(ord($value[0]) ^ 1) . substr($value, 1));
         $tampered = base64_encode(json_encode($payload, JSON_THROW_ON_ERROR));
 
         expect(fn () => $encryptor->decrypt($tampered))->toThrow(DecryptionException::class);

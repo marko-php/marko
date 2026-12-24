@@ -52,13 +52,13 @@ function csrfPipeline(): MiddlewarePipeline
     $container = new Container(new PreferenceRegistry());
     $container->instance(OuterHeaderMiddleware::class, new OuterHeaderMiddleware());
     $container->instance(CorsMiddleware::class, new CorsMiddleware(new CorsConfig(
-        paths: ['*'],
-        allowedOrigins: ['https://app.example.com'],
-        allowedMethods: ['GET', 'POST'],
-        allowedHeaders: ['Content-Type'],
-        exposeHeaders: [],
-        supportsCredentials: false,
-        maxAge: 0,
+        ['*'],
+        ['https://app.example.com'],
+        ['GET', 'POST'],
+        ['Content-Type'],
+        [],
+        false,
+        0,
     )));
     $container->instance(CsrfMiddleware::class, Helpers::createCsrfMiddleware(new RejectingTokenManager()));
 
@@ -78,7 +78,7 @@ describe('CsrfTokenMismatchException HTTP mapping', function (): void {
     it('returns 419 when CsrfMiddleware rejects a request through the pipeline', function (): void {
         $response = csrfPipeline()->process(
             [CsrfMiddleware::class],
-            new Request(server: ['REQUEST_METHOD' => 'POST', 'HTTP_ACCEPT' => 'application/json']),
+            new Request(['REQUEST_METHOD' => 'POST', 'HTTP_ACCEPT' => 'application/json']),
             fn (Request $request): Response => new Response('should not run'),
         );
 
@@ -89,7 +89,7 @@ describe('CsrfTokenMismatchException HTTP mapping', function (): void {
     it('lets an outer header middleware and CorsMiddleware decorate the 419 response', function (): void {
         $response = csrfPipeline()->process(
             [OuterHeaderMiddleware::class, CorsMiddleware::class, CsrfMiddleware::class],
-            new Request(server: [
+            new Request([
                 'REQUEST_METHOD' => 'POST',
                 'HTTP_ORIGIN' => 'https://app.example.com',
             ]),

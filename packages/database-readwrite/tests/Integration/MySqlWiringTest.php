@@ -219,7 +219,7 @@ function makeMySqlSpyFactory(
                 && $isFirstReplica
                 && $this->failFirstReplica;
 
-            return makeMySqlTestConnection(failOnQuery: $shouldFail);
+            return makeMySqlTestConnection($shouldFail);
         }
     };
 }
@@ -287,8 +287,8 @@ describe('mysql wiring integration', function (): void {
 
     it('uses WeightedReplicaSelector when read_strategy is weighted with mysql config', function (): void {
         $config = makeMySqlConfigRepository(
-            readStrategy: 'weighted',
-            reads: [
+            'weighted',
+            [
                 ['driver' => 'mysql', 'host' => 'read-host-1', 'port' => 3306, 'database' => 'app_db', 'username' => 'app_user', 'password' => 'secret', 'weight' => 1],
                 ['driver' => 'mysql', 'host' => 'read-host-2', 'port' => 3306, 'database' => 'app_db', 'username' => 'app_user', 'password' => 'secret', 'weight' => 3],
             ],
@@ -317,7 +317,7 @@ describe('mysql wiring integration', function (): void {
         );
 
         $failFirstReplica = true;
-        $factory = makeMySqlSpyFactory(failFirstReplica: $failFirstReplica);
+        $factory = makeMySqlSpyFactory($failFirstReplica);
         $container = makeMySqlContainer($config, $factory);
 
         $boot = getMySqlBootCallback();

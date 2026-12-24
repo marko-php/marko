@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Marko\Filesystem\Exceptions;
 
 use Exception;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Throwable;
 
-class FilesystemException extends Exception
+class FilesystemException extends Exception implements DetailedExceptionInterface
 {
     public function __construct(
         string $message,

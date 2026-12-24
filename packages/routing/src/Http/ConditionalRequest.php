@@ -25,9 +25,9 @@ readonly class ConditionalRequest
         Request $request,
     ): self {
         return new self(
-            ifNoneMatch: $request->header('If-None-Match'),
-            ifModifiedSince: $request->header('If-Modified-Since'),
-            ifRange: $request->header('If-Range'),
+            $request->header('If-None-Match'),
+            $request->header('If-Modified-Since'),
+            $request->header('If-Range'),
         );
     }
 

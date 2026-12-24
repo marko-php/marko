@@ -8,7 +8,8 @@ Marko is a modular PHP 8.6+ framework combining Magento's extensibility with Lar
 2. **Explicit over implicit** - No magic, everything discoverable
 3. **Pragmatically opinionated** - Guide toward better patterns, grounded in real-world needs
 4. **True modularity** - Interface/implementation split, clean boundaries
-5. **No pseudo-functionality** - Don't build fake features to demonstrate concepts; only build real functionality when core supports it. If there's nothing meaningful to build, build nothing.
+5. **One way to do something** - Every job has one way to do it, and the docs show that way. Don't add a second form of an API, an alternative syntax, or an option that does what an existing one does, unless it replaces the first (which is then deprecated and removed at the next breaking release). Preferences and plugins are how a project does something else; they are not a reason to offer two forms
+6. **No pseudo-functionality** - Don't build fake features to demonstrate concepts; only build real functionality when core supports it. If there's nothing meaningful to build, build nothing.
 
 ## Commands
 
@@ -27,6 +28,9 @@ composer test:all
 
 # Lint (fix)
 ./vendor/bin/php-cs-fixer fix
+
+# Argument style check (positional arguments; the pre-commit hook fixes it, CI fails on it)
+composer rector:check
 
 # Static analysis (PHPStan level 6) — NOT part of composer test; must be zero errors.
 # Covers the src directory of every package, not tests, module.php or config files

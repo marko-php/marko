@@ -80,13 +80,13 @@ it('builds DiffCalculator from module.php with the configured ignore list', func
         'password' => 'secret',
         'migrations' => ['ignore_indexes' => ['*_gin_idx']],
     ]));
-    $columns = [new Column(name: 'id', type: 'INT', primaryKey: true)];
+    $columns = [new Column('id', 'INT', primaryKey: true)];
 
     $calculator = $binding($container);
     $diff = $calculator->calculate(
-        ['shows' => new Table(name: 'shows', columns: $columns)],
-        ['shows' => new Table(name: 'shows', columns: $columns, indexes: [
-            new Index(name: 'shows_tags_gin_idx', columns: ['id']),
+        ['shows' => new Table('shows', $columns)],
+        ['shows' => new Table('shows', $columns, [
+            new Index('shows_tags_gin_idx', ['id']),
         ])],
     );
 

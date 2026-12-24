@@ -239,7 +239,7 @@ readonly class TrackPageViewMiddleware implements MiddlewareInterface
         $response = $next($request);
 
         // Track after the controller has run, so a request that throws is not counted
-        $this->analytics->trackPageView(path: $request->path());
+        $this->analytics->trackPageView($request->path());
 
         return $response;
     }

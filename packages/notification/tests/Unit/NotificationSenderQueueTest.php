@@ -209,7 +209,7 @@ it('queues one job per channel and recipient', function (): void {
 
 it('queues one job for all recipients of a batch channel', function (): void {
     $queue = new FakeQueue();
-    $sender = new NotificationSender(queueRetryManager(new QueueRetryLog(), databaseSendsInBatches: true), $queue);
+    $sender = new NotificationSender(queueRetryManager(new QueueRetryLog(), true), $queue);
     $first = new StoredNotifiable(1);
     $second = new StoredNotifiable(2);
 
@@ -227,7 +227,7 @@ it('does not build a channel registered as a closure when queueing', function ()
     };
     $manager = new NotificationManager();
     $manager->register('mail', $refuse);
-    $manager->register('database', $refuse, batch: true);
+    $manager->register('database', $refuse, true);
     $queue = new FakeQueue();
     $sender = new NotificationSender($manager, $queue);
     $first = new StoredNotifiable(1);

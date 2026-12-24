@@ -158,7 +158,10 @@ class IdentifierValidator
         string $operator,
     ): void {
         if (!in_array($operator, self::COLUMN_OPERATORS, true)) {
-            throw InvalidColumnException::invalidOperator($operator, self::COLUMN_OPERATORS);
+            throw InvalidColumnException::invalidOperator(
+                operator: $operator,
+                allowedOperators: self::COLUMN_OPERATORS,
+            );
         }
     }
 

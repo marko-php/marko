@@ -57,7 +57,7 @@ describe('broadcasting-pusher module', function (): void {
     });
 
     it('derives the api host from the cluster when no host is configured', function (): void {
-        $config = new PusherConfig(appId: '1', key: 'k', secret: 's', cluster: 'eu');
+        $config = new PusherConfig('1', 'k', 's', 'eu');
 
         expect($config->apiHost())->toBe('api-eu.pusher.com')
             ->and($config->baseUrl())->toBe('https://api-eu.pusher.com:443');

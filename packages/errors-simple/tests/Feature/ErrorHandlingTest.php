@@ -14,6 +14,7 @@ use Marko\ErrorsSimple\CodeSnippetExtractor;
 use Marko\ErrorsSimple\Environment;
 use Marko\ErrorsSimple\Formatters\TextFormatter;
 use Marko\ErrorsSimple\SimpleErrorHandler;
+use Marko\ErrorsSimple\Tests\Fixtures\RecordingDeprecationLog;
 use Marko\Testing\Fake\FakeClock;
 use ReflectionClass;
 use RuntimeException;
@@ -46,8 +47,8 @@ class TestableErrorHandler extends SimpleErrorHandler
 
 describe('Error Handling Integration', function (): void {
     it('handles thrown exception in CLI context', function (): void {
-        $env = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($env, new FakeClock());
+        $env = new Environment('cli', ['MARKO_ENV' => 'development']);
+        $handler = new TestableErrorHandler($env, new FakeClock(), new RecordingDeprecationLog());
 
         ob_start();
         $handler->handleException(new RuntimeException('Test error'));
@@ -58,8 +59,8 @@ describe('Error Handling Integration', function (): void {
     });
 
     it('handles thrown exception in web context', function (): void {
-        $env = new Environment(sapi: 'cgi', envVars: ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($env, new FakeClock());
+        $env = new Environment('cgi', ['MARKO_ENV' => 'development']);
+        $handler = new TestableErrorHandler($env, new FakeClock(), new RecordingDeprecationLog());
 
         ob_start();
         $handler->handleException(new RuntimeException('Test web error'));
@@ -71,8 +72,8 @@ describe('Error Handling Integration', function (): void {
     });
 
     it('handles PHP warning in CLI context non-destructively', function (): void {
-        $env = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($env, new FakeClock());
+        $env = new Environment('cli', ['MARKO_ENV' => 'development']);
+        $handler = new TestableErrorHandler($env, new FakeClock(), new RecordingDeprecationLog());
 
         $originalLevel = error_reporting();
         error_reporting(E_ALL);
@@ -94,8 +95,9 @@ describe('Error Handling Integration', function (): void {
     it('stamps error reports with the injected clock', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
         $handler = new TestableErrorHandler(
-            new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']),
+            new Environment('cli', ['MARKO_ENV' => 'development']),
             $clock,
+            new RecordingDeprecationLog(),
         );
 
         $originalLevel = error_reporting();
@@ -109,9 +111,9 @@ describe('Error Handling Integration', function (): void {
     it('stamps exception reports with the injected clock', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
         $handler = new class (new Environment(
-            sapi: 'cli',
-            envVars: ['MARKO_ENV' => 'development'],
-        ), $clock) extends SimpleErrorHandler
+            'cli',
+            ['MARKO_ENV' => 'development'],
+        ), $clock, new RecordingDeprecationLog()) extends SimpleErrorHandler
         {
             public ?ErrorReport $handled = null;
 
@@ -128,8 +130,8 @@ describe('Error Handling Integration', function (): void {
     });
 
     it('handles PHP warning in a production web context non-destructively', function (): void {
-        $env = new Environment(sapi: 'cgi', envVars: ['MARKO_ENV' => 'production']);
-        $handler = new TestableErrorHandler($env, new FakeClock());
+        $env = new Environment('cgi', ['MARKO_ENV' => 'production']);
+        $handler = new TestableErrorHandler($env, new FakeClock(), new RecordingDeprecationLog());
 
         $originalLevel = error_reporting();
         error_reporting(E_ALL);
@@ -150,8 +152,8 @@ describe('Error Handling Integration', function (): void {
     });
 
     it('handles MarkoException with context and suggestion', function (): void {
-        $env = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($env, new FakeClock());
+        $env = new Environment('cli', ['MARKO_ENV' => 'development']);
+        $handler = new TestableErrorHandler($env, new FakeClock(), new RecordingDeprecationLog());
 
         $exception = new MarkoException(
             message: 'Configuration error occurred',
@@ -170,8 +172,8 @@ describe('Error Handling Integration', function (): void {
     });
 
     it('handles nested exception with previous', function (): void {
-        $env = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($env, new FakeClock());
+        $env = new Environment('cli', ['MARKO_ENV' => 'development']);
+        $handler = new TestableErrorHandler($env, new FakeClock(), new RecordingDeprecationLog());
 
         $previousException = new RuntimeException('Original database error');
         $mainException = new Exception('Service initialization failed', 0, $previousException);
@@ -187,8 +189,8 @@ describe('Error Handling Integration', function (): void {
     });
 
     it('shows full details in development mode', function (): void {
-        $env = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($env, new FakeClock());
+        $env = new Environment('cli', ['MARKO_ENV' => 'development']);
+        $handler = new TestableErrorHandler($env, new FakeClock(), new RecordingDeprecationLog());
 
         $exception = new Exception('Detailed development error');
 
@@ -203,8 +205,8 @@ describe('Error Handling Integration', function (): void {
     });
 
     it('hides details in production mode', function (): void {
-        $env = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'production']);
-        $handler = new TestableErrorHandler($env, new FakeClock());
+        $env = new Environment('cli', ['MARKO_ENV' => 'production']);
+        $handler = new TestableErrorHandler($env, new FakeClock(), new RecordingDeprecationLog());
 
         $exception = new Exception('Sensitive production error');
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
@@ -220,8 +222,8 @@ describe('Error Handling Integration', function (): void {
     });
 
     it('extracts code snippet from error location', function (): void {
-        $env = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($env, new FakeClock());
+        $env = new Environment('cli', ['MARKO_ENV' => 'development']);
+        $handler = new TestableErrorHandler($env, new FakeClock(), new RecordingDeprecationLog());
 
         // Create exception that points to this file
         $exception = new Exception('Code snippet test');
@@ -236,7 +238,7 @@ describe('Error Handling Integration', function (): void {
     });
 
     it('gracefully handles missing source file', function (): void {
-        $env = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $env = new Environment('cli', ['MARKO_ENV' => 'development']);
         $extractor = new CodeSnippetExtractor();
 
         $result = $extractor->extract('/nonexistent/path/to/file.php', 10);
@@ -247,8 +249,8 @@ describe('Error Handling Integration', function (): void {
 
     it('can be resolved from container via interface', function (): void {
         // Simple mock container that returns the handler
-        $env = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
-        $handler = new SimpleErrorHandler($env, new FakeClock());
+        $env = new Environment('cli', ['MARKO_ENV' => 'development']);
+        $handler = new SimpleErrorHandler($env, new FakeClock(), new RecordingDeprecationLog());
 
         $container = new class ($handler)
         {
@@ -273,8 +275,8 @@ describe('Error Handling Integration', function (): void {
     });
 
     it('handles deprecation notices without clearing output buffers', function (): void {
-        $env = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
-        $handler = new TestableErrorHandler($env, new FakeClock());
+        $env = new Environment('cli', ['MARKO_ENV' => 'development']);
+        $handler = new TestableErrorHandler($env, new FakeClock(), new RecordingDeprecationLog());
 
         $originalLevel = error_reporting();
         error_reporting(E_ALL);
@@ -297,8 +299,8 @@ describe('Error Handling Integration', function (): void {
     });
 
     it('registers and unregisters cleanly', function (): void {
-        $env = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
-        $handler = new SimpleErrorHandler($env, new FakeClock());
+        $env = new Environment('cli', ['MARKO_ENV' => 'development']);
+        $handler = new SimpleErrorHandler($env, new FakeClock(), new RecordingDeprecationLog());
 
         // Verify handler implements required registration methods
         expect(method_exists($handler, 'register'))->toBeTrue()
@@ -318,7 +320,7 @@ describe('Error Handling Integration', function (): void {
     });
 
     it('falls back to plain text when formatter fails', function (): void {
-        $env = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $env = new Environment('cli', ['MARKO_ENV' => 'development']);
 
         // Create a failing formatter
         $failingFormatter = new class ($env, new CodeSnippetExtractor()) extends TextFormatter
@@ -330,7 +332,7 @@ describe('Error Handling Integration', function (): void {
             }
         };
 
-        $handler = new TestableErrorHandler($env, new FakeClock(), $failingFormatter);
+        $handler = new TestableErrorHandler($env, new FakeClock(), new RecordingDeprecationLog(), $failingFormatter);
 
         $exception = new Exception('Fallback test error');
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());

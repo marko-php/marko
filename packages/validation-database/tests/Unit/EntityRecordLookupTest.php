@@ -46,7 +46,7 @@ it('maps properties to their columns through the entity metadata', function (): 
 });
 
 it('leaves out the ignored id and matches NULL for a null where value', function (): void {
-    $this->lookup->isTaken(LookupChannel::class, 'slug', 'news', ignoreId: '4', where: ['notes' => null]);
+    $this->lookup->isTaken(LookupChannel::class, 'slug', 'news', '4', ['notes' => null]);
 
     expect($this->connection->queries[0])->toBe([
         'sql' => 'SELECT 1 FROM "lookup_channels" WHERE "slug" = ? AND "notes" IS NULL AND "id" <> ? LIMIT 1',
@@ -75,7 +75,7 @@ it('matches nothing, without a query, for a value an integer column cannot hold'
 })->with(['word' => ['abc'], 'number prefix' => ['1abc'], 'decimal' => ['1.5'], 'bool' => [true]]);
 
 it('ignores nothing for an ignored id the primary key cannot hold', function (): void {
-    $this->lookup->isTaken(LookupChannel::class, 'slug', 'news', ignoreId: 'not-an-id');
+    $this->lookup->isTaken(LookupChannel::class, 'slug', 'news', 'not-an-id');
 
     expect($this->connection->queries[0]['sql'])->toBe('SELECT 1 FROM "lookup_channels" WHERE "slug" = ? LIMIT 1');
 });

@@ -47,7 +47,7 @@ readonly class HealthController
         $statusCode = $overallStatus === HealthStatus::Unhealthy ? 503 : 200;
 
         return Response::json(
-            data: [
+            [
                 'status' => $overallStatus->value,
                 'checks' => array_map(
                     fn (HealthResult $result) => [
@@ -59,7 +59,7 @@ readonly class HealthController
                     $results,
                 ),
             ],
-            statusCode: $statusCode,
+            $statusCode,
         );
     }
 

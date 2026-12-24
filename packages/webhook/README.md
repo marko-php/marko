@@ -17,10 +17,10 @@ use Marko\Webhook\Sending\WebhookDispatcher;
 use Marko\Webhook\Value\WebhookPayload;
 
 $payload = new WebhookPayload(
-    url: 'https://example.com/webhooks',
-    event: 'order.created',
-    data: ['order_id' => 42, 'total' => '99.99'],
-    secret: 'your-shared-secret',
+    'https://example.com/webhooks',
+    'order.created',
+    ['order_id' => 42, 'total' => '99.99'],
+    'your-shared-secret',
 );
 
 $response = $webhookDispatcher->dispatch($payload);

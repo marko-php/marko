@@ -7,6 +7,7 @@ use Marko\Errors\ErrorReport;
 use Marko\Errors\Severity;
 use Marko\ErrorsAdvanced\Tests\Fixtures\OutputSafeAdvancedErrorHandler;
 use Marko\ErrorsSimple\Environment;
+use Marko\ErrorsSimple\Tests\Fixtures\RecordingDeprecationLog;
 use Marko\Testing\Fake\FakeClock;
 
 describe('Error Handler Chain Integration', function () {
@@ -23,10 +24,10 @@ describe('Error Handler Chain Integration', function () {
 
         // Test handler processes report and produces output
         $environment = new Environment(
-            sapi: 'cli',
-            envVars: ['MARKO_ENV' => 'development'],
+            'cli',
+            ['MARKO_ENV' => 'development'],
         );
-        $handler = new OutputSafeAdvancedErrorHandler(clock: new FakeClock(), environment: $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), new RecordingDeprecationLog(), $environment);
 
         ob_start();
         $handler->handle($report);
@@ -50,14 +51,15 @@ describe('Error Handler Chain Integration', function () {
         };
 
         $environment = new Environment(
-            sapi: 'apache',
-            envVars: ['MARKO_ENV' => 'development'],
+            'apache',
+            ['MARKO_ENV' => 'development'],
         );
 
         $handler = new OutputSafeAdvancedErrorHandler(
-            clock: new FakeClock(),
-            environment: $environment,
-            prettyHtmlFormatter: $failingFormatter,
+            new FakeClock(),
+            new RecordingDeprecationLog(),
+            $environment,
+            $failingFormatter,
         );
 
         $report = ErrorReport::fromThrowable(
@@ -78,11 +80,11 @@ describe('Error Handler Chain Integration', function () {
 
     it('CLI uses TextFormatter', function () {
         $environment = new Environment(
-            sapi: 'cli',
-            envVars: ['MARKO_ENV' => 'development'],
+            'cli',
+            ['MARKO_ENV' => 'development'],
         );
 
-        $handler = new OutputSafeAdvancedErrorHandler(clock: new FakeClock(), environment: $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), new RecordingDeprecationLog(), $environment);
 
         $report = ErrorReport::fromThrowable(
             new Exception('CLI environment test'),
@@ -104,11 +106,11 @@ describe('Error Handler Chain Integration', function () {
 
     it('web uses PrettyHtmlFormatter', function () {
         $environment = new Environment(
-            sapi: 'apache',
-            envVars: ['MARKO_ENV' => 'development'],
+            'apache',
+            ['MARKO_ENV' => 'development'],
         );
 
-        $handler = new OutputSafeAdvancedErrorHandler(clock: new FakeClock(), environment: $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), new RecordingDeprecationLog(), $environment);
 
         $report = ErrorReport::fromThrowable(
             new Exception('Web environment test'),

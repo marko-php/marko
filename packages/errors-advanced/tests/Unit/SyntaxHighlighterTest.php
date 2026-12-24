@@ -144,9 +144,9 @@ $line5 = 5;
 PHP;
 
         $result = $highlighter->highlightWithContext(
-            code: $code,
-            errorLine: 4,
-            contextLines: 1,
+            $code,
+            4,
+            1,
         );
 
         // With errorLine=4 and contextLines=1, we get lines 3,4,5

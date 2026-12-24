@@ -10,7 +10,11 @@ describe('unsupportedByDriver', function (): void {
     it(
         'makes the http driver option exception an InvalidRequestOptionException and an UnsupportedFeatureExceptionInterface',
         function (): void {
-            $exception = InvalidRequestOptionException::unsupportedByDriver('resolve_to', 'Guzzle', 'no support');
+            $exception = InvalidRequestOptionException::unsupportedByDriver(
+                key: 'resolve_to',
+                driver: 'Guzzle',
+                reason: 'no support',
+            );
 
             expect($exception)
                 ->toBeInstanceOf(UnsupportedHttpFeatureException::class)
@@ -20,14 +24,22 @@ describe('unsupportedByDriver', function (): void {
     );
 
     it('reports the feature and driver of the driver option exception', function (): void {
-        $exception = InvalidRequestOptionException::unsupportedByDriver('resolve_to', 'Guzzle', 'no support');
+        $exception = InvalidRequestOptionException::unsupportedByDriver(
+            key: 'resolve_to',
+            driver: 'Guzzle',
+            reason: 'no support',
+        );
 
         expect($exception->getFeature())->toBe('resolve_to')
             ->and($exception->getDriver())->toBe('Guzzle');
     });
 
     it('keeps the existing exception messages, contexts and suggestions', function (): void {
-        $exception = InvalidRequestOptionException::unsupportedByDriver('resolve_to', 'Guzzle', 'no support');
+        $exception = InvalidRequestOptionException::unsupportedByDriver(
+            key: 'resolve_to',
+            driver: 'Guzzle',
+            reason: 'no support',
+        );
 
         expect($exception->getMessage())->toBe("HTTP request option 'resolve_to' is not supported by Guzzle.")
             ->and($exception->getContext())->toBe('no support')

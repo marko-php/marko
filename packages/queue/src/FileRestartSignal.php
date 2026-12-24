@@ -53,7 +53,11 @@ class FileRestartSignal implements RestartSignalInterface
         } catch (StreamException $e) {
             $this->removeTemp($temp);
 
-            throw QueueException::restartSignalNotWritable($this->path, StreamContext::reason($e), $e);
+            throw QueueException::restartSignalNotWritable(
+                path: $this->path,
+                reason: StreamContext::reason($e),
+                previous: $e,
+            );
         }
 
         if ($written !== strlen($token)) {
@@ -61,7 +65,7 @@ class FileRestartSignal implements RestartSignalInterface
             $reason = StreamContext::lastReason() ?? $warning ?? 'The temp file was not written.';
             $this->removeTemp($temp);
 
-            throw QueueException::restartSignalNotWritable($this->path, $reason);
+            throw QueueException::restartSignalNotWritable(path: $this->path, reason: $reason);
         }
 
         try {
@@ -69,7 +73,11 @@ class FileRestartSignal implements RestartSignalInterface
         } catch (StreamException $e) {
             $this->removeTemp($temp);
 
-            throw QueueException::restartSignalNotWritable($this->path, StreamContext::reason($e), $e);
+            throw QueueException::restartSignalNotWritable(
+                path: $this->path,
+                reason: StreamContext::reason($e),
+                previous: $e,
+            );
         }
     }
 
@@ -92,13 +100,17 @@ class FileRestartSignal implements RestartSignalInterface
                 return null;
             }
 
-            throw QueueException::restartSignalNotReadable($this->path, StreamContext::reason($e), $e);
+            throw QueueException::restartSignalNotReadable(
+                path: $this->path,
+                reason: StreamContext::reason($e),
+                previous: $e,
+            );
         }
 
         if ($token === false) {
             throw QueueException::restartSignalNotReadable(
-                $this->path,
-                StreamContext::lastReason() ?? 'The file could not be read.',
+                path: $this->path,
+                reason: StreamContext::lastReason() ?? 'The file could not be read.',
             );
         }
 
@@ -123,7 +135,11 @@ class FileRestartSignal implements RestartSignalInterface
             mkdir($directory, 0755, true, StreamContext::throwing());
         } catch (StreamException $e) {
             if (!is_dir($directory)) {
-                throw QueueException::restartSignalNotWritable($this->path, StreamContext::reason($e), $e);
+                throw QueueException::restartSignalNotWritable(
+                    path: $this->path,
+                    reason: StreamContext::reason($e),
+                    previous: $e,
+                );
             }
         }
     }

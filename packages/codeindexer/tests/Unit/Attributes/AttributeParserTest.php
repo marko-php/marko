@@ -10,9 +10,9 @@ use Marko\CodeIndexer\ValueObject\PluginEntry;
 $fixtureBase = dirname(__DIR__, 2) . '/Fixtures/AttributeFixtures';
 
 $fixtureModule = new ModuleInfo(
-    name: 'fixture/attributefixtures',
-    path: $fixtureBase,
-    namespace: 'Fixture\AttributeFixtures',
+    'fixture/attributefixtures',
+    $fixtureBase,
+    'Fixture\AttributeFixtures',
 );
 
 it('parses class-level Observer attributes with event class reference', function () use ($fixtureModule): void {
@@ -49,9 +49,9 @@ it('records syntax-error files as diagnostics without aborting the scan', functi
         PHP);
 
     $module = new ModuleInfo(
-        name: 'diag/module',
-        path: $tmpDir,
-        namespace: 'Diag\Module',
+        'diag/module',
+        $tmpDir,
+        'Diag\Module',
     );
 
     $parser = new AttributeParser();
@@ -86,9 +86,9 @@ it(
         PHP);
 
         $module = new ModuleInfo(
-            name: 'non/autoloadable',
-            path: $tmpDir,
-            namespace: 'NonAutoloadable\Module',
+            'non/autoloadable',
+            $tmpDir,
+            'NonAutoloadable\Module',
         );
 
         // Parser should NOT throw — it uses AST, not class_exists / reflection
@@ -119,9 +119,9 @@ it(
 
 it('returns empty entries for modules with no attributes', function (): void {
     $emptyModule = new ModuleInfo(
-        name: 'empty/module',
-        path: sys_get_temp_dir() . '/marko-test-empty-' . bin2hex(random_bytes(6)),
-        namespace: 'Empty\Module',
+        'empty/module',
+        sys_get_temp_dir() . '/marko-test-empty-' . bin2hex(random_bytes(6)),
+        'Empty\Module',
     );
     $parser = new AttributeParser();
 
@@ -134,9 +134,9 @@ it('returns empty entries for modules with no attributes', function (): void {
 
 it('skips classes outside the specified module namespace', function () use ($fixtureBase): void {
     $wrongModule = new ModuleInfo(
-        name: 'other/module',
-        path: $fixtureBase,
-        namespace: 'Other\Namespace',
+        'other/module',
+        $fixtureBase,
+        'Other\Namespace',
     );
     $parser = new AttributeParser();
 
@@ -287,7 +287,7 @@ it('records a diagnostic and continues when a source file cannot be read', funct
     chmod($locked, 0000);
 
     $parser = new AttributeParser();
-    $module = new ModuleInfo(name: 'diag/module', path: $tmpDir, namespace: 'Diag\Module');
+    $module = new ModuleInfo('diag/module', $tmpDir, 'Diag\Module');
 
     try {
         $observers = $parser->observers($module);
@@ -338,7 +338,7 @@ function attributeParserTestPlugins(
 
     try {
         return new AttributeParser()->plugins(
-            new ModuleInfo(name: 'plugin/module', path: $tmpDir, namespace: 'Plugin\Module'),
+            new ModuleInfo('plugin/module', $tmpDir, 'Plugin\Module'),
         );
     } finally {
         unlink($file);
@@ -403,7 +403,7 @@ function attributeParserTestMiddleware(
             $files[] = $file;
         }
 
-        $infos[] = new ModuleInfo(name: $name, path: $path, namespace: $module['namespace']);
+        $infos[] = new ModuleInfo($name, $path, $module['namespace']);
     }
 
     try {
@@ -439,7 +439,7 @@ it('lists a class that implements the middleware interface, also when no route u
     ]);
 
     expect($entries)->toHaveCount(1)
-        ->and($entries[0])->toEqual(new MiddlewareEntry(class: 'Acme\Web\Throttle', module: 'acme/web'));
+        ->and($entries[0])->toEqual(new MiddlewareEntry('Acme\Web\Throttle', 'acme/web'));
 });
 
 it('lists a class that inherits the interface from a class or an interface of another module', function (): void {

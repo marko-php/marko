@@ -200,11 +200,11 @@ function integExternalOrchestrator(
     $walker = integExternalWalker();
 
     return new InstallationOrchestrator(
-        registry: new AgentRegistry($runner),
-        agentsRenderer: new AgentsMdRenderer(),
-        guidelinesAggregator: new GuidelinesAggregator($walker),
-        skillsDistributor: new SkillsDistributor($walker),
-        runner: $runner,
+        new AgentRegistry($runner),
+        new AgentsMdRenderer(),
+        new GuidelinesAggregator($walker),
+        new SkillsDistributor($walker),
+        $runner,
     );
 }
 
@@ -220,7 +220,7 @@ function integExternalRunInstall(
 ): array {
     $runner ??= integExternalRunner();
     $orchestrator = integExternalOrchestrator($runner);
-    $ctx = new InstallationContext(selectedAgents: ['claude-code'], force: $force);
+    $ctx = new InstallationContext(['claude-code'], $force);
 
     return $orchestrator->install($ctx, $projectRoot);
 }
@@ -377,10 +377,10 @@ describe('re-running devai:install on an external project', function (): void {
             mkdir($legacyDir, 0755, true);
             file_put_contents($legacyDir . '/.lsp.json', '{"old":"stuff"}');
 
-            $runner = integExternalRunner(listOutput: "marko-mcp: stdio - php marko mcp:serve\n");
+            $runner = integExternalRunner("marko-mcp: stdio - php marko mcp:serve\n");
 
             // First install (force=false) — no prior extraKnownMarketplaces, so install runs
-            integExternalRunInstall($this->root, force: false, runner: $runner);
+            integExternalRunInstall($this->root, false, $runner);
 
             // Legacy .lsp.json must be cleaned up even on first install
             expect(file_exists($legacyDir . '/.lsp.json'))->toBeFalse();
@@ -398,10 +398,10 @@ describe('re-running devai:install on an external project', function (): void {
             mkdir($legacyDir, 0755, true);
             file_put_contents($legacyDir . '/.lsp.json', '{"old":"stuff2"}');
 
-            $runner2 = integExternalRunner(listOutput: "marko-mcp: stdio - php marko mcp:serve\n");
+            $runner2 = integExternalRunner("marko-mcp: stdio - php marko mcp:serve\n");
 
             // Re-run with --force — should clean up and overwrite
-            integExternalRunInstall($this->root, force: true, runner: $runner2);
+            integExternalRunInstall($this->root, true, $runner2);
 
             expect(file_exists($legacyDir . '/.lsp.json'))->toBeFalse();
 
@@ -439,7 +439,7 @@ describe('re-running devai:install on an external project', function (): void {
             // extraKnownMarketplaces.marko is already present in settings.json
             $runner = integExternalRunner();
             $orchestrator = integExternalOrchestrator($runner);
-            $ctx = new InstallationContext(selectedAgents: ['claude-code']);
+            $ctx = new InstallationContext(['claude-code']);
 
             expect(fn () => $orchestrator->install($ctx, $this->root))
                 ->toThrow(DevAiInstallException::class);
@@ -450,7 +450,7 @@ describe('re-running devai:install on an external project', function (): void {
         're-running devai:install --force on a project with prior extraKnownMarketplaces.marko succeeds and overwrites marko-related keys',
         function (): void {
             // First install sets github source
-            integExternalRunInstall($this->root, force: false);
+            integExternalRunInstall($this->root, false);
 
             // Manually corrupt the marketplace entry to detect overwrite
             $settingsPath = $this->root . '/.claude/settings.json';
@@ -459,7 +459,7 @@ describe('re-running devai:install on an external project', function (): void {
             file_put_contents($settingsPath, json_encode($data));
 
             // Re-run with --force — must succeed and restore proper shape
-            integExternalRunInstall($this->root, force: true);
+            integExternalRunInstall($this->root, true);
 
             $after = json_decode((string) file_get_contents($settingsPath), true);
             expect($after['extraKnownMarketplaces']['marko']['source']['source'])->toBe('github');
@@ -470,7 +470,7 @@ describe('re-running devai:install on an external project', function (): void {
         're-running devai:install --force preserves unrelated user keys in the existing .claude/settings.json',
         function (): void {
             // First install
-            integExternalRunInstall($this->root, force: false);
+            integExternalRunInstall($this->root, false);
 
             // Add unrelated user keys to settings
             $settingsPath = $this->root . '/.claude/settings.json';
@@ -481,7 +481,7 @@ describe('re-running devai:install on an external project', function (): void {
             file_put_contents($settingsPath, json_encode($data));
 
             // Re-run with --force
-            integExternalRunInstall($this->root, force: true);
+            integExternalRunInstall($this->root, true);
 
             $after = json_decode((string) file_get_contents($settingsPath), true);
             expect($after['theme'])->toBe('dark')
@@ -529,7 +529,7 @@ describe('override behavior', function (): void {
         file_put_contents($agentsMdPath, file_get_contents($agentsMdPath) . $afterMarker);
 
         // Re-run with force
-        integExternalRunInstall($this->root, force: true);
+        integExternalRunInstall($this->root, true);
 
         $content = (string) file_get_contents($agentsMdPath);
         expect($content)
@@ -547,7 +547,7 @@ describe('override behavior', function (): void {
         file_put_contents($agentsMdPath, $stripped);
 
         // Re-run with force — writer must leave the stripped file untouched
-        integExternalRunInstall($this->root, force: true);
+        integExternalRunInstall($this->root, true);
 
         $content = (string) file_get_contents($agentsMdPath);
         expect($content)
@@ -563,7 +563,7 @@ describe('override behavior', function (): void {
         file_put_contents($agentsMdPath, "# My fully custom AGENTS\n\nNo markers here.\n");
 
         // Re-run with force — the orchestrator must surface the writer's notice in its log
-        $result = integExternalRunInstall($this->root, force: true);
+        $result = integExternalRunInstall($this->root, true);
 
         $log = implode("\n", $result['log'] ?? []);
         expect($log)->toContain('does not contain marko:devai markers');
@@ -573,7 +573,7 @@ describe('override behavior', function (): void {
         // Install both claude-code and codex in one run
         $runner = integExternalRunner();
         $orchestrator = integExternalOrchestrator($runner);
-        $ctx = new InstallationContext(selectedAgents: ['claude-code', 'codex']);
+        $ctx = new InstallationContext(['claude-code', 'codex']);
         $orchestrator->install($ctx, $this->root);
 
         $content = (string) file_get_contents($this->root . '/AGENTS.md');
@@ -615,7 +615,7 @@ describe('override behavior', function (): void {
 
         // No legacy subprocess "mcp add" invocations
         $runner = integExternalRunner();
-        integExternalRunInstall($this->root, force: true, runner: $runner);
+        integExternalRunInstall($this->root, true, $runner);
         $mcpAddCalls = array_filter(
             $runner->calls,
             fn ($call) => $call[0] === 'claude'
@@ -644,7 +644,7 @@ describe('--skip-lsp-deps integration (external project)', function (): void {
         function (): void {
             $runner = integExternalRunnerWithLsp(intelephenseOnPath: false, npmOnPath: true);
             $orchestrator = integExternalOrchestrator($runner);
-            $ctx = new InstallationContext(selectedAgents: ['claude-code'], skipLspDeps: false);
+            $ctx = new InstallationContext(['claude-code'], skipLspDeps: false);
 
             $orchestrator->install($ctx, $this->root);
 
@@ -661,7 +661,7 @@ describe('--skip-lsp-deps integration (external project)', function (): void {
     it('skips intelephense installation when --skip-lsp-deps is passed', function (): void {
         $runner = integExternalRunnerWithLsp(intelephenseOnPath: false, npmOnPath: true);
         $orchestrator = integExternalOrchestrator($runner);
-        $ctx = new InstallationContext(selectedAgents: ['claude-code'], skipLspDeps: true);
+        $ctx = new InstallationContext(['claude-code'], skipLspDeps: true);
 
         $orchestrator->install($ctx, $this->root);
 
@@ -678,7 +678,7 @@ describe('--skip-lsp-deps integration (external project)', function (): void {
         function (): void {
             $runner = integExternalRunnerWithLsp(intelephenseOnPath: false, npmOnPath: true);
             $orchestrator = integExternalOrchestrator($runner);
-            $ctx = new InstallationContext(selectedAgents: ['claude-code'], skipLspDeps: true);
+            $ctx = new InstallationContext(['claude-code'], skipLspDeps: true);
 
             $orchestrator->install($ctx, $this->root);
 

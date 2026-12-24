@@ -27,9 +27,9 @@ function rememberTokenRepository(
     $metadataFactory = new EntityMetadataFactory();
 
     return new RememberTokenRepository(
-        connection: $connection,
-        metadataFactory: $metadataFactory,
-        hydrator: new EntityHydrator($metadataFactory),
+        $connection,
+        $metadataFactory,
+        new EntityHydrator($metadataFactory),
         clock: $clock,
     );
 }
@@ -41,12 +41,12 @@ function rememberTokenRecord(
     int|string $userId = 1,
 ): RememberTokenRecord {
     return new RememberTokenRecord(
-        guard: $guard,
-        userId: $userId,
-        selector: $selector,
-        validatorHash: hash('sha256', "validator-$selector"),
-        expiresAt: $expiresAt,
-        userAgent: 'Safari on iPhone',
+        $guard,
+        $userId,
+        $selector,
+        hash('sha256', "validator-$selector"),
+        $expiresAt,
+        'Safari on iPhone',
     );
 }
 
@@ -116,9 +116,9 @@ it('deletes every token of one user on a guard except the kept selector', functi
     $this->repository->store(rememberTokenRecord('phone', $expiresAt, userId: 7));
     $this->repository->store(rememberTokenRecord('tablet', $expiresAt, userId: 7));
     $this->repository->store(rememberTokenRecord('other-user', $expiresAt, userId: 8));
-    $this->repository->store(rememberTokenRecord('other-guard', $expiresAt, guard: 'session', userId: 7));
+    $this->repository->store(rememberTokenRecord('other-guard', $expiresAt, 'session', 7));
 
-    $deleted = $this->repository->deleteAllForUser('admin', 7, exceptSelector: 'laptop');
+    $deleted = $this->repository->deleteAllForUser('admin', 7, 'laptop');
 
     expect($deleted)->toBe(2)
         ->and(array_column($this->connection->rows(), 'selector'))->toBe(['laptop', 'other-user', 'other-guard']);
@@ -161,7 +161,7 @@ it('purges expired rows through auth:clear-tokens', function (): void {
 
 it('clears every row with clearAllTokens', function (): void {
     $this->repository->store(rememberTokenRecord('one', $this->clock->now()->modify('+1 day')));
-    $this->repository->store(rememberTokenRecord('two', $this->clock->now()->modify('+1 day'), guard: 'session'));
+    $this->repository->store(rememberTokenRecord('two', $this->clock->now()->modify('+1 day'), 'session'));
 
     expect($this->repository->clearAllTokens())->toBe(2)
         ->and($this->connection->rows())->toBeEmpty();
@@ -169,19 +169,19 @@ it('clears every row with clearAllTokens', function (): void {
 
 describe('SessionGuard over the remember_tokens table', function (): void {
     beforeEach(function (): void {
-        $this->tokenManager = new RememberTokenManager($this->clock, lifetime: Duration::fromMinutes(60));
-        $this->user = new FakeAuthenticatable(id: 5);
+        $this->tokenManager = new RememberTokenManager($this->clock, Duration::fromMinutes(60));
+        $this->user = new FakeAuthenticatable(5);
         $this->provider = new FakeUserProvider([5 => $this->user]);
         $this->guardFor = function (FakeCookieJar $cookieJar): SessionGuard {
             $session = new FakeSession();
             $session->start();
 
             return new SessionGuard(
-                session: $session,
-                provider: $this->provider,
-                name: 'admin',
-                cookieJar: $cookieJar,
-                tokenManager: $this->tokenManager,
+                $session,
+                $this->provider,
+                'admin',
+                $cookieJar,
+                $this->tokenManager,
                 rememberTokenStorage: $this->repository,
             );
         };
@@ -190,8 +190,8 @@ describe('SessionGuard over the remember_tokens table', function (): void {
     it('keeps two devices remembered and logs out only one of them', function (): void {
         $laptop = new FakeCookieJar();
         $phone = new FakeCookieJar();
-        ($this->guardFor)($laptop)->login($this->user, remember: true);
-        ($this->guardFor)($phone)->login($this->user, remember: true);
+        ($this->guardFor)($laptop)->login($this->user, true);
+        ($this->guardFor)($phone)->login($this->user, true);
 
         $laptopReturns = ($this->guardFor)($laptop)->user();
         $phoneReturns = ($this->guardFor)($phone)->user();
@@ -206,7 +206,7 @@ describe('SessionGuard over the remember_tokens table', function (): void {
 
     it('rejects a tampered validator', function (): void {
         $cookieJar = new FakeCookieJar();
-        ($this->guardFor)($cookieJar)->login($this->user, remember: true);
+        ($this->guardFor)($cookieJar)->login($this->user, true);
         $selector = explode(':', (string) $cookieJar->get('remember_admin'))[0];
         $cookieJar->set('remember_admin', $selector . ':' . str_repeat('f', 64));
 
@@ -216,7 +216,7 @@ describe('SessionGuard over the remember_tokens table', function (): void {
 
     it('deletes a device token that has expired when it is presented', function (): void {
         $cookieJar = new FakeCookieJar();
-        ($this->guardFor)($cookieJar)->login($this->user, remember: true);
+        ($this->guardFor)($cookieJar)->login($this->user, true);
 
         $this->clock->travel('+61 minutes');
 

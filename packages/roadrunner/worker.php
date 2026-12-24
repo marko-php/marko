@@ -92,14 +92,14 @@ $psr7Worker = new PSR7Worker(
 );
 
 $requestHandler = new WorkerRequestHandler(
-    psr7Worker: $psr7Worker,
-    router: $app->router,
-    requestBridge: new Psr7RequestBridge($app->container->get(UploadedPathRegistry::class)),
-    responseBridge: new Psr7ResponseBridge(),
-    logger: $workerLogger,
-    container: $app->container,
-    development: $development,
-    loggedExceptions: $app->container->get(LoggedExceptions::class),
+    $psr7Worker,
+    $app->router,
+    new Psr7RequestBridge($app->container->get(UploadedPathRegistry::class)),
+    new Psr7ResponseBridge(),
+    $workerLogger,
+    $app->container,
+    $development,
+    $app->container->get(LoggedExceptions::class),
 );
 
 $requestHandler->run();

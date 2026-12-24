@@ -8,8 +8,8 @@ use Marko\Core\Support\JsonEncoder;
 describe('PasswordResetTokenRecord', function (): void {
     it('leaves the hash of a password reset token record out of json', function (): void {
         $record = new PasswordResetTokenRecord(
-            tokenHash: 'secret-token-hash',
-            createdAt: new DateTimeImmutable('2026-12-18T09:30:00+00:00'),
+            'secret-token-hash',
+            new DateTimeImmutable('2026-12-18T09:30:00+00:00'),
         );
 
         $plain = '{"createdAt":{"date":"2026-12-18 09:30:00.000000","timezone_type":1,"timezone":"+00:00"}}';

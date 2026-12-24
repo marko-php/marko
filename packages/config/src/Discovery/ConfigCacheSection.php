@@ -54,7 +54,10 @@ readonly class ConfigCacheSection
             !isset($section['values'])
             || !is_array($section['values'])
         ) {
-            throw DiscoveryCacheException::malformedSection(ConfigCacheContributor::KEY, "'values' must be an array");
+            throw DiscoveryCacheException::malformedSection(
+                key: ConfigCacheContributor::KEY,
+                reason: "'values' must be an array",
+            );
         }
 
         $hashes = $section['env'] ?? null;
@@ -68,8 +71,8 @@ readonly class ConfigCacheSection
             )
         ) {
             throw DiscoveryCacheException::malformedSection(
-                ConfigCacheContributor::KEY,
-                "'env' must map variable names to hashes",
+                key: ConfigCacheContributor::KEY,
+                reason: "'env' must map variable names to hashes",
             );
         }
 

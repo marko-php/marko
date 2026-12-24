@@ -53,7 +53,7 @@ class WorkerDatabase
         $actual = $container->get(DatabaseConfig::class)->database;
 
         if ($actual !== $this->databaseName) {
-            throw DatabaseTestException::configuredDatabaseInUse($this->databaseName, $actual);
+            throw DatabaseTestException::configuredDatabaseInUse(expected: $this->databaseName, actual: $actual);
         }
     }
 

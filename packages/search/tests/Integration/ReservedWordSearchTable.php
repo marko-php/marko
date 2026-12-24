@@ -30,7 +30,7 @@ class ReservedWordSearchTable
     ): void {
         $table = new SchemaBuilder()->build(new EntityMetadataFactory()->parse(ReservedWordSetting::class));
 
-        foreach ($generator->generateUp(new SchemaDiff(tablesToCreate: [$table->name => $table])) as $statement) {
+        foreach ($generator->generateUp(new SchemaDiff([$table->name => $table])) as $statement) {
             $connection->execute($statement);
         }
     }
@@ -96,7 +96,7 @@ class ReservedWordSearchTable
                 return ['id', 'key', 'group', 'order', 'displayName'];
             }
         };
-        $config = new SearchConfig(maxPerPage: 100, maxOffset: 10000);
+        $config = new SearchConfig(100, 10000);
 
         return new DatabaseSearchDriver($connection, self::TABLE, $searchable, $config);
     }

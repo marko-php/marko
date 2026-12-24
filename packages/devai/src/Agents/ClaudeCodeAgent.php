@@ -245,10 +245,10 @@ class ClaudeCodeAgent implements AgentInterface, ReportsInstallNoticesInterface
 
         if ($missing !== []) {
             throw DevAiInstallException::claudePluginsNotInstalled(
-                $missing,
-                self::PLUGINS,
-                implode("\n", $details),
-                $this->marketplaceSource(),
+                missingPlugins: $missing,
+                allPlugins: self::PLUGINS,
+                details: implode("\n", $details),
+                marketplaceSource: $this->marketplaceSource(),
             );
         }
     }

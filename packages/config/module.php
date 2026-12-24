@@ -19,9 +19,9 @@ return [
             $paths = $container->get(ProjectPaths::class);
 
             return $provider->createRepository(
-                modulePaths: $container->get(ConfigModuleOrder::class)->paths($modules->all()),
-                rootConfigPath: $paths->config,
-                cachedDiscovery: $container->get(CachedDiscovery::class),
+                $container->get(ConfigModuleOrder::class)->paths($modules->all()),
+                $paths->config,
+                $container->get(CachedDiscovery::class),
             );
         },
     ],

@@ -29,14 +29,14 @@ readonly class PathNormalizer
         string $path,
     ): string {
         if (str_contains($path, "\0")) {
-            throw PathException::invalidPath($path, 'Path contains a NUL byte');
+            throw PathException::invalidPath(path: $path, reason: 'Path contains a NUL byte');
         }
 
         if (str_contains($path, '\\')) {
             if ($this->backslashes === BackslashPolicy::Reject) {
                 throw PathException::invalidPath(
-                    $path,
-                    'Path contains a backslash, which some storage services treat as a directory separator',
+                    path: $path,
+                    reason: 'Path contains a backslash, which some storage services treat as a directory separator',
                 );
             }
 

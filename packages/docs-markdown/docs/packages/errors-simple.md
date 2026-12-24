@@ -12,7 +12,7 @@ The default error handler --- catches exceptions and displays them with full con
 
 In the web SAPI the handler sets the HTTP status (`500`, or the status of an `HttpExceptionInterface` that reached it) and renders JSON instead of HTML when the client asks for it (see [Status Codes and JSON](#status-codes-and-json)).
 
-Non-fatal PHP errors (warnings, notices, deprecations) are reported via `error_log` in the web SAPI rather than halting the response or replacing the page with a 500 error. Fatal errors and uncaught exceptions still replace the response.
+Non-fatal PHP errors (warnings, notices, deprecations) are reported via `error_log` in the web SAPI rather than halting the response or replacing the page with a 500 error. Fatal errors and uncaught exceptions still replace the response. Deprecations are also written to the [deprecation log](#deprecation-log).
 
 The one exception is a warning in a development web request (`MARKO_ENV` of `development`, `dev` or `local`). It is thrown as an `ErrorException`, so the request stops at the line that warned and the error page shows it. Code that runs on after a warning in production (a failed `imagecreatefromstring()` that returns `false`, for example) shows the error page in development instead, so check its input before the call rather than relying on the warning.
 
@@ -104,6 +104,81 @@ class MyService
 }
 ```
 
+## Deprecation Log
+
+A deprecation is code that still works but that a later release can remove. The handler records each distinct one your app triggers in `storage/deprecations.log` in the project, so you can read the list before an upgrade:
+
+```text title="storage/deprecations.log"
+[2026-12-24T09:15:02+00:00] OrderExporter::toCsv() is deprecated, use export() in app/shop/src/OrderController.php:48
+```
+
+Each line holds the time the deprecation was first seen, its message, and the file and line that PHP reported. The file is relative to the project root when it is inside it.
+
+- **What is recorded** --- `E_DEPRECATED` and `E_USER_DEPRECATED`, which includes PHP's `#[\Deprecated]` attribute. It is always on, in every environment, and has no config key.
+- **Once each** --- A deprecation is distinct by its message, file, and line. A message that holds a changing value, such as an ID, adds a new line each time.
+- **Size limit** --- The log stops at 1,000 entries and adds one last line that says it is full. Fix the listed deprecations and delete the file. Restart long-running processes such as queue workers too, because they remember what they recorded.
+- **`error_reporting`** --- A deprecation that the setting hides is still recorded, because a stock production `php.ini` hides deprecations. One suppressed with `@` is not. A setting of `0`, or one with only fatal levels, looks the same as `@`, so nothing is recorded then.
+- **Output** --- What is printed (`STDERR` on the command line, `error_log` otherwise) still follows `error_reporting`.
+- **Boot** --- Deprecations raised before the handler is registered (while `.env`, `module.php` files, bindings, and discovery load) are collected, then recorded when the handler takes over.
+- **Tests** --- A test run records nothing, because PHPUnit suppresses deprecations in a way that looks like `@`.
+- **Permissions** --- The file is created owner-only (`0600`), like the log files. Run the web server's PHP and your command-line processes as the same user, so they can share it.
+
+A failed write never stops the request. It is reported through PHP's `error_log`, once per process.
+
+The log only knows about code that has run. A missing or empty file does not prove that your app uses nothing deprecated.
+
+### Replacing the Log
+
+The log is a `DeprecationLogInterface` from [marko/errors](/docs/packages/errors/#deprecationloginterface). This module declares `FileDeprecationLog` as a shared [fallback](/docs/concepts/dependency-injection/#fallbacks), so a binding in your app or in a module replaces it. On several servers, for example, you can send deprecations to your log aggregator instead of keeping a file on each one:
+
+```php title="app/my-app/module.php"
+use App\MyApp\Errors\ErrorLogDeprecationLog;
+use Marko\Errors\Contracts\DeprecationLogInterface;
+
+return [
+    'bindings' => [
+        DeprecationLogInterface::class => ErrorLogDeprecationLog::class,
+    ],
+];
+```
+
+```php title="app/my-app/src/Errors/ErrorLogDeprecationLog.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\MyApp\Errors;
+
+use Marko\Errors\Contracts\DeprecationLogInterface;
+use Marko\Errors\ErrorReport;
+
+class ErrorLogDeprecationLog implements DeprecationLogInterface
+{
+    /**
+     * @var array<string, true>
+     */
+    private array $seen = [];
+
+    public function record(
+        ErrorReport $report,
+    ): void {
+        $entry = "$report->message in $report->file:$report->line";
+
+        if (isset($this->seen[$entry])) {
+            return;
+        }
+
+        $this->seen[$entry] = true;
+
+        error_log("[deprecation] $entry");
+    }
+}
+```
+
+The handler calls `record()` every time a deprecation is raised, so your implementation decides what to skip. The one above logs each entry once per process. It writes no file, so `storage/deprecations.log` is no longer updated. To keep the file as well, inject `Marko\ErrorsSimple\FileDeprecationLog` and call its `record()` from yours.
+
+The shipped handlers record from their `handleError()`. A handler of your own that replaces them must call the log itself, or only the deprecations raised during boot are recorded. See [`DeprecationLogInterface`](/docs/packages/errors/#deprecationloginterface) for the rules an implementation must follow.
+
 ## Customization
 
 ### Custom Formatters
@@ -128,6 +203,7 @@ use Marko\ErrorsSimple\SimpleErrorHandler;
 $handler = new SimpleErrorHandler(
     new Environment(),
     $clock, // Psr\Clock\ClockInterface
+    $deprecationLog, // Marko\Errors\Contracts\DeprecationLogInterface
     new MyTextFormatter(),
     new MyHtmlFormatter(),
 );
@@ -180,6 +256,7 @@ class FancyErrorHandler implements ErrorHandlerInterface
 The handler stamps each `ErrorReport` it builds with the time from the injected PSR-20 `ClockInterface` ([`marko/clock`](/docs/packages/clock/)), so a [`FakeClock`](/docs/packages/testing/#fakeclock) freezes report timestamps in tests.
 
 ```php
+use Marko\Errors\Contracts\DeprecationLogInterface;
 use Marko\ErrorsSimple\Environment;
 use Marko\ErrorsSimple\Formatters\BasicHtmlFormatter;
 use Marko\ErrorsSimple\Formatters\TextFormatter;
@@ -190,6 +267,7 @@ class SimpleErrorHandler implements ErrorHandlerInterface
     public function __construct(
         Environment $environment,
         ClockInterface $clock,
+        DeprecationLogInterface $deprecationLog,
         ?TextFormatter $textFormatter = null,
         ?BasicHtmlFormatter $htmlFormatter = null,
     );
@@ -204,6 +282,23 @@ class SimpleErrorHandler implements ErrorHandlerInterface
     ): bool;
     public function register(): void;
     public function unregister(): void;
+}
+```
+
+### FileDeprecationLog
+
+The default `DeprecationLogInterface`. See [Deprecation Log](#deprecation-log).
+
+```php
+use Marko\Core\Path\ProjectPaths;
+use Marko\Errors\Contracts\DeprecationLogInterface;
+use Marko\Errors\ErrorReport;
+
+class FileDeprecationLog implements DeprecationLogInterface
+{
+    public function __construct(ProjectPaths $projectPaths);
+
+    public function record(ErrorReport $report): void;
 }
 ```
 

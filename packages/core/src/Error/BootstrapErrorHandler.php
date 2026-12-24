@@ -32,6 +32,10 @@ use Throwable;
  * The environment is resolved when an exception is handled, so a value set by
  * the .env file is honoured once it has been loaded.
  *
+ * While registered it also collects the deprecations raised, which the errors
+ * module records once its own handler has taken over (takeDeprecations()).
+ * Every error is still passed on to the error handler that was active before.
+ *
  * An errors module's handler replaces it: the module calls unregister() before
  * registering its own handler, so the bootstrap handler is not left underneath.
  */
@@ -43,14 +47,19 @@ class BootstrapErrorHandler
 
     private ?Closure $handler = null;
 
+    private ?Closure $errorHandler = null;
+
     private string|false|null $originalDisplayErrors = null;
+
+    /** @var array<string, array{level: int, message: string, file: string, line: int}> */
+    private array $deprecations = [];
 
     public function __construct(
         private readonly AppEnvironment $appEnvironment = new AppEnvironment(),
     ) {}
 
     /**
-     * Install the handler and turn display_errors off outside development.
+     * Install the handler and the deprecation collector, and turn display_errors off outside development.
      */
     public function register(): void
     {
@@ -66,17 +75,100 @@ class BootstrapErrorHandler
             exit(self::EXIT_STATUS);
         };
         set_exception_handler($this->handler);
+        $this->registerDeprecationCollector();
         $this->applyDisplayErrors();
+    }
+
+    /**
+     * PHP calls only the top error handler, so the collector registers for every level and passes
+     * each error on to the handler that was active before it.
+     */
+    private function registerDeprecationCollector(): void
+    {
+        $previous = get_error_handler();
+        $this->errorHandler = function (int $level, string $message, string $file, int $line) use ($previous): bool {
+            $this->collectDeprecation($level, $message, $file, $line);
+
+            return $previous !== null
+                && $previous($level, $message, $file, $line) !== false;
+        };
+        set_error_handler($this->errorHandler);
+    }
+
+    private function removeDeprecationCollector(): void
+    {
+        if ($this->errorHandler === null) {
+            return;
+        }
+
+        if (get_error_handler() === $this->errorHandler) {
+            restore_error_handler();
+        }
+
+        // A collector left underneath another handler only passes errors on from now
+        $this->errorHandler = null;
+    }
+
+    /**
+     * Keep a deprecation, whether error_reporting masks it or not, unless @ suppressed it.
+     */
+    private function collectDeprecation(
+        int $level,
+        string $message,
+        string $file,
+        int $line,
+    ): void {
+        if (
+            $this->errorHandler === null
+            || !in_array($level, [E_DEPRECATED, E_USER_DEPRECATED], true)
+            || $this->isSuppressedWithAt()
+        ) {
+            return;
+        }
+
+        $this->deprecations["$message in $file:$line"] = [
+            'level' => $level,
+            'message' => $message,
+            'file' => $file,
+            'line' => $line,
+        ];
+    }
+
+    /**
+     * Inside an error handler, @ leaves only the fatal levels in error_reporting().
+     */
+    private function isSuppressedWithAt(): bool
+    {
+        $fatalLevels = E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR;
+
+        return (error_reporting() & ~$fatalLevels) === 0;
+    }
+
+    /**
+     * The deprecations raised while the handler was registered. The list is emptied.
+     *
+     * @return array<int, array{level: int, message: string, file: string, line: int}>
+     */
+    public function takeDeprecations(): array
+    {
+        $deprecations = array_values($this->deprecations);
+        $this->deprecations = [];
+
+        return $deprecations;
     }
 
     /**
      * Remove the handler when it is still the active exception handler.
      *
      * A handler installed on top of it afterwards is left untouched, so this
-     * never removes another component's handler.
+     * never removes another component's handler. The error handler is removed on
+     * the same terms, independently of the exception handler. The collected
+     * deprecations are kept.
      */
     public function unregister(): void
     {
+        $this->removeDeprecationCollector();
+
         if (!$this->isActive()) {
             return;
         }

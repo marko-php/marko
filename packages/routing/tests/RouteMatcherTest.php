@@ -10,10 +10,10 @@ use Marko\Routing\RouteMatcher;
 it('matches exact static path', function () {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'PostController',
+        'index',
     );
     $collection->add($route);
 
@@ -27,10 +27,10 @@ it('matches exact static path', function () {
 it('matches path with single parameter', function () {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts/{id}',
-        controller: 'PostController',
-        action: 'show',
+        'GET',
+        '/posts/{id}',
+        'PostController',
+        'show',
     );
     $collection->add($route);
 
@@ -44,10 +44,10 @@ it('matches path with single parameter', function () {
 it('matches path with multiple parameters', function () {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/users/{userId}/posts/{postId}',
-        controller: 'PostController',
-        action: 'show',
+        'GET',
+        '/users/{userId}/posts/{postId}',
+        'PostController',
+        'show',
     );
     $collection->add($route);
 
@@ -61,10 +61,10 @@ it('matches path with multiple parameters', function () {
 it('extracts parameter value from matched path', function () {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts/{id}',
-        controller: 'PostController',
-        action: 'show',
+        'GET',
+        '/posts/{id}',
+        'PostController',
+        'show',
     );
     $collection->add($route);
 
@@ -77,10 +77,10 @@ it('extracts parameter value from matched path', function () {
 it('extracts multiple parameter values', function () {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/users/{userId}/posts/{postId}',
-        controller: 'PostController',
-        action: 'show',
+        'GET',
+        '/users/{userId}/posts/{postId}',
+        'PostController',
+        'show',
     );
     $collection->add($route);
 
@@ -96,10 +96,10 @@ it('extracts multiple parameter values', function () {
 it('returns null for non-matching path', function () {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'PostController',
+        'index',
     );
     $collection->add($route);
 
@@ -112,10 +112,10 @@ it('returns null for non-matching path', function () {
 it('returns null for wrong HTTP method', function () {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'PostController',
+        'index',
     );
     $collection->add($route);
 
@@ -128,22 +128,22 @@ it('returns null for wrong HTTP method', function () {
 it('matches correct route when multiple routes have same prefix', function () {
     $collection = new RouteCollection();
     $indexRoute = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'PostController',
+        'index',
     );
     $showRoute = new RouteDefinition(
-        method: 'GET',
-        path: '/posts/{id}',
-        controller: 'PostController',
-        action: 'show',
+        'GET',
+        '/posts/{id}',
+        'PostController',
+        'show',
     );
     $commentsRoute = new RouteDefinition(
-        method: 'GET',
-        path: '/posts/{id}/comments',
-        controller: 'CommentController',
-        action: 'index',
+        'GET',
+        '/posts/{id}/comments',
+        'CommentController',
+        'index',
     );
     $collection->add($indexRoute);
     $collection->add($showRoute);
@@ -159,10 +159,10 @@ it('matches correct route when multiple routes have same prefix', function () {
 it('returns MatchedRoute with route definition and parameters', function () {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts/{id}',
-        controller: 'PostController',
-        action: 'show',
+        'GET',
+        '/posts/{id}',
+        'PostController',
+        'show',
     );
     $collection->add($route);
 
@@ -179,10 +179,10 @@ it('returns MatchedRoute with route definition and parameters', function () {
 it('handles trailing slashes consistently', function () {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'PostController',
+        'index',
     );
     $collection->add($route);
 
@@ -196,10 +196,10 @@ it('handles trailing slashes consistently', function () {
 it('matches root path /', function () {
     $collection = new RouteCollection();
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/',
-        controller: 'HomeController',
-        action: 'index',
+        'GET',
+        '/',
+        'HomeController',
+        'index',
     );
     $collection->add($route);
 
@@ -214,10 +214,10 @@ it('matches root path /', function () {
 it('memoizes match() results per (method, path)', function () {
     $collection = new RouteCollection();
     $collection->add(new RouteDefinition(
-        method: 'GET',
-        path: '/products/{id}',
-        controller: 'ProductController',
-        action: 'show',
+        'GET',
+        '/products/{id}',
+        'ProductController',
+        'show',
     ));
 
     $matcher = new RouteMatcher($collection);
@@ -238,10 +238,10 @@ function matcherMemoSize(
 it('does not memoize misses', function () {
     $collection = new RouteCollection();
     $collection->add(new RouteDefinition(
-        method: 'GET',
-        path: '/products/{id}',
-        controller: 'ProductController',
-        action: 'show',
+        'GET',
+        '/products/{id}',
+        'ProductController',
+        'show',
     ));
 
     $matcher = new RouteMatcher($collection);
@@ -256,10 +256,10 @@ it('does not memoize misses', function () {
 it('keeps the memo bounded after many unique paths', function () {
     $collection = new RouteCollection();
     $collection->add(new RouteDefinition(
-        method: 'GET',
-        path: '/shows/{id}',
-        controller: 'ShowController',
-        action: 'show',
+        'GET',
+        '/shows/{id}',
+        'ShowController',
+        'show',
     ));
 
     $matcher = new RouteMatcher($collection);
@@ -275,10 +275,10 @@ it('keeps the memo bounded after many unique paths', function () {
 it('does not memoize static routes', function () {
     $collection = new RouteCollection();
     $collection->add(new RouteDefinition(
-        method: 'GET',
-        path: '/shows/live',
-        controller: 'ShowController',
-        action: 'live',
+        'GET',
+        '/shows/live',
+        'ShowController',
+        'live',
     ));
 
     $matcher = new RouteMatcher($collection);
@@ -291,16 +291,16 @@ describe('precedence', function (): void {
     it('matches a static route over a dynamic route registered before it', function (): void {
         $collection = new RouteCollection();
         $dynamic = new RouteDefinition(
-            method: 'GET',
-            path: '/shows/{id}',
-            controller: 'ShowController',
-            action: 'show',
+            'GET',
+            '/shows/{id}',
+            'ShowController',
+            'show',
         );
         $static = new RouteDefinition(
-            method: 'GET',
-            path: '/shows/live',
-            controller: 'ShowController',
-            action: 'live',
+            'GET',
+            '/shows/live',
+            'ShowController',
+            'live',
         );
         $collection->add($dynamic);
         $collection->add($static);
@@ -315,14 +315,14 @@ describe('precedence', function (): void {
     it('matches a static route over a dynamic route registered after it', function (): void {
         $collection = new RouteCollection();
         $static = new RouteDefinition(
-            method: 'GET',
-            path: '/shows/live',
-            controller: 'ShowController',
-            action: 'live',
+            'GET',
+            '/shows/live',
+            'ShowController',
+            'live',
         );
         $collection->add($static);
         $collection->add(
-            new RouteDefinition(method: 'GET', path: '/shows/{id}', controller: 'ShowController', action: 'show'),
+            new RouteDefinition('GET', '/shows/{id}', 'ShowController', 'show'),
         );
 
         expect((new RouteMatcher($collection))->match('GET', '/shows/live')?->route)->toBe($static);
@@ -331,8 +331,8 @@ describe('precedence', function (): void {
     it('matches a more specific dynamic route regardless of registration order', function (): void {
         foreach ([true, false] as $specificFirst) {
             $collection = new RouteCollection();
-            $specific = new RouteDefinition(method: 'GET', path: '/a/{x}/c', controller: 'C', action: 'specific');
-            $generic = new RouteDefinition(method: 'GET', path: '/a/{x}/{y}', controller: 'C', action: 'generic');
+            $specific = new RouteDefinition('GET', '/a/{x}/c', 'C', 'specific');
+            $generic = new RouteDefinition('GET', '/a/{x}/{y}', 'C', 'generic');
 
             if ($specificFirst) {
                 $collection->add($specific);
@@ -353,7 +353,7 @@ describe('precedence', function (): void {
 describe('HEAD', function (): void {
     it('falls back to the GET route for HEAD when no HEAD route matches', function (): void {
         $collection = new RouteCollection();
-        $get = new RouteDefinition(method: 'GET', path: '/posts/{id}', controller: 'PostController', action: 'show');
+        $get = new RouteDefinition('GET', '/posts/{id}', 'PostController', 'show');
         $collection->add($get);
 
         $matched = (new RouteMatcher($collection))->match('HEAD', '/posts/7');
@@ -365,9 +365,9 @@ describe('HEAD', function (): void {
     it('prefers an explicit HEAD route over the GET fallback', function (): void {
         $collection = new RouteCollection();
         $collection->add(
-            new RouteDefinition(method: 'GET', path: '/posts', controller: 'PostController', action: 'index'),
+            new RouteDefinition('GET', '/posts', 'PostController', 'index'),
         );
-        $head = new RouteDefinition(method: 'HEAD', path: '/posts', controller: 'PostController', action: 'head');
+        $head = new RouteDefinition('HEAD', '/posts', 'PostController', 'head');
         $collection->add($head);
 
         expect((new RouteMatcher($collection))->match('HEAD', '/posts')?->route)->toBe($head);
@@ -378,11 +378,11 @@ describe('allowedMethods', function (): void {
     it('returns the methods allowed for a path including HEAD and OPTIONS', function (): void {
         $collection = new RouteCollection();
         $collection->add(
-            new RouteDefinition(method: 'DELETE', path: '/posts/{id}', controller: 'C', action: 'destroy'),
+            new RouteDefinition('DELETE', '/posts/{id}', 'C', 'destroy'),
         );
-        $collection->add(new RouteDefinition(method: 'GET', path: '/posts/{id}', controller: 'C', action: 'show'));
-        $collection->add(new RouteDefinition(method: 'PUT', path: '/posts/{id}', controller: 'C', action: 'update'));
-        $collection->add(new RouteDefinition(method: 'POST', path: '/posts', controller: 'C', action: 'store'));
+        $collection->add(new RouteDefinition('GET', '/posts/{id}', 'C', 'show'));
+        $collection->add(new RouteDefinition('PUT', '/posts/{id}', 'C', 'update'));
+        $collection->add(new RouteDefinition('POST', '/posts', 'C', 'store'));
 
         $matcher = new RouteMatcher($collection);
 
@@ -392,15 +392,15 @@ describe('allowedMethods', function (): void {
 
     it('lists non-standard methods after the standard ones', function (): void {
         $collection = new RouteCollection();
-        $collection->add(new RouteDefinition(method: 'PURGE', path: '/cache', controller: 'C', action: 'purge'));
-        $collection->add(new RouteDefinition(method: 'GET', path: '/cache', controller: 'C', action: 'show'));
+        $collection->add(new RouteDefinition('PURGE', '/cache', 'C', 'purge'));
+        $collection->add(new RouteDefinition('GET', '/cache', 'C', 'show'));
 
         expect((new RouteMatcher($collection))->allowedMethods('/cache'))->toBe(['GET', 'HEAD', 'OPTIONS', 'PURGE']);
     });
 
     it('returns no allowed methods for an unknown path', function (): void {
         $collection = new RouteCollection();
-        $collection->add(new RouteDefinition(method: 'GET', path: '/posts', controller: 'C', action: 'index'));
+        $collection->add(new RouteDefinition('GET', '/posts', 'C', 'index'));
 
         expect((new RouteMatcher($collection))->allowedMethods('/missing'))->toBeEmpty();
     });
@@ -409,16 +409,16 @@ describe('allowedMethods', function (): void {
 it('distinguishes cached entries by method and by path', function () {
     $collection = new RouteCollection();
     $getRoute = new RouteDefinition(
-        method: 'GET',
-        path: '/orders/{id}',
-        controller: 'OrderController',
-        action: 'show',
+        'GET',
+        '/orders/{id}',
+        'OrderController',
+        'show',
     );
     $postRoute = new RouteDefinition(
-        method: 'POST',
-        path: '/orders/{id}',
-        controller: 'OrderController',
-        action: 'update',
+        'POST',
+        '/orders/{id}',
+        'OrderController',
+        'update',
     );
     $collection->add($getRoute);
     $collection->add($postRoute);

@@ -70,7 +70,7 @@ it('validates token with timing-safe comparison', function () {
 
 it('treats a token as valid until the clock passes its lifetime', function () {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-    $manager = new RememberTokenManager($clock, lifetime: Duration::fromMinutes(60));
+    $manager = new RememberTokenManager($clock, Duration::fromMinutes(60));
     $createdAt = $clock->now();
 
     expect($manager->isExpired($createdAt))->toBeFalse();
@@ -84,7 +84,7 @@ it('treats a token as valid until the clock passes its lifetime', function () {
 
 it('treats a token as expired one second after its lifetime on the clock', function () {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-    $manager = new RememberTokenManager($clock, lifetime: Duration::fromMinutes(60));
+    $manager = new RememberTokenManager($clock, Duration::fromMinutes(60));
     $createdAt = $clock->now();
 
     $clock->travel('+60 minutes +1 second');
@@ -96,11 +96,11 @@ it('supports configurable token lifetime', function () {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
 
     // Short lifetime
-    $shortManager = new RememberTokenManager($clock, lifetime: Duration::fromMinutes(5));
+    $shortManager = new RememberTokenManager($clock, Duration::fromMinutes(5));
     expect($shortManager->isExpired($clock->now()->modify('-6 minutes')))->toBeTrue();
 
     // Long lifetime
-    $longManager = new RememberTokenManager($clock, lifetime: Duration::fromMinutes(60 * 24 * 7)); // 7 days
+    $longManager = new RememberTokenManager($clock, Duration::fromMinutes(60 * 24 * 7)); // 7 days
     expect($longManager->isExpired($clock->now()->modify('-6 days')))->toBeFalse();
 
     // Default lifetime (30 days)
@@ -111,7 +111,7 @@ it('supports configurable token lifetime', function () {
 
 it('filters expired tokens against the injected clock', function () {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
-    $manager = new RememberTokenManager($clock, lifetime: Duration::fromMinutes(60));
+    $manager = new RememberTokenManager($clock, Duration::fromMinutes(60));
     $now = $clock->now();
 
     $tokens = [
@@ -163,7 +163,7 @@ it('uses a 30 day lifetime when none is given', function () {
 it('expires a remember token the lifetime Duration after it is issued', function () {
     $manager = new RememberTokenManager(
         new FakeClock('2026-01-01 12:00:00'),
-        lifetime: Duration::fromMinutes(90),
+        Duration::fromMinutes(90),
     );
 
     expect($manager->expiresAt())->toEqual(new DateTimeImmutable('2026-01-01 13:30:00'));

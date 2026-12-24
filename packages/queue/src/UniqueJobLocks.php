@@ -51,7 +51,7 @@ class UniqueJobLocks
             $lifetime->negative
             || $lifetime == Duration::fromSeconds(0)
         ) {
-            throw QueueException::invalidUniqueFor($job::class, $lifetime);
+            throw QueueException::invalidUniqueFor(jobClass: $job::class, lifetime: $lifetime);
         }
 
         $lock = $this->lockFactory($job)->create($this->lockName($job), $lifetime);
@@ -101,7 +101,7 @@ class UniqueJobLocks
         try {
             $this->lockFactory = $this->container->get(LockFactoryInterface::class);
         } catch (CacheNoDriverException $e) {
-            throw QueueException::noLockDriver($job::class, $e);
+            throw QueueException::noLockDriver(jobClass: $job::class, previous: $e);
         }
 
         return $this->lockFactory;

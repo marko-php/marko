@@ -42,39 +42,39 @@ function samplePayload(): array
     return [
         'preferences' => [
             new PreferenceRecord(
-                replacement: 'App\MyLogger',
-                replaces: 'Marko\Core\Logger',
+                'App\MyLogger',
+                'Marko\Core\Logger',
             ),
         ],
         'plugins' => [
             new PluginDefinition(
-                pluginClass: 'App\PricePlugin',
-                targetClass: 'App\Product',
-                beforeMethods: [
+                'App\PricePlugin',
+                'App\Product',
+                [
                     'getPrice' => ['pluginMethod' => 'beforeGetPrice'],
                 ],
-                afterMethods: [
+                [
                     'getPrice' => ['pluginMethod' => 'afterGetPrice'],
                 ],
             ),
         ],
         'observers' => [
             new ObserverDefinition(
-                observerClass: 'App\OrderObserver',
-                eventClass: 'App\OrderPlaced',
-                priority: 5,
-                async: true,
+                'App\OrderObserver',
+                'App\OrderPlaced',
+                5,
+                true,
             ),
         ],
         'commands' => [
             new CommandDefinition(
-                commandClass: 'App\CacheCommand',
-                name: 'cache:clear',
-                description: 'Clears the cache',
-                aliases: ['cc'],
-                flags: ['force'],
-                destructive: true,
-                options: ['store'],
+                'App\CacheCommand',
+                'cache:clear',
+                'Clears the cache',
+                ['cc'],
+                ['force'],
+                true,
+                ['store'],
             ),
         ],
     ];
@@ -217,10 +217,10 @@ describe('DiscoveryCache', function (): void {
                 'preferences' => [],
                 'plugins' => [
                     new PluginDefinition(
-                        pluginClass: 'App\Plugin',
-                        targetClass: 'App\Target',
-                        beforeMethods: $before,
-                        afterMethods: $after,
+                        'App\Plugin',
+                        'App\Target',
+                        $before,
+                        $after,
                     ),
                 ],
                 'observers' => [],
@@ -480,7 +480,7 @@ describe('DiscoveryCache', function (): void {
     )->issue(556);
 
     it('includes the reason in the notWritable context when one is given', function (): void {
-        $exception = DiscoveryCacheException::notWritable('/x/discovery.php', 'Permission denied');
+        $exception = DiscoveryCacheException::notWritable(path: '/x/discovery.php', reason: 'Permission denied');
 
         expect($exception->getContext())->toContain('/x/discovery.php')
             ->toContain('Permission denied');
@@ -489,7 +489,11 @@ describe('DiscoveryCache', function (): void {
     it('passes the previous exception through DiscoveryCacheException notWritable', function (): void {
         $previous = new RuntimeException('underlying');
 
-        $exception = DiscoveryCacheException::notWritable('/x/discovery.php', 'Permission denied', $previous);
+        $exception = DiscoveryCacheException::notWritable(
+            path: '/x/discovery.php',
+            reason: 'Permission denied',
+            previous: $previous,
+        );
 
         expect($exception->getPrevious())->toBe($previous);
     });

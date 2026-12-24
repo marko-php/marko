@@ -37,8 +37,8 @@ function fitRegistry(
 ): PluginRegistry {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: $pluginClass,
-        targetClass: $interface,
+        $pluginClass,
+        $interface,
         afterMethods: $afterMethods,
     ));
 

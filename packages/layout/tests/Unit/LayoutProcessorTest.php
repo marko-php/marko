@@ -76,14 +76,14 @@ function buildCollection(
 
         if ($matches) {
             $collection->add(new ComponentDefinition(
-                className: $className,
-                template: $attr->template,
-                slot: $attr->slot,
-                handles: $handles,
-                slots: $attr->slots,
-                sortOrder: $attr->sortOrder,
-                before: $attr->before,
-                after: $attr->after,
+                $className,
+                $attr->template,
+                $attr->slot,
+                $handles,
+                $attr->slots,
+                $attr->sortOrder,
+                $attr->before,
+                $attr->after,
             ));
         }
     }
@@ -160,12 +160,12 @@ function buildProcessor(
     ViewInterface $view,
 ): LayoutProcessor {
     return new LayoutProcessor(
-        container: Helpers::stubContainer(),
-        layoutResolver: new LayoutResolver(),
-        handleResolver: new HandleResolver(),
-        componentCollector: stubCollector($collection),
-        componentDataResolver: new ComponentDataResolver(),
-        view: $view,
+        Helpers::stubContainer(),
+        new LayoutResolver(),
+        new HandleResolver(),
+        stubCollector($collection),
+        new ComponentDataResolver(),
+        $view,
     );
 }
 
@@ -279,22 +279,22 @@ describe('LayoutProcessor', function (): void {
         // Two components in same slot: sortOrder 20 and 10 — lower sortOrder renders first
         $collection = new ComponentCollection();
         $collection->add(new ComponentDefinition(
-            className: LpFixtureContentComponent::class,
-            template: 'components/content.html',
-            slot: 'content',
-            handles: ['products_lpfixture_index'],
-            slots: [],
-            sortOrder: 20,
+            LpFixtureContentComponent::class,
+            'components/content.html',
+            'content',
+            ['products_lpfixture_index'],
+            [],
+            20,
         ));
 
         // Add a second component with lower sortOrder in same slot using sidebar as content
         $second = new ComponentDefinition(
-            className: LpFixtureSidebarComponent::class,
-            template: 'components/sidebar.html',
-            slot: 'content',
-            handles: ['products_lpfixture_index'],
-            slots: [],
-            sortOrder: 10,
+            LpFixtureSidebarComponent::class,
+            'components/sidebar.html',
+            'content',
+            ['products_lpfixture_index'],
+            [],
+            10,
         );
         $collection->add($second);
 

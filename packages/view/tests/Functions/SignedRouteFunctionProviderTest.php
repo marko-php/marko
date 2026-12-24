@@ -20,10 +20,10 @@ function signedRouteSigner(): HmacUrlSigner
 {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/verify/{id:\d+}',
-        controller: 'C',
-        action: 'verify',
+        'GET',
+        '/verify/{id:\d+}',
+        'C',
+        'verify',
         name: 'verification.verify',
     ));
     $routingConfig = new RoutingConfig(new FakeConfigRepository([
@@ -34,9 +34,9 @@ function signedRouteSigner(): HmacUrlSigner
     ]));
 
     return new HmacUrlSigner(
-        urlGenerator: new UrlGenerator($routes, $routingConfig),
-        routingConfig: $routingConfig,
-        clock: new FakeClock('2026-10-31 12:00:00'),
+        new UrlGenerator($routes, $routingConfig),
+        $routingConfig,
+        new FakeClock('2026-10-31 12:00:00'),
     );
 }
 
@@ -69,8 +69,8 @@ describe('SignedRouteFunctionProvider', function (): void {
         $parts = parse_url($url);
         parse_str($parts['query'], $query);
         $request = new Request(
-            server: ['HTTP_HOST' => 'example.com', 'HTTPS' => 'on', 'REQUEST_URI' => $parts['path'] . '?' . $parts['query']],
-            query: $query,
+            ['HTTP_HOST' => 'example.com', 'HTTPS' => 'on', 'REQUEST_URI' => $parts['path'] . '?' . $parts['query']],
+            $query,
         );
 
         expect($url)->toStartWith('https://example.com/verify/5?expires=')

@@ -385,7 +385,7 @@ class NewsletterMailer
         return $this->urlSigner->signedRoute(
             'share.show',
             ['token' => $token],
-            expiresAt: new DateTimeImmutable('+24 hours'),
+            new DateTimeImmutable('+24 hours'),
         );
         // https://example.com/share/abc?expires=1793534400&signature=9a2e...
     }
@@ -831,8 +831,8 @@ use Time\Duration;
 
 // Remember the user for 30 days
 $response = $response->withCookie(new Cookie(
-    name: 'remember',
-    value: $token,
+    'remember',
+    $token,
     path: '/',
     secure: true,
     httpOnly: true,
@@ -841,7 +841,7 @@ $response = $response->withCookie(new Cookie(
 ));
 
 // Delete the cookie: Max-Age=0 expires it immediately
-$response = $response->withCookie(new Cookie(name: 'remember', path: '/', maxAge: Duration::fromSeconds(0)));
+$response = $response->withCookie(new Cookie('remember', path: '/', maxAge: Duration::fromSeconds(0)));
 ```
 
 `maxAge` emits only `Max-Age=`, in whole seconds rounded up; no `Expires` is derived from it. Pass `expires` as well if you need to support clients that predate `Max-Age`. A zero or negative `maxAge` is sent as `Max-Age=0`, which deletes the cookie. `expires` is still a Unix timestamp.
@@ -979,11 +979,11 @@ To store an upload through [`marko/media`](/docs/packages/media/), build a `Mark
 use Marko\Media\Value\UploadedFile as MediaUpload;
 
 $media = $mediaManager->upload(new MediaUpload(
-    name: $avatar->clientFilename(),
-    tmpPath: $avatar->tempPath(),
-    mimeType: $avatar->mimeType(),
-    size: $avatar->size(),
-    extension: $avatar->guessExtension() ?? 'bin',
+    $avatar->clientFilename(),
+    $avatar->tempPath(),
+    $avatar->mimeType(),
+    $avatar->size(),
+    $avatar->guessExtension() ?? 'bin',
 ));
 ```
 

@@ -31,8 +31,8 @@ class StreamingResponse extends AbstractStreamedResponse
         private ?SseConnectionLimiter $connectionLimiter = null,
     ) {
         parent::__construct(
-            statusCode: $statusCode,
-            headers: [
+            $statusCode,
+            [
                 'Content-Type' => 'text/event-stream',
                 'Cache-Control' => 'no-cache',
                 'Connection' => 'keep-alive',
@@ -113,9 +113,9 @@ class StreamingResponse extends AbstractStreamedResponse
     public function serviceUnavailableResponse(): Response
     {
         return new Response(
-            body: '',
-            statusCode: 503,
-            headers: [
+            '',
+            503,
+            [
                 'Retry-After' => (string) (
                     $this->connectionLimiter === null
                         ? 0

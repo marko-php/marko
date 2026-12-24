@@ -234,12 +234,12 @@ class Gate implements GateInterface
         ?string $decidedBy = null,
     ): bool {
         $this->eventDispatcher->dispatch(new AbilityCheckedEvent(
-            user: $user,
-            ability: $ability,
-            arguments: $arguments,
-            result: $result,
-            source: $source,
-            decidedBy: $decidedBy,
+            $user,
+            $ability,
+            $arguments,
+            $result,
+            $source,
+            $decidedBy,
         ));
 
         return $result;

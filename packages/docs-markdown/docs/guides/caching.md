@@ -47,7 +47,7 @@ readonly class PostService
 
         if ($posts === null) {
             $posts = $this->fetchPopularPostsFromDb();
-            $this->cache->set('posts.popular', $posts, ttl: Duration::fromHours(1));
+            $this->cache->set('posts.popular', $posts, Duration::fromHours(1));
         }
 
         return $posts;

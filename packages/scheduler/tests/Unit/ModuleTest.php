@@ -51,8 +51,8 @@ function bootSchedulerContainer(
     $registry->registerModule($schedulerManifest);
 
     $appManifest = new ModuleManifest(
-        name: 'app/tasks',
-        version: '1.0.0',
+        'app/tasks',
+        '1.0.0',
         source: 'app',
         boot: $appBoot,
     );
@@ -158,8 +158,8 @@ it('runs a command scheduled in a module boot callback when schedule:run runs', 
     $ran = [];
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: RecordingCommand::class,
-        name: 'app:prune',
+        RecordingCommand::class,
+        'app:prune',
         options: ['days'],
     ));
     $container = bootSchedulerContainer(

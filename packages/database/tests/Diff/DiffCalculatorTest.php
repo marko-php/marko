@@ -23,12 +23,12 @@ function uniqueDiffUsers(
     array $indexes = [],
 ): Table {
     return new Table(
-        name: 'users',
-        columns: [
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
+        'users',
+        [
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
             ...($column !== null ? [$column] : []),
         ],
-        indexes: $indexes,
+        $indexes,
     );
 }
 
@@ -46,16 +46,16 @@ function foreignKeyDiffTable(
     string $name = 'order_items',
 ): Table {
     return new Table(
-        name: $name,
-        columns: [
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
+        $name,
+        [
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
             ...array_map(
-                static fn (string $columnName): Column => new Column(name: $columnName, type: 'integer'),
+                static fn (string $columnName): Column => new Column($columnName, 'integer'),
                 $columnNames,
             ),
         ],
-        indexes: $indexes,
-        foreignKeys: $foreignKeys,
+        $indexes,
+        $foreignKeys,
     );
 }
 
@@ -67,27 +67,27 @@ describe('DiffCalculator', function (): void {
     it('detects new tables that need to be created', function (): void {
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'title', type: 'VARCHAR', length: 255),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('title', 'VARCHAR', 255),
                 ],
             ),
             'comments' => new Table(
-                name: 'comments',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'body', type: 'TEXT'),
+                'comments',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('body', 'TEXT'),
                 ],
             ),
         ];
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'title', type: 'VARCHAR', length: 255),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('title', 'VARCHAR', 255),
                 ],
             ),
         ];
@@ -103,24 +103,24 @@ describe('DiffCalculator', function (): void {
     it('leaves non-entity tables alone (no drops for migration-only tables)', function (): void {
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
                 ],
             ),
         ];
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
                 ],
             ),
             'legacy_table' => new Table(
-                name: 'legacy_table',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
+                'legacy_table',
+                [
+                    new Column('id', 'INT', primaryKey: true),
                 ],
             ),
         ];
@@ -134,21 +134,21 @@ describe('DiffCalculator', function (): void {
     it('detects new columns in existing tables', function (): void {
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'title', type: 'VARCHAR', length: 255),
-                    new Column(name: 'slug', type: 'VARCHAR', length: 255),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('title', 'VARCHAR', 255),
+                    new Column('slug', 'VARCHAR', 255),
                 ],
             ),
         ];
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'title', type: 'VARCHAR', length: 255),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('title', 'VARCHAR', 255),
                 ],
             ),
         ];
@@ -167,19 +167,19 @@ describe('DiffCalculator', function (): void {
     it('detects columns that need to be dropped', function (): void {
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
                 ],
             ),
         ];
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'old_column', type: 'VARCHAR', length: 100),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('old_column', 'VARCHAR', 100),
                 ],
             ),
         ];
@@ -197,20 +197,20 @@ describe('DiffCalculator', function (): void {
     it('detects column type changes', function (): void {
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'views', type: 'BIGINT'),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('views', 'BIGINT'),
                 ],
             ),
         ];
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'views', type: 'INT'),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('views', 'INT'),
                 ],
             ),
         ];
@@ -229,20 +229,20 @@ describe('DiffCalculator', function (): void {
     it('detects column nullable changes', function (): void {
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'bio', type: 'TEXT', nullable: true),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('bio', 'TEXT', nullable: true),
                 ],
             ),
         ];
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'bio', type: 'TEXT', nullable: false),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('bio', 'TEXT', nullable: false),
                 ],
             ),
         ];
@@ -260,20 +260,20 @@ describe('DiffCalculator', function (): void {
     it('detects column default value changes', function (): void {
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'status', type: 'VARCHAR', default: 'published'),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('status', 'VARCHAR', default: 'published'),
                 ],
             ),
         ];
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'status', type: 'VARCHAR', default: 'draft'),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('status', 'VARCHAR', default: 'draft'),
                 ],
             ),
         ];
@@ -289,25 +289,25 @@ describe('DiffCalculator', function (): void {
     });
 
     it('puts the database column into columnsToModifyFrom for a nullability-only change', function (): void {
-        $databaseColumn = new Column(name: 'bio', type: 'TEXT', nullable: false);
+        $databaseColumn = new Column('bio', 'TEXT', nullable: false);
 
         $diff = $this->calculator->calculate(
-            ['posts' => new Table(name: 'posts', columns: [new Column(name: 'bio', type: 'TEXT', nullable: true)])],
-            ['posts' => new Table(name: 'posts', columns: [$databaseColumn])],
+            ['posts' => new Table('posts', [new Column('bio', 'TEXT', nullable: true)])],
+            ['posts' => new Table('posts', [$databaseColumn])],
         );
 
         expect($diff->tablesToAlter['posts']->columnsToModifyFrom)->toBe(['bio' => $databaseColumn]);
     });
 
     it('puts the database column into columnsToModifyFrom for a default-only change', function (): void {
-        $databaseColumn = new Column(name: 'status', type: 'VARCHAR', default: 'draft');
+        $databaseColumn = new Column('status', 'VARCHAR', default: 'draft');
 
         $diff = $this->calculator->calculate(
             ['posts' => new Table(
-                name: 'posts',
-                columns: [new Column(name: 'status', type: 'VARCHAR', default: 'live')],
+                'posts',
+                [new Column('status', 'VARCHAR', default: 'live')],
             )],
-            ['posts' => new Table(name: 'posts', columns: [$databaseColumn])],
+            ['posts' => new Table('posts', [$databaseColumn])],
         );
 
         expect($diff->tablesToAlter['posts']->columnsToModifyFrom)->toBe(['status' => $databaseColumn]);
@@ -315,17 +315,17 @@ describe('DiffCalculator', function (): void {
 
     it('keys columnsToModifyFrom by the same column names as columnsToModify', function (): void {
         $diff = $this->calculator->calculate(
-            ['posts' => new Table(name: 'posts', columns: [
-                new Column(name: 'id', type: 'INT', primaryKey: true),
-                new Column(name: 'title', type: 'VARCHAR', nullable: true),
-                new Column(name: 'views', type: 'BIGINT'),
-                new Column(name: 'status', type: 'VARCHAR', default: 'live'),
+            ['posts' => new Table('posts', [
+                new Column('id', 'INT', primaryKey: true),
+                new Column('title', 'VARCHAR', nullable: true),
+                new Column('views', 'BIGINT'),
+                new Column('status', 'VARCHAR', default: 'live'),
             ])],
-            ['posts' => new Table(name: 'posts', columns: [
-                new Column(name: 'id', type: 'INT', primaryKey: true),
-                new Column(name: 'title', type: 'VARCHAR'),
-                new Column(name: 'views', type: 'INT'),
-                new Column(name: 'status', type: 'VARCHAR', default: 'live'),
+            ['posts' => new Table('posts', [
+                new Column('id', 'INT', primaryKey: true),
+                new Column('title', 'VARCHAR'),
+                new Column('views', 'INT'),
+                new Column('status', 'VARCHAR', default: 'live'),
             ])],
         );
 
@@ -338,14 +338,14 @@ describe('DiffCalculator', function (): void {
 
     it('fills the current primary key from the database table key columns', function (): void {
         $diff = $this->calculator->calculate(
-            ['post_tags' => new Table(name: 'post_tags', columns: [
-                new Column(name: 'post_id', type: 'INT', primaryKey: true),
-                new Column(name: 'tag_id', type: 'INT', primaryKey: true),
-                new Column(name: 'weight', type: 'INT'),
+            ['post_tags' => new Table('post_tags', [
+                new Column('post_id', 'INT', primaryKey: true),
+                new Column('tag_id', 'INT', primaryKey: true),
+                new Column('weight', 'INT'),
             ])],
-            ['post_tags' => new Table(name: 'post_tags', columns: [
-                new Column(name: 'post_id', type: 'INT', primaryKey: true),
-                new Column(name: 'tag_id', type: 'INT', primaryKey: true),
+            ['post_tags' => new Table('post_tags', [
+                new Column('post_id', 'INT', primaryKey: true),
+                new Column('tag_id', 'INT', primaryKey: true),
             ])],
         );
 
@@ -354,13 +354,13 @@ describe('DiffCalculator', function (): void {
 
     it('carries the database\'s current table on every table diff the calculator builds', function (): void {
         $databaseTable = new Table(
-            name: 'posts',
-            columns: [new Column(name: 'id', type: 'INT', primaryKey: true)],
-            indexes: [new Index(name: 'idx_manual', columns: ['id'])],
+            'posts',
+            [new Column('id', 'INT', primaryKey: true)],
+            [new Index('idx_manual', ['id'])],
         );
 
         $diff = $this->calculator->calculate(
-            ['posts' => new Table(name: 'posts', columns: [new Column(name: 'id', type: 'INT', primaryKey: true)])],
+            ['posts' => new Table('posts', [new Column('id', 'INT', primaryKey: true)])],
             ['posts' => $databaseTable],
         );
 
@@ -370,25 +370,25 @@ describe('DiffCalculator', function (): void {
     it('detects new indexes', function (): void {
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'slug', type: 'VARCHAR', length: 255),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('slug', 'VARCHAR', 255),
                 ],
-                indexes: [
-                    new Index(name: 'idx_posts_slug', columns: ['slug'], type: IndexType::Unique),
+                [
+                    new Index('idx_posts_slug', ['slug'], IndexType::Unique),
                 ],
             ),
         ];
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'slug', type: 'VARCHAR', length: 255),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('slug', 'VARCHAR', 255),
                 ],
-                indexes: [],
+                [],
             ),
         ];
 
@@ -405,22 +405,22 @@ describe('DiffCalculator', function (): void {
     it('detects indexes that need to be dropped', function (): void {
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
                 ],
-                indexes: [],
+                [],
             ),
         ];
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
                 ],
-                indexes: [
-                    new Index(name: 'idx_old', columns: ['id']),
+                [
+                    new Index('idx_old', ['id']),
                 ],
             ),
         ];
@@ -438,16 +438,16 @@ describe('DiffCalculator', function (): void {
     it('does not drop an index listed in the table unmanagedIndexes', function (): void {
         $entitySchema = [
             'shows' => new Table(
-                name: 'shows',
-                columns: [new Column(name: 'id', type: 'INT', primaryKey: true)],
+                'shows',
+                [new Column('id', 'INT', primaryKey: true)],
                 unmanagedIndexes: ['shows_live_partial_idx'],
             ),
         ];
         $databaseSchema = [
             'shows' => new Table(
-                name: 'shows',
-                columns: [new Column(name: 'id', type: 'INT', primaryKey: true)],
-                indexes: [new Index(name: 'shows_live_partial_idx', columns: ['id'], where: 'id > 0')],
+                'shows',
+                [new Column('id', 'INT', primaryKey: true)],
+                [new Index('shows_live_partial_idx', ['id'], where: 'id > 0')],
             ),
         ];
 
@@ -457,20 +457,20 @@ describe('DiffCalculator', function (): void {
     });
 
     it('does not drop an index matching a configured ignore pattern', function (): void {
-        $calculator = new DiffCalculator(ignoredIndexes: ['shows_manual_idx', '*_gin_idx']);
+        $calculator = new DiffCalculator(['shows_manual_idx', '*_gin_idx']);
         $entitySchema = [
             'shows' => new Table(
-                name: 'shows',
-                columns: [new Column(name: 'id', type: 'INT', primaryKey: true)],
+                'shows',
+                [new Column('id', 'INT', primaryKey: true)],
             ),
         ];
         $databaseSchema = [
             'shows' => new Table(
-                name: 'shows',
-                columns: [new Column(name: 'id', type: 'INT', primaryKey: true)],
-                indexes: [
-                    new Index(name: 'shows_manual_idx', columns: ['id']),
-                    new Index(name: 'shows_tags_gin_idx', columns: ['id']),
+                'shows',
+                [new Column('id', 'INT', primaryKey: true)],
+                [
+                    new Index('shows_manual_idx', ['id']),
+                    new Index('shows_tags_gin_idx', ['id']),
                 ],
             ),
         ];
@@ -481,21 +481,21 @@ describe('DiffCalculator', function (): void {
     });
 
     it('still drops undeclared indexes that are not ignored', function (): void {
-        $calculator = new DiffCalculator(ignoredIndexes: ['*_gin_idx']);
+        $calculator = new DiffCalculator(['*_gin_idx']);
         $entitySchema = [
             'shows' => new Table(
-                name: 'shows',
-                columns: [new Column(name: 'id', type: 'INT', primaryKey: true)],
+                'shows',
+                [new Column('id', 'INT', primaryKey: true)],
                 unmanagedIndexes: ['shows_live_partial_idx'],
             ),
         ];
         $databaseSchema = [
             'shows' => new Table(
-                name: 'shows',
-                columns: [new Column(name: 'id', type: 'INT', primaryKey: true)],
-                indexes: [
-                    new Index(name: 'shows_live_partial_idx', columns: ['id']),
-                    new Index(name: 'shows_stale_idx', columns: ['id']),
+                'shows',
+                [new Column('id', 'INT', primaryKey: true)],
+                [
+                    new Index('shows_live_partial_idx', ['id']),
+                    new Index('shows_stale_idx', ['id']),
                 ],
             ),
         ];
@@ -509,19 +509,19 @@ describe('DiffCalculator', function (): void {
     it('detects new foreign keys', function (): void {
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'user_id', type: 'INT'),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('user_id', 'INT'),
                 ],
-                indexes: [],
-                foreignKeys: [
+                [],
+                [
                     new ForeignKey(
-                        name: 'fk_posts_user',
-                        columns: ['user_id'],
-                        referencedTable: 'users',
-                        referencedColumns: ['id'],
-                        onDelete: 'CASCADE',
+                        'fk_posts_user',
+                        ['user_id'],
+                        'users',
+                        ['id'],
+                        'CASCADE',
                     ),
                 ],
             ),
@@ -529,13 +529,13 @@ describe('DiffCalculator', function (): void {
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'user_id', type: 'INT'),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('user_id', 'INT'),
                 ],
-                indexes: [],
-                foreignKeys: [],
+                [],
+                [],
             ),
         ];
 
@@ -552,30 +552,30 @@ describe('DiffCalculator', function (): void {
     it('detects foreign keys that need to be dropped', function (): void {
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'user_id', type: 'INT'),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('user_id', 'INT'),
                 ],
-                indexes: [],
-                foreignKeys: [],
+                [],
+                [],
             ),
         ];
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'user_id', type: 'INT'),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('user_id', 'INT'),
                 ],
-                indexes: [],
-                foreignKeys: [
+                [],
+                [
                     new ForeignKey(
-                        name: 'fk_legacy',
-                        columns: ['user_id'],
-                        referencedTable: 'users',
-                        referencedColumns: ['id'],
+                        'fk_legacy',
+                        ['user_id'],
+                        'users',
+                        ['id'],
                     ),
                 ],
             ),
@@ -594,36 +594,36 @@ describe('DiffCalculator', function (): void {
     it('flags destructive operations (DROP) separately', function (): void {
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
                 ],
             ),
         ];
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'old_column', type: 'VARCHAR'),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('old_column', 'VARCHAR'),
                 ],
-                indexes: [
-                    new Index(name: 'idx_old', columns: ['old_column']),
+                [
+                    new Index('idx_old', ['old_column']),
                 ],
-                foreignKeys: [
+                [
                     new ForeignKey(
-                        name: 'fk_old',
-                        columns: ['id'],
-                        referencedTable: 'other',
-                        referencedColumns: ['id'],
+                        'fk_old',
+                        ['id'],
+                        'other',
+                        ['id'],
                     ),
                 ],
             ),
             'legacy_table' => new Table(
-                name: 'legacy_table',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
+                'legacy_table',
+                [
+                    new Column('id', 'INT', primaryKey: true),
                 ],
             ),
         ];
@@ -644,26 +644,26 @@ describe('DiffCalculator', function (): void {
         // so entity.unique=true and db.unique=false should be equivalent
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'slug', type: 'VARCHAR', length: 255, unique: true),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('slug', 'VARCHAR', 255, unique: true),
                 ],
-                indexes: [
-                    new Index(name: 'idx_posts_slug', columns: ['slug'], type: IndexType::Unique),
+                [
+                    new Index('idx_posts_slug', ['slug'], IndexType::Unique),
                 ],
             ),
         ];
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'slug', type: 'VARCHAR', length: 255, unique: false),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('slug', 'VARCHAR', 255, unique: false),
                 ],
-                indexes: [
-                    new Index(name: 'idx_posts_slug', columns: ['slug'], type: IndexType::Unique),
+                [
+                    new Index('idx_posts_slug', ['slug'], IndexType::Unique),
                 ],
             ),
         ];
@@ -678,26 +678,26 @@ describe('DiffCalculator', function (): void {
         // DB reports unique=true as a column constraint
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'slug', type: 'VARCHAR', length: 255, unique: false),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('slug', 'VARCHAR', 255, unique: false),
                 ],
-                indexes: [
-                    new Index(name: 'idx_posts_slug', columns: ['slug'], type: IndexType::Unique),
+                [
+                    new Index('idx_posts_slug', ['slug'], IndexType::Unique),
                 ],
             ),
         ];
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'slug', type: 'VARCHAR', length: 255, unique: true),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('slug', 'VARCHAR', 255, unique: true),
                 ],
-                indexes: [
-                    new Index(name: 'idx_posts_slug', columns: ['slug'], type: IndexType::Unique),
+                [
+                    new Index('idx_posts_slug', ['slug'], IndexType::Unique),
                 ],
             ),
         ];
@@ -710,15 +710,15 @@ describe('DiffCalculator', function (): void {
     it('returns empty diff when schema matches database', function (): void {
         $schema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'title', type: 'VARCHAR', length: 255),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('title', 'VARCHAR', 255),
                 ],
-                indexes: [
-                    new Index(name: 'idx_title', columns: ['title']),
+                [
+                    new Index('idx_title', ['title']),
                 ],
-                foreignKeys: [],
+                [],
             ),
         ];
 
@@ -734,36 +734,36 @@ describe('DiffCalculator', function (): void {
     it('provides human-readable diff summary', function (): void {
         $entitySchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'title', type: 'VARCHAR', length: 255),
-                    new Column(name: 'slug', type: 'VARCHAR', length: 255),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('title', 'VARCHAR', 255),
+                    new Column('slug', 'VARCHAR', 255),
                 ],
-                indexes: [
-                    new Index(name: 'idx_slug', columns: ['slug'], type: IndexType::Unique),
+                [
+                    new Index('idx_slug', ['slug'], IndexType::Unique),
                 ],
             ),
             'comments' => new Table(
-                name: 'comments',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
+                'comments',
+                [
+                    new Column('id', 'INT', primaryKey: true),
                 ],
             ),
         ];
 
         $databaseSchema = [
             'posts' => new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
-                    new Column(name: 'title', type: 'VARCHAR', length: 100),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
+                    new Column('title', 'VARCHAR', 100),
                 ],
             ),
             'legacy' => new Table(
-                name: 'legacy',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
+                'legacy',
+                [
+                    new Column('id', 'INT', primaryKey: true),
                 ],
             ),
         ];
@@ -783,24 +783,24 @@ describe('DiffCalculator', function (): void {
 
     it('adds a unique index when an existing column becomes unique', function (): void {
         $diff = $this->calculator->calculate(
-            ['users' => uniqueDiffUsers(new Column(name: 'email', type: 'varchar', unique: true))],
-            ['users' => uniqueDiffUsers(new Column(name: 'email', type: 'varchar', length: 255))],
+            ['users' => uniqueDiffUsers(new Column('email', 'varchar', unique: true))],
+            ['users' => uniqueDiffUsers(new Column('email', 'varchar', 255))],
         );
 
         expect($diff->tablesToAlter['users']->indexesToAdd)->toEqual([
-            new Index(name: 'users_email_unique', columns: ['email'], type: IndexType::Unique),
+            new Index('users_email_unique', ['email'], IndexType::Unique),
         ])
             ->and($diff->tablesToAlter['users']->indexesToDrop)->toBeEmpty();
     });
 
     it('drops the unique index when an existing column stops being unique', function (): void {
-        $databaseIndex = new Index(name: 'email', columns: ['email'], type: IndexType::Unique);
+        $databaseIndex = new Index('email', ['email'], IndexType::Unique);
 
         $diff = $this->calculator->calculate(
-            ['users' => uniqueDiffUsers(new Column(name: 'email', type: 'varchar'))],
+            ['users' => uniqueDiffUsers(new Column('email', 'varchar'))],
             ['users' => uniqueDiffUsers(
-                new Column(name: 'email', type: 'varchar', length: 255, unique: true),
-                indexes: [$databaseIndex],
+                new Column('email', 'varchar', 255, unique: true),
+                [$databaseIndex],
             )],
         );
 
@@ -812,10 +812,10 @@ describe('DiffCalculator', function (): void {
         string $indexName,
     ): void {
         $diff = $this->calculator->calculate(
-            ['users' => uniqueDiffUsers(new Column(name: 'email', type: 'varchar', unique: true))],
+            ['users' => uniqueDiffUsers(new Column('email', 'varchar', unique: true))],
             ['users' => uniqueDiffUsers(
-                new Column(name: 'email', type: 'varchar', length: 255, unique: true),
-                indexes: [new Index(name: $indexName, columns: ['email'], type: IndexType::Unique)],
+                new Column('email', 'varchar', 255, unique: true),
+                [new Index($indexName, ['email'], IndexType::Unique)],
             )],
         );
 
@@ -824,8 +824,8 @@ describe('DiffCalculator', function (): void {
 
     it('does not report a column as modified when only its unique flag differs', function (): void {
         $diff = $this->calculator->calculate(
-            ['users' => uniqueDiffUsers(new Column(name: 'email', type: 'varchar', unique: true))],
-            ['users' => uniqueDiffUsers(new Column(name: 'email', type: 'varchar', length: 255))],
+            ['users' => uniqueDiffUsers(new Column('email', 'varchar', unique: true))],
+            ['users' => uniqueDiffUsers(new Column('email', 'varchar', 255))],
         );
 
         expect($diff->tablesToAlter['users']->columnsToModify)->toBeEmpty();
@@ -833,7 +833,7 @@ describe('DiffCalculator', function (): void {
 
     it('does not derive a unique index for a column that is being added', function (): void {
         $diff = $this->calculator->calculate(
-            ['users' => uniqueDiffUsers(new Column(name: 'email', type: 'varchar', unique: true))],
+            ['users' => uniqueDiffUsers(new Column('email', 'varchar', unique: true))],
             ['users' => uniqueDiffUsers()],
         );
 
@@ -842,14 +842,14 @@ describe('DiffCalculator', function (): void {
     });
 
     it('does not derive a unique index when the entity declares one on the column', function (): void {
-        $declared = new Index(name: 'idx_users_email', columns: ['email'], type: IndexType::Unique);
+        $declared = new Index('idx_users_email', ['email'], IndexType::Unique);
 
         $diff = $this->calculator->calculate(
             ['users' => uniqueDiffUsers(
-                new Column(name: 'email', type: 'varchar', unique: true),
-                indexes: [$declared],
+                new Column('email', 'varchar', unique: true),
+                [$declared],
             )],
-            ['users' => uniqueDiffUsers(new Column(name: 'email', type: 'varchar', length: 255))],
+            ['users' => uniqueDiffUsers(new Column('email', 'varchar', 255))],
         );
 
         expect($diff->tablesToAlter['users']->indexesToAdd)->toBe([$declared]);
@@ -857,31 +857,31 @@ describe('DiffCalculator', function (): void {
 
     it("does not treat a partial unique index as the column's uniqueness", function (): void {
         $partial = new Index(
-            name: 'users_email_live',
-            columns: ['email'],
-            type: IndexType::Unique,
-            where: 'deleted_at IS NULL',
+            'users_email_live',
+            ['email'],
+            IndexType::Unique,
+            'deleted_at IS NULL',
         );
 
         $diff = $this->calculator->calculate(
-            ['users' => uniqueDiffUsers(new Column(name: 'email', type: 'varchar', unique: true))],
-            ['users' => uniqueDiffUsers(new Column(name: 'email', type: 'varchar', length: 255), indexes: [$partial])],
+            ['users' => uniqueDiffUsers(new Column('email', 'varchar', unique: true))],
+            ['users' => uniqueDiffUsers(new Column('email', 'varchar', 255), [$partial])],
         );
 
         expect($diff->tablesToAlter['users']->indexesToAdd)->toEqual([
-            new Index(name: 'users_email_unique', columns: ['email'], type: IndexType::Unique),
+            new Index('users_email_unique', ['email'], IndexType::Unique),
         ])
             ->and($diff->tablesToAlter['users']->indexesToDrop)->toBe([$partial]);
     });
 
     it('drops a unique index on a foreign key column that is no longer unique', function (): void {
-        $unique = new Index(name: 'team_id', columns: ['team_id'], type: IndexType::Unique);
+        $unique = new Index('team_id', ['team_id'], IndexType::Unique);
 
         $diff = $this->calculator->calculate(
-            ['users' => uniqueDiffUsers(new Column(name: 'team_id', type: 'integer', references: 'teams.id'))],
+            ['users' => uniqueDiffUsers(new Column('team_id', 'integer', references: 'teams.id'))],
             ['users' => uniqueDiffUsers(
-                new Column(name: 'team_id', type: 'integer', unique: true),
-                indexes: [$unique],
+                new Column('team_id', 'integer', unique: true),
+                [$unique],
             )],
         );
 
@@ -890,15 +890,15 @@ describe('DiffCalculator', function (): void {
 
     it('adds a plain replacement index when it drops the only index of a foreign key column', function (): void {
         $diff = $this->calculator->calculate(
-            ['users' => uniqueDiffUsers(new Column(name: 'team_id', type: 'integer', references: 'teams.id'))],
+            ['users' => uniqueDiffUsers(new Column('team_id', 'integer', references: 'teams.id'))],
             ['users' => uniqueDiffUsers(
-                new Column(name: 'team_id', type: 'integer', unique: true),
-                indexes: [new Index(name: 'team_id', columns: ['team_id'], type: IndexType::Unique)],
+                new Column('team_id', 'integer', unique: true),
+                [new Index('team_id', ['team_id'], IndexType::Unique)],
             )],
         );
 
         expect($diff->tablesToAlter['users']->indexesToAdd)->toEqual([
-            new Index(name: 'users_team_id_index', columns: ['team_id']),
+            new Index('users_team_id_index', ['team_id']),
         ]);
     });
 
@@ -907,14 +907,14 @@ describe('DiffCalculator', function (): void {
         function (): void {
             $diff = $this->calculator->calculate(
                 ['users' => uniqueDiffUsers(
-                    new Column(name: 'team_id', type: 'integer', references: 'teams.id'),
-                    indexes: [new Index(name: 'idx_team_role', columns: ['team_id', 'id'])],
+                    new Column('team_id', 'integer', references: 'teams.id'),
+                    [new Index('idx_team_role', ['team_id', 'id'])],
                 )],
                 ['users' => uniqueDiffUsers(
-                    new Column(name: 'team_id', type: 'integer', unique: true),
-                    indexes: [
-                        new Index(name: 'team_id', columns: ['team_id'], type: IndexType::Unique),
-                        new Index(name: 'idx_team_role', columns: ['team_id', 'id']),
+                    new Column('team_id', 'integer', unique: true),
+                    [
+                        new Index('team_id', ['team_id'], IndexType::Unique),
+                        new Index('idx_team_role', ['team_id', 'id']),
                     ],
                 )],
             );
@@ -926,8 +926,8 @@ describe('DiffCalculator', function (): void {
 
     it('keeps the derived unique index name users_email_unique unchanged', function (): void {
         $diff = $this->calculator->calculate(
-            ['users' => uniqueDiffUsers(new Column(name: 'email', type: 'varchar', unique: true))],
-            ['users' => uniqueDiffUsers(new Column(name: 'email', type: 'varchar', length: 255))],
+            ['users' => uniqueDiffUsers(new Column('email', 'varchar', unique: true))],
+            ['users' => uniqueDiffUsers(new Column('email', 'varchar', 255))],
         );
 
         expect($diff->tablesToAlter['users']->indexesToAdd[0]->name)->toBe('users_email_unique');
@@ -935,10 +935,10 @@ describe('DiffCalculator', function (): void {
 
     it('shortens a derived unique index name over 63 bytes', function (): void {
         $table = fn (bool $unique): Table => new Table(
-            name: 'customer_subscription_events',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'external_billing_reference_id', type: 'varchar', length: 191, unique: $unique),
+            'customer_subscription_events',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('external_billing_reference_id', 'varchar', 191, unique: $unique),
             ],
         );
 
@@ -950,29 +950,29 @@ describe('DiffCalculator', function (): void {
 
         expect($diff->tablesToAlter['customer_subscription_events']->indexesToAdd)->toEqual([
             new Index(
-                name: 'customer_subscription_events_external_billing_r_' . hash('crc32b', $full) . '_unique',
-                columns: ['external_billing_reference_id'],
-                type: IndexType::Unique,
+                'customer_subscription_events_external_billing_r_' . hash('crc32b', $full) . '_unique',
+                ['external_billing_reference_id'],
+                IndexType::Unique,
             ),
         ]);
     });
 
     it('shortens a derived foreign key replacement index name over 63 bytes', function (): void {
         $table = fn (bool $unique): Table => new Table(
-            name: 'customer_subscription_events',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
+            'customer_subscription_events',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
                 new Column(
-                    name: 'billing_account_reference_number',
-                    type: 'integer',
+                    'billing_account_reference_number',
+                    'integer',
                     unique: $unique,
                     references: $unique ? null : 'billing_accounts.id',
                 ),
             ],
-            indexes: $unique ? [new Index(
-                name: 'billing_account_reference_number',
-                columns: ['billing_account_reference_number'],
-                type: IndexType::Unique,
+            $unique ? [new Index(
+                'billing_account_reference_number',
+                ['billing_account_reference_number'],
+                IndexType::Unique,
             )] : [],
         );
 
@@ -989,11 +989,11 @@ describe('DiffCalculator', function (): void {
 
     it('gives two long unique columns sharing a prefix different derived names', function (): void {
         $table = fn (bool $unique): Table => new Table(
-            name: 'customer_subscription_events',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'external_billing_reference_primary', type: 'varchar', unique: $unique),
-                new Column(name: 'external_billing_reference_secondary', type: 'varchar', unique: $unique),
+            'customer_subscription_events',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('external_billing_reference_primary', 'varchar', unique: $unique),
+                new Column('external_billing_reference_secondary', 'varchar', unique: $unique),
             ],
         );
 
@@ -1010,10 +1010,10 @@ describe('DiffCalculator', function (): void {
 
     it('keeps a non-unique index on a foreign key column', function (): void {
         $diff = $this->calculator->calculate(
-            ['users' => uniqueDiffUsers(new Column(name: 'team_id', type: 'integer', references: 'teams.id'))],
+            ['users' => uniqueDiffUsers(new Column('team_id', 'integer', references: 'teams.id'))],
             ['users' => uniqueDiffUsers(
-                new Column(name: 'team_id', type: 'integer'),
-                indexes: [new Index(name: 'team_id', columns: ['team_id'])],
+                new Column('team_id', 'integer'),
+                [new Index('team_id', ['team_id'])],
             )],
         );
 
@@ -1024,16 +1024,16 @@ describe('DiffCalculator', function (): void {
 describe('DiffCalculator foreign key indexes', function (): void {
     beforeEach(function (): void {
         $this->orderFk = new ForeignKey(
-            name: 'fk_order_items_order_id',
-            columns: ['order_id'],
-            referencedTable: 'orders',
-            referencedColumns: ['id'],
+            'fk_order_items_order_id',
+            ['order_id'],
+            'orders',
+            ['id'],
         );
         $this->compositeFk = new ForeignKey(
-            name: 'fk_order_items_order_id_product_id',
-            columns: ['order_id', 'product_id'],
-            referencedTable: 'order_products',
-            referencedColumns: ['order_id', 'product_id'],
+            'fk_order_items_order_id_product_id',
+            ['order_id', 'product_id'],
+            'order_products',
+            ['order_id', 'product_id'],
         );
     });
 
@@ -1042,8 +1042,8 @@ describe('DiffCalculator foreign key indexes', function (): void {
             ['order_items' => foreignKeyDiffTable(['order_id'], foreignKeys: [$this->orderFk])],
             ['order_items' => foreignKeyDiffTable(
                 ['order_id'],
-                indexes: [new Index(name: 'fk_order_items_order_id', columns: ['order_id'])],
-                foreignKeys: [$this->orderFk],
+                [new Index('fk_order_items_order_id', ['order_id'])],
+                [$this->orderFk],
             )],
         );
 
@@ -1055,8 +1055,8 @@ describe('DiffCalculator foreign key indexes', function (): void {
             ['order_items' => foreignKeyDiffTable(['order_id', 'product_id'], foreignKeys: [$this->compositeFk])],
             ['order_items' => foreignKeyDiffTable(
                 ['order_id', 'product_id'],
-                indexes: [new Index(name: 'fk_order_items_order_id_product_id', columns: ['order_id', 'product_id'])],
-                foreignKeys: [$this->compositeFk],
+                [new Index('fk_order_items_order_id_product_id', ['order_id', 'product_id'])],
+                [$this->compositeFk],
             )],
         );
 
@@ -1066,16 +1066,16 @@ describe('DiffCalculator foreign key indexes', function (): void {
     it(
         'drops a multi column index whose columns differ from every foreign key\'s columns',
         function (): void {
-            $kept = new Index(name: 'fk_order_items_order_id_product_id', columns: ['order_id', 'product_id']);
-            $partial = new Index(name: 'order_items_order_id', columns: ['order_id']);
-            $wider = new Index(name: 'order_items_wide', columns: ['order_id', 'product_id', 'id']);
+            $kept = new Index('fk_order_items_order_id_product_id', ['order_id', 'product_id']);
+            $partial = new Index('order_items_order_id', ['order_id']);
+            $wider = new Index('order_items_wide', ['order_id', 'product_id', 'id']);
 
             $diff = $this->calculator->calculate(
                 ['order_items' => foreignKeyDiffTable(['order_id', 'product_id'], foreignKeys: [$this->compositeFk])],
                 ['order_items' => foreignKeyDiffTable(
                     ['order_id', 'product_id'],
-                    indexes: [$kept, $partial, $wider],
-                    foreignKeys: [$this->compositeFk],
+                    [$kept, $partial, $wider],
+                    [$this->compositeFk],
                 )],
             );
 
@@ -1091,13 +1091,13 @@ describe('DiffCalculator foreign key indexes', function (): void {
                 ['order_items' => foreignKeyDiffTable(['order_id'], foreignKeys: [$this->orderFk])],
                 ['order_items' => foreignKeyDiffTable(
                     ['order_id'],
-                    indexes: [new Index(name: 'order_id', columns: ['order_id'], type: IndexType::Unique)],
-                    foreignKeys: [$this->orderFk],
+                    [new Index('order_id', ['order_id'], IndexType::Unique)],
+                    [$this->orderFk],
                 )],
             );
 
             expect($diff->tablesToAlter['order_items']->indexesToAdd)->toEqual([
-                new Index(name: 'order_items_order_id_index', columns: ['order_id']),
+                new Index('order_items_order_id_index', ['order_id']),
             ]);
         },
     );
@@ -1109,37 +1109,37 @@ describe('DiffCalculator foreign key indexes', function (): void {
                 ['order_items' => foreignKeyDiffTable(['order_id', 'product_id'], foreignKeys: [$this->compositeFk])],
                 ['order_items' => foreignKeyDiffTable(
                     ['order_id', 'product_id'],
-                    indexes: [new Index(
-                        name: 'order_product',
-                        columns: ['order_id', 'product_id'],
-                        type: IndexType::Unique,
+                    [new Index(
+                        'order_product',
+                        ['order_id', 'product_id'],
+                        IndexType::Unique,
                     )],
-                    foreignKeys: [$this->compositeFk],
+                    [$this->compositeFk],
                 )],
             );
 
             expect($diff->tablesToAlter['order_items']->indexesToAdd)->toEqual([
-                new Index(name: 'order_items_order_id_product_id_index', columns: ['order_id', 'product_id']),
+                new Index('order_items_order_id_product_id_index', ['order_id', 'product_id']),
             ]);
         },
     );
 
     it('adds no replacement when another index still leads with the composite foreign key columns', function (): void {
-        $covering = new Index(name: 'order_items_covering', columns: ['order_id', 'product_id', 'id']);
+        $covering = new Index('order_items_covering', ['order_id', 'product_id', 'id']);
 
         $diff = $this->calculator->calculate(
             ['order_items' => foreignKeyDiffTable(
                 ['order_id', 'product_id'],
-                indexes: [$covering],
-                foreignKeys: [$this->compositeFk],
+                [$covering],
+                [$this->compositeFk],
             )],
             ['order_items' => foreignKeyDiffTable(
                 ['order_id', 'product_id'],
-                indexes: [
-                    new Index(name: 'order_product', columns: ['order_id', 'product_id'], type: IndexType::Unique),
+                [
+                    new Index('order_product', ['order_id', 'product_id'], IndexType::Unique),
                     $covering,
                 ],
-                foreignKeys: [$this->compositeFk],
+                [$this->compositeFk],
             )],
         );
 
@@ -1150,10 +1150,10 @@ describe('DiffCalculator foreign key indexes', function (): void {
         'adds a replacement index when dropping a composite index that was the only one leading with a foreign key\'s column',
         function (): void {
             $userFk = new ForeignKey(
-                name: 'fk_user_roles_user_id',
-                columns: ['user_id'],
-                referencedTable: 'users',
-                referencedColumns: ['id'],
+                'fk_user_roles_user_id',
+                ['user_id'],
+                'users',
+                ['id'],
             );
 
             $diff = $this->calculator->calculate(
@@ -1164,28 +1164,28 @@ describe('DiffCalculator foreign key indexes', function (): void {
                 )],
                 ['user_roles' => foreignKeyDiffTable(
                     ['user_id', 'role_id'],
-                    indexes: [new Index(
-                        name: 'user_role',
-                        columns: ['user_id', 'role_id'],
-                        type: IndexType::Unique,
+                    [new Index(
+                        'user_role',
+                        ['user_id', 'role_id'],
+                        IndexType::Unique,
                     )],
-                    foreignKeys: [$userFk],
-                    name: 'user_roles',
+                    [$userFk],
+                    'user_roles',
                 )],
             );
 
             expect($diff->tablesToAlter['user_roles']->indexesToAdd)->toEqual([
-                new Index(name: 'user_roles_user_id_index', columns: ['user_id']),
+                new Index('user_roles_user_id_index', ['user_id']),
             ]);
         },
     );
 
     it('keeps the existing replacement index name for single column foreign keys', function (): void {
         $diff = $this->calculator->calculate(
-            ['users' => uniqueDiffUsers(new Column(name: 'team_id', type: 'integer', references: 'teams.id'))],
+            ['users' => uniqueDiffUsers(new Column('team_id', 'integer', references: 'teams.id'))],
             ['users' => uniqueDiffUsers(
-                new Column(name: 'team_id', type: 'integer', unique: true),
-                indexes: [new Index(name: 'team_id', columns: ['team_id'], type: IndexType::Unique)],
+                new Column('team_id', 'integer', unique: true),
+                [new Index('team_id', ['team_id'], IndexType::Unique)],
             )],
         );
 
@@ -1195,21 +1195,21 @@ describe('DiffCalculator foreign key indexes', function (): void {
     it(
         'drops a non-unique foreign key column index when the entity declares an index on the same columns under another name',
         function (): void {
-            $auto = new Index(name: 'fk_order_items_order_id', columns: ['order_id']);
-            $declared = new Index(name: 'order_items_order_id_index', columns: ['order_id']);
+            $auto = new Index('fk_order_items_order_id', ['order_id']);
+            $declared = new Index('order_items_order_id_index', ['order_id']);
 
             $diff = $this->calculator->calculate(
                 ['order_items' => foreignKeyDiffTable(
                     ['order_id'],
-                    indexes: [$declared],
-                    foreignKeys: [new ForeignKey(
-                        name: 'custom_fk_name',
-                        columns: ['order_id'],
-                        referencedTable: 'orders',
-                        referencedColumns: ['id'],
+                    [$declared],
+                    [new ForeignKey(
+                        'custom_fk_name',
+                        ['order_id'],
+                        'orders',
+                        ['id'],
                     )],
                 )],
-                ['order_items' => foreignKeyDiffTable(['order_id'], indexes: [$auto, $declared])],
+                ['order_items' => foreignKeyDiffTable(['order_id'], [$auto, $declared])],
             );
 
             expect($diff->tablesToAlter['order_items']->indexesToDrop)->toBe([$auto]);
@@ -1219,19 +1219,19 @@ describe('DiffCalculator foreign key indexes', function (): void {
     it(
         'keeps a foreign key column index named after a foreign key constraint even when the entity declares an index on the same columns',
         function (): void {
-            $auto = new Index(name: 'fk_order_items_order_id', columns: ['order_id']);
-            $declared = new Index(name: 'order_items_order_id_index', columns: ['order_id']);
+            $auto = new Index('fk_order_items_order_id', ['order_id']);
+            $declared = new Index('order_items_order_id_index', ['order_id']);
 
             $diff = $this->calculator->calculate(
                 ['order_items' => foreignKeyDiffTable(
                     ['order_id'],
-                    indexes: [$declared],
-                    foreignKeys: [$this->orderFk],
+                    [$declared],
+                    [$this->orderFk],
                 )],
                 ['order_items' => foreignKeyDiffTable(
                     ['order_id'],
-                    indexes: [$auto, $declared],
-                    foreignKeys: [$this->orderFk],
+                    [$auto, $declared],
+                    [$this->orderFk],
                 )],
             );
 
@@ -1242,11 +1242,11 @@ describe('DiffCalculator foreign key indexes', function (): void {
     it(
         'keeps a non-unique foreign key column index when the entity declares no index on those columns',
         function (): void {
-            $auto = new Index(name: 'some_old_name', columns: ['order_id']);
+            $auto = new Index('some_old_name', ['order_id']);
 
             $diff = $this->calculator->calculate(
                 ['order_items' => foreignKeyDiffTable(['order_id'], foreignKeys: [$this->orderFk])],
-                ['order_items' => foreignKeyDiffTable(['order_id'], indexes: [$auto], foreignKeys: [$this->orderFk])],
+                ['order_items' => foreignKeyDiffTable(['order_id'], [$auto], [$this->orderFk])],
             );
 
             expect($diff->isEmpty())->toBeTrue();

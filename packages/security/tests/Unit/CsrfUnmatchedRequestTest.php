@@ -55,16 +55,16 @@ function csrfRouter(): Router
 {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: CsrfUnmatchedController::class,
-        action: 'show',
+        'GET',
+        '/posts',
+        CsrfUnmatchedController::class,
+        'show',
     ));
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/comments',
-        controller: CsrfUnmatchedController::class,
-        action: 'store',
+        'POST',
+        '/comments',
+        CsrfUnmatchedController::class,
+        'store',
     ));
 
     $container = new Container(new PreferenceRegistry());
@@ -72,16 +72,16 @@ function csrfRouter(): Router
     $container->instance(CsrfUnmatchedController::class, new CsrfUnmatchedController());
 
     return new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
-        globalMiddleware: [CsrfMiddleware::class],
+        new RouteMatcher($routes),
+        $container,
+        [CsrfMiddleware::class],
     );
 }
 
 function postRequest(
     string $uri,
 ): Request {
-    return new Request(server: [
+    return new Request([
         'REQUEST_METHOD' => 'POST',
         'REQUEST_URI' => $uri,
         'HTTP_ACCEPT' => 'application/json',

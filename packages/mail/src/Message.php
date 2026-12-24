@@ -167,14 +167,14 @@ class Message
             str_contains($name, "\r")
             || str_contains($name, "\n")
         ) {
-            throw MessageException::headerInjection('header name', $name);
+            throw MessageException::headerInjection(field: 'header name', value: $name);
         }
 
         if (
             str_contains($value, "\r")
             || str_contains($value, "\n")
         ) {
-            throw MessageException::headerInjection('header value', $value);
+            throw MessageException::headerInjection(field: 'header value', value: $value);
         }
 
         $this->headers[$name] = $value;

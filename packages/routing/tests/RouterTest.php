@@ -20,8 +20,8 @@ it('accepts a RouteMatcher in constructor', function (): void {
     $container = $this->createStub(ContainerInterface::class);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
     expect($router)->toBeInstanceOf(Router::class);
@@ -30,10 +30,10 @@ it('accepts a RouteMatcher in constructor', function (): void {
 it('matches request to route', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/hello',
-        controller: TestController::class,
-        action: 'index',
+        'GET',
+        '/hello',
+        TestController::class,
+        'index',
     ));
 
     $controller = new class ()
@@ -49,11 +49,11 @@ it('matches request to route', function (): void {
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/hello',
     ]);
@@ -70,11 +70,11 @@ it('returns 404 response when no route matches', function (): void {
     $container = $this->createStub(ContainerInterface::class);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/nonexistent',
     ]);
@@ -88,10 +88,10 @@ it('returns 404 response when no route matches', function (): void {
 it('resolves controller through container', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/test',
-        controller: 'App\\Controllers\\TestController',
-        action: 'index',
+        'GET',
+        '/test',
+        'App\\Controllers\\TestController',
+        'index',
     ));
 
     $controller = new class ()
@@ -109,11 +109,11 @@ it('resolves controller through container', function (): void {
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/test',
     ]);
@@ -128,10 +128,10 @@ it('invokes controller method', function (): void {
 
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/create',
-        controller: 'App\\Controllers\\CreateController',
-        action: 'store',
+        'POST',
+        '/create',
+        'App\\Controllers\\CreateController',
+        'store',
     ));
 
     $controller = new class ($methodCalled)
@@ -153,11 +153,11 @@ it('invokes controller method', function (): void {
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'POST',
         'REQUEST_URI' => '/create',
     ]);
@@ -170,10 +170,10 @@ it('invokes controller method', function (): void {
 it('passes route parameters to controller method', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/users/{id}',
-        controller: 'App\\Controllers\\UserController',
-        action: 'show',
+        'GET',
+        '/users/{id}',
+        'App\\Controllers\\UserController',
+        'show',
     ));
 
     $receivedId = null;
@@ -197,11 +197,11 @@ it('passes route parameters to controller method', function (): void {
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/users/42',
     ]);
@@ -217,11 +217,11 @@ it('executes middleware pipeline', function (): void {
 
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/protected',
-        controller: 'App\\Controllers\\ProtectedController',
-        action: 'index',
-        middleware: ['App\\Middleware\\AuthMiddleware'],
+        'GET',
+        '/protected',
+        'App\\Controllers\\ProtectedController',
+        'index',
+        ['App\\Middleware\\AuthMiddleware'],
     ));
 
     $controller = new class ()
@@ -256,11 +256,11 @@ it('executes middleware pipeline', function (): void {
         });
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/protected',
     ]);
@@ -274,10 +274,10 @@ it('executes middleware pipeline', function (): void {
 it('returns response from controller', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/api/data',
-        controller: 'App\\Controllers\\ApiController',
-        action: 'getData',
+        'GET',
+        '/api/data',
+        'App\\Controllers\\ApiController',
+        'getData',
     ));
 
     $controller = new class ()
@@ -285,9 +285,9 @@ it('returns response from controller', function (): void {
         public function getData(): Response
         {
             return new Response(
-                body: '{"status":"success"}',
-                statusCode: 200,
-                headers: ['Content-Type' => 'application/json'],
+                '{"status":"success"}',
+                200,
+                ['Content-Type' => 'application/json'],
             );
         }
     };
@@ -297,11 +297,11 @@ it('returns response from controller', function (): void {
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/api/data',
     ]);
@@ -319,11 +319,11 @@ it('returns response from middleware short-circuit', function (): void {
 
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/admin',
-        controller: 'App\\Controllers\\AdminController',
-        action: 'dashboard',
-        middleware: ['App\\Middleware\\AuthMiddleware'],
+        'GET',
+        '/admin',
+        'App\\Controllers\\AdminController',
+        'dashboard',
+        ['App\\Middleware\\AuthMiddleware'],
     ));
 
     $controller = new class ($controllerCalled)
@@ -359,11 +359,11 @@ it('returns response from middleware short-circuit', function (): void {
         });
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/admin',
     ]);
@@ -378,10 +378,10 @@ it('returns response from middleware short-circuit', function (): void {
 it('handles controller returning Response object', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/redirect',
-        controller: 'App\\Controllers\\RedirectController',
-        action: 'redirectHome',
+        'GET',
+        '/redirect',
+        'App\\Controllers\\RedirectController',
+        'redirectHome',
     ));
 
     $controller = new class ()
@@ -397,11 +397,11 @@ it('handles controller returning Response object', function (): void {
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/redirect',
     ]);
@@ -416,10 +416,10 @@ it('handles controller returning Response object', function (): void {
 it('wraps string return in Response object', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/plain',
-        controller: 'App\\Controllers\\PlainController',
-        action: 'index',
+        'GET',
+        '/plain',
+        'App\\Controllers\\PlainController',
+        'index',
     ));
 
     $controller = new class ()
@@ -435,11 +435,11 @@ it('wraps string return in Response object', function (): void {
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/plain',
     ]);
@@ -454,10 +454,10 @@ it('wraps string return in Response object', function (): void {
 it('wraps array return in JSON Response', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/api/users',
-        controller: 'App\\Controllers\\ApiController',
-        action: 'list',
+        'GET',
+        '/api/users',
+        'App\\Controllers\\ApiController',
+        'list',
     ));
 
     $controller = new class ()
@@ -476,11 +476,11 @@ it('wraps array return in JSON Response', function (): void {
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/api/users',
     ]);
@@ -496,10 +496,10 @@ it('wraps array return in JSON Response', function (): void {
 it('throws a RouteException when a controller returns an object it cannot send', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/api/users',
-        controller: 'App\\Controllers\\ApiController',
-        action: 'list',
+        'GET',
+        '/api/users',
+        'App\\Controllers\\ApiController',
+        'list',
     ));
 
     $controller = new class ()
@@ -524,11 +524,11 @@ it('throws a RouteException when a controller returns an object it cannot send',
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/api/users',
     ]);
@@ -550,10 +550,10 @@ it('throws a RouteException when a controller returns an object it cannot send',
 it('throws a RouteException when a controller returns a resource', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/download',
-        controller: 'App\\Controllers\\DownloadController',
-        action: 'stream',
+        'GET',
+        '/download',
+        'App\\Controllers\\DownloadController',
+        'stream',
     ));
 
     $controller = new class ()
@@ -572,11 +572,11 @@ it('throws a RouteException when a controller returns a resource', function (): 
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/download',
     ]);
@@ -597,10 +597,10 @@ it('throws a RouteException when a controller returns a resource', function (): 
 it('still sends a controller result that converts to a string', function (mixed $result, string $body): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/page',
-        controller: 'App\\Controllers\\PageController',
-        action: 'show',
+        'GET',
+        '/page',
+        'App\\Controllers\\PageController',
+        'show',
     ));
 
     $controller = new readonly class ($result)
@@ -620,11 +620,11 @@ it('still sends a controller result that converts to a string', function (mixed 
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $response = $router->handle(new Request(server: [
+    $response = $router->handle(new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/page',
     ]));
@@ -649,10 +649,10 @@ it('still sends a controller result that converts to a string', function (mixed 
 it('injects Request into controller method parameter', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/with-request',
-        controller: 'App\\Controllers\\RequestController',
-        action: 'index',
+        'GET',
+        '/with-request',
+        'App\\Controllers\\RequestController',
+        'index',
     ));
 
     $receivedRequest = null;
@@ -676,11 +676,11 @@ it('injects Request into controller method parameter', function (): void {
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/with-request',
     ]);
@@ -696,10 +696,10 @@ it('executes global middleware on every request', function (): void {
 
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/hello',
-        controller: 'App\\Controllers\\HelloController',
-        action: 'index',
+        'GET',
+        '/hello',
+        'App\\Controllers\\HelloController',
+        'index',
     ));
 
     $controller = new class ()
@@ -734,12 +734,12 @@ it('executes global middleware on every request', function (): void {
         });
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
-        globalMiddleware: ['App\\Middleware\\GlobalMiddleware'],
+        new RouteMatcher($routes),
+        $container,
+        ['App\\Middleware\\GlobalMiddleware'],
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/hello',
     ]);
@@ -755,11 +755,11 @@ it('runs global middleware before route middleware', function (): void {
 
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/test',
-        controller: 'App\\Controllers\\TestCtrl',
-        action: 'index',
-        middleware: ['App\\Middleware\\RouteMiddleware'],
+        'GET',
+        '/test',
+        'App\\Controllers\\TestCtrl',
+        'index',
+        ['App\\Middleware\\RouteMiddleware'],
     ));
 
     $controller = new class ()
@@ -811,12 +811,12 @@ it('runs global middleware before route middleware', function (): void {
         });
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
-        globalMiddleware: ['App\\Middleware\\GlobalMiddleware'],
+        new RouteMatcher($routes),
+        $container,
+        ['App\\Middleware\\GlobalMiddleware'],
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/test',
     ]);
@@ -832,11 +832,11 @@ it('makes the matched controller and action visible to middleware during Router:
 
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/hello',
-        controller: 'App\\Controllers\\HelloController',
-        action: 'greet',
-        middleware: ['App\\Middleware\\InspectMiddleware'],
+        'GET',
+        '/hello',
+        'App\\Controllers\\HelloController',
+        'greet',
+        ['App\\Middleware\\InspectMiddleware'],
     ));
 
     $controller = new class ()
@@ -873,11 +873,11 @@ it('makes the matched controller and action visible to middleware during Router:
         });
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/hello',
     ]);
@@ -891,10 +891,10 @@ it('makes the matched controller and action visible to middleware during Router:
 it('prefers a route param over a POST value of the same name', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/users/{id}',
-        controller: 'App\\Controllers\\UserController',
-        action: 'update',
+        'POST',
+        '/users/{id}',
+        'App\\Controllers\\UserController',
+        'update',
     ));
 
     $receivedId = null;
@@ -918,12 +918,12 @@ it('prefers a route param over a POST value of the same name', function (): void
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/users/99'],
+        ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/users/99'],
         post: ['id' => '5'],
     );
 
@@ -935,10 +935,10 @@ it('prefers a route param over a POST value of the same name', function (): void
 it('still injects the default value for an optional param that has one', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/items',
-        controller: 'App\\Controllers\\ItemController',
-        action: 'index',
+        'GET',
+        '/items',
+        'App\\Controllers\\ItemController',
+        'index',
     ));
 
     $receivedPage = null;
@@ -962,12 +962,12 @@ it('still injects the default value for an optional param that has one', functio
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/items'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/items'],
     );
 
     $router->handle($request);
@@ -978,10 +978,10 @@ it('still injects the default value for an optional param that has one', functio
 it('does not raise a TypeError when a required typed scalar param is missing', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/items',
-        controller: 'App\\Controllers\\ItemController',
-        action: 'index',
+        'GET',
+        '/items',
+        'App\\Controllers\\ItemController',
+        'index',
     ));
 
     $controller = new class ()
@@ -998,12 +998,12 @@ it('does not raise a TypeError when a required typed scalar param is missing', f
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/items'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/items'],
     );
 
     $threw = false;
@@ -1019,10 +1019,10 @@ it('does not raise a TypeError when a required typed scalar param is missing', f
 it('returns a 4xx response naming the parameter when a required typed scalar param is missing', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/items',
-        controller: 'App\\Controllers\\ItemController',
-        action: 'store',
+        'POST',
+        '/items',
+        'App\\Controllers\\ItemController',
+        'store',
     ));
 
     $controller = new class ()
@@ -1039,12 +1039,12 @@ it('returns a 4xx response naming the parameter when a required typed scalar par
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/items'],
+        ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/items'],
     );
 
     $response = $router->handle($request);
@@ -1057,10 +1057,10 @@ it('returns a 4xx response naming the parameter when a required typed scalar par
 it('casts a query-string value to a typed scalar action parameter', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/items',
-        controller: 'App\\Controllers\\ItemController',
-        action: 'index',
+        'GET',
+        '/items',
+        'App\\Controllers\\ItemController',
+        'index',
     ));
 
     $receivedPage = null;
@@ -1084,13 +1084,13 @@ it('casts a query-string value to a typed scalar action parameter', function ():
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/items'],
-        query: ['page' => '3'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/items'],
+        ['page' => '3'],
     );
 
     $router->handle($request);
@@ -1101,10 +1101,10 @@ it('casts a query-string value to a typed scalar action parameter', function ():
 it('casts a POST value to a bool action parameter', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/toggle',
-        controller: 'App\\Controllers\\ToggleController',
-        action: 'store',
+        'POST',
+        '/toggle',
+        'App\\Controllers\\ToggleController',
+        'store',
     ));
 
     $receivedActive = null;
@@ -1128,12 +1128,12 @@ it('casts a POST value to a bool action parameter', function (): void {
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/toggle'],
+        ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/toggle'],
         post: ['active' => '1'],
     );
 
@@ -1145,10 +1145,10 @@ it('casts a POST value to a bool action parameter', function (): void {
 it('casts a POST value to an int action parameter', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/items',
-        controller: 'App\\Controllers\\ItemController',
-        action: 'store',
+        'POST',
+        '/items',
+        'App\\Controllers\\ItemController',
+        'store',
     ));
 
     $receivedCount = null;
@@ -1172,12 +1172,12 @@ it('casts a POST value to an int action parameter', function (): void {
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/items'],
+        ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/items'],
         post: ['count' => '42'],
     );
 
@@ -1189,10 +1189,10 @@ it('casts a POST value to an int action parameter', function (): void {
 it('binds json body fields to typed controller parameters', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/shows',
-        controller: 'App\\Controllers\\ShowController',
-        action: 'create',
+        'POST',
+        '/shows',
+        'App\\Controllers\\ShowController',
+        'create',
     ));
 
     $received = [];
@@ -1217,12 +1217,12 @@ it('binds json body fields to typed controller parameters', function (): void {
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/shows', 'CONTENT_TYPE' => 'application/json'],
+        ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/shows', 'CONTENT_TYPE' => 'application/json'],
         body: '{"title":"Live at Five","count":7}',
     );
 
@@ -1235,10 +1235,10 @@ it('binds json body fields to typed controller parameters', function (): void {
 it('prefers a json body value over a query value of the same name', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/shows',
-        controller: 'App\\Controllers\\ShowController',
-        action: 'create',
+        'POST',
+        '/shows',
+        'App\\Controllers\\ShowController',
+        'create',
     ));
 
     $receivedTitle = null;
@@ -1262,13 +1262,13 @@ it('prefers a json body value over a query value of the same name', function ():
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/shows?title=query', 'CONTENT_TYPE' => 'application/json'],
-        query: ['title' => 'query'],
+        ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/shows?title=query', 'CONTENT_TYPE' => 'application/json'],
+        ['title' => 'query'],
         body: '{"title":"body"}',
     );
 
@@ -1280,10 +1280,10 @@ it('prefers a json body value over a query value of the same name', function ():
 it('returns 400 when a json request body is malformed during parameter binding', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/shows',
-        controller: 'App\\Controllers\\ShowController',
-        action: 'create',
+        'POST',
+        '/shows',
+        'App\\Controllers\\ShowController',
+        'create',
     ));
 
     $controller = new class ()
@@ -1300,12 +1300,12 @@ it('returns 400 when a json request body is malformed during parameter binding',
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/shows', 'CONTENT_TYPE' => 'application/json'],
+        ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/shows', 'CONTENT_TYPE' => 'application/json'],
         body: '{"title": ',
     );
 
@@ -1318,10 +1318,10 @@ it('returns 400 when a json request body is malformed during parameter binding',
 it('renders a 400 when a controller reads a malformed json body itself', function (): void {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'POST',
-        path: '/shows',
-        controller: 'App\\Controllers\\ShowController',
-        action: 'create',
+        'POST',
+        '/shows',
+        'App\\Controllers\\ShowController',
+        'create',
     ));
 
     $controller = new class ()
@@ -1338,12 +1338,12 @@ it('renders a 400 when a controller reads a malformed json body itself', functio
         ->willReturn($controller);
 
     $router = new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
+        new RouteMatcher($routes),
+        $container,
     );
 
     $request = new Request(
-        server: [
+        [
             'REQUEST_METHOD' => 'POST',
             'REQUEST_URI' => '/shows',
             'CONTENT_TYPE' => 'application/json',

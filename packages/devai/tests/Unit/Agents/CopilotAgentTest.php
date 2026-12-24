@@ -89,10 +89,10 @@ it('leaves a marker-stripped copilot-instructions.md untouched', function (): vo
 
 it('does not modify Copilot MCP registration behavior', function (): void {
     $reg = new McpRegistration(
-        serverName: 'marko-mcp',
-        command: 'php',
-        args: ['artisan', 'mcp:serve'],
-        env: ['APP_ENV' => 'local'],
+        'marko-mcp',
+        'php',
+        ['artisan', 'mcp:serve'],
+        ['APP_ENV' => 'local'],
     );
 
     (new CopilotAgent($this->tempRoot))->install(devaiContext(mcp: $reg), $this->tempRoot);

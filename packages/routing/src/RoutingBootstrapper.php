@@ -129,7 +129,11 @@ readonly class RoutingBootstrapper
 
             foreach ($route->withoutMiddleware as $excluded) {
                 if (!in_array($excluded, $stack, true)) {
-                    throw RouteException::excludedMiddlewareNotInStack($route, $excluded, $stack);
+                    throw RouteException::excludedMiddlewareNotInStack(
+                        route: $route,
+                        middleware: $excluded,
+                        stack: $stack,
+                    );
                 }
             }
         }

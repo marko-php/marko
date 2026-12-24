@@ -73,12 +73,12 @@ class CookieScopeController
 
         return new Response('cookie set')
             ->withCookie(new Cookie(
-                name: (string) $request->query('name'),
-                value: (string) $request->query('value', ''),
-                expires: $request->query('expired') === '1' ? $now - 3600 : $expires,
-                path: is_string($path) ? $path : null,
-                domain: is_string($domain) ? $domain : null,
-                secure: $request->query('secure') === '1',
+                (string) $request->query('name'),
+                (string) $request->query('value', ''),
+                $request->query('expired') === '1' ? $now - 3600 : $expires,
+                is_string($path) ? $path : null,
+                is_string($domain) ? $domain : null,
+                $request->query('secure') === '1',
                 sameSite: is_string($sameSite) ? $sameSite : null,
                 maxAge: is_string($maxAge) ? self::maxAgeFromSeconds((int) $maxAge) : null,
             ));

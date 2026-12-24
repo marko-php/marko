@@ -37,8 +37,8 @@ PHP;
 
     // Create module manifest
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -79,8 +79,8 @@ PHP;
     file_put_contents($tempDir . '/src/EventExtractObserver.php', $observerCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -122,8 +122,8 @@ PHP;
     file_put_contents($tempDir . '/src/MissingHandleObserver.php', $observerCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -166,8 +166,8 @@ PHP;
     file_put_contents($tempDir . '/src/MissingDependencyObserver.php', $observerCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -208,8 +208,8 @@ PHP;
     file_put_contents($tempDir . '/src/BadDependencyObserver.php', $observerCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 

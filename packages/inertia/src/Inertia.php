@@ -114,7 +114,7 @@ class Inertia implements ResettableInterface
 
         if ($this->isInertiaRequest($request)) {
             return new Response(
-                body: JsonEncoder::encode($page),
+                JsonEncoder::encode($page),
                 headers: [
                     'Content-Type' => 'application/json',
                     'Vary' => 'X-Inertia',
@@ -133,9 +133,9 @@ class Inertia implements ResettableInterface
         string $url,
     ): Response {
         return new Response(
-            body: '',
-            statusCode: 409,
-            headers: [
+            '',
+            409,
+            [
                 'Vary' => 'X-Inertia',
                 'X-Inertia-Location' => $url,
             ],
@@ -299,7 +299,7 @@ class Inertia implements ResettableInterface
 HTML;
 
         return new Response(
-            body: $html,
+            $html,
             headers: [
                 'Content-Type' => 'text/html; charset=utf-8',
                 'Vary' => 'X-Inertia',
@@ -337,7 +337,7 @@ HTML;
         try {
             return $this->config->getBool($key);
         } catch (ConfigException $exception) {
-            throw InertiaConfigurationException::missingOrInvalid($key, $exception);
+            throw InertiaConfigurationException::missingOrInvalid(key: $key, previous: $exception);
         }
     }
 
@@ -350,7 +350,7 @@ HTML;
         try {
             $value = $this->config->get($key);
         } catch (ConfigException $exception) {
-            throw InertiaConfigurationException::missingOrInvalid($key, $exception);
+            throw InertiaConfigurationException::missingOrInvalid(key: $key, previous: $exception);
         }
 
         if ($value === null) {
@@ -365,6 +365,6 @@ HTML;
             return (string) $value;
         }
 
-        throw InertiaConfigurationException::invalidVersion($key, $value);
+        throw InertiaConfigurationException::invalidVersion(key: $key, value: $value);
     }
 }

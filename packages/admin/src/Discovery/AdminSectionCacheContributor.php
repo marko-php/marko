@@ -75,25 +75,28 @@ readonly class AdminSectionCacheContributor implements DiscoveryCacheContributor
 
         foreach ($section as $index => $record) {
             if (!is_array($record)) {
-                throw DiscoveryCacheException::malformedSection(self::KEY, "admin section $index must be an array");
+                throw DiscoveryCacheException::malformedSection(
+                    key: self::KEY,
+                    reason: "admin section $index must be an array",
+                );
             }
 
             $sortOrder = $record['sortOrder'] ?? null;
 
             if (!is_int($sortOrder)) {
                 throw DiscoveryCacheException::malformedSection(
-                    self::KEY,
-                    "admin section $index.sortOrder must be an int",
+                    key: self::KEY,
+                    reason: "admin section $index.sortOrder must be an int",
                 );
             }
 
             $definitions[] = new AdminSectionDefinition(
-                className: $this->stringField($record, $index, 'className'),
-                id: $this->stringField($record, $index, 'id'),
-                label: $this->stringField($record, $index, 'label'),
-                icon: $this->stringField($record, $index, 'icon'),
-                sortOrder: $sortOrder,
-                permissions: $this->permissionsField($record, $index),
+                $this->stringField($record, $index, 'className'),
+                $this->stringField($record, $index, 'id'),
+                $this->stringField($record, $index, 'label'),
+                $this->stringField($record, $index, 'icon'),
+                $sortOrder,
+                $this->permissionsField($record, $index),
             );
         }
 
@@ -115,8 +118,8 @@ readonly class AdminSectionCacheContributor implements DiscoveryCacheContributor
             || !is_string($record[$field])
         ) {
             throw DiscoveryCacheException::malformedSection(
-                self::KEY,
-                "admin section $index.$field must be a string",
+                key: self::KEY,
+                reason: "admin section $index.$field must be a string",
             );
         }
 
@@ -145,16 +148,16 @@ readonly class AdminSectionCacheContributor implements DiscoveryCacheContributor
             )
         ) {
             throw DiscoveryCacheException::malformedSection(
-                self::KEY,
-                "admin section $index.permissions must be a list of {id, label} string pairs",
+                key: self::KEY,
+                reason: "admin section $index.permissions must be a list of {id, label} string pairs",
             );
         }
 
         /** @var array<array{id: string, label: string}> $permissions */
         return array_values(array_map(
             fn (array $permission): AdminPermissionDefinition => new AdminPermissionDefinition(
-                id: $permission['id'],
-                label: $permission['label'],
+                $permission['id'],
+                $permission['label'],
             ),
             $permissions,
         ));

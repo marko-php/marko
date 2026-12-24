@@ -16,14 +16,14 @@ readonly class FindPluginsTargetingTool implements ToolHandlerInterface
         IndexCache $index,
     ): ToolDefinition {
         return new ToolDefinition(
-            name: 'find_plugins_targeting',
-            description: 'Find all plugins targeting a given class',
-            inputSchema: [
+            'find_plugins_targeting',
+            'Find all plugins targeting a given class',
+            [
                 'type' => 'object',
                 'properties' => ['target' => ['type' => 'string']],
                 'required' => ['target'],
             ],
-            handler: new self($index),
+            new self($index),
         );
     }
 

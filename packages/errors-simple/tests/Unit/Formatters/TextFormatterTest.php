@@ -185,7 +185,7 @@ describe('TextFormatter', function (): void {
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
 
         // Non-CLI environment typically doesn't support ANSI
-        $environment = new Environment(sapi: 'cgi', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
         $extractor = new CodeSnippetExtractor();
         $formatter = new TextFormatter($environment, $extractor);
 
@@ -201,9 +201,9 @@ describe('TextFormatter', function (): void {
         $report = ErrorReport::fromThrowable($exception, Severity::Error, new DateTimeImmutable());
 
         // CLI environment but colors explicitly disabled
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
         $extractor = new CodeSnippetExtractor();
-        $formatter = new TextFormatter($environment, $extractor, colorsEnabled: false);
+        $formatter = new TextFormatter($environment, $extractor, false);
 
         $output = $formatter->format($report);
 

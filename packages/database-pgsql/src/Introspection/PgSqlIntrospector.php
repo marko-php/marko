@@ -117,10 +117,10 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
         $foreignKeys = $this->getForeignKeys($name);
 
         return new Table(
-            name: $name,
-            columns: $columns,
-            indexes: $indexes,
-            foreignKeys: $foreignKeys,
+            $name,
+            $columns,
+            $indexes,
+            $foreignKeys,
         );
     }
 
@@ -182,14 +182,14 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
                 && !$isPrimaryKey;
 
             $columns[] = new Column(
-                name: $columnName,
-                type: $type,
-                length: $length,
-                nullable: $nullable,
-                default: $default,
-                unique: $isUnique,
-                primaryKey: $isPrimaryKey,
-                autoIncrement: $autoIncrement,
+                $columnName,
+                $type,
+                $length,
+                $nullable,
+                $default,
+                $isUnique,
+                $isPrimaryKey,
+                $autoIncrement,
             );
         }
 
@@ -269,7 +269,12 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
         try {
             $this->connection->execute($sql);
         } catch (QueryException $e) {
-            throw ExpressionDefaultProbeException::rejected($table, $column, $expression->sql, $e->getMessage());
+            throw ExpressionDefaultProbeException::rejected(
+                table: $table,
+                column: $column,
+                expression: $expression->sql,
+                reason: $e->getMessage(),
+            );
         }
     }
 
@@ -359,11 +364,11 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
             $columns = $this->parseIndexColumns($indexDef);
 
             $indexes[] = new Index(
-                name: $name,
-                columns: $columns,
-                type: $isUnique ? IndexType::Unique : IndexType::Btree,
-                where: $this->parseIndexPredicate($indexDef),
-                constraint: in_array($row['is_constraint'] ?? false, [true, 't', 'true', '1', 1], true),
+                $name,
+                $columns,
+                $isUnique ? IndexType::Unique : IndexType::Btree,
+                $this->parseIndexPredicate($indexDef),
+                in_array($row['is_constraint'] ?? false, [true, 't', 'true', '1', 1], true),
             );
         }
 
@@ -421,12 +426,12 @@ readonly class PgSqlIntrospector implements IntrospectorInterface, ExpressionDef
         $foreignKeys = [];
         foreach ($grouped as $constraintName => $data) {
             $foreignKeys[] = new ForeignKey(
-                name: $constraintName,
-                columns: $data['columns'],
-                referencedTable: $data['referenced_table'],
-                referencedColumns: $data['referenced_columns'],
-                onDelete: $data['delete_rule'],
-                onUpdate: $data['update_rule'],
+                $constraintName,
+                $data['columns'],
+                $data['referenced_table'],
+                $data['referenced_columns'],
+                $data['delete_rule'],
+                $data['update_rule'],
             );
         }
 

@@ -68,7 +68,11 @@ class FakeEventDispatcher implements EventDispatcherInterface
         $actual = count($this->dispatched($eventClass));
 
         if ($actual !== $expected) {
-            throw AssertionFailedException::expectedCount('dispatched ' . $eventClass, $expected, $actual);
+            throw AssertionFailedException::expectedCount(
+                type: 'dispatched ' . $eventClass,
+                expected: $expected,
+                actual: $actual,
+            );
         }
 
         AssertionCounter::passed();

@@ -138,21 +138,21 @@ class HiddenResourceAccountResource extends JsonResource
 }
 
 it('wraps an entity and exposes it via the resource property', function (): void {
-    $entity = new TestEntity(id: 1, name: 'Alice', email: 'alice@example.com');
+    $entity = new TestEntity(1, 'Alice', 'alice@example.com');
     $resource = new TestJsonResource($entity);
 
     expect($resource->resource)->toBe($entity);
 });
 
 it('serializes entity fields to array via toArray method', function (): void {
-    $entity = new TestEntity(id: 1, name: 'Alice', email: 'alice@example.com');
+    $entity = new TestEntity(1, 'Alice', 'alice@example.com');
     $resource = new TestJsonResource($entity);
 
     expect($resource->toArray())->toBe(['id' => 1, 'name' => 'Alice']);
 });
 
 it('includes conditional fields when condition is true', function (): void {
-    $entity = new TestEntity(id: 1, name: 'Alice', email: 'alice@example.com');
+    $entity = new TestEntity(1, 'Alice', 'alice@example.com');
 
     $resource = new class ($entity) extends JsonResource
     {
@@ -169,7 +169,7 @@ it('includes conditional fields when condition is true', function (): void {
 });
 
 it('excludes conditional fields when condition is false', function (): void {
-    $entity = new TestEntity(id: 1, name: 'Alice', email: 'alice@example.com');
+    $entity = new TestEntity(1, 'Alice', 'alice@example.com');
 
     $resource = new class ($entity) extends JsonResource
     {
@@ -186,7 +186,7 @@ it('excludes conditional fields when condition is false', function (): void {
 });
 
 it('omits fields with MissingValue from output array', function (): void {
-    $entity = new TestEntity(id: 1, name: 'Alice', email: 'alice@example.com');
+    $entity = new TestEntity(1, 'Alice', 'alice@example.com');
 
     $resource = new class ($entity) extends JsonResource
     {
@@ -203,7 +203,7 @@ it('omits fields with MissingValue from output array', function (): void {
 });
 
 it('returns JSON Response via toResponse with correct content type', function (): void {
-    $entity = new TestEntity(id: 1, name: 'Alice', email: 'alice@example.com');
+    $entity = new TestEntity(1, 'Alice', 'alice@example.com');
     $resource = new TestJsonResource($entity);
 
     $response = $resource->toResponse();
@@ -214,13 +214,13 @@ it('returns JSON Response via toResponse with correct content type', function ()
 });
 
 it('resolves a resource to its filtered array via resolve', function (): void {
-    $entity = new TestEntity(id: 1, name: 'Alice', email: 'alice@example.com');
+    $entity = new TestEntity(1, 'Alice', 'alice@example.com');
 
     expect(new TestSecretJsonResource($entity)->resolve())->toBe(['id' => 1]);
 });
 
 it('omits when(false) fields from a nested resource', function (): void {
-    $entity = new TestEntity(id: 1, name: 'Alice', email: 'alice@example.com');
+    $entity = new TestEntity(1, 'Alice', 'alice@example.com');
 
     $resource = new class ($entity) extends JsonResource
     {
@@ -241,7 +241,7 @@ it('omits when(false) fields from a nested resource', function (): void {
 });
 
 it('omits when(false) fields from a nested resource wrapped in when(true)', function (): void {
-    $entity = new TestEntity(id: 1, name: 'Alice', email: 'alice@example.com');
+    $entity = new TestEntity(1, 'Alice', 'alice@example.com');
 
     $resource = new class ($entity) extends JsonResource
     {
@@ -257,7 +257,7 @@ it('omits when(false) fields from a nested resource wrapped in when(true)', func
 });
 
 it('filters ConditionalValue and MissingValue inside nested plain arrays', function (): void {
-    $entity = new TestEntity(id: 1, name: 'Alice', email: 'alice@example.com');
+    $entity = new TestEntity(1, 'Alice', 'alice@example.com');
 
     $resource = new class ($entity) extends JsonResource
     {
@@ -285,7 +285,7 @@ it('filters ConditionalValue and MissingValue inside nested plain arrays', funct
 });
 
 it('re-indexes nested lists after removing hidden entries so they stay JSON arrays', function (): void {
-    $entity = new TestEntity(id: 1, name: 'Alice', email: 'alice@example.com');
+    $entity = new TestEntity(1, 'Alice', 'alice@example.com');
 
     $resource = new class ($entity) extends JsonResource
     {
@@ -306,7 +306,7 @@ it('re-indexes nested lists after removing hidden entries so they stay JSON arra
 });
 
 it('filters resources nested inside plain arrays', function (): void {
-    $entity = new TestEntity(id: 1, name: 'Alice', email: 'alice@example.com');
+    $entity = new TestEntity(1, 'Alice', 'alice@example.com');
 
     $resource = new class ($entity) extends JsonResource
     {
@@ -324,7 +324,7 @@ it('filters resources nested inside plain arrays', function (): void {
 });
 
 it('writes the dates of a resource as RFC 3339 strings, also in nested resources', function (): void {
-    $entity = new TestEntity(id: 1, name: 'Alice', email: 'alice@example.com');
+    $entity = new TestEntity(1, 'Alice', 'alice@example.com');
 
     $resource = new class ($entity) extends JsonResource
     {
@@ -343,7 +343,7 @@ it('writes the dates of a resource as RFC 3339 strings, also in nested resources
 });
 
 it('encodes a resource as its resolved form', function (): void {
-    $resource = new ArticleJsonFormResource(new ArticleJsonFormSubject(title: 'Hello', slug: 'hello'));
+    $resource = new ArticleJsonFormResource(new ArticleJsonFormSubject('Hello', 'hello'));
     $expected = '{"title":"Hello","slug":"hello"}';
 
     expect(json_encode($resource))->toBe($expected)
@@ -353,8 +353,8 @@ it('encodes a resource as its resolved form', function (): void {
 });
 
 it('writes resources inside response data in their own form', function (): void {
-    $first = new ArticleJsonFormResource(new ArticleJsonFormSubject(title: 'Hello', slug: 'hello'));
-    $second = new ArticleJsonFormResource(new ArticleJsonFormSubject(title: 'World', slug: 'world'));
+    $first = new ArticleJsonFormResource(new ArticleJsonFormSubject('Hello', 'hello'));
+    $second = new ArticleJsonFormResource(new ArticleJsonFormSubject('World', 'world'));
 
     $body = Response::json([
         'article' => $first,
@@ -371,12 +371,12 @@ it('writes resources inside response data in their own form', function (): void 
 
 it('writes the resources of a paginator in their own form', function (): void {
     $items = [
-        new ArticleJsonFormResource(new ArticleJsonFormSubject(title: 'Hello', slug: 'hello')),
-        new ArticleJsonFormResource(new ArticleJsonFormSubject(title: 'World', slug: 'world')),
+        new ArticleJsonFormResource(new ArticleJsonFormSubject('Hello', 'hello')),
+        new ArticleJsonFormResource(new ArticleJsonFormSubject('World', 'world')),
     ];
     $listed = '[{"title":"Hello","slug":"hello"},{"title":"World","slug":"world"}]';
-    $offset = new OffsetPaginator($items, total: 2, perPage: 10, currentPage: 1);
-    $cursor = new CursorPaginator($items, perPage: 10);
+    $offset = new OffsetPaginator($items, 2, 10, 1);
+    $cursor = new CursorPaginator($items, 10);
 
     expect(Response::json($offset)->body())->toContain('"items":' . $listed)
         ->and(Response::json($offset->toArray())->body())->toContain('"items":' . $listed)
@@ -386,11 +386,11 @@ it('writes the resources of a paginator in their own form', function (): void {
 
 it('writes a paginator of resources inside another resource in their own form', function (): void {
     $items = [
-        new ArticleJsonFormResource(new ArticleJsonFormSubject(title: 'Hello', slug: 'hello')),
+        new ArticleJsonFormResource(new ArticleJsonFormSubject('Hello', 'hello')),
     ];
     $listed = '"articles":{"items":[{"title":"Hello","slug":"hello"}],';
-    $offset = new ArticleListJsonFormResource(new OffsetPaginator($items, total: 1, perPage: 10, currentPage: 1));
-    $cursor = new ArticleListJsonFormResource(new CursorPaginator($items, perPage: 10));
+    $offset = new ArticleListJsonFormResource(new OffsetPaginator($items, 1, 10, 1));
+    $cursor = new ArticleListJsonFormResource(new CursorPaginator($items, 10));
 
     expect(json_encode($offset))->toContain($listed)
         ->and($offset->toResponse()->body())->toContain($listed)
@@ -406,14 +406,14 @@ it('encodes a resource that wraps null like its response', function (): void {
 });
 
 it('lets a resource with its own jsonSerialize build on the resolved form', function (): void {
-    $resource = new ArticleTypedJsonFormResource(new ArticleJsonFormSubject(title: 'Hello', slug: 'hello'));
+    $resource = new ArticleTypedJsonFormResource(new ArticleJsonFormSubject('Hello', 'hello'));
 
     expect(Response::json(['article' => $resource])->body())
         ->toBe('{"article":{"type":"article","title":"Hello","slug":"hello"}}');
 });
 
 it('encodes a resource with its own resolve form', function (): void {
-    $resource = new ArticleLinkedJsonFormResource(new ArticleJsonFormSubject(title: 'Hello', slug: 'hello'));
+    $resource = new ArticleLinkedJsonFormResource(new ArticleJsonFormSubject('Hello', 'hello'));
 
     expect(json_encode($resource))->toBe('{"title":"Hello","slug":"hello","url":"\/articles\/hello"}');
 });
@@ -424,7 +424,7 @@ it('still throws ApiResourceException when a ConditionalValue reaches the encode
 });
 
 it('includes a hidden property that a resource reads itself', function (): void {
-    $account = new HiddenResourceAccount(name: 'Alice', password: 'secret');
+    $account = new HiddenResourceAccount('Alice', 'secret');
     $resource = new HiddenResourceAccountResource($account);
     $expected = '{"name":"Alice","password":"secret"}';
 

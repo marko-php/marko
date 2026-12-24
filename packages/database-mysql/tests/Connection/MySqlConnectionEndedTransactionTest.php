@@ -217,7 +217,7 @@ describe('MySqlConnection transaction ended by the database', function (): void 
                 $calls++;
                 deadlockOpenTransaction($connection);
                 $connection->execute('INSERT INTO items (name) VALUES (?)', ['second']);
-            }, attempts: 3, backoff: 0);
+            }, 3, 0);
         };
 
         expect($run)->toThrow(TransactionException::class)

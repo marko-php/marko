@@ -49,10 +49,10 @@ readonly class Request
     {
         // The body is read on first access, so an upload (or any body the app never reads) is not copied into memory
         return new self(
-            server: $_SERVER,
-            query: $_GET,
-            post: $_POST,
-            body: RequestBody::fromGlobals($_SERVER),
+            $_SERVER,
+            $_GET,
+            $_POST,
+            RequestBody::fromGlobals($_SERVER),
             cookies: $_COOKIE,
             files: self::normalizeFiles($_FILES),
         );
@@ -249,7 +249,10 @@ readonly class Request
         [$json, $jsonError] = $this->isJson() ? $this->body->decodeJson() : [[], null];
 
         if ($jsonError !== null) {
-            throw MalformedJsonException::fromBody(strlen($this->body->contents()), $jsonError);
+            throw MalformedJsonException::fromBody(
+                bodyLength: strlen($this->body->contents()),
+                decoderError: $jsonError,
+            );
         }
 
         if ($key === null) {
@@ -471,11 +474,11 @@ readonly class Request
             }
 
             return new UploadedFile(
-                tempPath: (string) $tmpName,
-                clientFilename: (string) $name,
-                clientMediaType: (string) $type,
-                size: (int) $size,
-                error: (int) $error,
+                (string) $tmpName,
+                (string) $name,
+                (string) $type,
+                (int) $size,
+                (int) $error,
             );
         }
 

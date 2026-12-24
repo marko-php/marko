@@ -288,14 +288,14 @@ readonly class DatabaseConfig
             $sslCert !== null
             && $sslKey === null
         ) {
-            throw ConfigurationException::incompleteSslKeyPair('ssl_cert', 'ssl_key');
+            throw ConfigurationException::incompleteSslKeyPair(present: 'ssl_cert', missing: 'ssl_key');
         }
 
         if (
             $sslKey !== null
             && $sslCert === null
         ) {
-            throw ConfigurationException::incompleteSslKeyPair('ssl_key', 'ssl_cert');
+            throw ConfigurationException::incompleteSslKeyPair(present: 'ssl_key', missing: 'ssl_cert');
         }
 
         // MySQL verifies the server certificate only against ssl_ca, so a client certificate without a CA
@@ -330,15 +330,15 @@ readonly class DatabaseConfig
         mixed $sqlite,
     ): void {
         if (!is_array($sqlite)) {
-            throw ConfigurationException::invalidSqliteOption('sqlite', 'an array');
+            throw ConfigurationException::invalidSqliteOption(key: 'sqlite', expected: 'an array');
         }
 
         if (!is_array($sqlite['pragmas'] ?? [])) {
-            throw ConfigurationException::invalidSqliteOption('sqlite.pragmas', 'an array');
+            throw ConfigurationException::invalidSqliteOption(key: 'sqlite.pragmas', expected: 'an array');
         }
 
         if (!is_bool($sqlite['create_if_missing'] ?? true)) {
-            throw ConfigurationException::invalidSqliteOption('sqlite.create_if_missing', 'a boolean');
+            throw ConfigurationException::invalidSqliteOption(key: 'sqlite.create_if_missing', expected: 'a boolean');
         }
     }
 }

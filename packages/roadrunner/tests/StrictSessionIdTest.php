@@ -52,12 +52,12 @@ describe('strict session ids in a long-running worker', function (): void {
             range(1, 5),
         ));
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $app->router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: $app->container,
+            $psr7Worker,
+            $app->router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            $app->container,
         );
 
         $handler->run();

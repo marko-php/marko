@@ -219,15 +219,15 @@ it('invokes IndexCache::rebuild and writes to disk', function (): void {
 
 it('prints a summary of indexed counts', function (): void {
     $cache = makeStubCache(
-        modules: ['a', 'b', 'c'],
-        observers: ['x'],
-        plugins: ['p1', 'p2'],
-        preferences: [],
-        commands: ['cmd1'],
-        routes: ['r1', 'r2', 'r3'],
-        configKeys: [],
-        templates: ['t1'],
-        translationKeys: ['k1', 'k2'],
+        ['a', 'b', 'c'],
+        ['x'],
+        ['p1', 'p2'],
+        [],
+        ['cmd1'],
+        ['r1', 'r2', 'r3'],
+        [],
+        ['t1'],
+        ['k1', 'k2'],
     );
 
     $stream = fopen('php://memory', 'w+');

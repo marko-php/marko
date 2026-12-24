@@ -20,7 +20,7 @@ it('reports name as claude-code', function (): void {
 });
 
 it('detects installation when claude binary is on PATH', function (): void {
-    expect((new ClaudeCodeAgent(devaiRunner(onPath: true)))->isInstalled())->toBeTrue()
+    expect((new ClaudeCodeAgent(devaiRunner(true)))->isInstalled())->toBeTrue()
         ->and((new ClaudeCodeAgent(devaiRunner()))->isInstalled())->toBeFalse();
 });
 
@@ -311,7 +311,7 @@ describe('settings', function (): void {
         mkdir($this->root . '/.claude/plugins/marko', 0755, true);
         file_put_contents($this->root . '/.claude/plugins/marko/.lsp.json', '{"old":"stuff"}');
         file_put_contents($this->root . '/.claude/settings.json', $unreadable);
-        $runner = devaiRunner(onPath: true);
+        $runner = devaiRunner(true);
 
         expect(fn () => (new ClaudeCodeAgent($runner))->install(devaiContext(), $this->root))
             ->toThrow(UnreadableConfigException::class)
@@ -846,7 +846,7 @@ describe('plugin installation', function (): void {
     });
 
     it('warns instead of throwing when the claude CLI is not on PATH', function (): void {
-        $runner = claudePluginRunner($this->root, [], claudeOnPath: false);
+        $runner = claudePluginRunner($this->root, [], false);
         $agent = new ClaudeCodeAgent($runner);
 
         $agent->install(devaiContext(), $this->root);

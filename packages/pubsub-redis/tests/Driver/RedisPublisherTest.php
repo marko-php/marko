@@ -41,7 +41,7 @@ class PublisherTestStubRedisLink implements RedisLink
 function createPubSubConfig(
     string $prefix = 'marko:',
 ): PubSubConfig {
-    return new PubSubConfig(prefix: $prefix);
+    return new PubSubConfig($prefix);
 }
 
 function createPublisher(
@@ -77,9 +77,9 @@ it('creates RedisPublisher implementing PublisherInterface', function (): void {
 
 it('publishes message to prefixed channel via RedisClient', function (): void {
     $stubLink = new PublisherTestStubRedisLink();
-    $publisher = createPublisher(stubLink: $stubLink, prefix: 'myapp:');
+    $publisher = createPublisher($stubLink, 'myapp:');
 
-    $message = new Message(channel: 'orders', payload: '{"id":42}');
+    $message = new Message('orders', '{"id":42}');
     $publisher->publish('orders', $message);
 
     $publishCalls = array_values(array_filter(

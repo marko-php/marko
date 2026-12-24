@@ -26,11 +26,11 @@ class GdImageProcessor implements ImageProcessorInterface
         }
 
         if ($maxPixels < 1) {
-            throw GdProcessingException::invalidLimit('max_pixels', $maxPixels);
+            throw GdProcessingException::invalidLimit(name: 'max_pixels', value: $maxPixels);
         }
 
         if ($maxDimension < 1) {
-            throw GdProcessingException::invalidLimit('max_dimension', $maxDimension);
+            throw GdProcessingException::invalidLimit(name: 'max_dimension', value: $maxDimension);
         }
     }
 
@@ -87,7 +87,7 @@ class GdImageProcessor implements ImageProcessorInterface
             $x < 0
             || $y < 0
         ) {
-            throw GdProcessingException::invalidCropOffset($x, $y);
+            throw GdProcessingException::invalidCropOffset(x: $x, y: $y);
         }
 
         $source = $this->loadImage($imagePath);
@@ -152,13 +152,13 @@ class GdImageProcessor implements ImageProcessorInterface
         $imageType = exif_imagetype($imagePath);
 
         if ($imageType === false) {
-            throw GdProcessingException::processingFailed('detect-format', $imagePath);
+            throw GdProcessingException::processingFailed(operation: 'detect-format', imagePath: $imagePath);
         }
 
         $extension = image_type_to_extension($imageType, false);
 
         if ($extension === false) {
-            throw GdProcessingException::processingFailed('detect-format', $imagePath);
+            throw GdProcessingException::processingFailed(operation: 'detect-format', imagePath: $imagePath);
         }
 
         return $this->normalizeFormat($extension);
@@ -195,7 +195,7 @@ class GdImageProcessor implements ImageProcessorInterface
         };
 
         if ($result === false) {
-            throw GdProcessingException::processingFailed('encode', $outputPath);
+            throw GdProcessingException::processingFailed(operation: 'encode', imagePath: $outputPath);
         }
     }
 
@@ -211,31 +211,31 @@ class GdImageProcessor implements ImageProcessorInterface
         $size = @getimagesize($imagePath);
 
         if ($size === false) {
-            throw GdProcessingException::processingFailed('load', $imagePath);
+            throw GdProcessingException::processingFailed(operation: 'load', imagePath: $imagePath);
         }
 
         [$width, $height] = $size;
 
         if (!$this->withinLimits($width, $height)) {
             throw GdProcessingException::sourceTooLarge(
-                $imagePath,
-                $width,
-                $height,
-                $this->maxPixels,
-                $this->maxDimension,
+                imagePath: $imagePath,
+                width: $width,
+                height: $height,
+                maxPixels: $this->maxPixels,
+                maxDimension: $this->maxDimension,
             );
         }
 
         $contents = file_get_contents($imagePath);
 
         if ($contents === false) {
-            throw GdProcessingException::processingFailed('load', $imagePath);
+            throw GdProcessingException::processingFailed(operation: 'load', imagePath: $imagePath);
         }
 
         $image = imagecreatefromstring($contents);
 
         if ($image === false) {
-            throw GdProcessingException::processingFailed('load', $imagePath);
+            throw GdProcessingException::processingFailed(operation: 'load', imagePath: $imagePath);
         }
 
         return $image;
@@ -294,11 +294,11 @@ class GdImageProcessor implements ImageProcessorInterface
             || !$this->withinLimits($width, $height)
         ) {
             throw GdProcessingException::invalidTargetDimensions(
-                $operation,
-                $width,
-                $height,
-                $this->maxPixels,
-                $this->maxDimension,
+                operation: $operation,
+                width: $width,
+                height: $height,
+                maxPixels: $this->maxPixels,
+                maxDimension: $this->maxDimension,
             );
         }
     }

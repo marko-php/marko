@@ -75,8 +75,8 @@ describe('DiscoveryCache modules, middleware, sections and staleness', function 
         $this->cache->write(modulesCachePayload([
             'modules' => [
                 new ModuleManifest(
-                    name: 'marko/core',
-                    version: '1.0.0',
+                    'marko/core',
+                    '1.0.0',
                     require: ['psr/container' => '^2.0'],
                     after: ['marko/env'],
                     before: ['marko/routing'],
@@ -86,10 +86,10 @@ describe('DiscoveryCache modules, middleware, sections and staleness', function 
                     extra: ['marko' => ['module' => true]],
                     globalMiddleware: ['App\\CoreMiddleware'],
                 ),
-                new ModuleManifest(name: 'app/blog', version: '1.0.0', path: $this->base . '/app/blog', source: 'app'),
+                new ModuleManifest('app/blog', '1.0.0', path: $this->base . '/app/blog', source: 'app'),
                 new ModuleManifest(
-                    name: 'acme/outside',
-                    version: '1.0.0',
+                    'acme/outside',
+                    '1.0.0',
                     path: '/opt/shared/outside',
                     source: 'modules',
                 ),

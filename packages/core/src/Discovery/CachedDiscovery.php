@@ -45,6 +45,6 @@ readonly class CachedDiscovery
             return null;
         }
 
-        return $this->sections[$key] ?? throw DiscoveryCacheException::missingSection($this->path, $key);
+        return $this->sections[$key] ?? throw DiscoveryCacheException::missingSection(path: $this->path, key: $key);
     }
 }

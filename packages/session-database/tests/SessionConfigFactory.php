@@ -21,17 +21,17 @@ class SessionConfigFactory
         int $lifetimeMinutes = 120,
     ): SessionConfig {
         return new SessionConfig(
-            lifetime: Durations::ofMinutes($lifetimeMinutes, 'session.lifetime'),
-            expireOnClose: false,
-            path: '',
-            cookieName: 'marko_session',
-            cookiePath: '/',
-            cookieDomain: '',
-            cookieSecure: true,
-            cookieHttpOnly: true,
-            cookieSameSite: 'lax',
-            gcProbability: 0,
-            gcDivisor: 100,
+            Durations::ofMinutes($lifetimeMinutes, 'session.lifetime'),
+            false,
+            '',
+            'marko_session',
+            '/',
+            '',
+            true,
+            true,
+            'lax',
+            0,
+            100,
         );
     }
 }

@@ -129,7 +129,7 @@ describe('SqliteConnection transactions', function (): void {
                 }
 
                 return 'done';
-            }, attempts: 3, backoff: 0);
+            }, 3, 0);
 
             expect($result)->toBe('done')
                 ->and($runs)->toBe(2)
@@ -147,7 +147,7 @@ describe('SqliteConnection transactions', function (): void {
 
             expect(fn () => $connection->transaction(function () use (&$runs): void {
                 $runs++;
-            }, attempts: 3, backoff: 0))->toThrow(LockTimeoutException::class)
+            }, 3, 0))->toThrow(LockTimeoutException::class)
                 ->and($runs)->toBe(0)
                 ->and($connection->inTransaction())->toBeFalse();
         },

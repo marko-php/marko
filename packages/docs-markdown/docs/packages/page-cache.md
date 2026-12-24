@@ -219,10 +219,11 @@ The driver package you install is the one that runs; there is no setting to choo
 
 ```php title="config/page-cache.php"
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'path' => Env::string('PAGE_CACHE_PATH', 'storage/page-cache'),
-    'default_ttl' => Env::int('PAGE_CACHE_TTL', 3600, min: 0),
+    'default_ttl' => Env::int('PAGE_CACHE_TTL', 3600, Range::atLeast(0)),
     'max_variants_per_path' => 1000,
     'cacheable_status_codes' => [200, 301],
     'cacheable_methods' => ['GET', 'HEAD'],

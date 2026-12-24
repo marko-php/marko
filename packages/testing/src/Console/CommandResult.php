@@ -64,11 +64,11 @@ readonly class CommandResult
         string $expectation,
     ): never {
         throw AssertionFailedException::commandAssertion(
-            $expectation,
-            $this->command,
-            $this->exitCode,
-            $this->stdout,
-            $this->stderr,
+            expectation: $expectation,
+            command: $this->command,
+            exitCode: $this->exitCode,
+            stdout: $this->stdout,
+            stderr: $this->stderr,
         );
     }
 

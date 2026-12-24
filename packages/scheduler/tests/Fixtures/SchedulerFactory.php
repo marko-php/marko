@@ -46,7 +46,7 @@ class SchedulerFactory
         foreach ($commands as $name => $handler) {
             $id = "scheduler.test.command.$name";
             $container->instance($id, new RecordingCommand($handler));
-            $registry->register(new CommandDefinition(commandClass: $id, name: $name, options: ['days']));
+            $registry->register(new CommandDefinition($id, $name, options: ['days']));
         }
 
         return [$registry, new CommandRunner($container, $registry)];

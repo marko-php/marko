@@ -41,5 +41,5 @@ afterEach(function (): void {
 });
 
 describe('Exists and Unique on PostgreSQL', function (): void {
-    RecordLookupCases::register(caseSensitiveByDefault: true);
+    RecordLookupCases::register(true);
 });

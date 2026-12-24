@@ -8,12 +8,12 @@ use Marko\Core\Support\JsonEncoder;
 describe('RememberTokenRecord', function (): void {
     it('leaves the validator hash of a remember token record out of json', function (): void {
         $record = new RememberTokenRecord(
-            guard: 'web',
-            userId: 7,
-            selector: 'abc123',
-            validatorHash: 'secret-validator-hash',
-            expiresAt: new DateTimeImmutable('2026-12-18T09:30:00+00:00'),
-            userAgent: 'Firefox',
+            'web',
+            7,
+            'abc123',
+            'secret-validator-hash',
+            new DateTimeImmutable('2026-12-18T09:30:00+00:00'),
+            'Firefox',
         );
 
         $plain = '{"guard":"web","userId":7,"selector":"abc123",'

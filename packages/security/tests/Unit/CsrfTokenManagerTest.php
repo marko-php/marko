@@ -33,7 +33,7 @@ describe('CsrfTokenManagerInterface', function (): void {
 describe('CsrfTokenManager', function (): void {
     it('generates a token and stores it in session', function (): void {
         $session = new FakeSession();
-        $manager = new CsrfTokenManager(session: $session);
+        $manager = new CsrfTokenManager($session);
 
         $token = $manager->get();
 
@@ -43,7 +43,7 @@ describe('CsrfTokenManager', function (): void {
     });
 
     it('generates a different 64 character hexadecimal token each time', function (): void {
-        $manager = new CsrfTokenManager(session: new FakeSession());
+        $manager = new CsrfTokenManager(new FakeSession());
 
         $first = $manager->get();
         $second = $manager->regenerate();
@@ -58,7 +58,7 @@ describe('CsrfTokenManager', function (): void {
 
     it('returns existing token from session on subsequent calls', function (): void {
         $session = new FakeSession();
-        $manager = new CsrfTokenManager(session: $session);
+        $manager = new CsrfTokenManager($session);
 
         $token1 = $manager->get();
         $token2 = $manager->get();
@@ -68,7 +68,7 @@ describe('CsrfTokenManager', function (): void {
 
     it('validates correct token successfully', function (): void {
         $session = new FakeSession();
-        $manager = new CsrfTokenManager(session: $session);
+        $manager = new CsrfTokenManager($session);
 
         $token = $manager->get();
 
@@ -77,7 +77,7 @@ describe('CsrfTokenManager', function (): void {
 
     it('rejects invalid token', function (): void {
         $session = new FakeSession();
-        $manager = new CsrfTokenManager(session: $session);
+        $manager = new CsrfTokenManager($session);
 
         $manager->get();
 
@@ -92,7 +92,7 @@ describe('CsrfTokenManager', function (): void {
         ], JSON_THROW_ON_ERROR));
         $session = new FakeSession();
         $session->set('_csrf_token', $oldToken);
-        $manager = new CsrfTokenManager(session: $session);
+        $manager = new CsrfTokenManager($session);
 
         expect($manager->validate($oldToken))->toBeTrue()
             ->and($manager->get())->toBe($oldToken)
@@ -101,7 +101,7 @@ describe('CsrfTokenManager', function (): void {
 
     it('regenerates token replacing the previous one', function (): void {
         $session = new FakeSession();
-        $manager = new CsrfTokenManager(session: $session);
+        $manager = new CsrfTokenManager($session);
 
         $original = $manager->get();
         $regenerated = $manager->regenerate();
@@ -114,7 +114,7 @@ describe('CsrfTokenManager', function (): void {
     it('keeps accepting the token the request arrived with after a regeneration', function (): void {
         $session = new FakeSession();
         $session->set('_csrf_token', 'token-from-the-page');
-        $manager = new CsrfTokenManager(session: $session);
+        $manager = new CsrfTokenManager($session);
 
         $manager->regenerate();
 
@@ -124,7 +124,7 @@ describe('CsrfTokenManager', function (): void {
     it('accepts no token that was issued during the request and then replaced', function (): void {
         $session = new FakeSession();
         $session->set('_csrf_token', 'token-from-the-page');
-        $manager = new CsrfTokenManager(session: $session);
+        $manager = new CsrfTokenManager($session);
 
         $issuedDuringTheRequest = $manager->regenerate();
         $manager->regenerate();
@@ -133,7 +133,7 @@ describe('CsrfTokenManager', function (): void {
     });
 
     it('accepts no replaced token when the request arrived without one', function (): void {
-        $manager = new CsrfTokenManager(session: new FakeSession());
+        $manager = new CsrfTokenManager(new FakeSession());
 
         $issuedDuringTheRequest = $manager->get();
         $manager->regenerate();
@@ -144,7 +144,7 @@ describe('CsrfTokenManager', function (): void {
     it('rejects the token the request arrived with once the manager is reset for the next request', function (): void {
         $session = new FakeSession();
         $session->set('_csrf_token', 'token-from-the-page');
-        $manager = new CsrfTokenManager(session: $session);
+        $manager = new CsrfTokenManager($session);
 
         $manager->regenerate();
         $manager->reset();
@@ -156,7 +156,7 @@ describe('CsrfTokenManager', function (): void {
     it('remembers the token the next request arrived with after a reset', function (): void {
         $session = new FakeSession();
         $session->set('_csrf_token', 'token-from-the-first-page');
-        $manager = new CsrfTokenManager(session: $session);
+        $manager = new CsrfTokenManager($session);
         $manager->regenerate();
         $manager->reset();
 
@@ -168,14 +168,14 @@ describe('CsrfTokenManager', function (): void {
 
     it('implements CsrfTokenManagerInterface', function (): void {
         $session = new FakeSession();
-        $manager = new CsrfTokenManager(session: $session);
+        $manager = new CsrfTokenManager($session);
 
         expect($manager)->toBeInstanceOf(CsrfTokenManagerInterface::class);
     });
 
     it('uses FakeSession instead of inline session stub in CsrfTokenManagerTest', function (): void {
         $session = new FakeSession();
-        $manager = new CsrfTokenManager(session: $session);
+        $manager = new CsrfTokenManager($session);
 
         $token = $manager->get();
 

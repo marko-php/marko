@@ -228,12 +228,12 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
             || $width * $height > $maxPixels
         ) {
             throw ImagickProcessingException::imageTooLarge(
-                $imagePath,
-                $width,
-                $height,
-                $maxWidth,
-                $maxHeight,
-                $maxPixels,
+                imagePath: $imagePath,
+                width: $width,
+                height: $height,
+                maxWidth: $maxWidth,
+                maxHeight: $maxHeight,
+                maxPixels: $maxPixels,
             );
         }
     }
@@ -248,7 +248,11 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
         $maxFrames = $this->config->maxFrames;
 
         if ($frames > $maxFrames) {
-            throw ImagickProcessingException::tooManyFrames($imagePath, $frames, $maxFrames);
+            throw ImagickProcessingException::tooManyFrames(
+                imagePath: $imagePath,
+                frames: $frames,
+                maxFrames: $maxFrames,
+            );
         }
     }
 
@@ -289,7 +293,7 @@ readonly class ImagickImageProcessor implements ImageProcessorInterface
         $upperFormat = strtoupper($format);
 
         if (!in_array($upperFormat, $allowedFormats, true)) {
-            throw ImagickProcessingException::formatNotAllowed($upperFormat, $allowedFormats);
+            throw ImagickProcessingException::formatNotAllowed(format: $upperFormat, allowedFormats: $allowedFormats);
         }
     }
 }

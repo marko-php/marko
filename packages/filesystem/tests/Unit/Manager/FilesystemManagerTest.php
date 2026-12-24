@@ -47,7 +47,7 @@ function filesystemManagerUnderTest(
         public function create(
             array $config,
         ): FilesystemInterface {
-            return new FakeFilesystem(clock: new FakeClock(), public: false);
+            return new FakeFilesystem(new FakeClock(), false);
         }
     };
 
@@ -126,7 +126,7 @@ it('caches the default disk under its real name', function (): void {
 
 it('replaces a named disk with useDisk and leaves the other disks alone', function (): void {
     $manager = filesystemManagerUnderTest();
-    $replacement = new FakeFilesystem(clock: new FakeClock(), public: true);
+    $replacement = new FakeFilesystem(new FakeClock(), true);
     $local = $manager->disk('local');
 
     $manager->useDisk('s3', $replacement);
@@ -138,7 +138,7 @@ it('replaces a named disk with useDisk and leaves the other disks alone', functi
 it('replaces a disk that was already resolved', function (): void {
     $manager = filesystemManagerUnderTest();
     $original = $manager->disk('s3');
-    $replacement = new FakeFilesystem(clock: new FakeClock(), public: true);
+    $replacement = new FakeFilesystem(new FakeClock(), true);
 
     $manager->useDisk('s3', $replacement);
 
@@ -148,7 +148,7 @@ it('replaces a disk that was already resolved', function (): void {
 
 it('replaces the default disk entry when useDisk receives null', function (): void {
     $manager = filesystemManagerUnderTest();
-    $replacement = new FakeFilesystem(clock: new FakeClock(), public: true);
+    $replacement = new FakeFilesystem(new FakeClock(), true);
 
     $manager->useDisk(null, $replacement);
 
@@ -158,7 +158,7 @@ it('replaces the default disk entry when useDisk receives null', function (): vo
 
 it('replaces the default disk when useDisk receives the default disk name', function (): void {
     $manager = filesystemManagerUnderTest();
-    $replacement = new FakeFilesystem(clock: new FakeClock(), public: true);
+    $replacement = new FakeFilesystem(new FakeClock(), true);
 
     $manager->useDisk('local', $replacement);
 
@@ -167,7 +167,7 @@ it('replaces the default disk when useDisk receives the default disk name', func
 
 it('routes DefaultFilesystem through a replaced default disk', function (): void {
     $manager = filesystemManagerUnderTest();
-    $replacement = new FakeFilesystem(clock: new FakeClock(), public: true);
+    $replacement = new FakeFilesystem(new FakeClock(), true);
     $manager->useDisk(null, $replacement);
 
     new DefaultFilesystem($manager)->write('avatars/1.png', 'png-bytes');
@@ -177,7 +177,7 @@ it('routes DefaultFilesystem through a replaced default disk', function (): void
 
 function rangedFakeFilesystem(): FakeFilesystem
 {
-    return new class (clock: new FakeClock(), public: false) extends FakeFilesystem implements RangedReadInterface
+    return new class (new FakeClock(), false) extends FakeFilesystem implements RangedReadInterface
     {
         public function readRange(
             string $path,
@@ -221,7 +221,7 @@ class RecordingCapabilityFactory implements FilesystemDriverFactoryInterface, Di
     public function create(
         array $config,
     ): FilesystemInterface {
-        return $this->disk = new FakeFilesystem(clock: new FakeClock(), public: false);
+        return $this->disk = new FakeFilesystem(new FakeClock(), false);
     }
 
     public function createCapability(
@@ -296,7 +296,7 @@ it('does not ask the driver factory for a replaced disk', function (): void {
     $urls = stubTemporaryUrls();
     $factory = new RecordingCapabilityFactory($urls);
     $manager = filesystemManagerUnderTest($factory);
-    $replacement = new FakeFilesystem(clock: new FakeClock(), public: true);
+    $replacement = new FakeFilesystem(new FakeClock(), true);
 
     $manager->useDisk('s3', $replacement);
 
@@ -310,7 +310,7 @@ it('does not hand out a capability after its disk was replaced', function (): vo
     $manager = filesystemManagerUnderTest(new RecordingCapabilityFactory($urls));
     $manager->capability(TemporaryUrlInterface::class, 's3');
 
-    $manager->useDisk('s3', new FakeFilesystem(clock: new FakeClock(), public: true));
+    $manager->useDisk('s3', new FakeFilesystem(new FakeClock(), true));
 
     try {
         $manager->capability(TemporaryUrlInterface::class, 's3');
@@ -346,7 +346,7 @@ class CapabilityBuildingDisk extends FakeFilesystem implements DiskCapabilityFac
     public function __construct(
         private readonly ?object $capabilityObject,
     ) {
-        parent::__construct(clock: new FakeClock(), public: false);
+        parent::__construct(new FakeClock(), false);
     }
 
     public function createCapability(
@@ -409,7 +409,7 @@ it('asks no driver factory for a replaced disk that builds no capabilities', fun
 });
 
 it('forwards a ranged read of the default filesystem to the default disk', function (): void {
-    $disk = new FakeFilesystem(clock: new FakeClock(), public: false, capabilities: [RangedReadInterface::class]);
+    $disk = new FakeFilesystem(new FakeClock(), false, [RangedReadInterface::class]);
     $disk->write('media/clip.bin', '0123456789abcdefghij');
     $manager = filesystemManagerUnderTest();
     $manager->useDisk(null, $disk);

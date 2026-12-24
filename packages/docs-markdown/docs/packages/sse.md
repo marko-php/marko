@@ -33,12 +33,13 @@ The optional connection guard caps concurrent streams across **all** PHP workers
 
 ```php title="config/sse.php"
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     // null = unlimited (guard disabled)
-    'max_connections' => Env::nullableInt('SSE_MAX_CONNECTIONS', min: 1),
+    'max_connections' => Env::nullableInt('SSE_MAX_CONNECTIONS', range: Range::atLeast(1)),
     // Whole seconds a rejected client should wait before reconnecting
-    'retry_after' => Env::int('SSE_RETRY_AFTER', 5, min: 0),
+    'retry_after' => Env::int('SSE_RETRY_AFTER', 5, Range::atLeast(0)),
 ];
 ```
 
@@ -149,9 +150,9 @@ Use the `event` parameter on `SseEvent` to distinguish message types on the clie
 use Marko\Sse\SseEvent;
 
 new SseEvent(
-    data: ['type' => 'status', 'online' => true],
-    event: 'presence',
-    id: $cursor,
+    ['type' => 'status', 'online' => true],
+    'presence',
+    $cursor,
 );
 ```
 
@@ -172,7 +173,7 @@ Tell the browser how long to wait before reconnecting after a disconnect:
 use Marko\Sse\SseEvent;
 
 new SseEvent(
-    data: 'connected',
+    'connected',
     retry: 3000, // milliseconds
 );
 ```
@@ -276,7 +277,7 @@ it('sends a keepalive after 15 idle seconds and closes after 20', function (): v
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
 
     $stream = new SseStream(
-        dataProvider: function () use ($clock): array {
+        function () use ($clock): array {
             $clock->travel('+5 seconds');
 
             return [];
@@ -287,7 +288,7 @@ it('sends a keepalive after 15 idle seconds and closes after 20', function (): v
         clock: $clock,
     );
 
-    expect(iterator_to_array($stream, preserve_keys: false))->toBe([": keepalive\n\n"]);
+    expect(iterator_to_array($stream, false))->toBe([": keepalive\n\n"]);
 });
 ```
 

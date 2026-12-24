@@ -48,7 +48,7 @@ readonly class PushResult
     public static function pushed(
         string $id,
     ): self {
-        return new self(id: $id, pushed: true, skipReason: null);
+        return new self($id, true, null);
     }
 
     /**
@@ -59,6 +59,6 @@ readonly class PushResult
     public static function skipped(
         string $reason,
     ): self {
-        return new self(id: null, pushed: false, skipReason: $reason);
+        return new self(null, false, $reason);
     }
 }

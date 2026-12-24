@@ -46,9 +46,9 @@ readonly class MySqlServerVersion
         }
 
         return new self(
-            reported: $reported,
-            version: $matches[0],
-            isMariaDb: $isMariaDb,
+            $reported,
+            $matches[0],
+            $isMariaDb,
         );
     }
 

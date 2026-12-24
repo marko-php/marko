@@ -12,10 +12,10 @@ function createCacheValueSigner(
     string $key = 'cache-signer-test-key',
 ): CacheValueSigner {
     return new CacheValueSigner(new EncryptionConfig(
-        key: $key,
-        cipher: 'aes-256-gcm',
-        previousKeys: [],
-        aadFallback: true,
+        $key,
+        'aes-256-gcm',
+        [],
+        true,
     ));
 }
 
@@ -27,10 +27,10 @@ function createRotatedCacheValueSigner(
     array $previousKeys,
 ): CacheValueSigner {
     return new CacheValueSigner(new EncryptionConfig(
-        key: $key,
-        cipher: 'aes-256-gcm',
-        previousKeys: $previousKeys,
-        aadFallback: true,
+        $key,
+        'aes-256-gcm',
+        $previousKeys,
+        true,
     ));
 }
 

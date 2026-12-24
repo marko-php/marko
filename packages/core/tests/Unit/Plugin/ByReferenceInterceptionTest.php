@@ -31,8 +31,8 @@ function briLabelRegistry(
 ): PluginRegistry {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: BRI_LabelPlugin::class,
-        targetClass: $interface,
+        BRI_LabelPlugin::class,
+        $interface,
         afterMethods: ['label' => ['pluginMethod' => 'label']],
     ));
 

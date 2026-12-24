@@ -47,9 +47,9 @@ function makeMcpStubCache(
 // ──────────────────────────────────────────────────────────────────────────────
 
 it('registers list_modules tool returning IndexCache::getModules output', function (): void {
-    $cache = makeMcpStubCache(modules: [
-        new ModuleInfo(name: 'Marko_Core', path: '/path/to/core', namespace: 'Marko\\Core'),
-        new ModuleInfo(name: 'Marko_Auth', path: '/path/to/auth', namespace: 'Marko\\Auth'),
+    $cache = makeMcpStubCache([
+        new ModuleInfo('Marko_Core', '/path/to/core', 'Marko\\Core'),
+        new ModuleInfo('Marko_Auth', '/path/to/auth', 'Marko\\Auth'),
     ]);
 
     $definition = ListModulesTool::definition($cache);
@@ -72,14 +72,14 @@ it('registers list_modules tool returning IndexCache::getModules output', functi
 it('registers list_commands tool returning all CommandEntry records with name, class, module', function (): void {
     $cache = makeMcpStubCache(commands: [
         new CommandEntry(
-            name: 'cache:clear',
-            class: 'Marko\\Cache\\Command\\ClearCommand',
-            description: 'Clears cache',
+            'cache:clear',
+            'Marko\\Cache\\Command\\ClearCommand',
+            'Clears cache',
         ),
         new CommandEntry(
-            name: 'module:list',
-            class: 'Marko\\Core\\Command\\ModuleListCommand',
-            description: 'Lists modules',
+            'module:list',
+            'Marko\\Core\\Command\\ModuleListCommand',
+            'Lists modules',
         ),
     ]);
 
@@ -103,16 +103,16 @@ it('registers list_commands tool returning all CommandEntry records with name, c
 it('registers list_routes tool returning all RouteEntry records with method, path, handler', function (): void {
     $cache = makeMcpStubCache(routes: [
         new RouteEntry(
-            method: 'GET',
-            path: '/api/users',
-            class: 'Marko\\Api\\Controller\\UserController',
-            action: 'index',
+            'GET',
+            '/api/users',
+            'Marko\\Api\\Controller\\UserController',
+            'index',
         ),
         new RouteEntry(
-            method: 'POST',
-            path: '/api/users',
-            class: 'Marko\\Api\\Controller\\UserController',
-            action: 'store',
+            'POST',
+            '/api/users',
+            'Marko\\Api\\Controller\\UserController',
+            'store',
         ),
     ]);
 
@@ -137,34 +137,34 @@ it('registers list_routes tool returning all RouteEntry records with method, pat
 
 it('supports optional substring filter on each tool', function (): void {
     $cache = makeMcpStubCache(
-        modules: [
-            new ModuleInfo(name: 'Marko_Core', path: '/path/to/core', namespace: 'Marko\\Core'),
-            new ModuleInfo(name: 'Marko_Auth', path: '/path/to/auth', namespace: 'Marko\\Auth'),
+        [
+            new ModuleInfo('Marko_Core', '/path/to/core', 'Marko\\Core'),
+            new ModuleInfo('Marko_Auth', '/path/to/auth', 'Marko\\Auth'),
         ],
-        commands: [
+        [
             new CommandEntry(
-                name: 'cache:clear',
-                class: 'Marko\\Cache\\Command\\ClearCommand',
-                description: 'Clears cache',
+                'cache:clear',
+                'Marko\\Cache\\Command\\ClearCommand',
+                'Clears cache',
             ),
             new CommandEntry(
-                name: 'module:list',
-                class: 'Marko\\Core\\Command\\ModuleListCommand',
-                description: 'Lists modules',
+                'module:list',
+                'Marko\\Core\\Command\\ModuleListCommand',
+                'Lists modules',
             ),
         ],
-        routes: [
+        [
             new RouteEntry(
-                method: 'GET',
-                path: '/api/users',
-                class: 'Marko\\Api\\Controller\\UserController',
-                action: 'index',
+                'GET',
+                '/api/users',
+                'Marko\\Api\\Controller\\UserController',
+                'index',
             ),
             new RouteEntry(
-                method: 'POST',
-                path: '/api/orders',
-                class: 'Marko\\Api\\Controller\\OrderController',
-                action: 'store',
+                'POST',
+                '/api/orders',
+                'Marko\\Api\\Controller\\OrderController',
+                'store',
             ),
         ],
     );
@@ -194,18 +194,18 @@ it('supports optional substring filter on each tool', function (): void {
 
 it('returns empty arrays when filter matches nothing', function (): void {
     $cache = makeMcpStubCache(
-        modules: [
-            new ModuleInfo(name: 'Marko_Core', path: '/path/to/core', namespace: 'Marko\\Core'),
+        [
+            new ModuleInfo('Marko_Core', '/path/to/core', 'Marko\\Core'),
         ],
-        commands: [
-            new CommandEntry(name: 'cache:clear', class: 'Marko\\Cache\\Command\\ClearCommand', description: 'Clears'),
+        [
+            new CommandEntry('cache:clear', 'Marko\\Cache\\Command\\ClearCommand', 'Clears'),
         ],
-        routes: [
+        [
             new RouteEntry(
-                method: 'GET',
-                path: '/api/users',
-                class: 'Marko\\Api\\Controller\\UserController',
-                action: 'index',
+                'GET',
+                '/api/users',
+                'Marko\\Api\\Controller\\UserController',
+                'index',
             ),
         ],
     );
@@ -231,18 +231,18 @@ it('returns empty arrays when filter matches nothing', function (): void {
 
 it('includes source file paths so the agent can open them', function (): void {
     $cache = makeMcpStubCache(
-        modules: [
-            new ModuleInfo(name: 'Marko_Core', path: '/var/www/packages/core', namespace: 'Marko\\Core'),
+        [
+            new ModuleInfo('Marko_Core', '/var/www/packages/core', 'Marko\\Core'),
         ],
-        commands: [
-            new CommandEntry(name: 'cache:clear', class: 'Marko\\Cache\\Command\\ClearCommand', description: 'Clears'),
+        [
+            new CommandEntry('cache:clear', 'Marko\\Cache\\Command\\ClearCommand', 'Clears'),
         ],
-        routes: [
+        [
             new RouteEntry(
-                method: 'GET',
-                path: '/api/users',
-                class: 'Marko\\Api\\Controller\\UserController',
-                action: 'index',
+                'GET',
+                '/api/users',
+                'Marko\\Api\\Controller\\UserController',
+                'index',
             ),
         ],
     );

@@ -26,7 +26,7 @@ use Marko\Testing\Fake\FakeSession;
 use Marko\Testing\Fake\FakeUserProvider;
 
 test('complete login flow works', function (): void {
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $session = new FakeSession();
     $session->start();
 
@@ -42,14 +42,14 @@ test('complete login flow works', function (): void {
     $provider = new FakeUserProvider([42 => $user]);
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     // Initial state - not authenticated
@@ -69,7 +69,7 @@ test('complete login flow works', function (): void {
 });
 
 test('complete logout flow works', function (): void {
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $session = new FakeSession();
     $session->start();
 
@@ -85,14 +85,14 @@ test('complete logout flow works', function (): void {
     $provider = new FakeUserProvider([42 => $user]);
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     // Login first
@@ -109,7 +109,7 @@ test('complete logout flow works', function (): void {
 });
 
 test('remember me creates and uses token', function (): void {
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $session = new FakeSession();
     $session->start();
     $cookieJar = new FakeCookieJar();
@@ -117,15 +117,15 @@ test('remember me creates and uses token', function (): void {
     $provider = new FakeUserProvider([42 => $user]);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: $cookieJar,
-        tokenManager: $tokenManager,
+        $session,
+        $provider,
+        'web',
+        $cookieJar,
+        $tokenManager,
     );
 
     // Login with remember = true
-    $guard->login($user, remember: true);
+    $guard->login($user, true);
 
     // Verify remember token was created
     expect($provider->lastRememberTokenUpdate)->not->toBeNull()
@@ -147,7 +147,7 @@ test('remember me creates and uses token', function (): void {
 });
 
 test('guard switching works correctly', function (): void {
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $session = new FakeSession();
     $session->start();
 
@@ -165,14 +165,14 @@ test('guard switching works correctly', function (): void {
     $provider = new FakeUserProvider([42 => $user]);
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     // Get different guards
@@ -276,16 +276,16 @@ test('config loading works', function (): void {
 });
 
 test('events dispatched during auth flow', function (): void {
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $session = new FakeSession();
     $session->start();
     $dispatcher = new FakeEventDispatcher();
     $provider = new FakeUserProvider([42 => $user]);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
         eventDispatcher: $dispatcher,
     );
 
@@ -316,9 +316,9 @@ test('events dispatched during auth flow', function (): void {
     $failSession = new FakeSession();
     $failSession->start();
     $failGuard = new SessionGuard(
-        session: $failSession,
-        provider: $invalidProvider,
-        name: 'web',
+        $failSession,
+        $invalidProvider,
+        'web',
         eventDispatcher: $dispatcher,
     );
 

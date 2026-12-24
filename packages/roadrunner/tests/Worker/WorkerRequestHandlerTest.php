@@ -27,12 +27,12 @@ describe('WorkerRequestHandler', function (): void {
             new ServerRequest('GET', 'https://example.test/three'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: new NullContainer(),
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            new NullContainer(),
         );
 
         $handler->run();
@@ -49,12 +49,12 @@ describe('WorkerRequestHandler', function (): void {
             new ServerRequest('GET', 'https://example.test/two'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: new NullContainer(),
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            new NullContainer(),
         );
 
         $handler->run();
@@ -65,7 +65,7 @@ describe('WorkerRequestHandler', function (): void {
     });
 
     it('converts an unhandled exception into a five hundred response', function (): void {
-        $matcher = new FakeRouteMatcher(onMatch: function (): never {
+        $matcher = new FakeRouteMatcher(function (): never {
             throw new RuntimeException('route matching exploded');
         });
         $router = new Router($matcher, new NullContainer());
@@ -73,12 +73,12 @@ describe('WorkerRequestHandler', function (): void {
             new ServerRequest('GET', 'https://example.test/boom'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: new NullContainer(),
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            new NullContainer(),
         );
 
         $handler->run();
@@ -88,7 +88,7 @@ describe('WorkerRequestHandler', function (): void {
     });
 
     it('omits exception details from the five hundred body outside development', function (): void {
-        $matcher = new FakeRouteMatcher(onMatch: function (): never {
+        $matcher = new FakeRouteMatcher(function (): never {
             throw new RuntimeException('super secret database credentials leaked here');
         });
         $router = new Router($matcher, new NullContainer());
@@ -96,13 +96,13 @@ describe('WorkerRequestHandler', function (): void {
             new ServerRequest('GET', 'https://example.test/boom'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: new NullContainer(),
-            development: false,
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            new NullContainer(),
+            false,
         );
 
         $handler->run();
@@ -114,7 +114,7 @@ describe('WorkerRequestHandler', function (): void {
     });
 
     it('continues serving after a request throws', function (): void {
-        $matcher = new FakeRouteMatcher(onMatch: function (string $method, string $path): ?MatchedRoute {
+        $matcher = new FakeRouteMatcher(function (string $method, string $path): ?MatchedRoute {
             if ($path === '/boom') {
                 throw new RuntimeException('request two exploded');
             }
@@ -128,12 +128,12 @@ describe('WorkerRequestHandler', function (): void {
             new ServerRequest('GET', 'https://example.test/third'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: new NullContainer(),
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            new NullContainer(),
         );
 
         $handler->run();
@@ -152,12 +152,12 @@ describe('WorkerRequestHandler', function (): void {
             new ServerRequest('GET', 'https://example.test/two'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: new NullContainer(),
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            new NullContainer(),
         );
 
         $handler->run();
@@ -167,7 +167,7 @@ describe('WorkerRequestHandler', function (): void {
     });
 
     it('captures stray application output instead of writing it to standard out', function (): void {
-        $matcher = new FakeRouteMatcher(onMatch: function (): ?MatchedRoute {
+        $matcher = new FakeRouteMatcher(function (): ?MatchedRoute {
             echo 'stray application output that must never reach the relay';
 
             return null;
@@ -177,12 +177,12 @@ describe('WorkerRequestHandler', function (): void {
             new ServerRequest('GET', 'https://example.test/noisy'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: new NullContainer(),
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            new NullContainer(),
         );
 
         $handler->run();
@@ -192,7 +192,7 @@ describe('WorkerRequestHandler', function (): void {
     })->expectOutputString('');
 
     it('restores the output buffer level after a request throws', function (): void {
-        $matcher = new FakeRouteMatcher(onMatch: function (): never {
+        $matcher = new FakeRouteMatcher(function (): never {
             throw new RuntimeException('boom while buffering');
         });
         $router = new Router($matcher, new NullContainer());
@@ -200,12 +200,12 @@ describe('WorkerRequestHandler', function (): void {
             new ServerRequest('GET', 'https://example.test/boom'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: new NullContainer(),
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            new NullContainer(),
         );
         $levelBefore = ob_get_level();
 
@@ -215,7 +215,7 @@ describe('WorkerRequestHandler', function (): void {
     });
 
     it('removes temporary upload files after each request', function (): void {
-        $matcher = new FakeRouteMatcher(onMatch: function (): never {
+        $matcher = new FakeRouteMatcher(function (): never {
             throw new RuntimeException('handler failed after the upload was bridged');
         });
         $router = new Router($matcher, new NullContainer());
@@ -242,12 +242,12 @@ describe('WorkerRequestHandler', function (): void {
             }
         };
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: $requestBridge,
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: new NullContainer(),
+            $psr7Worker,
+            $router,
+            $requestBridge,
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            new NullContainer(),
         );
 
         $handler->run();

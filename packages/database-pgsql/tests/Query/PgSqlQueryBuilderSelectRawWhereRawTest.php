@@ -295,7 +295,7 @@ describe('PgSqlQueryBuilder whereRaw', function (): void {
     });
 
     it('count() honors whereRaw conditions (filtered count, not full-table count)', function (): void {
-        $connection = new MockConnection(queryReturn: [['aggregate' => 2]]);
+        $connection = new MockConnection([['aggregate' => 2]]);
         $builder = new PgSqlQueryBuilder($connection);
 
         $builder
@@ -308,7 +308,7 @@ describe('PgSqlQueryBuilder whereRaw', function (): void {
     });
 
     it('min() / max() / sum() / avg() honor whereRaw conditions', function (): void {
-        $connection = new MockConnection(queryReturn: [['aggregate' => 10]]);
+        $connection = new MockConnection([['aggregate' => 10]]);
         $builder = new PgSqlQueryBuilder($connection);
 
         $builder

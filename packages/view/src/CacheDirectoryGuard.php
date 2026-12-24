@@ -51,7 +51,11 @@ readonly class CacheDirectoryGuard
                 mkdir($directory, 0o700, true, StreamContext::throwing());
             } catch (StreamException $e) {
                 if (!is_dir($directory)) {
-                    throw InsecureCacheDirectoryException::cannotCreate($directory, StreamContext::reason($e), $e);
+                    throw InsecureCacheDirectoryException::cannotCreate(
+                        directory: $directory,
+                        reason: StreamContext::reason($e),
+                        previous: $e,
+                    );
                 }
             }
         }
@@ -68,7 +72,7 @@ readonly class CacheDirectoryGuard
             $permissions !== false
             && ($permissions & 0o002) !== 0
         ) {
-            throw InsecureCacheDirectoryException::worldWritable($directory, $permissions);
+            throw InsecureCacheDirectoryException::worldWritable(directory: $directory, permissions: $permissions);
         }
 
         if (function_exists('posix_geteuid')) {
@@ -79,7 +83,11 @@ readonly class CacheDirectoryGuard
                 $owner !== false
                 && $owner !== $currentUid
             ) {
-                throw InsecureCacheDirectoryException::notOwnedByCurrentUser($directory, $owner, $currentUid);
+                throw InsecureCacheDirectoryException::notOwnedByCurrentUser(
+                    directory: $directory,
+                    ownerUid: $owner,
+                    currentUid: $currentUid,
+                );
             }
         }
 

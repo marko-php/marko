@@ -87,9 +87,9 @@ it('registers a psr-4 autoloader that resolves an app module class from its sour
     );
 
     $autoloader = new ModuleAutoloader(
-        modulesPath: '',
-        appPath: $appDir,
-        parser: new ManifestParser(),
+        '',
+        $appDir,
+        new ManifestParser(),
     );
     $autoloader->register();
 
@@ -121,9 +121,9 @@ it('registers autoloaders for modules in the modules directory', function (): vo
     );
 
     $autoloader = new ModuleAutoloader(
-        modulesPath: $modulesDir,
-        appPath: '',
-        parser: new ManifestParser(),
+        $modulesDir,
+        '',
+        new ManifestParser(),
     );
     $autoloader->register();
 
@@ -168,9 +168,9 @@ it('skips vendor modules because composer already autoloads them', function (): 
 
     // ModuleAutoloader only discovers from modulesPath and appPath — vendor is excluded
     $autoloader = new ModuleAutoloader(
-        modulesPath: '',
-        appPath: '',
-        parser: new ManifestParser(),
+        '',
+        '',
+        new ManifestParser(),
     );
     $autoloader->register();
 
@@ -193,9 +193,9 @@ it('does not register the same namespace and path twice when called repeatedly',
     );
 
     $autoloader = new ModuleAutoloader(
-        modulesPath: '',
-        appPath: $appDir,
-        parser: new ManifestParser(),
+        '',
+        $appDir,
+        new ManifestParser(),
     );
 
     $countBefore = count(spl_autoload_functions());
@@ -220,9 +220,9 @@ it('resolves nothing and does not error when app and modules directories are emp
     mkdir($modulesDir, 0755, true);
 
     $autoloader = new ModuleAutoloader(
-        modulesPath: $modulesDir,
-        appPath: $appDir,
-        parser: new ManifestParser(),
+        $modulesDir,
+        $appDir,
+        new ManifestParser(),
     );
 
     // Should not throw
@@ -260,9 +260,9 @@ it('leaves Application boot still able to autoload an app module class (regressi
 
     // Boot the full Application — it must still autoload the app module class
     $app = new Application(
-        vendorPath: $vendorDir,
-        modulesPath: $modulesDir,
-        appPath: $appDir,
+        $vendorDir,
+        $modulesDir,
+        $appDir,
     );
     $app->initialize();
 
@@ -289,18 +289,18 @@ it('registers autoloaders for the given modules without discovering any', functi
     );
 
     // No composer.json anywhere: registerModules() must not discover or parse.
-    $autoloader = new ModuleAutoloader(modulesPath: '', appPath: '', parser: new ManifestParser());
+    $autoloader = new ModuleAutoloader('', '', new ManifestParser());
     $autoloader->registerModules([
         new ModuleManifest(
-            name: 'app/shop',
-            version: '1.0.0',
+            'app/shop',
+            '1.0.0',
             path: $base . '/shop',
             source: 'app',
             autoload: [$appNamespace . '\\' => 'src/'],
         ),
         new ModuleManifest(
-            name: 'acme/lib',
-            version: '1.0.0',
+            'acme/lib',
+            '1.0.0',
             path: $base . '/lib',
             source: 'vendor',
             autoload: [$vendorNamespace . '\\' => 'src/'],

@@ -245,14 +245,17 @@ class Migrator
             ));
 
             if ($matches === []) {
-                throw MigrationException::migrationNotFound($name, [
+                throw MigrationException::migrationNotFound(migrationName: $name, searchedLocations: [
                     $this->migrationsPath,
                     ...$this->dataMigrationDiscovery->searchedLocations(),
                 ]);
             }
 
             if (count($matches) > 1) {
-                throw MigrationException::ambiguousDataMigration($name, array_column($matches, 'path'));
+                throw MigrationException::ambiguousDataMigration(
+                    migrationName: $name,
+                    paths: array_column($matches, 'path'),
+                );
             }
 
             $resolved[] = ['name' => $name, 'path' => $matches[0]['path'], 'data' => true];
@@ -309,7 +312,7 @@ class Migrator
         try {
             $migration = require $path;
         } catch (Throwable $e) {
-            throw MigrationException::migrationFailed($name, $e->getMessage(), $e);
+            throw MigrationException::migrationFailed(migrationName: $name, error: $e->getMessage(), previous: $e);
         }
 
         $expected = $migrationFile['data'] ? DataMigration::class : Migration::class;

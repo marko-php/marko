@@ -84,7 +84,7 @@ describe('DatabaseNotificationClaimStore on MySQL', function (): void {
     });
 
     it('renews an expired claim and deletes a batch of expired ones', function (): void {
-        $store = ClaimsTable::store($this->connection, $this->clock, retentionDays: 3);
+        $store = ClaimsTable::store($this->connection, $this->clock, 3);
         $notifiable = new ClaimNotifiable();
         $store->claim('order-shipped:42', $notifiable, 'mail');
 

@@ -202,7 +202,7 @@ describe('ActiveRequest', function (): void {
         $this->app = Application::boot($this->base);
         $log = activeRequestProbeLog($project['namespace']);
 
-        $this->app->router->handle(new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/probe']));
+        $this->app->router->handle(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/probe']));
 
         expect($log::$activeInMiddleware)->toBeTrue();
     });
@@ -226,7 +226,7 @@ describe('ActiveRequest', function (): void {
             $this->app = Application::boot($this->base);
             $log = activeRequestProbeLog($project['namespace']);
 
-            $this->app->router->handle(new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/probe']));
+            $this->app->router->handle(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/probe']));
 
             expect($log::$instanceInMiddleware)->toBe($this->app->container->get(ActiveRequest::class))
                 ->and($log::$activeInMiddleware)->toBeTrue();
@@ -240,7 +240,7 @@ describe('ActiveRequest', function (): void {
         $log = activeRequestProbeLog($project['namespace']);
 
         $response = $this->app->router->handle(
-            new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/missing']),
+            new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/missing']),
         );
 
         expect($response->statusCode())->toBe(404)
@@ -252,7 +252,7 @@ describe('ActiveRequest', function (): void {
         $this->base = $project['base'];
         $this->app = Application::boot($this->base);
         $log = activeRequestProbeLog($project['namespace']);
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/probe']);
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/probe']);
 
         $this->app->router->handle($request);
 
@@ -263,7 +263,7 @@ describe('ActiveRequest', function (): void {
         $project = activeRequestProject(['core', 'routing', 'config', 'clock']);
         $this->base = $project['base'];
         $this->app = Application::boot($this->base);
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/probe']);
+        $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/probe']);
 
         $this->app->router->handle($request);
         $activeRequest = $this->app->container->get(ActiveRequest::class);
@@ -277,7 +277,7 @@ describe('ActiveRequest', function (): void {
         $this->base = $project['base'];
         $this->app = Application::boot($this->base);
 
-        $this->app->router->handle(new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/probe']));
+        $this->app->router->handle(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/probe']));
         new RequestStateResetter($this->app->container)->reset();
         $activeRequest = $this->app->container->get(ActiveRequest::class);
 
@@ -288,7 +288,7 @@ describe('ActiveRequest', function (): void {
     it('handles a request with a router built without an active request', function (): void {
         $router = new Router(new RouteMatcher(new RouteCollection()), new Container());
 
-        $response = $router->handle(new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/missing']));
+        $response = $router->handle(new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/missing']));
 
         expect($response->statusCode())->toBe(404);
     });

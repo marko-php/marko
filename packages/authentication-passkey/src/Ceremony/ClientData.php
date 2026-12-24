@@ -37,8 +37,8 @@ readonly class ClientData
             || !is_string($data['origin'] ?? null)
         ) {
             throw PasskeyVerificationException::because(
-                PasskeyFailureReason::MalformedResponse,
-                'clientDataJSON is not a JSON object with string type, challenge and origin',
+                reason: PasskeyFailureReason::MalformedResponse,
+                detail: 'clientDataJSON is not a JSON object with string type, challenge and origin',
             );
         }
 
@@ -46,17 +46,17 @@ readonly class ClientData
 
         if ($challenge === null) {
             throw PasskeyVerificationException::because(
-                PasskeyFailureReason::MalformedResponse,
-                'clientDataJSON.challenge is not base64url',
+                reason: PasskeyFailureReason::MalformedResponse,
+                detail: 'clientDataJSON.challenge is not base64url',
             );
         }
 
         return new self(
-            json: $json,
-            type: $data['type'],
-            challenge: $challenge,
-            origin: $data['origin'],
-            crossOrigin: ($data['crossOrigin'] ?? false) === true,
+            $json,
+            $data['type'],
+            $challenge,
+            $data['origin'],
+            ($data['crossOrigin'] ?? false) === true,
         );
     }
 }

@@ -81,7 +81,7 @@ class FakeMailer implements MailerInterface
         $actual = count($this->sent);
 
         if ($actual !== $expected) {
-            throw AssertionFailedException::expectedCount('messages', $expected, $actual);
+            throw AssertionFailedException::expectedCount(type: 'messages', expected: $expected, actual: $actual);
         }
 
         AssertionCounter::passed();

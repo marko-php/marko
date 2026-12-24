@@ -12,8 +12,8 @@ function jsonRequest(
     array $query = [],
 ): Request {
     return new Request(
-        server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/', 'CONTENT_TYPE' => $contentType],
-        query: $query,
+        ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/', 'CONTENT_TYPE' => $contentType],
+        $query,
         body: $body,
     );
 }
@@ -37,9 +37,9 @@ describe('Request JSON', function (): void {
     });
 
     it('reports wantsJson when the Accept header asks for json', function (): void {
-        $wantsJson = new Request(server: ['HTTP_ACCEPT' => 'application/json']);
-        $wantsApiJson = new Request(server: ['HTTP_ACCEPT' => 'text/html;q=0.9, application/vnd.api+json']);
-        $wantsHtml = new Request(server: ['HTTP_ACCEPT' => 'text/html,application/xhtml+xml']);
+        $wantsJson = new Request(['HTTP_ACCEPT' => 'application/json']);
+        $wantsApiJson = new Request(['HTTP_ACCEPT' => 'text/html;q=0.9, application/vnd.api+json']);
+        $wantsHtml = new Request(['HTTP_ACCEPT' => 'text/html,application/xhtml+xml']);
 
         expect($wantsJson->wantsJson())->toBeTrue()
             ->and($wantsApiJson->wantsJson())->toBeTrue()
@@ -53,7 +53,7 @@ describe('Request JSON', function (): void {
 
     it('wants JSON for a JSON body with Accept */*', function (): void {
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => '*/*'],
+            ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => '*/*'],
         );
 
         expect($request->wantsJson())->toBeTrue();
@@ -61,7 +61,7 @@ describe('Request JSON', function (): void {
 
     it('does not want JSON when Accept refuses it with q=0', function (): void {
         $request = new Request(
-            server: [
+            [
                 'REQUEST_METHOD' => 'POST',
                 'CONTENT_TYPE' => 'application/json',
                 'HTTP_ACCEPT' => 'application/json;q=0, text/html',
@@ -72,8 +72,8 @@ describe('Request JSON', function (): void {
     });
 
     it('wants the format with the highest q value when Accept names HTML and JSON', function (): void {
-        $prefersHtml = new Request(server: ['HTTP_ACCEPT' => 'text/html, application/json;q=0.5']);
-        $prefersJson = new Request(server: ['HTTP_ACCEPT' => 'text/html;q=0.5, application/json']);
+        $prefersHtml = new Request(['HTTP_ACCEPT' => 'text/html, application/json;q=0.5']);
+        $prefersJson = new Request(['HTTP_ACCEPT' => 'text/html;q=0.5, application/json']);
 
         expect($prefersHtml->wantsJson())->toBeFalse()
             ->and($prefersJson->wantsJson())->toBeTrue();
@@ -81,7 +81,7 @@ describe('Request JSON', function (): void {
 
     it('does not want JSON for a form post without an Accept preference', function (): void {
         $request = new Request(
-            server: [
+            [
                 'REQUEST_METHOD' => 'POST',
                 'CONTENT_TYPE' => 'application/x-www-form-urlencoded',
                 'HTTP_ACCEPT' => '*/*',
@@ -154,7 +154,7 @@ describe('Request JSON', function (): void {
 
     it('reads input from the json body for json requests', function (): void {
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json'],
+            ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json'],
             post: ['title' => 'from post'],
             body: '{"title":"from json","meta":{"tag":"php"}}',
         );
@@ -165,7 +165,7 @@ describe('Request JSON', function (): void {
 
     it('reads input from post data for form requests', function (): void {
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded'],
+            ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded'],
             post: ['title' => 'from post'],
             body: 'title=from+post',
         );
@@ -190,7 +190,7 @@ describe('Request JSON', function (): void {
 });
 
 it('maps MalformedJsonException to a 400 http exception', function (): void {
-    $exception = MalformedJsonException::fromBody(10, 'Syntax error');
+    $exception = MalformedJsonException::fromBody(bodyLength: 10, decoderError: 'Syntax error');
 
     expect($exception)->toBeInstanceOf(HttpExceptionInterface::class)
         ->and($exception->getStatusCode())->toBe(400)

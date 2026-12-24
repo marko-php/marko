@@ -40,12 +40,12 @@ it('does not record a query when no capture is active', function (): void {
     $debugbar = makeCaptureGuardDebugbar();
 
     $debugbar->recordQuery(
-        type: 'query',
-        sql: 'select * from users where token = ?',
-        bindings: ['secret-token'],
-        start: microtime(true),
-        durationMs: 1.5,
-        rows: 1,
+        'query',
+        'select * from users where token = ?',
+        ['secret-token'],
+        microtime(true),
+        1.5,
+        1,
     );
 
     expect($debugbar->isCapturing())->toBeFalse()
@@ -81,12 +81,12 @@ it('records queries after boot starts a capture', function (): void {
         $debugbar->boot();
 
         $debugbar->recordQuery(
-            type: 'query',
-            sql: 'select 1',
-            bindings: [],
-            start: microtime(true),
-            durationMs: 0.5,
-            rows: 1,
+            'query',
+            'select 1',
+            [],
+            microtime(true),
+            0.5,
+            1,
         );
 
         expect($debugbar->isCapturing())->toBeTrue()

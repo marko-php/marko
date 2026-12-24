@@ -16,13 +16,13 @@ readonly class GetConfigSchemaTool implements ToolHandlerInterface
         IndexCache $index,
     ): ToolDefinition {
         return new ToolDefinition(
-            name: 'get_config_schema',
-            description: 'Returns all indexed configuration keys with their type, default value, and source location.',
-            inputSchema: [
+            'get_config_schema',
+            'Returns all indexed configuration keys with their type, default value, and source location.',
+            [
                 'type' => 'object',
                 'properties' => [],
             ],
-            handler: new self($index),
+            new self($index),
         );
     }
 

@@ -917,14 +917,14 @@ describe('foreign keys', function (): void {
 
     it('keeps foreign key metadata when extenders are linked', function (): void {
         $foreignKey = new ForeignKeyMetadata(
-            columns: ['user_id'],
-            referencedTable: 'users',
-            referencedColumns: ['id'],
+            ['user_id'],
+            'users',
+            ['id'],
         );
         $original = new EntityMetadata(
-            entityClass: 'App\Entity\Post',
-            tableName: 'posts',
-            primaryKey: 'id',
+            'App\Entity\Post',
+            'posts',
+            'id',
             foreignKeys: [$foreignKey],
         );
 

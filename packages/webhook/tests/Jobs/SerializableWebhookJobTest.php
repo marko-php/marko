@@ -50,17 +50,17 @@ final class SerializableWebhookJobTestHelpers
     public static function payload(): WebhookPayload
     {
         return new WebhookPayload(
-            url: 'https://example.com/hook',
-            event: 'order.created',
-            data: ['order_id' => 42],
-            secret: 'test-signing-secret',
+            'https://example.com/hook',
+            'order.created',
+            ['order_id' => 42],
+            'test-signing-secret',
         );
     }
 
     public static function envelope(): JobEnvelope
     {
         return new JobEnvelope(
-            EncryptionConfigs::create(key: 'webhook-test-key'),
+            EncryptionConfigs::create('webhook-test-key'),
         );
     }
 
@@ -290,7 +290,7 @@ describe('DispatchWebhookJob final failure', function (): void {
                     ),
                     new FakeEventDispatcher(),
                     new FakeClock(),
-                    logger: new FakeLogger(),
+                    new FakeLogger(),
                 ),
                 SerializableWebhookJobTestHelpers::queueConfig(),
                 new JobRunner(
@@ -298,9 +298,9 @@ describe('DispatchWebhookJob final failure', function (): void {
                     new FakeEventDispatcher(),
                 ),
                 new RetryPolicy(SerializableWebhookJobTestHelpers::queueConfig(), new FakeClock()),
-                clock: new FakeClock(),
-                logger: new FakeLogger(),
-                requestStateResetter: new RequestStateResetter(new Container()),
+                new FakeClock(),
+                new FakeLogger(),
+                new RequestStateResetter(new Container()),
             );
             $stopJob->worker = $worker;
 
@@ -397,7 +397,7 @@ describe('DispatchWebhookJob serialization', function (): void {
 
     it('re-enqueues a retry job that is itself serializable after a webhook failure', function (): void {
         $payload = SerializableWebhookJobTestHelpers::payload();
-        $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), attemptNumber: 1);
+        $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), 1);
 
         $serialized = $job->serialize();
         /** @var DispatchWebhookJob $unserialized */
@@ -461,7 +461,7 @@ describe('DispatchWebhookJob serialization', function (): void {
 
     it('holds only serializable data and no live service instances on either job', function (): void {
         $payload = SerializableWebhookJobTestHelpers::payload();
-        $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), attemptNumber: 2);
+        $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), 2);
 
         // Serialization must succeed (no closures, PDO, or live service objects)
         $serialized = serialize($job);
@@ -578,14 +578,14 @@ describe('DispatchWebhookJob serialization', function (): void {
                     new JobRunner($container, new FakeEventDispatcher()),
                     new FakeEventDispatcher(),
                     new FakeClock(),
-                    logger: new FakeLogger(),
+                    new FakeLogger(),
                 ),
                 $queueConfig,
                 new JobRunner($container, new FakeEventDispatcher()),
                 new RetryPolicy($queueConfig, new FakeClock()),
-                clock: new FakeClock(),
-                logger: new FakeLogger(),
-                requestStateResetter: new RequestStateResetter(new Container()),
+                new FakeClock(),
+                new FakeLogger(),
+                new RequestStateResetter(new Container()),
             );
             $worker->work(once: true);
 
@@ -597,7 +597,7 @@ describe('DispatchWebhookJob serialization', function (): void {
 
     it('re-enqueues a webhook retry resolving the queue from the container at handle-time', function (): void {
         $payload = SerializableWebhookJobTestHelpers::payload();
-        $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), attemptNumber: 1);
+        $job = new DispatchWebhookJob(SealedWebhookPayload::seal($payload, new FakeEncryptor()), 1);
         $job->setId('webhook-retry-job-1');
 
         $dispatcher = new class () implements WebhookDispatcherInterface
@@ -692,14 +692,14 @@ describe('DispatchWebhookJob serialization', function (): void {
                 new JobRunner($container, new FakeEventDispatcher()),
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             $queueConfig,
             new JobRunner($container, new FakeEventDispatcher()),
             new RetryPolicy($queueConfig, new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         );
         $worker->work(once: true);
 
@@ -711,7 +711,7 @@ describe('DispatchWebhookJob serialization', function (): void {
 
 describe('DispatchWebhookJob stored before the upgrade', function (): void {
     it('loads a webhook job stored by 0.16 without a notice', function (): void {
-        $envelope = new JobEnvelope(EncryptionConfigs::create(key: StoredWebhookJobPayloads::ENCRYPTION_KEY));
+        $envelope = new JobEnvelope(EncryptionConfigs::create(StoredWebhookJobPayloads::ENCRYPTION_KEY));
         $serialized = $envelope->verifyAndUnwrap(StoredWebhookJobPayloads::STORED);
 
         $job = ErrorCapture::run($reason, fn (): mixed => unserialize($serialized));
@@ -721,7 +721,7 @@ describe('DispatchWebhookJob stored before the upgrade', function (): void {
     });
 
     it('loads, runs and retries a webhook job stored before the upgrade', function (): void {
-        $envelope = new JobEnvelope(EncryptionConfigs::create(key: StoredWebhookJobPayloads::ENCRYPTION_KEY));
+        $envelope = new JobEnvelope(EncryptionConfigs::create(StoredWebhookJobPayloads::ENCRYPTION_KEY));
 
         /** @var DispatchWebhookJob $job */
         $job = Job::unserialize($envelope->verifyAndUnwrap(StoredWebhookJobPayloads::STORED));

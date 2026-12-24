@@ -67,10 +67,10 @@ final class Helpers
         ?ConfigRepositoryInterface $configRepository = null,
     ): ServeCommand {
         return new ServeCommand(
-            binaryLocator: $binaryLocator ?? new FakeBinaryLocator('/usr/local/bin/rr'),
-            processRunner: $processRunner ?? new FakeProcessRunner(),
-            paths: $paths ?? new ProjectPaths(self::tempProjectDir()),
-            configRepository: $configRepository ?? new FakeConfigRepository(['roadrunner.max_request_size' => 16]),
+            $binaryLocator ?? new FakeBinaryLocator('/usr/local/bin/rr'),
+            $processRunner ?? new FakeProcessRunner(),
+            $paths ?? new ProjectPaths(self::tempProjectDir()),
+            $configRepository ?? new FakeConfigRepository(['roadrunner.max_request_size' => 16]),
         );
     }
 }

@@ -82,7 +82,11 @@ readonly class BasePathResolver
                 $path === ''
                 || !is_dir("$path/$directory")
             ) {
-                throw BasePathNotResolvableException::whenDirectoryMissing($path, $directory, $source);
+                throw BasePathNotResolvableException::whenDirectoryMissing(
+                    path: $path,
+                    missingDirectory: $directory,
+                    source: $source,
+                );
             }
         }
 

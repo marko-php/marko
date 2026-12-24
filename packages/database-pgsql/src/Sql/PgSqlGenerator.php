@@ -134,7 +134,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
         $columns = [];
 
         foreach ($table->columns as $column) {
-            $columns[] = $this->generateColumnDefinition($table->name, $column, inlinePrimaryKey: !$composite);
+            $columns[] = $this->generateColumnDefinition($table->name, $column, !$composite);
         }
 
         if ($composite) {
@@ -168,7 +168,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
             return $this->generateAddKeyColumns($table, [$column]);
         }
 
-        $definition = $this->generateColumnDefinition($table, $column, inlinePrimaryKey: false);
+        $definition = $this->generateColumnDefinition($table, $column, false);
 
         return 'ALTER TABLE ' . $this->quote($table) . " ADD COLUMN $definition";
     }
@@ -190,7 +190,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
         Column $oldColumn,
     ): string {
         return $this->generateModifyColumnIfChanged($table, $column, $oldColumn)
-            ?? throw MigrationException::nothingToModify($table, $column->name, 'PostgreSQL');
+            ?? throw MigrationException::nothingToModify(table: $table, column: $column->name, driver: 'PostgreSQL');
     }
 
     /**
@@ -380,7 +380,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
             return Expression::isShortcut($value) ? $value : $this->quoteString($value);
         }
 
-        throw MigrationException::unsupportedDefaultType($table, $column, $value);
+        throw MigrationException::unsupportedDefaultType(table: $table, column: $column, default: $value);
     }
 
     private function quoteString(
@@ -424,7 +424,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
         }
 
         // Modify columns
-        $statements = [...$statements, ...$this->generateColumnModifications($diff, reverse: false)];
+        $statements = [...$statements, ...$this->generateColumnModifications($diff, false)];
 
         // Add indexes
         foreach ($diff->indexesToAdd as $index) {
@@ -493,7 +493,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
             fn (Column $column): string => 'ADD COLUMN ' . $this->generateColumnDefinition(
                 $table,
                 $column,
-                inlinePrimaryKey: false,
+                false,
             ),
             $keyColumns,
         );
@@ -548,7 +548,7 @@ class PgSqlGenerator implements SqlGeneratorInterface
         $statements = [...$statements, ...$this->addColumnStatements($diff->tableName, $diff->columnsToDrop)];
 
         // Reverse: restore modified columns before the indexes and foreign keys that rely on them
-        $statements = [...$statements, ...$this->generateColumnModifications($diff, reverse: true)];
+        $statements = [...$statements, ...$this->generateColumnModifications($diff, true)];
 
         // Reverse: add dropped indexes
         foreach ($diff->indexesToDrop as $index) {
@@ -606,11 +606,21 @@ class PgSqlGenerator implements SqlGeneratorInterface
         Column $oldColumn,
     ): ?string {
         if ($column->primaryKey !== $oldColumn->primaryKey) {
-            throw MigrationException::columnChangeNotSupported($table, $column->name, 'PostgreSQL', 'primary key');
+            throw MigrationException::columnChangeNotSupported(
+                table: $table,
+                column: $column->name,
+                driver: 'PostgreSQL',
+                change: 'primary key',
+            );
         }
 
         if ($column->autoIncrement !== $oldColumn->autoIncrement) {
-            throw MigrationException::columnChangeNotSupported($table, $column->name, 'PostgreSQL', 'auto-increment');
+            throw MigrationException::columnChangeNotSupported(
+                table: $table,
+                column: $column->name,
+                driver: 'PostgreSQL',
+                change: 'auto-increment',
+            );
         }
 
         $alterations = [];

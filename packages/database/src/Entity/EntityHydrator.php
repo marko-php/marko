@@ -99,7 +99,12 @@ class EntityHydrator
             try {
                 $phpValue = $this->toPhpValue($dbValue, $propMeta);
             } catch (EncryptionException $e) {
-                throw EntityException::decryptionFailed($entityClass, $propName, $columnName, $e);
+                throw EntityException::decryptionFailed(
+                    entityClass: $entityClass,
+                    property: $propName,
+                    column: $columnName,
+                    previous: $e,
+                );
             }
 
             $property = $reflection->getProperty($propName);
@@ -150,7 +155,12 @@ class EntityHydrator
                     try {
                         $phpValue = $this->toPhpValue($dbValue, $propMeta);
                     } catch (EncryptionException $e) {
-                        throw EntityException::decryptionFailed($extenderClass, $propName, $columnName, $e);
+                        throw EntityException::decryptionFailed(
+                            entityClass: $extenderClass,
+                            property: $propName,
+                            column: $columnName,
+                            previous: $e,
+                        );
                     }
 
                     if (
@@ -211,14 +221,17 @@ class EntityHydrator
                 }
 
                 if ($propMeta->encrypted) {
-                    throw EntityException::encryptedPropertyNotSet($metadata->entityClass, $propName);
+                    throw EntityException::encryptedPropertyNotSet(
+                        entityClass: $metadata->entityClass,
+                        property: $propName,
+                    );
                 }
 
                 if ($propMeta->default !== null) {
                     continue;
                 }
 
-                throw EntityException::propertyNotSet($metadata->entityClass, $propName);
+                throw EntityException::propertyNotSet(entityClass: $metadata->entityClass, property: $propName);
             }
 
             $value = $property->getValue($entity);
@@ -655,7 +668,7 @@ class EntityHydrator
         EntityMetadata $metadata,
     ): mixed {
         if ($property->encrypted) {
-            throw EntityException::encryptedCriteria($metadata->entityClass, $property->name);
+            throw EntityException::encryptedCriteria(entityClass: $metadata->entityClass, property: $property->name);
         }
 
         return $this->toDatabaseValue($value, $property);

@@ -178,6 +178,6 @@ class FakeEncryptor implements EncryptorInterface
             $criteria[] = "associated data '$aad'";
         }
 
-        throw AssertionFailedException::expectedContains($type, implode(' with ', $criteria));
+        throw AssertionFailedException::expectedContains(type: $type, needle: implode(' with ', $criteria));
     }
 }

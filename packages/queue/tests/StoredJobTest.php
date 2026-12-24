@@ -18,7 +18,7 @@ beforeEach(function (): void {
 
 function storedQueueJobEnvelope(): JobEnvelope
 {
-    return new JobEnvelope(EncryptionConfigs::create(key: StoredJobPayloads::ENCRYPTION_KEY));
+    return new JobEnvelope(EncryptionConfigs::create(StoredJobPayloads::ENCRYPTION_KEY));
 }
 
 test('it loads a job stored before the upgrade and serializes it back to the same payload', function (

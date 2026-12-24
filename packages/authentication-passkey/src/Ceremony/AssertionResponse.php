@@ -31,11 +31,11 @@ readonly class AssertionResponse
         $userHandle = $payload->optionalBinary('userHandle');
 
         return new self(
-            credentialId: $payload->credentialId,
-            clientData: $payload->clientData(),
-            authenticatorData: $payload->binary('authenticatorData'),
-            signature: $payload->binary('signature'),
-            userHandle: $userHandle === '' ? null : $userHandle,
+            $payload->credentialId,
+            $payload->clientData(),
+            $payload->binary('authenticatorData'),
+            $payload->binary('signature'),
+            $userHandle === '' ? null : $userHandle,
         );
     }
 }

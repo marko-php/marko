@@ -6,10 +6,10 @@ use Marko\Filesystem\Values\DirectoryEntry;
 
 it('stores path correctly', function () {
     $entry = new DirectoryEntry(
-        path: 'uploads/file.txt',
-        isDirectory: false,
-        size: 1024,
-        lastModified: 1234567890,
+        'uploads/file.txt',
+        false,
+        1024,
+        1234567890,
     );
 
     expect($entry->path)->toBe('uploads/file.txt');
@@ -17,10 +17,10 @@ it('stores path correctly', function () {
 
 it('stores isDirectory correctly', function () {
     $entry = new DirectoryEntry(
-        path: 'uploads',
-        isDirectory: true,
-        size: 0,
-        lastModified: 1234567890,
+        'uploads',
+        true,
+        0,
+        1234567890,
     );
 
     expect($entry->isDirectory)->toBeTrue();
@@ -28,10 +28,10 @@ it('stores isDirectory correctly', function () {
 
 it('stores size correctly', function () {
     $entry = new DirectoryEntry(
-        path: 'file.txt',
-        isDirectory: false,
-        size: 2048,
-        lastModified: 1234567890,
+        'file.txt',
+        false,
+        2048,
+        1234567890,
     );
 
     expect($entry->size)->toBe(2048);
@@ -39,10 +39,10 @@ it('stores size correctly', function () {
 
 it('stores lastModified correctly', function () {
     $entry = new DirectoryEntry(
-        path: 'file.txt',
-        isDirectory: false,
-        size: 1024,
-        lastModified: 1234567890,
+        'file.txt',
+        false,
+        1024,
+        1234567890,
     );
 
     expect($entry->lastModified)->toBe(1234567890);
@@ -50,10 +50,10 @@ it('stores lastModified correctly', function () {
 
 it('identifies files correctly', function () {
     $entry = new DirectoryEntry(
-        path: 'file.txt',
-        isDirectory: false,
-        size: 1024,
-        lastModified: 1234567890,
+        'file.txt',
+        false,
+        1024,
+        1234567890,
     );
 
     expect($entry->isFile())->toBeTrue()
@@ -62,10 +62,10 @@ it('identifies files correctly', function () {
 
 it('identifies directories correctly', function () {
     $entry = new DirectoryEntry(
-        path: 'uploads',
-        isDirectory: true,
-        size: 0,
-        lastModified: 1234567890,
+        'uploads',
+        true,
+        0,
+        1234567890,
     );
 
     expect($entry->isDirectory)->toBeTrue()
@@ -74,10 +74,10 @@ it('identifies directories correctly', function () {
 
 it('returns basename correctly', function () {
     $entry = new DirectoryEntry(
-        path: 'uploads/documents/report.pdf',
-        isDirectory: false,
-        size: 1024,
-        lastModified: 1234567890,
+        'uploads/documents/report.pdf',
+        false,
+        1024,
+        1234567890,
     );
 
     expect($entry->basename())->toBe('report.pdf');

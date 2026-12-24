@@ -245,7 +245,7 @@ class OrderWebhookController
 
         // process event...
 
-        return new Response(body: 'ok');
+        return new Response('ok');
     }
 }
 ```

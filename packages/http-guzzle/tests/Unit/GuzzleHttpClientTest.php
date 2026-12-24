@@ -516,7 +516,7 @@ describe('GuzzleHttpClient safe defaults', function (): void {
     it('uses the timeouts from config', function (): void {
         $mock = new MockHandler([new Response(200)]);
         $history = [];
-        $client = createTestableClient($mock, $history, timeout: 5.0, connectTimeout: 1.5);
+        $client = createTestableClient($mock, $history, 5.0, 1.5);
 
         $client->get('https://example.com/api');
 

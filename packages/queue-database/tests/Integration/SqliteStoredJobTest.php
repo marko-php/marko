@@ -41,7 +41,7 @@ const STORED_SQLITE_JOB_START = '2026-10-05 12:00:00';
 
 function storedSqliteJobEnvelope(): JobEnvelope
 {
-    return new JobEnvelope(EncryptionConfigs::create(key: StoredJobPayloads::ENCRYPTION_KEY));
+    return new JobEnvelope(EncryptionConfigs::create(StoredJobPayloads::ENCRYPTION_KEY));
 }
 
 function storedSqliteJobQueue(
@@ -49,17 +49,17 @@ function storedSqliteJobQueue(
     FakeClock $clock,
 ): DatabaseQueue {
     return new DatabaseQueue(
-        connection: $connection,
-        jobEnvelope: storedSqliteJobEnvelope(),
-        failedJobHandler: TestFailedJobHandler::create(
+        $connection,
+        storedSqliteJobEnvelope(),
+        TestFailedJobHandler::create(
             new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC')),
             storedSqliteJobEnvelope(),
             $clock,
         ),
-        queryBuilderFactory: new SqliteQueryBuilderFactory($connection, new Container()),
-        clock: $clock,
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-        retryPolicy: TestRetryPolicy::create(3, $clock),
+        new SqliteQueryBuilderFactory($connection, new Container()),
+        $clock,
+        DatabaseTimezoneConfig::fromName('UTC'),
+        TestRetryPolicy::create(3, $clock),
     );
 }
 

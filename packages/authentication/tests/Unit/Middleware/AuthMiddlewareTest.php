@@ -44,14 +44,14 @@ function createAuthManagerWithUser(
         : new FakeUserProvider();
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     // If user provided, authenticate them
@@ -63,13 +63,13 @@ function createAuthManagerWithUser(
 }
 
 test('it allows authenticated users through', function (): void {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $authManager = createAuthManagerWithUser($user);
 
     $middleware = new AuthMiddleware($authManager);
 
     $request = new Request();
-    $expectedResponse = new Response(body: 'success', statusCode: 200);
+    $expectedResponse = new Response('success', 200);
 
     $response = $middleware->handle(
         $request,
@@ -93,7 +93,7 @@ test('it blocks unauthenticated users', function (): void {
         function () use (&$nextCalled): Response {
             $nextCalled = true;
 
-            return new Response(body: 'success', statusCode: 200);
+            return new Response('success', 200);
         },
     );
 
@@ -103,27 +103,27 @@ test('it blocks unauthenticated users', function (): void {
 
 test('it throws 401 instead of redirecting for a stateless guard', function (): void {
     $middleware = new AuthMiddleware(
-        auth: createAuthManagerWithUser(),
-        guard: 'api',
-        redirectTo: '/login',
+        createAuthManagerWithUser(),
+        'api',
+        '/login',
     );
 
     expect(fn () => $middleware->handle(
         new Request(),
-        fn (Request $r) => new Response(body: 'success', statusCode: 200),
+        fn (Request $r) => new Response('success', 200),
     ))->toThrow(HttpException::class, 'Unauthorized.');
 });
 
 test("it sends the stateless guard's challenge in the WWW-Authenticate header", function (): void {
     $middleware = new AuthMiddleware(
-        auth: createAuthManagerWithUser(),
-        guard: 'api',
+        createAuthManagerWithUser(),
+        'api',
     );
 
     try {
         $middleware->handle(
             new Request(),
-            fn (Request $r) => new Response(body: 'success', statusCode: 200),
+            fn (Request $r) => new Response('success', 200),
         );
         $this->fail('Expected HttpException');
     } catch (HttpException $exception) {
@@ -134,15 +134,15 @@ test("it sends the stateless guard's challenge in the WWW-Authenticate header", 
 
 test('it throws 401 instead of redirecting when the request wants JSON', function (): void {
     $middleware = new AuthMiddleware(
-        auth: createAuthManagerWithUser(),
-        guard: 'web',
-        redirectTo: '/login',
+        createAuthManagerWithUser(),
+        'web',
+        '/login',
     );
 
     try {
         $middleware->handle(
-            new Request(server: ['HTTP_ACCEPT' => 'application/json']),
-            fn (Request $r) => new Response(body: 'success', statusCode: 200),
+            new Request(['HTTP_ACCEPT' => 'application/json']),
+            fn (Request $r) => new Response('success', 200),
         );
         $this->fail('Expected HttpException');
     } catch (HttpException $exception) {
@@ -155,14 +155,14 @@ test('it throws 401 instead of redirecting for a JSON body without an Accept pre
     array $accept,
 ): void {
     $middleware = new AuthMiddleware(
-        auth: createAuthManagerWithUser(),
-        guard: 'web',
+        createAuthManagerWithUser(),
+        'web',
     );
 
     try {
         $middleware->handle(
-            new Request(server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json', ...$accept]),
-            fn (Request $r) => new Response(body: 'success'),
+            new Request(['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json', ...$accept]),
+            fn (Request $r) => new Response('success'),
         );
         $this->fail('Expected HttpException');
     } catch (HttpException $exception) {
@@ -176,13 +176,13 @@ test('it throws 401 instead of redirecting for a JSON body without an Accept pre
 
 test('it redirects a guest whose Accept prefers HTML over JSON', function (): void {
     $middleware = new AuthMiddleware(
-        auth: createAuthManagerWithUser(),
-        guard: 'web',
+        createAuthManagerWithUser(),
+        'web',
     );
 
     $response = $middleware->handle(
-        new Request(server: ['HTTP_ACCEPT' => 'text/html, application/json;q=0.5']),
-        fn (Request $r) => new Response(body: 'success'),
+        new Request(['HTTP_ACCEPT' => 'text/html, application/json;q=0.5']),
+        fn (Request $r) => new Response('success'),
     );
 
     expect($response->statusCode())->toBe(302)
@@ -191,14 +191,14 @@ test('it redirects a guest whose Accept prefers HTML over JSON', function (): vo
 
 test('it still redirects a guest on a stateful guard for an HTML request', function (): void {
     $middleware = new AuthMiddleware(
-        auth: createAuthManagerWithUser(),
-        guard: 'web',
-        redirectTo: '/login',
+        createAuthManagerWithUser(),
+        'web',
+        '/login',
     );
 
     $response = $middleware->handle(
-        new Request(server: ['HTTP_ACCEPT' => 'text/html,application/xhtml+xml']),
-        fn (Request $r) => new Response(body: 'success', statusCode: 200),
+        new Request(['HTTP_ACCEPT' => 'text/html,application/xhtml+xml']),
+        fn (Request $r) => new Response('success', 200),
     );
 
     expect($response->statusCode())->toBe(302)
@@ -209,11 +209,11 @@ test('it lets an authenticated request through a stateless guard', function (): 
     $authManager = createAuthManagerWithUser();
     $guard = $authManager->guard('api');
     assert($guard instanceof StatelessFakeGuard);
-    $guard->setUser(new FakeAuthenticatable(id: 7));
+    $guard->setUser(new FakeAuthenticatable(7));
 
-    $response = new AuthMiddleware(auth: $authManager, guard: 'api')->handle(
+    $response = new AuthMiddleware($authManager, 'api')->handle(
         new Request(),
-        fn (Request $r) => new Response(body: 'success', statusCode: 200),
+        fn (Request $r) => new Response('success', 200),
     );
 
     expect($response->statusCode())->toBe(200);
@@ -221,15 +221,15 @@ test('it lets an authenticated request through a stateless guard', function (): 
 
 test('it throws a 401 HttpException when unauthenticated and redirectTo is null', function (): void {
     $middleware = new AuthMiddleware(
-        auth: createAuthManagerWithUser(),
-        guard: 'web',
-        redirectTo: null,
+        createAuthManagerWithUser(),
+        'web',
+        null,
     );
 
     try {
         $middleware->handle(
             new Request(),
-            fn (Request $r) => new Response(body: 'success', statusCode: 200),
+            fn (Request $r) => new Response('success', 200),
         );
         $this->fail('Expected HttpException');
     } catch (HttpException $exception) {
@@ -247,13 +247,13 @@ test('it renders the 401 as JSON or HTML through the pipeline for session and to
     $container = new Container();
     $container->instance(
         AuthMiddleware::class,
-        new AuthMiddleware(auth: $authManager, guard: $guard, redirectTo: null),
+        new AuthMiddleware($authManager, $guard, null),
     );
 
     $response = new MiddlewarePipeline($container)->process(
         [AuthMiddleware::class],
-        new Request(server: ['HTTP_ACCEPT' => $accept]),
-        fn (Request $r) => new Response(body: 'success', statusCode: 200),
+        new Request(['HTTP_ACCEPT' => $accept]),
+        fn (Request $r) => new Response('success', 200),
     );
 
     expect($response->statusCode())->toBe(401)
@@ -271,16 +271,16 @@ test('it redirects for web guard when unauthenticated', function (): void {
     $authManager = createAuthManagerWithUser();
 
     $middleware = new AuthMiddleware(
-        auth: $authManager,
-        guard: 'web',
-        redirectTo: '/login',
+        $authManager,
+        'web',
+        '/login',
     );
 
     $request = new Request();
 
     $response = $middleware->handle(
         $request,
-        fn (Request $r) => new Response(body: 'success', statusCode: 200),
+        fn (Request $r) => new Response('success', 200),
     );
 
     expect($response->statusCode())->toBe(302)
@@ -289,7 +289,7 @@ test('it redirects for web guard when unauthenticated', function (): void {
 });
 
 test('it supports specifying guard via parameter', function (): void {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $configRepo = new FakeConfigRepository([
         'authentication.remember.cookie.prefix' => 'remember_',
         'authentication.default.guard' => 'web',
@@ -305,14 +305,14 @@ test('it supports specifying guard via parameter', function (): void {
     $provider = new FakeUserProvider([1 => $user]);
 
     $authManager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     // Authenticate on web guard
@@ -320,28 +320,28 @@ test('it supports specifying guard via parameter', function (): void {
 
     // Middleware using 'api' guard should fail (user not authenticated on api guard)
     $middleware = new AuthMiddleware(
-        auth: $authManager,
-        guard: 'api',
+        $authManager,
+        'api',
     );
 
     // The user is authenticated on the web guard only, so the API guard rejects the request
     expect(fn () => $middleware->handle(
         new Request(),
-        fn (Request $r) => new Response(body: 'success', statusCode: 200),
+        fn (Request $r) => new Response('success', 200),
     ))->toThrow(HttpException::class);
 });
 
 test('it uses default guard when not specified', function (): void {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $authManager = createAuthManagerWithUser($user);
 
     // Middleware without guard parameter uses default (web)
     $middleware = new AuthMiddleware(
-        auth: $authManager,
+        $authManager,
     );
 
     $request = new Request();
-    $expectedResponse = new Response(body: 'success', statusCode: 200);
+    $expectedResponse = new Response('success', 200);
 
     $response = $middleware->handle(
         $request,
@@ -355,14 +355,14 @@ test('it uses default guard when not specified', function (): void {
 
 test('it throws an UnauthenticatedException carrying the challenge for a stateless guard', function (): void {
     $middleware = new AuthMiddleware(
-        auth: createAuthManagerWithUser(),
-        guard: 'api',
+        createAuthManagerWithUser(),
+        'api',
     );
 
     try {
         $middleware->handle(
             new Request(),
-            fn (Request $r) => new Response(body: 'success', statusCode: 200),
+            fn (Request $r) => new Response('success', 200),
         );
         $this->fail('Expected UnauthenticatedException');
     } catch (UnauthenticatedException $exception) {
@@ -373,14 +373,14 @@ test('it throws an UnauthenticatedException carrying the challenge for a statele
 
 test('it throws an UnauthenticatedException with no challenge for JSON on a stateful guard', function (): void {
     $middleware = new AuthMiddleware(
-        auth: createAuthManagerWithUser(),
-        guard: 'web',
+        createAuthManagerWithUser(),
+        'web',
     );
 
     try {
         $middleware->handle(
-            new Request(server: ['HTTP_ACCEPT' => 'application/json']),
-            fn (Request $r) => new Response(body: 'success', statusCode: 200),
+            new Request(['HTTP_ACCEPT' => 'application/json']),
+            fn (Request $r) => new Response('success', 200),
         );
         $this->fail('Expected UnauthenticatedException');
     } catch (UnauthenticatedException $exception) {
@@ -411,10 +411,10 @@ function authMiddlewareRemembering(
     ?string $redirectTo = '/login',
 ): AuthMiddleware {
     return new AuthMiddleware(
-        auth: createAuthManagerWithUser($user),
-        guard: $guard,
-        redirectTo: $redirectTo,
-        intendedUrl: new IntendedUrl($session),
+        createAuthManagerWithUser($user),
+        $guard,
+        $redirectTo,
+        new IntendedUrl($session),
     );
 }
 
@@ -432,12 +432,12 @@ describe('remembering the intended URL', function (): void {
         $session = authMiddlewareIntendedSession();
 
         $response = authMiddlewareRemembering($session)->handle(
-            new Request(server: [
+            new Request([
                 'REQUEST_METHOD' => 'GET',
                 'REQUEST_URI' => '/orders?page=2',
                 'HTTP_ACCEPT' => 'text/html',
             ]),
-            fn (Request $r) => new Response(body: 'success'),
+            fn (Request $r) => new Response('success'),
         );
 
         expect($response->statusCode())->toBe(302)
@@ -449,8 +449,8 @@ describe('remembering the intended URL', function (): void {
         $session = authMiddlewareIntendedSession();
 
         expect(fn () => authMiddlewareRemembering($session)->handle(
-            new Request(server: ['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'application/json']),
-            fn (Request $r) => new Response(body: 'success'),
+            new Request(['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'application/json']),
+            fn (Request $r) => new Response('success'),
         ))->toThrow(HttpException::class, 'Unauthorized.')
             ->and(authMiddlewareRemembered($session))->toBeNull();
     });
@@ -459,8 +459,8 @@ describe('remembering the intended URL', function (): void {
         $session = authMiddlewareIntendedSession();
 
         expect(fn () => authMiddlewareRemembering($session, guard: 'api')->handle(
-            new Request(server: ['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'text/html']),
-            fn (Request $r) => new Response(body: 'success'),
+            new Request(['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'text/html']),
+            fn (Request $r) => new Response('success'),
         ))->toThrow(HttpException::class, 'Unauthorized.')
             ->and(authMiddlewareRemembered($session))->toBeNull();
     });
@@ -469,8 +469,8 @@ describe('remembering the intended URL', function (): void {
         $session = authMiddlewareIntendedSession();
 
         expect(fn () => authMiddlewareRemembering($session, redirectTo: null)->handle(
-            new Request(server: ['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'text/html']),
-            fn (Request $r) => new Response(body: 'success'),
+            new Request(['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'text/html']),
+            fn (Request $r) => new Response('success'),
         ))->toThrow(HttpException::class, 'Unauthorized.')
             ->and(authMiddlewareRemembered($session))->toBeNull();
     });
@@ -479,8 +479,8 @@ describe('remembering the intended URL', function (): void {
         $session = authMiddlewareIntendedSession();
 
         $response = authMiddlewareRemembering($session, new FakeAuthenticatable())->handle(
-            new Request(server: ['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'text/html']),
-            fn (Request $r) => new Response(body: 'success'),
+            new Request(['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'text/html']),
+            fn (Request $r) => new Response('success'),
         );
 
         expect($response->statusCode())->toBe(200)
@@ -489,14 +489,14 @@ describe('remembering the intended URL', function (): void {
 
     it('still redirects when intendedUrl is null', function (): void {
         $middleware = new AuthMiddleware(
-            auth: createAuthManagerWithUser(),
-            guard: 'web',
+            createAuthManagerWithUser(),
+            'web',
             intendedUrl: null,
         );
 
         $response = $middleware->handle(
-            new Request(server: ['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'text/html']),
-            fn (Request $r) => new Response(body: 'success'),
+            new Request(['REQUEST_URI' => '/orders', 'HTTP_ACCEPT' => 'text/html']),
+            fn (Request $r) => new Response('success'),
         );
 
         expect($response->statusCode())->toBe(302)
@@ -508,12 +508,12 @@ describe('remembering the intended URL', function (): void {
         $session->set(IntendedUrl::SESSION_KEY, '/orders');
 
         $response = authMiddlewareRemembering($session)->handle(
-            new Request(server: [
+            new Request([
                 'REQUEST_METHOD' => 'POST',
                 'REQUEST_URI' => '/orders',
                 'HTTP_ACCEPT' => 'text/html',
             ]),
-            fn (Request $r) => new Response(body: 'success'),
+            fn (Request $r) => new Response('success'),
         );
 
         expect($response->statusCode())->toBe(302)
@@ -524,8 +524,8 @@ describe('remembering the intended URL', function (): void {
         $session = authMiddlewareIntendedSession();
 
         authMiddlewareRemembering($session)->handle(
-            new Request(server: ['REQUEST_URI' => $requested, 'HTTP_ACCEPT' => 'text/html']),
-            fn (Request $r) => new Response(body: 'success'),
+            new Request(['REQUEST_URI' => $requested, 'HTTP_ACCEPT' => 'text/html']),
+            fn (Request $r) => new Response('success'),
         );
 
         expect(authMiddlewareRemembered($session))->toBe('/evil.example/x');

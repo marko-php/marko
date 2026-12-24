@@ -187,7 +187,7 @@ describe('MySQL saving an entity after its transaction was rolled back', functio
             if ($attempts === 1) {
                 rollbackDeadlock($this->connection, $contenderOutcome);
             }
-        }, attempts: 3, backoff: 0);
+        }, 3, 0);
 
         $rows = $this->observer->query("SELECT id FROM shared_accounts WHERE name = 'Retried'");
 
@@ -211,7 +211,7 @@ describe('MySQL saving an entity after its transaction was rolled back', functio
             if ($attempts === 1) {
                 rollbackDeadlock($this->connection, $contenderOutcome);
             }
-        }, attempts: 3, backoff: 0);
+        }, 3, 0);
 
         expect($attempts)->toBe(2)
             ->and($contenderOutcome)->toBe('committed')

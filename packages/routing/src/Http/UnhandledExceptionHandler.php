@@ -39,7 +39,7 @@ class UnhandledExceptionHandler implements UnhandledExceptionHandlerInterface
         try {
             $reporterClasses = $this->routingConfig->errorReporters();
         } catch (ConfigException $failure) {
-            throw ErrorReporterException::invalidMap($failure, $exception);
+            throw ErrorReporterException::invalidMap(failure: $failure, previous: $exception);
         }
 
         if ($reporterClasses === []) {
@@ -68,7 +68,7 @@ class UnhandledExceptionHandler implements UnhandledExceptionHandlerInterface
         foreach ($reporterClasses as $name => $entry) {
             // Every entry runs, so a bad one never keeps the others from reporting.
             $cannotRun = is_int($name)
-                ? ErrorReporterException::reporterWithoutName($entry, $exception)
+                ? ErrorReporterException::reporterWithoutName(entry: $entry, previous: $exception)
                 : $this->reportTo($entry, $report, $exception, $failures);
             $firstCannotRun ??= $cannotRun;
         }
@@ -93,18 +93,18 @@ class UnhandledExceptionHandler implements UnhandledExceptionHandlerInterface
         array &$failures,
     ): ?ErrorReporterException {
         if (!is_string($entry)) {
-            return ErrorReporterException::notAReporter(get_debug_type($entry), $exception);
+            return ErrorReporterException::notAReporter(class: get_debug_type($entry), previous: $exception);
         }
 
         if (
             !class_exists($entry)
             && !interface_exists($entry)
         ) {
-            return ErrorReporterException::unknownReporter($entry, $exception);
+            return ErrorReporterException::unknownReporter(class: $entry, previous: $exception);
         }
 
         if (!is_a($entry, ErrorReporterInterface::class, true)) {
-            return ErrorReporterException::notAReporter($entry, $exception);
+            return ErrorReporterException::notAReporter(class: $entry, previous: $exception);
         }
 
         try {
@@ -114,7 +114,7 @@ class UnhandledExceptionHandler implements UnhandledExceptionHandlerInterface
             // The original is the previous exception, so what stopped the wiring is logged now.
             $failures[] = ["Error reporter $entry cannot be built", $failure];
 
-            return ErrorReporterException::reporterNotBuilt($entry, $failure, $exception);
+            return ErrorReporterException::reporterNotBuilt(class: $entry, failure: $failure, previous: $exception);
         } catch (Throwable $failure) {
             // The reporter's own constructor failed, e.g. its service is down: it ran and failed.
             $failures[] = ["Error reporter $entry failed", $failure];

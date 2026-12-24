@@ -36,7 +36,7 @@ readonly class WorkerOptions
     ) {
         foreach (['timeout' => $timeout, 'max-time' => $maxTime] as $name => $duration) {
             if ($duration?->negative) {
-                throw QueueException::invalidWorkerOption($name, Durations::describe($duration));
+                throw QueueException::invalidWorkerOption(option: $name, value: Durations::describe($duration));
             }
         }
 
@@ -44,7 +44,7 @@ readonly class WorkerOptions
 
         foreach ($limits as $name => $value) {
             if ($value < 0) {
-                throw QueueException::invalidWorkerOption($name, (string) $value);
+                throw QueueException::invalidWorkerOption(option: $name, value: (string) $value);
             }
         }
 

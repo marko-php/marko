@@ -111,14 +111,14 @@ describe('cache-redis module bindings', function (): void {
     });
 
     it('throws a loud error when the lock store names a connection redis does not configure', function (): void {
-        $container = createCacheRedisContainer(cacheRedisConfig(connection: 'missing'));
+        $container = createCacheRedisContainer(cacheRedisConfig('missing'));
 
         expect(fn () => $container->get(LockStoreInterface::class))
             ->toThrow(RedisConnectionException::class, "Redis connection 'missing' is not configured");
     });
 
     it('throws a loud error when cache-redis names a connection redis does not configure', function (): void {
-        $container = createCacheRedisContainer(cacheRedisConfig(connection: 'missing'));
+        $container = createCacheRedisContainer(cacheRedisConfig('missing'));
 
         expect(fn () => $container->get(CacheInterface::class))
             ->toThrow(RedisConnectionException::class, "Redis connection 'missing' is not configured");

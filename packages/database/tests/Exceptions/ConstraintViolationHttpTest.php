@@ -73,17 +73,17 @@ function signupRouter(
     $preferenceRegistry = new PreferenceRegistry();
     $container = new Container($preferenceRegistry);
     $router = new RoutingBootstrapper(
-        modules: [],
-        container: $container,
-        preferenceRegistry: $preferenceRegistry,
-        classFileParser: new ClassFileParser(),
+        [],
+        $container,
+        $preferenceRegistry,
+        new ClassFileParser(),
     )->boot();
 
     $container->get(RouteCollection::class)->add(new RouteDefinition(
-        method: 'POST',
-        path: '/signup',
-        controller: SignupController::class,
-        action: $action,
+        'POST',
+        '/signup',
+        SignupController::class,
+        $action,
     ));
 
     return $router;
@@ -95,7 +95,7 @@ function signupRouter(
 function signupRequest(
     array $server = [],
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/signup', ...$server]);
+    return new Request(['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/signup', ...$server]);
 }
 
 describe('constraint violations through Router::handle()', function (): void {

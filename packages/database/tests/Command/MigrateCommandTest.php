@@ -313,19 +313,19 @@ function createMigrateCommand(
     ?ConfirmationPrompterInterface $prompter = null,
 ): MigrateCommand {
     return new MigrateCommand(
-        migrator: $migrator ?? createMigratorStub(),
-        dataMigrator: $dataMigrator ?? createDataMigratorStub(),
-        migrationGenerator: $generator ?? createMigrationGeneratorStub(),
-        entityDiscovery: Helpers::createStubEntityDiscovery(),
-        introspector: Helpers::createStubIntrospector(),
-        schemaRegistry: new SchemaRegistry(new EntityMetadataFactory(), new SchemaBuilder()),
-        diffCalculator: createMigrateDiffCalculator($diff ?? new SchemaDiff()),
-        sqlGenerator: $sqlGenerator ?? createMigrateSqlGenerator(),
-        paths: new ProjectPaths('/test'),
-        appEnvironment: new AppEnvironment($appEnv === null ? [] : ['APP_ENV' => $appEnv]),
-        confirmationPrompter: $prompter ?? new FakeConfirmationPrompter(interactive: false),
-        expressionDefaultCanonicalizer: new ExpressionDefaultCanonicalizer(Helpers::createStubIntrospector()),
-        errorOutput: new ErrorOutput(fopen('php://memory', 'r+')),
+        $migrator ?? createMigratorStub(),
+        $dataMigrator ?? createDataMigratorStub(),
+        $generator ?? createMigrationGeneratorStub(),
+        Helpers::createStubEntityDiscovery(),
+        Helpers::createStubIntrospector(),
+        new SchemaRegistry(new EntityMetadataFactory(), new SchemaBuilder()),
+        createMigrateDiffCalculator($diff ?? new SchemaDiff()),
+        $sqlGenerator ?? createMigrateSqlGenerator(),
+        new ProjectPaths('/test'),
+        new AppEnvironment($appEnv === null ? [] : ['APP_ENV' => $appEnv]),
+        $prompter ?? new FakeConfirmationPrompter(interactive: false),
+        new ExpressionDefaultCanonicalizer(Helpers::createStubIntrospector()),
+        new ErrorOutput(fopen('php://memory', 'r+')),
     );
 }
 
@@ -372,13 +372,13 @@ it('implements CommandInterface', function (): void {
 it('applies pending migration files', function (): void {
     /** @var Migrator&object{migrateApplied: array<string>, migrateCallCount: int, rollbackCalled: bool} $migrator */
     $migrator = createMigratorStub(
-        pendingMigrations: [
+        [
             '2024_01_01_000000_create_users_table',
             '2024_01_02_000000_create_posts_table',
         ],
     );
 
-    $command = createMigrateCommand(migrator: $migrator);
+    $command = createMigrateCommand($migrator);
 
     ['exitCode' => $exitCode] = executeMigrateCommand($command);
 
@@ -394,24 +394,24 @@ it('generates new migration files from entity diff in development', function ():
     $migrator = createMigratorStub();
 
     $diff = new SchemaDiff(
-        tablesToCreate: [
+        [
             new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
                 ],
-                indexes: [],
+                [],
             ),
         ],
     );
 
     /** @var MigrationGenerator&object{generateCalled: bool} $generator */
     $generator = createMigrationGeneratorStub(
-        generatedPaths: ['/app/database/migrations/2024_01_01_000000_create_posts.php'],
+        ['/app/database/migrations/2024_01_01_000000_create_posts.php'],
     );
 
     $command = createMigrateCommand(
-        migrator: $migrator,
+        $migrator,
         generator: $generator,
         diff: $diff,
     );
@@ -426,27 +426,27 @@ it('shows SQL statements when generating migrations with --verbose', function ()
     $migrator = createMigratorStub();
 
     $diff = new SchemaDiff(
-        tablesToCreate: [
+        [
             new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
                 ],
-                indexes: [],
+                [],
             ),
         ],
     );
 
     $generator = createMigrationGeneratorStub(
-        generatedPaths: ['/app/database/migrations/2024_01_01_000000_create_posts.php'],
+        ['/app/database/migrations/2024_01_01_000000_create_posts.php'],
     );
 
     $sqlGenerator = createMigrateSqlGenerator(
-        upStatements: ['CREATE TABLE posts (id INT PRIMARY KEY);'],
+        ['CREATE TABLE posts (id INT PRIMARY KEY);'],
     );
 
     $command = createMigrateCommand(
-        migrator: $migrator,
+        $migrator,
         generator: $generator,
         diff: $diff,
         sqlGenerator: $sqlGenerator,
@@ -463,24 +463,24 @@ it('does not generate migrations in production mode', function (): void {
     $migrator = createMigratorStub();
 
     $diff = new SchemaDiff(
-        tablesToCreate: [
+        [
             new Table(
-                name: 'posts',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
+                'posts',
+                [
+                    new Column('id', 'INT', primaryKey: true),
                 ],
-                indexes: [],
+                [],
             ),
         ],
     );
 
     /** @var MigrationGenerator&object{generateCalled: bool} $generator */
     $generator = createMigrationGeneratorStub(
-        generatedPaths: ['/app/database/migrations/2024_01_01_000000_create_posts.php'],
+        ['/app/database/migrations/2024_01_01_000000_create_posts.php'],
     );
 
     $command = createMigrateCommand(
-        migrator: $migrator,
+        $migrator,
         generator: $generator,
         diff: $diff,
         appEnv: 'production',
@@ -494,13 +494,13 @@ it('does not generate migrations in production mode', function (): void {
 
 it('shows each migration being applied', function (): void {
     $migrator = createMigratorStub(
-        pendingMigrations: [
+        [
             '2024_01_01_000000_create_users_table',
             '2024_01_02_000000_create_posts_table',
         ],
     );
 
-    $command = createMigrateCommand(migrator: $migrator);
+    $command = createMigrateCommand($migrator);
 
     ['output' => $output] = executeMigrateCommand($command);
 
@@ -510,27 +510,27 @@ it('shows each migration being applied', function (): void {
 
 it('shows SQL statements being executed with --verbose', function (): void {
     $migrator = createMigratorStub(
-        pendingMigrations: ['2024_01_01_000000_create_users_table'],
+        ['2024_01_01_000000_create_users_table'],
     );
 
     $diff = new SchemaDiff(
-        tablesToCreate: [
+        [
             new Table(
-                name: 'users',
-                columns: [
-                    new Column(name: 'id', type: 'INT', primaryKey: true),
+                'users',
+                [
+                    new Column('id', 'INT', primaryKey: true),
                 ],
-                indexes: [],
+                [],
             ),
         ],
     );
 
     $sqlGenerator = createMigrateSqlGenerator(
-        upStatements: ['CREATE TABLE users (id INT PRIMARY KEY);'],
+        ['CREATE TABLE users (id INT PRIMARY KEY);'],
     );
 
     $command = createMigrateCommand(
-        migrator: $migrator,
+        $migrator,
         diff: $diff,
         sqlGenerator: $sqlGenerator,
     );
@@ -543,13 +543,13 @@ it('shows SQL statements being executed with --verbose', function (): void {
 it('groups applied migrations into a batch', function (): void {
     /** @var Migrator&object{migrateApplied: array<string>, migrateCallCount: int, rollbackCalled: bool} $migrator */
     $migrator = createMigratorStub(
-        pendingMigrations: [
+        [
             '2024_01_01_000000_create_users_table',
             '2024_01_02_000000_create_posts_table',
         ],
     );
 
-    $command = createMigrateCommand(migrator: $migrator);
+    $command = createMigrateCommand($migrator);
 
     executeMigrateCommand($command);
 
@@ -559,14 +559,14 @@ it('groups applied migrations into a batch', function (): void {
 
 it('shows success message with count of applied migrations', function (): void {
     $migrator = createMigratorStub(
-        pendingMigrations: [
+        [
             '2024_01_01_000000_create_users_table',
             '2024_01_02_000000_create_posts_table',
             '2024_01_03_000000_create_comments_table',
         ],
     );
 
-    $command = createMigrateCommand(migrator: $migrator);
+    $command = createMigrateCommand($migrator);
 
     ['output' => $output] = executeMigrateCommand($command);
 
@@ -576,7 +576,7 @@ it('shows success message with count of applied migrations', function (): void {
 it('shows "Nothing to migrate" when no pending changes', function (): void {
     $migrator = createMigratorStub();
 
-    $command = createMigrateCommand(migrator: $migrator);
+    $command = createMigrateCommand($migrator);
 
     ['output' => $output] = executeMigrateCommand($command);
 
@@ -585,12 +585,12 @@ it('shows "Nothing to migrate" when no pending changes', function (): void {
 
 it('rolls back on failure and shows error', function (): void {
     $migrator = createMigratorStub(
-        pendingMigrations: ['2024_01_01_000000_create_users_table'],
+        ['2024_01_01_000000_create_users_table'],
         shouldFail: true,
         failMessage: 'Syntax error in SQL statement',
     );
 
-    $command = createMigrateCommand(migrator: $migrator);
+    $command = createMigrateCommand($migrator);
 
     ['output' => $output, 'exitCode' => $exitCode] = executeMigrateCommand($command);
 
@@ -602,10 +602,10 @@ it('rolls back on failure and shows error', function (): void {
 it('returns 0 on success, 1 on failure', function (): void {
     // Success case
     $successMigrator = createMigratorStub(
-        pendingMigrations: ['2024_01_01_000000_test'],
+        ['2024_01_01_000000_test'],
     );
 
-    $successCommand = createMigrateCommand(migrator: $successMigrator);
+    $successCommand = createMigrateCommand($successMigrator);
 
     ['exitCode' => $exitCode1] = executeMigrateCommand($successCommand);
 
@@ -613,11 +613,11 @@ it('returns 0 on success, 1 on failure', function (): void {
 
     // Failure case
     $failMigrator = createMigratorStub(
-        pendingMigrations: ['2024_01_01_000000_test'],
+        ['2024_01_01_000000_test'],
         shouldFail: true,
     );
 
-    $failCommand = createMigrateCommand(migrator: $failMigrator);
+    $failCommand = createMigrateCommand($failMigrator);
 
     ['exitCode' => $exitCode2] = executeMigrateCommand($failCommand);
 
@@ -627,7 +627,7 @@ it('returns 0 on success, 1 on failure', function (): void {
 it('applies pending data migrations', function (): void {
     /** @var DataMigrator&object{migrateApplied: array<string>, migrateCallCount: int} $dataMigrator */
     $dataMigrator = createDataMigratorStub(
-        pendingMigrations: [
+        [
             ['name' => '001_seed_countries', 'path' => '/app/Data/001_seed_countries.php', 'source' => 'app/core'],
             ['name' => '002_seed_currencies', 'path' => '/app/Data/002_seed_currencies.php', 'source' => 'app/core'],
         ],
@@ -647,16 +647,16 @@ it('applies pending data migrations', function (): void {
 
 it('applies both schema and data migrations', function (): void {
     $migrator = createMigratorStub(
-        pendingMigrations: ['2024_01_01_000000_create_users_table'],
+        ['2024_01_01_000000_create_users_table'],
     );
 
     $dataMigrator = createDataMigratorStub(
-        pendingMigrations: [
+        [
             ['name' => '001_seed_countries', 'path' => '/app/Data/001_seed_countries.php', 'source' => 'app/core'],
         ],
     );
 
-    $command = createMigrateCommand(migrator: $migrator, dataMigrator: $dataMigrator);
+    $command = createMigrateCommand($migrator, $dataMigrator);
 
     ['output' => $output, 'exitCode' => $exitCode] = executeMigrateCommand($command);
 
@@ -668,7 +668,7 @@ it('applies both schema and data migrations', function (): void {
 
 it('handles data migration failure', function (): void {
     $dataMigrator = createDataMigratorStub(
-        pendingMigrations: [
+        [
             ['name' => '001_seed_countries', 'path' => '/app/Data/001_seed_countries.php', 'source' => 'app/core'],
         ],
         shouldFail: true,
@@ -687,12 +687,12 @@ it('handles data migration failure', function (): void {
 it('excludes migrations table from diff calculation', function (): void {
     // Create introspector that returns migrations table (simulating it exists in DB)
     $migrationsTable = new Table(
-        name: 'migrations',
-        columns: [
-            new Column(name: 'name', type: 'VARCHAR', length: 255),
-            new Column(name: 'batch', type: 'INT'),
+        'migrations',
+        [
+            new Column('name', 'VARCHAR', 255),
+            new Column('batch', 'INT'),
         ],
-        indexes: [],
+        [],
     );
 
     $introspector = Helpers::createStubIntrospector(['migrations' => $migrationsTable]);
@@ -701,19 +701,19 @@ it('excludes migrations table from diff calculation', function (): void {
     $generator = createMigrationGeneratorStub();
 
     $command = new MigrateCommand(
-        migrator: createMigratorStub(),
-        dataMigrator: createDataMigratorStub(),
-        migrationGenerator: $generator,
-        entityDiscovery: Helpers::createStubEntityDiscovery(),
-        introspector: $introspector,
-        schemaRegistry: new SchemaRegistry(new EntityMetadataFactory(), new SchemaBuilder()),
-        diffCalculator: new DiffCalculator(),
-        sqlGenerator: createMigrateSqlGenerator(),
-        paths: new ProjectPaths('/test'),
-        appEnvironment: new AppEnvironment(['APP_ENV' => 'local']),
-        confirmationPrompter: new FakeConfirmationPrompter(interactive: false),
-        expressionDefaultCanonicalizer: new ExpressionDefaultCanonicalizer($introspector),
-        errorOutput: new ErrorOutput(fopen('php://memory', 'r+')),
+        createMigratorStub(),
+        createDataMigratorStub(),
+        $generator,
+        Helpers::createStubEntityDiscovery(),
+        $introspector,
+        new SchemaRegistry(new EntityMetadataFactory(), new SchemaBuilder()),
+        new DiffCalculator(),
+        createMigrateSqlGenerator(),
+        new ProjectPaths('/test'),
+        new AppEnvironment(['APP_ENV' => 'local']),
+        new FakeConfirmationPrompter(interactive: false),
+        new ExpressionDefaultCanonicalizer($introspector),
+        new ErrorOutput(fopen('php://memory', 'r+')),
     );
 
     ['output' => $output] = executeMigrateCommand($command);
@@ -750,19 +750,19 @@ it('merges extender columns into parent table schema before computing diff (regr
     };
 
     $command = new MigrateCommand(
-        migrator: createMigratorStub(),
-        dataMigrator: createDataMigratorStub(),
-        migrationGenerator: createMigrationGeneratorStub(),
-        entityDiscovery: Helpers::createStubEntityDiscovery([ExtenderParentEntity::class, BasicExtenderEntity::class]),
-        introspector: Helpers::createStubIntrospector(),
-        schemaRegistry: new SchemaRegistry(new EntityMetadataFactory(), new SchemaBuilder()),
-        diffCalculator: $capturingCalculator,
-        sqlGenerator: createMigrateSqlGenerator(),
-        paths: new ProjectPaths('/test'),
-        appEnvironment: new AppEnvironment(['APP_ENV' => 'local']),
-        confirmationPrompter: new FakeConfirmationPrompter(interactive: false),
-        expressionDefaultCanonicalizer: new ExpressionDefaultCanonicalizer(Helpers::createStubIntrospector()),
-        errorOutput: new ErrorOutput(fopen('php://memory', 'r+')),
+        createMigratorStub(),
+        createDataMigratorStub(),
+        createMigrationGeneratorStub(),
+        Helpers::createStubEntityDiscovery([ExtenderParentEntity::class, BasicExtenderEntity::class]),
+        Helpers::createStubIntrospector(),
+        new SchemaRegistry(new EntityMetadataFactory(), new SchemaBuilder()),
+        $capturingCalculator,
+        createMigrateSqlGenerator(),
+        new ProjectPaths('/test'),
+        new AppEnvironment(['APP_ENV' => 'local']),
+        new FakeConfirmationPrompter(interactive: false),
+        new ExpressionDefaultCanonicalizer(Helpers::createStubIntrospector()),
+        new ErrorOutput(fopen('php://memory', 'r+')),
     );
 
     executeMigrateCommand($command);
@@ -786,11 +786,11 @@ function createRespelledDefaultIntrospector(
     return new CountingMatcherIntrospector(
         $matches ?? fn (): bool => true,
         [
-            'tokens' => new Table(name: 'tokens', columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
+            'tokens' => new Table('tokens', [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
                 new Column(
-                    name: 'expires_at',
-                    type: 'timestamp',
+                    'expires_at',
+                    'timestamp',
                     default: new Expression("(now() + '1 day'::interval)"),
                 ),
             ]),
@@ -809,19 +809,19 @@ function createExpressionDefaultMigrateCommand(
     ?ErrorOutput $errorOutput = null,
 ): MigrateCommand {
     return new MigrateCommand(
-        migrator: $migrator ?? createMigratorStub(),
-        dataMigrator: createDataMigratorStub(),
-        migrationGenerator: $generator,
-        entityDiscovery: Helpers::createStubEntityDiscovery([ExpiringTokenEntity::class]),
-        introspector: $introspector,
-        schemaRegistry: new SchemaRegistry(new EntityMetadataFactory(), new SchemaBuilder()),
-        diffCalculator: new DiffCalculator(),
-        sqlGenerator: createMigrateSqlGenerator(),
-        paths: new ProjectPaths('/test'),
-        appEnvironment: new AppEnvironment(['APP_ENV' => $appEnv]),
-        confirmationPrompter: new FakeConfirmationPrompter(interactive: false),
-        expressionDefaultCanonicalizer: new ExpressionDefaultCanonicalizer($introspector),
-        errorOutput: $errorOutput ?? new ErrorOutput(fopen('php://memory', 'r+')),
+        $migrator ?? createMigratorStub(),
+        createDataMigratorStub(),
+        $generator,
+        Helpers::createStubEntityDiscovery([ExpiringTokenEntity::class]),
+        $introspector,
+        new SchemaRegistry(new EntityMetadataFactory(), new SchemaBuilder()),
+        new DiffCalculator(),
+        createMigrateSqlGenerator(),
+        new ProjectPaths('/test'),
+        new AppEnvironment(['APP_ENV' => $appEnv]),
+        new FakeConfirmationPrompter(interactive: false),
+        new ExpressionDefaultCanonicalizer($introspector),
+        $errorOutput ?? new ErrorOutput(fopen('php://memory', 'r+')),
     );
 }
 
@@ -862,10 +862,10 @@ function createFailingProbeIntrospector(): CountingMatcherIntrospector
     return createRespelledDefaultIntrospector(
         function (string $table, string $column, Expression $expression): bool {
             throw ExpressionDefaultProbeException::rejected(
-                $table,
-                $column,
-                $expression->sql,
-                'permission denied to create temporary tables in database "app"',
+                table: $table,
+                column: $column,
+                expression: $expression->sql,
+                reason: 'permission denied to create temporary tables in database "app"',
             );
         },
     );
@@ -876,7 +876,7 @@ describe('a failing expression default probe', function (): void {
         'warns on stderr and exits with the migration status when the post-migration drift check fails',
         function (): void {
             $stderr = fopen('php://memory', 'r+');
-            $migrator = createMigratorStub(pendingMigrations: ['2026_10_06_000000_create_tokens']);
+            $migrator = createMigratorStub(['2026_10_06_000000_create_tokens']);
 
             ['output' => $output, 'exitCode' => $exitCode] = executeMigrateCommand(
                 createExpressionDefaultMigrateCommand(
@@ -923,8 +923,8 @@ describe('a failing expression default probe', function (): void {
 function createTableDiffForMigrate(): SchemaDiff
 {
     return new SchemaDiff(
-        tablesToCreate: [
-            new Table(name: 'posts', columns: [new Column(name: 'id', type: 'INT', primaryKey: true)]),
+        [
+            new Table('posts', [new Column('id', 'INT', primaryKey: true)]),
         ],
     );
 }
@@ -934,9 +934,9 @@ function createDestructiveDiffForMigrate(): SchemaDiff
     return new SchemaDiff(
         tablesToAlter: [
             'shows' => new TableDiff(
-                tableName: 'shows',
-                columnsToDrop: [new Column(name: 'legacy', type: 'TEXT')],
-                indexesToDrop: [new Index(name: 'shows_old_idx', columns: ['legacy'])],
+                'shows',
+                columnsToDrop: [new Column('legacy', 'TEXT')],
+                indexesToDrop: [new Index('shows_old_idx', ['legacy'])],
             ),
         ],
     );
@@ -945,17 +945,17 @@ function createDestructiveDiffForMigrate(): SchemaDiff
 function createDestructiveSqlGeneratorForMigrate(): SqlGeneratorInterface
 {
     return createMigrateSqlGenerator(
-        upStatements: ['ALTER TABLE "shows" DROP COLUMN "legacy"', 'DROP INDEX "shows_old_idx"'],
+        ['ALTER TABLE "shows" DROP COLUMN "legacy"', 'DROP INDEX "shows_old_idx"'],
     );
 }
 
 describe('environment gating', function (): void {
     it('applies pending migrations but does not generate in production', function (): void {
-        $migrator = createMigratorStub(pendingMigrations: ['2024_01_01_000000_create_users_table']);
-        $generator = createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/new.php']);
+        $migrator = createMigratorStub(['2024_01_01_000000_create_users_table']);
+        $generator = createMigrationGeneratorStub(['/app/database/migrations/new.php']);
 
         $command = createMigrateCommand(
-            migrator: $migrator,
+            $migrator,
             generator: $generator,
             diff: createTableDiffForMigrate(),
             appEnv: 'production',
@@ -969,7 +969,7 @@ describe('environment gating', function (): void {
     });
 
     it('does not generate when APP_ENV is unset', function (): void {
-        $generator = createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/new.php']);
+        $generator = createMigrationGeneratorStub(['/app/database/migrations/new.php']);
 
         $command = createMigrateCommand(generator: $generator, diff: createTableDiffForMigrate(), appEnv: null);
 
@@ -981,7 +981,7 @@ describe('environment gating', function (): void {
     it('lists the differing statements in the production drift warning', function (): void {
         $command = createMigrateCommand(
             diff: createTableDiffForMigrate(),
-            sqlGenerator: createMigrateSqlGenerator(upStatements: ['CREATE TABLE "posts" ("id" INTEGER)']),
+            sqlGenerator: createMigrateSqlGenerator(['CREATE TABLE "posts" ("id" INTEGER)']),
             appEnv: 'production',
         );
 
@@ -995,9 +995,9 @@ describe('environment gating', function (): void {
 
     it('prints the drift warning in production even after applying pending migrations', function (): void {
         $command = createMigrateCommand(
-            migrator: createMigratorStub(pendingMigrations: ['2024_01_01_000000_create_users_table']),
+            createMigratorStub(['2024_01_01_000000_create_users_table']),
             diff: createTableDiffForMigrate(),
-            sqlGenerator: createMigrateSqlGenerator(upStatements: ['CREATE TABLE "posts" ("id" INTEGER)']),
+            sqlGenerator: createMigrateSqlGenerator(['CREATE TABLE "posts" ("id" INTEGER)']),
             appEnv: 'production',
         );
 
@@ -1017,7 +1017,7 @@ describe('environment gating', function (): void {
     });
 
     it('does not generate when APP_ENV is staging', function (): void {
-        $generator = createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/new.php']);
+        $generator = createMigrationGeneratorStub(['/app/database/migrations/new.php']);
 
         $command = createMigrateCommand(generator: $generator, diff: createTableDiffForMigrate(), appEnv: 'staging');
 
@@ -1028,7 +1028,7 @@ describe('environment gating', function (): void {
     });
 
     it('generates in local', function (): void {
-        $generator = createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/new.php']);
+        $generator = createMigrationGeneratorStub(['/app/database/migrations/new.php']);
 
         $command = createMigrateCommand(generator: $generator, diff: createTableDiffForMigrate(), appEnv: 'local');
 
@@ -1038,7 +1038,7 @@ describe('environment gating', function (): void {
     });
 
     it('does not generate in local with --no-generate', function (): void {
-        $generator = createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/new.php']);
+        $generator = createMigrationGeneratorStub(['/app/database/migrations/new.php']);
 
         $command = createMigrateCommand(generator: $generator, diff: createTableDiffForMigrate(), appEnv: 'local');
 
@@ -1049,7 +1049,7 @@ describe('environment gating', function (): void {
     });
 
     it('generates outside development with --generate', function (): void {
-        $generator = createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/new.php']);
+        $generator = createMigrationGeneratorStub(['/app/database/migrations/new.php']);
 
         $command = createMigrateCommand(
             generator: $generator,
@@ -1064,10 +1064,10 @@ describe('environment gating', function (): void {
     });
 
     it('rejects --generate combined with --no-generate', function (): void {
-        $migrator = createMigratorStub(pendingMigrations: ['2024_01_01_000000_create_users_table']);
-        $generator = createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/new.php']);
+        $migrator = createMigratorStub(['2024_01_01_000000_create_users_table']);
+        $generator = createMigrationGeneratorStub(['/app/database/migrations/new.php']);
 
-        $command = createMigrateCommand(migrator: $migrator, generator: $generator, diff: createTableDiffForMigrate());
+        $command = createMigrateCommand($migrator, generator: $generator, diff: createTableDiffForMigrate());
 
         ['output' => $output, 'exitCode' => $exitCode] = executeMigrateCommand(
             $command,
@@ -1084,7 +1084,7 @@ describe('environment gating', function (): void {
 describe('destructive changes', function (): void {
     it('lists each destructive statement before generating', function (): void {
         $command = createMigrateCommand(
-            generator: createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/drop.php']),
+            generator: createMigrationGeneratorStub(['/app/database/migrations/drop.php']),
             diff: createDestructiveDiffForMigrate(),
             sqlGenerator: createDestructiveSqlGeneratorForMigrate(),
         );
@@ -1097,7 +1097,7 @@ describe('destructive changes', function (): void {
     });
 
     it('refuses to generate destructive changes non-interactively without --force', function (): void {
-        $generator = createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/drop.php']);
+        $generator = createMigrationGeneratorStub(['/app/database/migrations/drop.php']);
         $prompter = new FakeConfirmationPrompter(interactive: false);
 
         $command = createMigrateCommand(
@@ -1116,7 +1116,7 @@ describe('destructive changes', function (): void {
     });
 
     it('generates destructive changes non-interactively with --force', function (): void {
-        $generator = createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/drop.php']);
+        $generator = createMigrationGeneratorStub(['/app/database/migrations/drop.php']);
         $prompter = new FakeConfirmationPrompter(interactive: false);
 
         $command = createMigrateCommand(
@@ -1134,8 +1134,8 @@ describe('destructive changes', function (): void {
     });
 
     it('generates destructive changes when the user confirms', function (): void {
-        $generator = createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/drop.php']);
-        $prompter = new FakeConfirmationPrompter(answers: [true]);
+        $generator = createMigrationGeneratorStub(['/app/database/migrations/drop.php']);
+        $prompter = new FakeConfirmationPrompter([true]);
 
         $command = createMigrateCommand(
             generator: $generator,
@@ -1152,8 +1152,8 @@ describe('destructive changes', function (): void {
     });
 
     it('does not generate destructive changes when the user declines', function (): void {
-        $generator = createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/drop.php']);
-        $prompter = new FakeConfirmationPrompter(answers: [false]);
+        $generator = createMigrationGeneratorStub(['/app/database/migrations/drop.php']);
+        $prompter = new FakeConfirmationPrompter([false]);
 
         $command = createMigrateCommand(
             generator: $generator,
@@ -1170,7 +1170,7 @@ describe('destructive changes', function (): void {
     });
 
     it('does not prompt when the diff has no destructive changes', function (): void {
-        $generator = createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/new.php']);
+        $generator = createMigrationGeneratorStub(['/app/database/migrations/new.php']);
         $prompter = new FakeConfirmationPrompter();
 
         $command = createMigrateCommand(
@@ -1187,17 +1187,17 @@ describe('destructive changes', function (): void {
     });
 
     it('treats dropped foreign keys as destructive', function (): void {
-        $generator = createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/drop.php']);
+        $generator = createMigrationGeneratorStub(['/app/database/migrations/drop.php']);
         $diff = new SchemaDiff(
             tablesToAlter: [
                 'posts' => new TableDiff(
-                    tableName: 'posts',
+                    'posts',
                     foreignKeysToDrop: [
                         new ForeignKey(
-                            name: 'fk_posts_user_id',
-                            columns: ['user_id'],
-                            referencedTable: 'users',
-                            referencedColumns: ['id'],
+                            'fk_posts_user_id',
+                            ['user_id'],
+                            'users',
+                            ['id'],
                         ),
                     ],
                 ),
@@ -1213,7 +1213,7 @@ describe('destructive changes', function (): void {
     });
 
     it('applies the same confirmation when --generate is used outside development', function (): void {
-        $generator = createMigrationGeneratorStub(generatedPaths: ['/app/database/migrations/drop.php']);
+        $generator = createMigrationGeneratorStub(['/app/database/migrations/drop.php']);
 
         $command = createMigrateCommand(
             generator: $generator,
@@ -1247,11 +1247,11 @@ it('still lets the migrate command catch a migration capability exception as Mig
 
         public function migrate(): array
         {
-            throw MigrationException::partialIndexNotSupported('idx_active', 'MySQL');
+            throw MigrationException::partialIndexNotSupported(indexName: 'idx_active', driver: 'MySQL');
         }
     };
 
-    ['output' => $output, 'exitCode' => $exitCode] = executeMigrateCommand(createMigrateCommand(migrator: $migrator));
+    ['output' => $output, 'exitCode' => $exitCode] = executeMigrateCommand(createMigrateCommand($migrator));
 
     expect($exitCode)->toBe(1)
         ->and($output)->toContain("Error: Index 'idx_active' declares a WHERE predicate");

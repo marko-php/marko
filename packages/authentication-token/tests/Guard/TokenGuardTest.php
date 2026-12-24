@@ -35,7 +35,7 @@ function makeRequest(
         $server['HTTP_AUTHORIZATION'] = $authHeader;
     }
 
-    return new Request(server: $server);
+    return new Request($server);
 }
 
 function makeCurrentRequest(
@@ -167,11 +167,11 @@ function makeGuardWithProvider(
     UserProviderInterface $provider,
 ): TokenGuard {
     return new TokenGuard(
-        repository: $repository,
-        currentRequest: $currentRequest,
-        clock: new FakeClock('2026-01-01 12:00:00+00:00'),
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-        provider: $provider,
+        $repository,
+        $currentRequest,
+        new FakeClock('2026-01-01 12:00:00+00:00'),
+        DatabaseTimezoneConfig::fromName('UTC'),
+        $provider,
     );
 }
 
@@ -205,13 +205,13 @@ function makeGuard(
     string $name = 'token',
 ): TokenGuard {
     return new TokenGuard(
-        repository: $repository,
-        currentRequest: $currentRequest,
-        clock: new FakeClock($now . '+00:00'),
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-        provider: makeUserProvider($user),
-        name: $name,
-        eventDispatcher: $eventDispatcher,
+        $repository,
+        $currentRequest,
+        new FakeClock($now . '+00:00'),
+        DatabaseTimezoneConfig::fromName('UTC'),
+        makeUserProvider($user),
+        $name,
+        $eventDispatcher,
     );
 }
 
@@ -255,7 +255,7 @@ it('looks up no token and dispatches no event outside a request', function (): v
     $guard = makeGuard(
         $repository,
         new CurrentRequest(),
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(1),
         eventDispatcher: $events,
     );
 
@@ -271,7 +271,7 @@ it('denies every ability and extracts no token outside a request', function (): 
     $guard = makeGuard(
         makeRepository(makeToken()),
         new CurrentRequest(),
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(1),
     );
 
     expect($guard->hasAbility('read'))->toBeFalse()
@@ -282,7 +282,7 @@ it('checks token abilities for fine-grained authorization', function (): void {
     $guard = makeGuard(
         makeRepository(makeToken(abilities: json_encode(['read', 'write']))),
         makeCurrentRequest('Bearer valid-token'),
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(1),
     );
 
     expect($guard->hasAbility('read'))->toBeTrue()
@@ -298,7 +298,7 @@ it('grants every ability to a token issued with an empty abilities list', functi
     $guard = makeGuard(
         makeRepository(makeToken(abilities: json_encode([]))),
         makeCurrentRequest('Bearer valid-token'),
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(1),
     );
 
     expect($guard->hasAbility('read'))->toBeTrue()
@@ -309,7 +309,7 @@ it('grants every ability to a token whose abilities column is null', function ()
     $guard = makeGuard(
         makeRepository(makeToken()),
         makeCurrentRequest('Bearer valid-token'),
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(1),
     );
 
     expect($guard->hasAbility('anything'))->toBeTrue();
@@ -319,7 +319,7 @@ it('grants every ability to a token issued with the * wildcard', function (): vo
     $guard = makeGuard(
         makeRepository(makeToken(abilities: json_encode(['*']))),
         makeCurrentRequest('Bearer valid-token'),
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(1),
     );
 
     expect($guard->hasAbility('read'))->toBeTrue()
@@ -330,7 +330,7 @@ it('matches abilities exactly, with no prefix or partial matching', function ():
     $guard = makeGuard(
         makeRepository(makeToken(abilities: json_encode(['posts:read']))),
         makeCurrentRequest('Bearer valid-token'),
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(1),
     );
 
     expect($guard->hasAbility('posts:read'))->toBeTrue()
@@ -343,7 +343,7 @@ it('denies every ability when the abilities column is not a JSON array', functio
     $guard = makeGuard(
         makeRepository(makeToken(abilities: 'not-json')),
         makeCurrentRequest('Bearer valid-token'),
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(1),
     );
 
     expect($guard->hasAbility('read'))->toBeFalse();
@@ -374,7 +374,7 @@ it(
                 tokenableType: TokenGuardTestAdminUser::class,
             )),
             makeCurrentRequest('Bearer admin-token'),
-            new FakeAuthenticatable(id: 1),
+            new FakeAuthenticatable(1),
         );
 
         expect($guard->check())->toBeFalse()
@@ -413,13 +413,13 @@ it(
         expect($provider->calls)->toBe(1);
     },
 )->with([
-    'with a user' => [[1 => new FakeAuthenticatable(id: 1)]],
+    'with a user' => [[1 => new FakeAuthenticatable(1)]],
     'with nobody' => [[]],
 ]);
 
 it('asks the user provider again after it threw', function (): void {
-    $user = new FakeAuthenticatable(id: 1);
-    $provider = new TokenGuardTestCountingUserProvider([1 => $user], throwOnFirstCall: true);
+    $user = new FakeAuthenticatable(1);
+    $provider = new TokenGuardTestCountingUserProvider([1 => $user], true);
     $guard = makeGuardWithProvider(
         makeRepository(makeToken()),
         makeCurrentRequest('Bearer valid-token'),
@@ -468,7 +468,7 @@ it('forgets the previous request\'s token when the next token lookup fails', fun
         ): void {}
     };
     $currentRequest = makeCurrentRequest('Bearer first-token');
-    $guard = makeGuard($repository, $currentRequest, new FakeAuthenticatable(id: 1));
+    $guard = makeGuard($repository, $currentRequest, new FakeAuthenticatable(1));
 
     $guard->user();
     $currentRequest->set(makeRequest('Bearer second-token'));
@@ -481,7 +481,7 @@ it('forgets the previous request\'s token when the next token lookup fails', fun
 it(
     'forgets the resolved user when the guard is reset and when the request changes',
     function (callable $moveOn): void {
-        $provider = new TokenGuardTestCountingUserProvider([1 => new FakeAuthenticatable(id: 1)]);
+        $provider = new TokenGuardTestCountingUserProvider([1 => new FakeAuthenticatable(1)]);
         $currentRequest = makeCurrentRequest('Bearer valid-token');
         $guard = makeGuardWithProvider(makeRepository(makeToken()), $currentRequest, $provider);
 
@@ -501,11 +501,11 @@ it(
 ]);
 
 it('forgets the resolved user when the user provider is replaced', function (): void {
-    $replacement = new FakeAuthenticatable(id: 1);
+    $replacement = new FakeAuthenticatable(1);
     $guard = makeGuard(
         makeRepository(makeToken()),
         makeCurrentRequest('Bearer valid-token'),
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(1),
     );
 
     $guard->user();
@@ -518,7 +518,7 @@ it('rejects a token whose tokenable_type is a different model sharing the same i
     $guard = makeGuard(
         makeRepository(makeToken(tokenableType: 'App\\Customer\\Customer')),
         makeCurrentRequest('Bearer customer-token'),
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(1),
     );
 
     expect($guard->user())->toBeNull()
@@ -530,14 +530,14 @@ it('rejects a token issued for a subclass when the provider returns its parent c
     $guard = makeGuard(
         makeRepository(makeToken(tokenableType: TokenGuardTestAdminUser::class)),
         makeCurrentRequest('Bearer admin-token'),
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(1),
     );
 
     expect($guard->user())->toBeNull();
 });
 
 it('accepts a user that is a subclass of the token tokenable_type', function (): void {
-    $user = new TokenGuardTestAdminUser(id: 1);
+    $user = new TokenGuardTestAdminUser(1);
     $guard = makeGuard(
         makeRepository(makeToken(tokenableType: FakeAuthenticatable::class)),
         makeCurrentRequest('Bearer valid-token'),
@@ -554,7 +554,7 @@ it('returns null user when the token user no longer exists', function (): void {
 });
 
 it('authenticates user by hashing token and looking up in repository', function (): void {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $guard = makeGuard(makeRepository(makeToken()), makeCurrentRequest('Bearer plain-text-token'), $user);
 
     expect($guard->user())->toBe($user)
@@ -564,16 +564,16 @@ it('authenticates user by hashing token and looking up in repository', function 
 });
 
 it('resolves the user for a token whose expiresAt is null', function (): void {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $guard = makeGuard(makeRepository(makeToken()), makeCurrentRequest('Bearer valid-token'), $user);
 
     expect($guard->user())->toBe($user);
 });
 
 it('resolves the user for a token whose expiresAt is in the future', function (): void {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $guard = makeGuard(
-        makeRepository(makeToken(expiresAt: '2026-01-01 13:00:00')),
+        makeRepository(makeToken('2026-01-01 13:00:00')),
         makeCurrentRequest('Bearer valid-token'),
         $user,
     );
@@ -583,9 +583,9 @@ it('resolves the user for a token whose expiresAt is in the future', function ()
 
 it('treats a token whose expiresAt is in the past as unauthenticated and returns no user', function (): void {
     $guard = makeGuard(
-        makeRepository(makeToken(expiresAt: '2026-01-01 11:00:00')),
+        makeRepository(makeToken('2026-01-01 11:00:00')),
         makeCurrentRequest('Bearer expired-token'),
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(1),
     );
 
     expect($guard->user())->toBeNull()
@@ -593,12 +593,12 @@ it('treats a token whose expiresAt is in the past as unauthenticated and returns
 });
 
 it('accepts a token one second before it expires', function (): void {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $guard = makeGuard(
-        makeRepository(makeToken(expiresAt: '2026-01-01 12:00:00')),
+        makeRepository(makeToken('2026-01-01 12:00:00')),
         makeCurrentRequest('Bearer almost-expired-token'),
         $user,
-        now: '2026-01-01 11:59:59',
+        '2026-01-01 11:59:59',
     );
 
     expect($guard->user())->toBe($user);
@@ -609,11 +609,11 @@ it('rejects a token once the clock passes its expiry', function (): void {
     $clock->travel('+2 seconds');
 
     $guard = new TokenGuard(
-        repository: makeRepository(makeToken(expiresAt: '2026-01-01 12:00:00')),
-        currentRequest: makeCurrentRequest('Bearer just-expired-token'),
-        clock: $clock,
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-        provider: makeUserProvider(new FakeAuthenticatable(id: 1)),
+        makeRepository(makeToken('2026-01-01 12:00:00')),
+        makeCurrentRequest('Bearer just-expired-token'),
+        $clock,
+        DatabaseTimezoneConfig::fromName('UTC'),
+        makeUserProvider(new FakeAuthenticatable(1)),
     );
 
     expect($guard->user())->toBeNull();
@@ -640,10 +640,10 @@ it(
     'rejects a token whose stored expiry has passed when the PHP default timezone is not the database timezone',
     function (): void {
         $guard = makeGuard(
-            makeRepository(makeToken(expiresAt: '2026-01-01 12:00:00')),
+            makeRepository(makeToken('2026-01-01 12:00:00')),
             makeCurrentRequest('Bearer expired-token'),
-            new FakeAuthenticatable(id: 1),
-            now: '2026-01-01 12:00:01',
+            new FakeAuthenticatable(1),
+            '2026-01-01 12:00:01',
         );
 
         expect(userUnderDefaultTimezone($guard, 'America/New_York'))->toBeNull();
@@ -653,12 +653,12 @@ it(
 it(
     'accepts a token whose stored expiry is still ahead when the PHP default timezone is not the database timezone',
     function (): void {
-        $user = new FakeAuthenticatable(id: 1);
+        $user = new FakeAuthenticatable(1);
         $guard = makeGuard(
-            makeRepository(makeToken(expiresAt: '2026-01-01 12:00:00')),
+            makeRepository(makeToken('2026-01-01 12:00:00')),
             makeCurrentRequest('Bearer valid-token'),
             $user,
-            now: '2026-01-01 11:59:59',
+            '2026-01-01 11:59:59',
         );
 
         expect(userUnderDefaultTimezone($guard, 'Asia/Tokyo'))->toBe($user);
@@ -667,9 +667,9 @@ it(
 
 it('returns false from hasAbility when the resolved token has expired', function (): void {
     $guard = makeGuard(
-        makeRepository(makeToken(expiresAt: '2026-01-01 11:00:00', abilities: json_encode(['read']))),
+        makeRepository(makeToken('2026-01-01 11:00:00', json_encode(['read']))),
         makeCurrentRequest('Bearer expired-token'),
-        new FakeAuthenticatable(id: 1),
+        new FakeAuthenticatable(1),
     );
 
     expect($guard->hasAbility('read'))->toBeFalse();
@@ -713,13 +713,13 @@ it('preserves the timing-safe SHA-256 hash lookup when resolving a token', funct
         ): void {}
     };
 
-    makeGuard($repository, makeCurrentRequest('Bearer ' . $rawToken), new FakeAuthenticatable(id: 1))->user();
+    makeGuard($repository, makeCurrentRequest('Bearer ' . $rawToken), new FakeAuthenticatable(1))->user();
 
     expect($capturedHash)->toBe(hash('sha256', $rawToken));
 });
 
 it('re-resolves the user when the current request changes', function (): void {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $currentRequest = makeCurrentRequest('Bearer valid-token');
     $guard = makeGuard(makeRepository(makeToken()), $currentRequest, $user);
 
@@ -735,7 +735,7 @@ it('re-resolves the user when the current request changes', function (): void {
 });
 
 it('forgets the resolved token on reset so a worker never holds a previous request', function (): void {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $repository = new class (makeToken()) implements TokenRepositoryInterface
     {
         public int $lookups = 0;
@@ -807,7 +807,7 @@ describe('stateful methods', function (): void {
         }
     })->with([
         'attempt' => ['attempt', fn (TokenGuard $guard) => $guard->attempt(['email' => 'a@b.c'])],
-        'login' => ['login', fn (TokenGuard $guard) => $guard->login(new FakeAuthenticatable(id: 1))],
+        'login' => ['login', fn (TokenGuard $guard) => $guard->login(new FakeAuthenticatable(1))],
         'loginById' => ['loginById', fn (TokenGuard $guard) => $guard->loginById(1)],
         'logout' => ['logout', fn (TokenGuard $guard) => $guard->logout()],
     ]);
@@ -819,9 +819,9 @@ describe('failed authentication events', function (): void {
         function (): void {
             $events = new FakeEventDispatcher();
             $guard = makeGuard(
-                makeRepository(makeToken(expiresAt: '2026-01-01 11:00:00')),
+                makeRepository(makeToken('2026-01-01 11:00:00')),
                 makeCurrentRequest('Bearer expired-secret-token'),
-                new FakeAuthenticatable(id: 1),
+                new FakeAuthenticatable(1),
                 eventDispatcher: $events,
                 name: 'api',
             );
@@ -862,7 +862,7 @@ describe('failed authentication events', function (): void {
         $guard = makeGuard(
             makeRepository(makeToken()),
             $currentRequest,
-            new FakeAuthenticatable(id: 1),
+            new FakeAuthenticatable(1),
             eventDispatcher: $events,
         );
 

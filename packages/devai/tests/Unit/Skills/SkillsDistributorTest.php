@@ -766,8 +766,8 @@ it('does not repeat skill warnings when collect() runs twice on one distributor'
 function webSkillBundle(): SkillBundle
 {
     return new SkillBundle(
-        bundleName: 'acme/web:web-skill',
-        skills: ['web-skill/SKILL.md' => skillFrontmatter('web-skill')],
+        'acme/web:web-skill',
+        ['web-skill/SKILL.md' => skillFrontmatter('web-skill')],
     );
 }
 

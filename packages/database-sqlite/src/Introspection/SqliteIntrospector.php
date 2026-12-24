@@ -82,10 +82,10 @@ readonly class SqliteIntrospector implements IntrospectorInterface, ExpressionDe
         }
 
         return new Table(
-            name: $name,
-            columns: $columns,
-            indexes: $this->getIndexes($name),
-            foreignKeys: $this->getForeignKeys($name),
+            $name,
+            $columns,
+            $this->getIndexes($name),
+            $this->getForeignKeys($name),
         );
     }
 
@@ -138,12 +138,12 @@ readonly class SqliteIntrospector implements IntrospectorInterface, ExpressionDe
                 : $this->parseDeclaredType($declared);
 
             $columns[] = new Column(
-                name: $name,
-                type: $type,
-                length: $length,
-                nullable: !$autoIncrement
+                $name,
+                $type,
+                $length,
+                !$autoIncrement
                 && (int) $row['notnull'] === 0,
-                default: $this->parseDefault($row['dflt_value'], $type),
+                $this->parseDefault($row['dflt_value'], $type),
                 primaryKey: $isPrimaryKey,
                 autoIncrement: $autoIncrement,
             );
@@ -188,7 +188,12 @@ readonly class SqliteIntrospector implements IntrospectorInterface, ExpressionDe
                 $expression->sql,
             ));
         } catch (QueryException $e) {
-            throw ExpressionDefaultProbeException::rejected($table, $column, $expression->sql, $e->getMessage());
+            throw ExpressionDefaultProbeException::rejected(
+                table: $table,
+                column: $column,
+                expression: $expression->sql,
+                reason: $e->getMessage(),
+            );
         }
 
         try {
@@ -229,11 +234,11 @@ readonly class SqliteIntrospector implements IntrospectorInterface, ExpressionDe
             $isUnique = (int) $row['unique'] === 1;
 
             $indexes[] = new Index(
-                name: $name,
-                columns: array_column($columns, 'name'),
-                type: $isUnique ? IndexType::Unique : IndexType::Btree,
-                where: $this->parseIndexPredicate($this->getIndexSql($name)),
-                constraint: $row['origin'] === 'u',
+                $name,
+                array_column($columns, 'name'),
+                $isUnique ? IndexType::Unique : IndexType::Btree,
+                $this->parseIndexPredicate($this->getIndexSql($name)),
+                $row['origin'] === 'u',
             );
         }
 
@@ -272,12 +277,12 @@ readonly class SqliteIntrospector implements IntrospectorInterface, ExpressionDe
         $foreignKeys = [];
         foreach ($grouped as $data) {
             $foreignKeys[] = new ForeignKey(
-                name: $this->foreignKeyName($table, $createSql, $data['columns']),
-                columns: $data['columns'],
-                referencedTable: $data['table'],
-                referencedColumns: $data['referenced_columns'],
-                onDelete: $data['on_delete'],
-                onUpdate: $data['on_update'],
+                $this->foreignKeyName($table, $createSql, $data['columns']),
+                $data['columns'],
+                $data['table'],
+                $data['referenced_columns'],
+                $data['on_delete'],
+                $data['on_update'],
             );
         }
 
@@ -305,7 +310,7 @@ readonly class SqliteIntrospector implements IntrospectorInterface, ExpressionDe
             return str_replace('""', '"', $matches[1]);
         }
 
-        return IdentifierName::derive($table . '_' . implode('_', $columns), prefix: 'fk_');
+        return IdentifierName::derive($table . '_' . implode('_', $columns), 'fk_');
     }
 
     /**

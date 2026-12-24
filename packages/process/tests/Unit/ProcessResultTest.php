@@ -10,7 +10,7 @@ use Marko\Process\ProcessResult;
 it(
     'is successful only with exit code 0 and no timeout',
     function (int $exitCode, bool $timedOut, bool $expected): void {
-        expect((new ProcessResult(exitCode: $exitCode, timedOut: $timedOut))->successful())->toBe($expected);
+        expect((new ProcessResult($exitCode, timedOut: $timedOut))->successful())->toBe($expected);
     },
 )->with([
     'exit 0' => [0, false, true],
@@ -28,9 +28,9 @@ it('returns itself from throwIfFailed() when successful', function (): void {
 
 it('throws ProcessFailedException with the command, the exit code and the end of stderr', function (): void {
     $result = new ProcessResult(
-        exitCode: 128,
-        stdout: 'ignored',
-        stderr: "fatal: unable to access remote\n",
+        128,
+        'ignored',
+        "fatal: unable to access remote\n",
         command: ['git', 'push', 'origin', 'main'],
     );
 
@@ -48,7 +48,7 @@ it('throws ProcessFailedException with the command, the exit code and the end of
 });
 
 it('shows the end of stdout when stderr is empty', function (): void {
-    $result = new ProcessResult(exitCode: 1, stdout: "3 tests failed\n", command: ['composer', 'test']);
+    $result = new ProcessResult(1, "3 tests failed\n", command: ['composer', 'test']);
 
     expect(fn () => $result->throwIfFailed())->toThrow(
         ProcessFailedException::class,
@@ -59,7 +59,7 @@ it('shows the end of stdout when stderr is empty', function (): void {
 it('keeps only the end of a long output', function (): void {
     // 3001 bytes: a cut at 2000 bytes from the end lands inside the second byte of an "é".
     $stderr = 'START' . str_repeat('é', 1500) . 'END';
-    $result = new ProcessResult(exitCode: 2, stderr: $stderr, command: ['tool']);
+    $result = new ProcessResult(2, stderr: $stderr, command: ['tool']);
 
     try {
         $result->throwIfFailed();
@@ -77,7 +77,7 @@ it('keeps only the end of a long output', function (): void {
 });
 
 it('says that the command timed out', function (): void {
-    $result = new ProcessResult(exitCode: 143, stderr: "waiting\n", timedOut: true, command: ['sleep', '60']);
+    $result = new ProcessResult(143, stderr: "waiting\n", timedOut: true, command: ['sleep', '60']);
 
     expect(fn () => $result->throwIfFailed())->toThrow(
         ProcessFailedException::class,
@@ -87,7 +87,7 @@ it('says that the command timed out', function (): void {
 
 it('shows arguments with unusual characters in quotes', function (): void {
     $result = new ProcessResult(
-        exitCode: 1,
+        1,
         command: ['git', 'commit', '-m', "it's a fix", '', 'a/b-c_d.e:f=g,h@i%j+k'],
     );
 
@@ -100,7 +100,7 @@ it('shows arguments with unusual characters in quotes', function (): void {
 it(
     'ends the failure message cleanly without output',
     function (string $stdout, string $stderr): void {
-        $result = new ProcessResult(exitCode: 1, stdout: $stdout, stderr: $stderr, command: ['tool']);
+        $result = new ProcessResult(1, $stdout, $stderr, command: ['tool']);
 
         try {
             $result->throwIfFailed();
@@ -115,8 +115,8 @@ it(
 ]);
 
 it('explains a timeout in the context and suggestion of the failure', function (): void {
-    $timedOut = new ProcessFailedException(new ProcessResult(exitCode: 143, timedOut: true, command: ['sleep', '60']));
-    $failed = new ProcessFailedException(new ProcessResult(exitCode: 1, command: ['false']));
+    $timedOut = new ProcessFailedException(new ProcessResult(143, timedOut: true, command: ['sleep', '60']));
+    $failed = new ProcessFailedException(new ProcessResult(1, command: ['false']));
 
     expect($timedOut->getContext())->toContain('timeout')
         ->not->toContain('non-zero exit code')

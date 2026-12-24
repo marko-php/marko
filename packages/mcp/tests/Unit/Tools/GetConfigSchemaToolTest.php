@@ -27,20 +27,20 @@ function makeFakeIndexCache(
 it('registers get_config_schema returning all indexed ConfigKeyEntry records', function (): void {
     $entries = [
         new ConfigKeyEntry(
-            key: 'cache.driver',
-            type: 'string',
-            defaultValue: 'file',
-            module: 'Marko_Cache',
-            file: 'config/cache.php',
-            line: 5,
+            'cache.driver',
+            'string',
+            'file',
+            'Marko_Cache',
+            'config/cache.php',
+            5,
         ),
         new ConfigKeyEntry(
-            key: 'mail.host',
-            type: 'string',
-            defaultValue: 'localhost',
-            module: 'Marko_Mail',
-            file: 'config/mail.php',
-            line: 3,
+            'mail.host',
+            'string',
+            'localhost',
+            'Marko_Mail',
+            'config/mail.php',
+            3,
         ),
     ];
     $index = makeFakeIndexCache($entries);

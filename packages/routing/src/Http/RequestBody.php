@@ -189,7 +189,10 @@ class RequestBody
     public function ensureWithinLimit(): void
     {
         if ($this->exceedsLimit()) {
-            throw RequestBodyTooLargeException::fromLengths($this->declaredLength, $this->maxLength);
+            throw RequestBodyTooLargeException::fromLengths(
+                declaredLength: $this->declaredLength,
+                maxLength: $this->maxLength,
+            );
         }
     }
 
@@ -210,7 +213,10 @@ class RequestBody
             $this->maxLength > 0
             && strlen($contents) > $this->maxLength
         ) {
-            throw RequestBodyTooLargeException::fromLengths(strlen($contents), $this->maxLength);
+            throw RequestBodyTooLargeException::fromLengths(
+                declaredLength: strlen($contents),
+                maxLength: $this->maxLength,
+            );
         }
 
         return $this->contents = $contents;
@@ -243,7 +249,7 @@ class RequestBody
                 $this->maxLength > 0
                 && $total + strlen($chunk) > $this->maxLength
             ) {
-                throw RequestBodyTooLargeException::whileCopying($total, $this->maxLength);
+                throw RequestBodyTooLargeException::whileCopying(copiedLength: $total, maxLength: $this->maxLength);
             }
 
             $total += $this->write($target, $chunk, $total);
@@ -301,7 +307,10 @@ class RequestBody
         try {
             $handle = fopen($uri, 'rb', context: StreamContext::throwing());
         } catch (StreamException $e) {
-            throw RequestBodyStreamException::unreadable("cannot open $uri: " . StreamContext::reason($e), $e);
+            throw RequestBodyStreamException::unreadable(
+                reason: "cannot open $uri: " . StreamContext::reason($e),
+                previous: $e,
+            );
         }
 
         if ($handle === false) {
@@ -356,14 +365,21 @@ class RequestBody
                     fn (): int|false => fwrite($target, substr($data, $offset)),
                 );
             } catch (StreamException $e) {
-                throw RequestBodyStreamException::writeFailed($writtenBefore + $offset, StreamContext::reason($e), $e);
+                throw RequestBodyStreamException::writeFailed(
+                    writtenLength: $writtenBefore + $offset,
+                    reason: StreamContext::reason($e),
+                    previous: $e,
+                );
             }
 
             if (
                 $written === false
                 || $written === 0
             ) {
-                throw RequestBodyStreamException::writeFailed($writtenBefore + $offset, $reason);
+                throw RequestBodyStreamException::writeFailed(
+                    writtenLength: $writtenBefore + $offset,
+                    reason: $reason,
+                );
             }
 
             $offset += $written;

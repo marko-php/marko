@@ -228,12 +228,12 @@ function routeCacheApplication(
     $manifestParser ??= new ManifestParser();
 
     return new Application(
-        vendorPath: "$base/vendor",
-        modulesPath: "$base/modules",
-        appPath: "$base/app",
-        manifestParser: $manifestParser,
-        moduleDiscovery: $moduleDiscovery ?? new ModuleDiscovery($manifestParser),
-        classFileParser: $classFileParser ?? new ClassFileParser(),
+        "$base/vendor",
+        "$base/modules",
+        "$base/app",
+        $manifestParser,
+        $moduleDiscovery ?? new ModuleDiscovery($manifestParser),
+        $classFileParser ?? new ClassFileParser(),
     );
 }
 
@@ -281,7 +281,7 @@ function routeCacheRequest(
     string $method,
     string $uri,
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => $method, 'REQUEST_URI' => $uri]);
+    return new Request(['REQUEST_METHOD' => $method, 'REQUEST_URI' => $uri]);
 }
 
 describe('route discovery cache', function (): void {

@@ -26,7 +26,7 @@ readonly class SearchCriteria
     public static function create(
         string $query = '',
     ): static {
-        return new static(query: $query);
+        return new static($query);
     }
 
     public function withFilter(
@@ -36,12 +36,12 @@ readonly class SearchCriteria
         $filters[] = $filter;
 
         return new static(
-            query: $this->query,
-            filters: $filters,
-            sortBy: $this->sortBy,
-            sortDirection: $this->sortDirection,
-            page: $this->page,
-            perPage: $this->perPage,
+            $this->query,
+            $filters,
+            $this->sortBy,
+            $this->sortDirection,
+            $this->page,
+            $this->perPage,
         );
     }
 
@@ -50,12 +50,12 @@ readonly class SearchCriteria
         SortDirection $direction = SortDirection::Ascending,
     ): static {
         return new static(
-            query: $this->query,
-            filters: $this->filters,
-            sortBy: $field,
-            sortDirection: $direction,
-            page: $this->page,
-            perPage: $this->perPage,
+            $this->query,
+            $this->filters,
+            $field,
+            $direction,
+            $this->page,
+            $this->perPage,
         );
     }
 
@@ -63,12 +63,12 @@ readonly class SearchCriteria
         int $page,
     ): static {
         return new static(
-            query: $this->query,
-            filters: $this->filters,
-            sortBy: $this->sortBy,
-            sortDirection: $this->sortDirection,
-            page: $page,
-            perPage: $this->perPage,
+            $this->query,
+            $this->filters,
+            $this->sortBy,
+            $this->sortDirection,
+            $page,
+            $this->perPage,
         );
     }
 
@@ -76,12 +76,12 @@ readonly class SearchCriteria
         int $perPage,
     ): static {
         return new static(
-            query: $this->query,
-            filters: $this->filters,
-            sortBy: $this->sortBy,
-            sortDirection: $this->sortDirection,
-            page: $this->page,
-            perPage: $perPage,
+            $this->query,
+            $this->filters,
+            $this->sortBy,
+            $this->sortDirection,
+            $this->page,
+            $perPage,
         );
     }
 }

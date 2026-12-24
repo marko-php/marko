@@ -47,7 +47,7 @@ class InMemoryPubSub implements PublisherInterface, SubscriberInterface
         $this->published[] = ['channel' => $channel, 'message' => $message];
 
         foreach ($this->queues[$channel] ?? [] as $queue) {
-            $queue->pushAsync(new Message(channel: $channel, payload: $message->payload))->ignore();
+            $queue->pushAsync(new Message($channel, $message->payload))->ignore();
         }
     }
 

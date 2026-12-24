@@ -61,11 +61,12 @@ Marko reads the connection from `config/database.php`:
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'driver' => 'pgsql',
     'host' => Env::string('DB_HOST', 'localhost'),
-    'port' => Env::int('DB_PORT', 5432, min: 1, max: 65535),
+    'port' => Env::int('DB_PORT', 5432, Range::between(1, 65535)),
     'database' => Env::string('DB_DATABASE', 'my_app'),
     'username' => Env::string('DB_USERNAME', 'marko'),
     'password' => Env::string('DB_PASSWORD', ''),
@@ -369,20 +370,20 @@ readonly class PostsSection implements AdminSectionInterface
     {
         return [
             new MenuItem(
-                id: 'posts-list',
-                label: 'All Posts',
-                url: $this->urlGenerator->route('admin.posts.index'),
-                icon: 'list',
-                sortOrder: 0,
-                permission: 'posts.view',
+                'posts-list',
+                'All Posts',
+                $this->urlGenerator->route('admin.posts.index'),
+                'list',
+                0,
+                'posts.view',
             ),
             new MenuItem(
-                id: 'posts-create',
-                label: 'Add New',
-                url: $this->urlGenerator->route('admin.posts.create'),
-                icon: 'plus',
-                sortOrder: 10,
-                permission: 'posts.create',
+                'posts-create',
+                'Add New',
+                $this->urlGenerator->route('admin.posts.create'),
+                'plus',
+                10,
+                'posts.create',
             ),
         ];
     }
@@ -785,7 +786,7 @@ readonly class PostApiController
     #[RequiresPermission(permission: 'posts.view')]
     public function index(): Response
     {
-        return ApiResponse::success(data: $this->postRepository->findAll()->toArray());
+        return ApiResponse::success($this->postRepository->findAll()->toArray());
     }
 
     /**
@@ -803,7 +804,7 @@ readonly class PostApiController
 
         $this->postRepository->save($post);
 
-        return ApiResponse::created(data: [
+        return ApiResponse::created([
             'id' => $post->id,
             'title' => $post->title,
         ]);

@@ -213,9 +213,9 @@ class AssertionFailedException extends MarkoException
         string $error,
     ): self {
         return self::responseAssertion(
-            "Expected the response body to be valid JSON but decoding failed: $error.",
-            $status,
-            $body,
+            expectation: "Expected the response body to be valid JSON but decoding failed: $error.",
+            status: $status,
+            body: $body,
         );
     }
 

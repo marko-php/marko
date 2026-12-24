@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marko\Validation\Exceptions;
 
 use Exception;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Validation\Validation\ValidationErrors;
 use Throwable;
@@ -13,7 +14,7 @@ use Throwable;
  * Rendered by the routing pipeline as 422 Unprocessable Content with the
  * field errors under `errors`.
  */
-class ValidationException extends Exception implements HttpExceptionInterface
+class ValidationException extends Exception implements DetailedExceptionInterface, HttpExceptionInterface
 {
     public function __construct(
         string $message,
@@ -30,10 +31,10 @@ class ValidationException extends Exception implements HttpExceptionInterface
         ValidationErrors $errors,
     ): self {
         return new self(
-            'The given data was invalid.',
-            $errors,
-            'Validation failed for one or more fields.',
-            'Check the errors() method for details on which fields failed.',
+            message: 'The given data was invalid.',
+            errors: $errors,
+            context: 'Validation failed for one or more fields.',
+            suggestion: 'Check the errors() method for details on which fields failed.',
         );
     }
 

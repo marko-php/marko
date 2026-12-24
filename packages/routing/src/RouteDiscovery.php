@@ -61,18 +61,18 @@ class RouteDiscovery
                     $methodMiddleware = $this->getMethodMiddleware($method);
                     $prefix = $this->resolvePrefix($method->getDeclaringClass());
                     $routes[] = new RouteDefinition(
-                        method: $instance->getMethod(),
-                        path: $this->joinPrefix($prefix->prefix ?? '', $instance->path),
-                        controller: $className,
-                        action: $method->getName(),
-                        middleware: array_values(array_unique(array_merge(
+                        $instance->getMethod(),
+                        $this->joinPrefix($prefix->prefix ?? '', $instance->path),
+                        $className,
+                        $method->getName(),
+                        array_values(array_unique(array_merge(
                             $classLevel['middleware'],
                             $inherited['middleware'],
                             $instance->middleware,
                             $methodMiddleware,
                         ))),
-                        name: $instance->name === null ? null : ($prefix->namePrefix ?? '') . $instance->name,
-                        withoutMiddleware: array_values(array_unique(array_merge(
+                        $instance->name === null ? null : ($prefix->namePrefix ?? '') . $instance->name,
+                        array_values(array_unique(array_merge(
                             $classLevel['withoutMiddleware'],
                             $inherited['withoutMiddleware'],
                             $this->getWithoutMiddleware($method),
@@ -229,7 +229,7 @@ class RouteDiscovery
                     $prefix->prefix !== ''
                     && !str_starts_with($prefix->prefix, '/')
                 ) {
-                    throw RouteException::invalidPrefix($current->getName(), $prefix->prefix);
+                    throw RouteException::invalidPrefix(controller: $current->getName(), prefix: $prefix->prefix);
                 }
 
                 return $prefix->config === null
@@ -255,26 +255,35 @@ class RouteDiscovery
         string $key,
     ): RoutePrefix {
         $container = $this->container
-            ?? throw RouteException::configuredPrefixWithoutContainer($class->getName(), $key);
+            ?? throw RouteException::configuredPrefixWithoutContainer(controller: $class->getName(), key: $key);
         $value = $container->get(ConfigRepositoryInterface::class)->getString($key);
 
         if (!str_starts_with($value, '/')) {
-            throw RouteException::configuredPrefixNotAbsolute($class->getName(), $key, $value);
+            throw RouteException::configuredPrefixNotAbsolute(controller: $class->getName(), key: $key, value: $value);
         }
 
         if (strpbrk($value, '{}') !== false) {
-            throw RouteException::configuredPrefixHasParameter($class->getName(), $key, $value);
+            throw RouteException::configuredPrefixHasParameter(
+                controller: $class->getName(),
+                key: $key,
+                value: $value,
+            );
         }
 
         try {
             UrlPath::build($value);
         } catch (InvalidUriException $exception) {
-            throw RouteException::configuredPrefixInvalidPath($class->getName(), $key, $value, $exception);
+            throw RouteException::configuredPrefixInvalidPath(
+                controller: $class->getName(),
+                key: $key,
+                value: $value,
+                previous: $exception,
+            );
         }
 
         return new RoutePrefix(
-            prefix: $this->joinPrefix($value, $prefix->prefix),
-            namePrefix: $prefix->namePrefix,
+            $this->joinPrefix($value, $prefix->prefix),
+            $prefix->namePrefix,
         );
     }
 

@@ -194,10 +194,10 @@ it('implements CommandInterface', function (): void {
 
 it('shows queue name', function (): void {
     $command = new StatusCommand(
-        config: createStatusQueueConfig(queue: 'high-priority'),
-        queue: createStatusQueue(),
-        failedJobRepository: createStatusFailedJobRepository(),
-        driverInspector: new DriverInspector(new ModuleRepository([])),
+        createStatusQueueConfig('high-priority'),
+        createStatusQueue(),
+        createStatusFailedJobRepository(),
+        new DriverInspector(new ModuleRepository([])),
     );
 
     ['output' => $output] = executeStatusCommand($command);
@@ -207,10 +207,10 @@ it('shows queue name', function (): void {
 
 it('shows pending count', function (): void {
     $command = new StatusCommand(
-        config: createStatusQueueConfig(),
-        queue: createStatusQueue(size: 42),
-        failedJobRepository: createStatusFailedJobRepository(),
-        driverInspector: new DriverInspector(new ModuleRepository([])),
+        createStatusQueueConfig(),
+        createStatusQueue(42),
+        createStatusFailedJobRepository(),
+        new DriverInspector(new ModuleRepository([])),
     );
 
     ['output' => $output] = executeStatusCommand($command);
@@ -220,10 +220,10 @@ it('shows pending count', function (): void {
 
 it('shows failed count', function (): void {
     $command = new StatusCommand(
-        config: createStatusQueueConfig(),
-        queue: createStatusQueue(),
-        failedJobRepository: createStatusFailedJobRepository(count: 2),
-        driverInspector: new DriverInspector(new ModuleRepository([])),
+        createStatusQueueConfig(),
+        createStatusQueue(),
+        createStatusFailedJobRepository(2),
+        new DriverInspector(new ModuleRepository([])),
     );
 
     ['output' => $output] = executeStatusCommand($command);

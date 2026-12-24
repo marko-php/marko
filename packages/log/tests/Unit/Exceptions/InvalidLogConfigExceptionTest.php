@@ -6,11 +6,13 @@ use Marko\Log\Exceptions\InvalidLogConfigException;
 use Marko\Log\Exceptions\LogException;
 
 it('extends LogException', function () {
-    expect(InvalidLogConfigException::invalidMode('log.file_mode', 0o1000))->toBeInstanceOf(LogException::class);
+    expect(InvalidLogConfigException::invalidMode(key: 'log.file_mode', mode: 0o1000))->toBeInstanceOf(
+        LogException::class,
+    );
 });
 
 it('reports an invalid permission mode in octal with the config key', function () {
-    $exception = InvalidLogConfigException::invalidMode('log.file_mode', 0o1000);
+    $exception = InvalidLogConfigException::invalidMode(key: 'log.file_mode', mode: 0o1000);
 
     expect($exception->getMessage())->toBe("Invalid permission mode 01000 for 'log.file_mode'")
         ->and($exception->getSuggestion())->toContain('0600');

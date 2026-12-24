@@ -59,10 +59,10 @@ class OtherDeviceWorld
         public bool $deviceStorage = true,
     ) {
         $this->clock = new FakeClock('2026-01-01 12:00:00');
-        $this->tokenManager = new RememberTokenManager($this->clock, lifetime: Duration::fromMinutes(60));
+        $this->tokenManager = new RememberTokenManager($this->clock, Duration::fromMinutes(60));
         $this->storage = new InMemoryRememberTokenStorage($this->clock);
-        $this->user = new VersionedUser(id: 42);
-        $this->plainUser = new FakeAuthenticatable(id: 7);
+        $this->user = new VersionedUser(42);
+        $this->plainUser = new FakeAuthenticatable(7);
         $this->provider = new FakeUserProvider([42 => $this->user, 7 => $this->plainUser]);
         $this->persister = new FakeUserPersister();
         $this->events = new FakeEventDispatcher();
@@ -90,12 +90,12 @@ class OtherDeviceWorld
         $container->instance(UserPersisterInterface::class, $this->persister);
 
         return new SessionGuard(
-            session: $browser['session'],
-            provider: $this->provider,
-            name: 'web',
-            cookieJar: $browser['cookies'],
-            tokenManager: $this->tokenManager,
-            eventDispatcher: $this->events,
+            $browser['session'],
+            $this->provider,
+            'web',
+            $browser['cookies'],
+            $this->tokenManager,
+            $this->events,
             rememberTokenStorage: $this->deviceStorage ? $this->storage : null,
             userPersisterResolver: $withPersister
                 ? new UserPersisterResolver(new AuthConfig(new FakeConfigRepository([])), $container)
@@ -173,9 +173,9 @@ it('deletes the other remember-me devices and keeps the current one', function (
     $laptop = $world->browser();
     $phone = $world->browser();
     $tablet = $world->browser();
-    $world->guardFor($laptop)->login($world->user, remember: true);
-    $world->guardFor($phone)->login($world->user, remember: true);
-    $world->guardFor($tablet)->login($world->user, remember: true);
+    $world->guardFor($laptop)->login($world->user, true);
+    $world->guardFor($phone)->login($world->user, true);
+    $world->guardFor($tablet)->login($world->user, true);
     $laptopSelector = explode(':', (string) $laptop['cookies']->get('remember_web'))[0];
 
     $world->guardFor($laptop)->logoutOtherDevices($world->user);
@@ -192,8 +192,8 @@ it('deletes every remember-me device when the current cookie belongs to another 
     $world = new OtherDeviceWorld();
     $phone = $world->browser();
     $adminBrowser = $world->browser();
-    $world->guardFor($phone)->login($world->user, remember: true);
-    $world->guardFor($adminBrowser)->login($world->plainUser, remember: true);
+    $world->guardFor($phone)->login($world->user, true);
+    $world->guardFor($adminBrowser)->login($world->plainUser, true);
 
     $world->guardFor($adminBrowser)->logoutOtherDevices($world->user);
 
@@ -206,10 +206,10 @@ it('deletes every remember-me device when the current cookie belongs to another 
 it(
     'rotates the single-column token without device storage and keeps the current device remembered',
     function (): void {
-        $world = new OtherDeviceWorld(deviceStorage: false);
+        $world = new OtherDeviceWorld(false);
         $laptop = $world->browser();
         $phone = $world->browser();
-        $world->guardFor($laptop)->login($world->user, remember: true);
+        $world->guardFor($laptop)->login($world->user, true);
         $phone['cookies']->set('remember_web', (string) $laptop['cookies']->get('remember_web'));
         $oldCookie = $laptop['cookies']->get('remember_web');
         $expiresAt = $world->user->getRememberTokenExpiresAt();
@@ -229,10 +229,10 @@ it(
 it(
     'clears the single-column token without device storage when the current device is not remembered',
     function (): void {
-        $world = new OtherDeviceWorld(deviceStorage: false);
+        $world = new OtherDeviceWorld(false);
         $phone = $world->browser();
         $laptop = $world->browser();
-        $world->guardFor($phone)->login($world->user, remember: true);
+        $world->guardFor($phone)->login($world->user, true);
         $world->guardFor($laptop)->login($world->user);
 
         $world->guardFor($laptop)->logoutOtherDevices($world->user);
@@ -266,10 +266,10 @@ it('only revokes remember-me devices for a user without a session version', func
     $world = new OtherDeviceWorld();
     $laptop = $world->browser();
     $phone = $world->browser();
-    $world->guardFor($laptop)->login($world->plainUser, remember: true);
-    $world->guardFor($phone)->login($world->plainUser, remember: true);
+    $world->guardFor($laptop)->login($world->plainUser, true);
+    $world->guardFor($phone)->login($world->plainUser, true);
 
-    $world->guardFor($laptop, withPersister: false)->logoutOtherDevices($world->plainUser);
+    $world->guardFor($laptop, false)->logoutOtherDevices($world->plainUser);
 
     expect($world->storage->tokensFor('web', 7))->toHaveCount(1)
         ->and($world->persister->persisted())->toBe([])
@@ -281,7 +281,7 @@ it('throws for a versioned user when the guard has no user persister resolver', 
     $laptop = $world->browser();
     $world->guardFor($laptop)->login($world->user);
 
-    expect(fn () => $world->guardFor($laptop, withPersister: false)->logoutOtherDevices($world->user))
+    expect(fn () => $world->guardFor($laptop, false)->logoutOtherDevices($world->user))
         ->toThrow(AuthException::class, "Guard 'web' cannot end other sessions");
 });
 
@@ -370,12 +370,12 @@ function outsideRequestGuard(
     );
 
     return new SessionGuard(
-        session: $session,
-        provider: $world->provider,
-        name: 'web',
-        cookieJar: new RequestCookieJar(new AuthConfig(new FakeConfigRepository()), $world->clock),
-        tokenManager: $world->tokenManager,
-        eventDispatcher: $world->events,
+        $session,
+        $world->provider,
+        'web',
+        new RequestCookieJar(new AuthConfig(new FakeConfigRepository()), $world->clock),
+        $world->tokenManager,
+        $world->events,
         rememberTokenStorage: $world->deviceStorage ? $world->storage : null,
         userPersisterResolver: new UserPersisterResolver(new AuthConfig(new FakeConfigRepository()), $container),
     );
@@ -383,11 +383,11 @@ function outsideRequestGuard(
 
 it('ends every session and remembered device of the user outside a request', function (): void {
     foreach ([true, false] as $deviceStorage) {
-        $world = new OtherDeviceWorld(deviceStorage: $deviceStorage);
+        $world = new OtherDeviceWorld($deviceStorage);
         $laptop = $world->browser();
         $phone = $world->browser();
-        $world->guardFor($laptop)->login($world->user, remember: true);
-        $world->guardFor($phone)->login($world->user, remember: true);
+        $world->guardFor($laptop)->login($world->user, true);
+        $world->guardFor($phone)->login($world->user, true);
 
         outsideRequestGuard($world)->logoutOtherDevices($world->user);
 
@@ -407,11 +407,11 @@ it('throws from logoutOtherDevices inside a request without a session', function
     $currentRequest = new CurrentRequest();
     $currentRequest->set(new Request());
     $guard = new SessionGuard(
-        session: new FakeSession(),
-        provider: $world->provider,
-        name: 'web',
-        cookieJar: new FakeCookieJar(),
-        tokenManager: $world->tokenManager,
+        new FakeSession(),
+        $world->provider,
+        'web',
+        new FakeCookieJar(),
+        $world->tokenManager,
         rememberTokenStorage: $world->storage,
         currentRequest: $currentRequest,
     );
@@ -437,7 +437,7 @@ it('rejects an old single-column cookie after logging out other devices with dev
 it('does not write the remember token column when the user has none and device storage is bound', function (): void {
     $world = new OtherDeviceWorld();
     $laptop = $world->browser();
-    $world->guardFor($laptop)->login($world->user, remember: true);
+    $world->guardFor($laptop)->login($world->user, true);
 
     $world->guardFor($laptop)->logoutOtherDevices($world->user);
 

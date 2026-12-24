@@ -33,7 +33,7 @@ readonly class PostService
         $post = new Post(title: $title, body: $body);
         // ... save to database
 
-        $this->eventDispatcher->dispatch(new PostCreated(post: $post));
+        $this->eventDispatcher->dispatch(new PostCreated($post));
 
         return $post;
     }

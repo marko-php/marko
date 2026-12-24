@@ -53,7 +53,7 @@ class CacheRestartSignal implements RestartSignalInterface
             !is_string($token)
             || $token === ''
         ) {
-            throw QueueException::restartSignalCacheValueInvalid(self::KEY, get_debug_type($token));
+            throw QueueException::restartSignalCacheValueInvalid(key: self::KEY, type: get_debug_type($token));
         }
 
         return $token;

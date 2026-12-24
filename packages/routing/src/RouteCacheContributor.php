@@ -75,17 +75,20 @@ readonly class RouteCacheContributor implements DiscoveryCacheContributorInterfa
 
         foreach ($section as $index => $record) {
             if (!is_array($record)) {
-                throw DiscoveryCacheException::malformedSection(self::KEY, "route $index must be an array");
+                throw DiscoveryCacheException::malformedSection(
+                    key: self::KEY,
+                    reason: "route $index must be an array",
+                );
             }
 
             $routes->add(new RouteDefinition(
-                method: $this->stringField($record, $index, 'method'),
-                path: $this->stringField($record, $index, 'path'),
-                controller: $this->stringField($record, $index, 'controller'),
-                action: $this->stringField($record, $index, 'action'),
-                middleware: $this->stringListField($record, $index, 'middleware'),
-                name: $this->nullableStringField($record, $index, 'name'),
-                withoutMiddleware: $this->stringListField($record, $index, 'withoutMiddleware'),
+                $this->stringField($record, $index, 'method'),
+                $this->stringField($record, $index, 'path'),
+                $this->stringField($record, $index, 'controller'),
+                $this->stringField($record, $index, 'action'),
+                $this->stringListField($record, $index, 'middleware'),
+                $this->nullableStringField($record, $index, 'name'),
+                $this->stringListField($record, $index, 'withoutMiddleware'),
             ));
         }
 
@@ -106,7 +109,10 @@ readonly class RouteCacheContributor implements DiscoveryCacheContributorInterfa
             !isset($record[$field])
             || !is_string($record[$field])
         ) {
-            throw DiscoveryCacheException::malformedSection(self::KEY, "route $index.$field must be a string");
+            throw DiscoveryCacheException::malformedSection(
+                key: self::KEY,
+                reason: "route $index.$field must be a string",
+            );
         }
 
         return $record[$field];
@@ -129,7 +135,10 @@ readonly class RouteCacheContributor implements DiscoveryCacheContributorInterfa
                 && !is_string($record[$field])
             )
         ) {
-            throw DiscoveryCacheException::malformedSection(self::KEY, "route $index.$field must be a string or null");
+            throw DiscoveryCacheException::malformedSection(
+                key: self::KEY,
+                reason: "route $index.$field must be a string or null",
+            );
         }
 
         return $record[$field];
@@ -152,8 +161,8 @@ readonly class RouteCacheContributor implements DiscoveryCacheContributorInterfa
             || !array_all($record[$field], is_string(?))
         ) {
             throw DiscoveryCacheException::malformedSection(
-                self::KEY,
-                "route $index.$field must be a list of strings",
+                key: self::KEY,
+                reason: "route $index.$field must be a list of strings",
             );
         }
 

@@ -183,20 +183,20 @@ function authManagerWith(
     ?FakeGuard $api = null,
 ): AuthManager {
     $manager = new AuthManager(
-        config: new AuthConfig(new FakeConfigRepository([
+        new AuthConfig(new FakeConfigRepository([
             'authentication.default.guard' => 'web',
             'authentication.guards' => [
                 'web' => ['driver' => 'session', 'provider' => 'users'],
                 'api' => ['driver' => 'token', 'provider' => 'users'],
             ],
         ])),
-        session: new FakeSession(),
-        providerResolver: BoundProviderResolver::for(new FakeUserProvider()),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        new FakeSession(),
+        BoundProviderResolver::for(new FakeUserProvider()),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
     $manager->useGuard('web', $web);
 
@@ -216,18 +216,18 @@ function dispatchCurrentUser(
 ): Response {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/account',
-        controller: $controller::class,
-        action: 'action',
+        'GET',
+        '/account',
+        $controller::class,
+        'action',
     ));
 
     $container = new Container();
     $container->instance($controller::class, $controller);
     $container->instance(AuthManager::class, $manager);
 
-    return new Router(matcher: new RouteMatcher($routes), container: $container)->handle(new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/account', 'HTTP_ACCEPT' => 'application/json'],
+    return new Router(new RouteMatcher($routes), $container)->handle(new Request(
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/account', 'HTTP_ACCEPT' => 'application/json'],
     ));
 }
 
@@ -308,7 +308,7 @@ describe('#[CurrentUser]', function (): void {
         string $reason,
     ): void {
         $parameter = new ReflectionParameter([$controller, 'action'], 0);
-        $route = new RouteDefinition(method: 'GET', path: '/account', controller: $controller, action: 'action');
+        $route = new RouteDefinition('GET', '/account', $controller, 'action');
 
         foreach ([
             'validate' => fn () => new CurrentUser()->validate($parameter, $route),

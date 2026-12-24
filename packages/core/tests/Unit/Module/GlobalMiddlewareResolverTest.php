@@ -36,8 +36,8 @@ function makeModuleManifest(
     array $globalMiddleware = [],
 ): ModuleManifest {
     return new ModuleManifest(
-        name: $name,
-        version: '1.0.0',
+        $name,
+        '1.0.0',
         source: $source,
         globalMiddleware: $globalMiddleware,
     );
@@ -52,9 +52,9 @@ it('accepts globalMiddleware as a flat list of class strings', function (): void
     makeMiddlewareClass('Acme\Mw\BetaMiddleware');
 
     $module = makeModuleManifest(
-        name: 'acme/test',
-        source: 'vendor',
-        globalMiddleware: [
+        'acme/test',
+        'vendor',
+        [
             'Acme\Mw\AlphaMiddleware',
             'Acme\Mw\BetaMiddleware',
         ],
@@ -72,9 +72,9 @@ it('rejects array-form entries with a helpful exception', function (): void {
     makeMiddlewareClass('Acme\Mw\ArrayFormMiddleware');
 
     $module = makeModuleManifest(
-        name: 'acme/test',
-        source: 'vendor',
-        globalMiddleware: [
+        'acme/test',
+        'vendor',
+        [
             ['class' => 'Acme\Mw\ArrayFormMiddleware', 'priority' => 10],
         ],
     );
@@ -96,9 +96,9 @@ it('preserves declaration order within a single module', function (): void {
     makeMiddlewareClass('Acme\Mw\ThirdMiddleware');
 
     $module = makeModuleManifest(
-        name: 'acme/test',
-        source: 'vendor',
-        globalMiddleware: [
+        'acme/test',
+        'vendor',
+        [
             'Acme\Mw\FirstMiddleware',
             'Acme\Mw\SecondMiddleware',
             'Acme\Mw\ThirdMiddleware',
@@ -123,19 +123,19 @@ it('preserves module load order across modules', function (): void {
 
     $modules = [
         makeModuleManifest(
-            name: 'acme/page-cache',
-            source: 'vendor',
-            globalMiddleware: ['Acme\Mw\PageCacheMiddleware'],
+            'acme/page-cache',
+            'vendor',
+            ['Acme\Mw\PageCacheMiddleware'],
         ),
         makeModuleManifest(
-            name: 'acme/session',
-            source: 'vendor',
-            globalMiddleware: ['Acme\Mw\SessionMiddleware'],
+            'acme/session',
+            'vendor',
+            ['Acme\Mw\SessionMiddleware'],
         ),
         makeModuleManifest(
-            name: 'acme/layout',
-            source: 'vendor',
-            globalMiddleware: ['Acme\Mw\LayoutMiddleware'],
+            'acme/layout',
+            'vendor',
+            ['Acme\Mw\LayoutMiddleware'],
         ),
     ];
 
@@ -155,14 +155,14 @@ it('merges globalMiddleware from multiple modules in module order', function ():
 
     $modules = [
         makeModuleManifest(
-            name: 'acme/a',
-            source: 'vendor',
-            globalMiddleware: ['Acme\Mw\ModuleAFirst', 'Acme\Mw\ModuleASecond'],
+            'acme/a',
+            'vendor',
+            ['Acme\Mw\ModuleAFirst', 'Acme\Mw\ModuleASecond'],
         ),
         makeModuleManifest(
-            name: 'acme/b',
-            source: 'vendor',
-            globalMiddleware: ['Acme\Mw\ModuleBOnly'],
+            'acme/b',
+            'vendor',
+            ['Acme\Mw\ModuleBOnly'],
         ),
     ];
 
@@ -184,14 +184,14 @@ it('deduplicates by class string, emitting each middleware once', function (): v
 
     $modules = [
         makeModuleManifest(
-            name: 'acme/first',
-            source: 'vendor',
-            globalMiddleware: ['Acme\Mw\DupedMiddleware'],
+            'acme/first',
+            'vendor',
+            ['Acme\Mw\DupedMiddleware'],
         ),
         makeModuleManifest(
-            name: 'acme/second',
-            source: 'vendor',
-            globalMiddleware: ['Acme\Mw\DupedMiddleware'],
+            'acme/second',
+            'vendor',
+            ['Acme\Mw\DupedMiddleware'],
         ),
     ];
 
@@ -208,14 +208,14 @@ it('lets a higher-source declaration override the position of a lower-source one
 
     $modules = [
         makeModuleManifest(
-            name: 'acme/vendor-pkg',
-            source: 'vendor',
-            globalMiddleware: ['Acme\Mw\OverrideA', 'Acme\Mw\OverrideB'],
+            'acme/vendor-pkg',
+            'vendor',
+            ['Acme\Mw\OverrideA', 'Acme\Mw\OverrideB'],
         ),
         makeModuleManifest(
-            name: 'acme/app-module',
-            source: 'app',
-            globalMiddleware: ['Acme\Mw\OverrideA'],
+            'acme/app-module',
+            'app',
+            ['Acme\Mw\OverrideA'],
         ),
     ];
 
@@ -233,14 +233,14 @@ it('does not let a lower-source declaration override a higher-source position', 
 
     $modules = [
         makeModuleManifest(
-            name: 'acme/app-module',
-            source: 'app',
-            globalMiddleware: ['Acme\Mw\KeepAppPosition'],
+            'acme/app-module',
+            'app',
+            ['Acme\Mw\KeepAppPosition'],
         ),
         makeModuleManifest(
-            name: 'acme/vendor-pkg',
-            source: 'vendor',
-            globalMiddleware: ['Acme\Mw\KeepAppPosition', 'Acme\Mw\AfterIt'],
+            'acme/vendor-pkg',
+            'vendor',
+            ['Acme\Mw\KeepAppPosition', 'Acme\Mw\AfterIt'],
         ),
     ];
 
@@ -258,9 +258,9 @@ it('does not let a lower-source declaration override a higher-source position', 
 
 it('throws a clear exception when a declared class does not exist', function (): void {
     $module = makeModuleManifest(
-        name: 'acme/test',
-        source: 'vendor',
-        globalMiddleware: ['Acme\Mw\NonExistentMiddleware'],
+        'acme/test',
+        'vendor',
+        ['Acme\Mw\NonExistentMiddleware'],
     );
 
     expect(fn () => (new GlobalMiddlewareResolver())->resolve([$module]))
@@ -274,9 +274,9 @@ it('throws a clear exception when a declared class does not implement Middleware
     eval('namespace Acme\\Mw; class NotAMiddleware {}');
 
     $module = makeModuleManifest(
-        name: 'acme/test',
-        source: 'vendor',
-        globalMiddleware: ['Acme\Mw\NotAMiddleware'],
+        'acme/test',
+        'vendor',
+        ['Acme\Mw\NotAMiddleware'],
     );
 
     expect(fn () => (new GlobalMiddlewareResolver())->resolve([$module]))
@@ -288,9 +288,9 @@ it('throws a clear exception when a declared class does not implement Middleware
 
 it('throws a clear exception when an entry is not a string', function (): void {
     $module = makeModuleManifest(
-        name: 'acme/test',
-        source: 'vendor',
-        globalMiddleware: [123],
+        'acme/test',
+        'vendor',
+        [123],
     );
 
     expect(fn () => (new GlobalMiddlewareResolver())->resolve([$module]))
@@ -306,8 +306,8 @@ it('throws a clear exception when an entry is not a string', function (): void {
 
 it('returns empty array when modules exist but none declare globalMiddleware', function (): void {
     $modules = [
-        makeModuleManifest(name: 'acme/empty-one', source: 'vendor'),
-        makeModuleManifest(name: 'acme/empty-two', source: 'modules'),
+        makeModuleManifest('acme/empty-one', 'vendor'),
+        makeModuleManifest('acme/empty-two', 'modules'),
     ];
 
     expect((new GlobalMiddlewareResolver())->resolve($modules))->toBe([]);

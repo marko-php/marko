@@ -49,21 +49,21 @@ function handleUpload(
     $container = new Container($preferenceRegistry);
     $container->bind(ValidatorInterface::class, Validator::class);
     $router = new RoutingBootstrapper(
-        modules: [],
-        container: $container,
-        preferenceRegistry: $preferenceRegistry,
-        classFileParser: new ClassFileParser(),
+        [],
+        $container,
+        $preferenceRegistry,
+        new ClassFileParser(),
     )->boot([]);
 
     $container->get(RouteCollection::class)->add(new RouteDefinition(
-        method: 'POST',
-        path: '/avatar',
-        controller: AvatarController::class,
-        action: 'upload',
+        'POST',
+        '/avatar',
+        AvatarController::class,
+        'upload',
     ));
 
     return $router->handle(new Request(
-        server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/avatar', 'HTTP_ACCEPT' => 'application/json'],
+        ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/avatar', 'HTTP_ACCEPT' => 'application/json'],
         post: ['name' => 'Ada'],
         files: $files,
     ));
@@ -71,7 +71,7 @@ function handleUpload(
 
 it('returns 422 with the file errors keyed by field', function (): void {
     $response = handleUpload([
-        'avatar' => TestUploads::text(clientFilename: 'avatar.png', clientMediaType: 'image/png'),
+        'avatar' => TestUploads::text('avatar.png', 'image/png'),
     ]);
     $body = json_decode($response->body(), true);
 

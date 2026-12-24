@@ -207,11 +207,11 @@ describe('SessionFlashData', function (): void {
 
         $runner->request(function (SessionFlashData $flash): void {
             expect($flash->get('notice'))->toBe('Saved');
-        }, lazy: true);
+        }, true);
 
         $runner->request(function (SessionFlashData $flash): void {
             expect($flash->has('notice'))->toBeFalse();
-        }, lazy: true);
+        }, true);
     });
 
     it('extends a value for one more request with keep()', function (): void {

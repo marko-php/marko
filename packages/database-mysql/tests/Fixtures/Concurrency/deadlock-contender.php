@@ -17,11 +17,11 @@ use Marko\Database\MySql\Tests\Fixtures\SharedConnection\SharedConnectionContain
 require dirname(__DIR__, 5) . '/vendor/autoload.php';
 
 $connection = new MySqlConnection(SharedConnectionContainer::config(
-    host: (string) getenv('MARKO_TEST_MYSQL_HOST'),
-    port: (int) (getenv('MARKO_TEST_MYSQL_PORT') ?: 3306),
-    database: getenv('MARKO_TEST_MYSQL_DATABASE') ?: 'marko_test',
-    username: getenv('MARKO_TEST_MYSQL_USERNAME') ?: 'root',
-    password: getenv('MARKO_TEST_MYSQL_PASSWORD') ?: '',
+    (string) getenv('MARKO_TEST_MYSQL_HOST'),
+    (int) (getenv('MARKO_TEST_MYSQL_PORT') ?: 3306),
+    getenv('MARKO_TEST_MYSQL_DATABASE') ?: 'marko_test',
+    getenv('MARKO_TEST_MYSQL_USERNAME') ?: 'root',
+    getenv('MARKO_TEST_MYSQL_PASSWORD') ?: '',
 ));
 
 $connection->beginTransaction();

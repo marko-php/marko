@@ -89,16 +89,20 @@ class MySqlExceptionTranslator
                 constraintName: $this->match('/CONSTRAINT `([^`]+)` failed/', $serverMessage),
                 table: $this->match('/failed for `[^`]+`\.`([^`]+)`/', $serverMessage) ?? $this->tableFromSql($sql),
             ),
-            1213 => DeadlockException::fromDriverError($exception, $sql, $bindings),
-            1020 => SerializationFailureException::fromDriverError($exception, $sql, $bindings),
-            1205, 3572 => LockTimeoutException::fromDriverError($exception, $sql, $bindings),
+            1213 => DeadlockException::fromDriverError(previous: $exception, sql: $sql, bindings: $bindings),
+            1020 => SerializationFailureException::fromDriverError(
+                previous: $exception,
+                sql: $sql,
+                bindings: $bindings,
+            ),
+            1205, 3572 => LockTimeoutException::fromDriverError(previous: $exception, sql: $sql, bindings: $bindings),
             1053, 1927, 2006, 2013, 2055, 4031 => LostConnectionException::fromDriverError(
-                $exception,
-                $sql,
-                $bindings,
+                previous: $exception,
+                sql: $sql,
+                bindings: $bindings,
             ),
             null => $this->unclassified($exception, $sql, $bindings, $serverMessage),
-            default => QueryException::fromDriverError($exception, $sql, $bindings),
+            default => QueryException::fromDriverError(previous: $exception, sql: $sql, bindings: $bindings),
         };
     }
 
@@ -118,10 +122,10 @@ class MySqlExceptionTranslator
             stripos($serverMessage, 'server has gone away') !== false
             || stripos($serverMessage, 'Lost connection to') !== false
         ) {
-            return LostConnectionException::fromDriverError($exception, $sql, $bindings);
+            return LostConnectionException::fromDriverError(previous: $exception, sql: $sql, bindings: $bindings);
         }
 
-        return QueryException::fromDriverError($exception, $sql, $bindings);
+        return QueryException::fromDriverError(previous: $exception, sql: $sql, bindings: $bindings);
     }
 
     /**

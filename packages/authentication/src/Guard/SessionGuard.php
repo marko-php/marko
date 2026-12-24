@@ -183,9 +183,9 @@ class SessionGuard implements ChallengeableGuardInterface, ImpersonationGuardInt
         $this->session->remove(PasswordConfirmationInterface::SESSION_KEY);
 
         $this->eventDispatcher?->dispatch(new ImpersonationStartedEvent(
-            impersonator: $administrator,
-            target: $storedTarget,
-            guard: $this->name,
+            $administrator,
+            $storedTarget,
+            $this->name,
         ));
     }
 
@@ -210,9 +210,9 @@ class SessionGuard implements ChallengeableGuardInterface, ImpersonationGuardInt
         $this->cachedUser = $administrator;
 
         $this->eventDispatcher?->dispatch(new ImpersonationStoppedEvent(
-            impersonator: $administrator,
-            target: $target,
-            guard: $this->name,
+            $administrator,
+            $target,
+            $this->name,
         ));
     }
 
@@ -267,23 +267,23 @@ class SessionGuard implements ChallengeableGuardInterface, ImpersonationGuardInt
 
         if ($storedTarget === null) {
             throw AuthException::impersonationTargetNotFound(
-                $this->name,
-                $target->getAuthIdentifier(),
-                $this->provider::class,
+                guard: $this->name,
+                id: $target->getAuthIdentifier(),
+                provider: $this->provider::class,
             );
         }
 
         if ($storedTarget::class !== $target::class) {
             throw AuthException::impersonationTargetFromAnotherProvider(
-                $this->name,
-                $target->getAuthIdentifier(),
-                $target::class,
-                $storedTarget::class,
+                guard: $this->name,
+                id: $target->getAuthIdentifier(),
+                givenClass: $target::class,
+                storedClass: $storedTarget::class,
             );
         }
 
         if ((string) $storedTarget->getAuthIdentifier() === (string) $administrator->getAuthIdentifier()) {
-            throw AuthException::impersonatingSelf($this->name, $storedTarget->getAuthIdentifier());
+            throw AuthException::impersonatingSelf(guard: $this->name, id: $storedTarget->getAuthIdentifier());
         }
 
         return $storedTarget;
@@ -811,8 +811,8 @@ class SessionGuard implements ChallengeableGuardInterface, ImpersonationGuardInt
         $this->loginThrottle?->recordFailure($this->name, $credentials, $user);
 
         $this->eventDispatcher?->dispatch(new FailedLoginEvent(
-            credentials: $credentials,
-            guard: $this->name,
+            $credentials,
+            $this->name,
         ));
     }
 
@@ -877,9 +877,9 @@ class SessionGuard implements ChallengeableGuardInterface, ImpersonationGuardInt
         }
 
         return new ImpersonationStoppedEvent(
-            impersonator: $administrator,
-            target: $target,
-            guard: $this->name,
+            $administrator,
+            $target,
+            $this->name,
         );
     }
 
@@ -921,9 +921,9 @@ class SessionGuard implements ChallengeableGuardInterface, ImpersonationGuardInt
         bool $remember,
     ): void {
         $this->eventDispatcher?->dispatch(new LoginEvent(
-            user: $user,
-            guard: $this->name,
-            remember: $remember,
+            $user,
+            $this->name,
+            $remember,
         ));
     }
 
@@ -971,12 +971,12 @@ class SessionGuard implements ChallengeableGuardInterface, ImpersonationGuardInt
         $validator = $tokenManager->generate();
 
         $rememberTokenStorage->store(new RememberTokenRecord(
-            guard: $this->name,
-            userId: $user->getAuthIdentifier(),
-            selector: $selector,
-            validatorHash: $tokenManager->hash($validator),
-            expiresAt: $expiresAt,
-            userAgent: $this->currentUserAgent(),
+            $this->name,
+            $user->getAuthIdentifier(),
+            $selector,
+            $tokenManager->hash($validator),
+            $expiresAt,
+            $this->currentUserAgent(),
         ));
 
         return $selector . ':' . $validator;
@@ -1001,7 +1001,7 @@ class SessionGuard implements ChallengeableGuardInterface, ImpersonationGuardInt
             $user->getRememberToken() !== $hashedToken
             || $user->getRememberTokenExpiresAt()?->getTimestamp() !== $expiresAt->getTimestamp()
         ) {
-            throw AuthException::rememberTokenNotStored($this->name, $this->provider::class);
+            throw AuthException::rememberTokenNotStored(guard: $this->name, provider: $this->provider::class);
         }
 
         return $user->getAuthIdentifier() . '|' . $token;
@@ -1082,7 +1082,7 @@ class SessionGuard implements ChallengeableGuardInterface, ImpersonationGuardInt
     private function sessionUnavailable(): AuthException
     {
         return $this->inRequest()
-            ? AuthException::middlewareNotRun($this->name, SessionMiddleware::class)
+            ? AuthException::middlewareNotRun(guard: $this->name, middleware: SessionMiddleware::class)
             : AuthException::noCurrentRequest($this->name);
     }
 
@@ -1148,9 +1148,9 @@ class SessionGuard implements ChallengeableGuardInterface, ImpersonationGuardInt
 
             if ($administrator !== null) {
                 $this->eventDispatcher?->dispatch(new ImpersonationStoppedEvent(
-                    impersonator: $administrator,
-                    target: $user,
-                    guard: $this->name,
+                    $administrator,
+                    $user,
+                    $this->name,
                 ));
             }
 
@@ -1280,8 +1280,8 @@ class SessionGuard implements ChallengeableGuardInterface, ImpersonationGuardInt
         }
 
         $this->eventDispatcher?->dispatch(new OtherDevicesLoggedOutEvent(
-            user: $user,
-            guard: $this->name,
+            $user,
+            $this->name,
         ));
     }
 
@@ -1379,8 +1379,8 @@ class SessionGuard implements ChallengeableGuardInterface, ImpersonationGuardInt
         AuthenticatableInterface $user,
     ): void {
         $this->eventDispatcher?->dispatch(new LogoutEvent(
-            user: $user,
-            guard: $this->name,
+            $user,
+            $this->name,
         ));
     }
 

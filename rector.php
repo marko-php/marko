@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Marko\Tools\Rector\PositionalArgumentsRector;
 use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessParamTagRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessReturnTagRector;
@@ -12,6 +13,8 @@ use Rector\Php80\Rector\Identical\StrStartsWithRector;
 use Rector\Php80\Rector\NotIdentical\StrContainsRector;
 use Rector\Php84\Rector\Foreach_\ForeachToArrayAnyRector;
 use Rector\Php85\Rector\ArrayDimFetch\ArrayFirstLastRector;
+
+require_once __DIR__ . '/tools/rector/src/PositionalArgumentsRector.php';
 
 return RectorConfig::configure()
     ->withPaths([
@@ -35,4 +38,5 @@ return RectorConfig::configure()
         RemoveUselessParamTagRector::class,
         RemoveUselessReturnTagRector::class,
         RemoveUselessVarTagRector::class,
+        PositionalArgumentsRector::class,
     ]);

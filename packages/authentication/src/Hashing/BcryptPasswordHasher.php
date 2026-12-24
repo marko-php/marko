@@ -38,7 +38,10 @@ class BcryptPasswordHasher implements PasswordHasherInterface
         #[SensitiveParameter] string $password,
     ): string {
         if (strlen($password) > self::MAX_PASSWORD_BYTES) {
-            throw InvalidPasswordException::tooLong(self::MAX_PASSWORD_BYTES, strlen($password));
+            throw InvalidPasswordException::tooLong(
+                maxBytes: self::MAX_PASSWORD_BYTES,
+                actualBytes: strlen($password),
+            );
         }
 
         if (str_contains($password, "\0")) {

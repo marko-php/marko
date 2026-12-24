@@ -150,7 +150,7 @@ describe('JobRunner', function (): void {
     });
 
     it('counts an exception and rethrows it when handle() throws', function (): void {
-        $job = new JobRunnerPlainJob(fails: true);
+        $job = new JobRunnerPlainJob(true);
         $runner = new JobRunner(new Container(), new FakeEventDispatcher());
 
         expect(fn () => $runner->run($job, 'default'))->toThrow(RuntimeException::class, 'plain job failed')
@@ -236,7 +236,7 @@ describe('JobRunner', function (): void {
         $events = new FakeEventDispatcher();
         $runner = new JobRunner(new Container(), $events);
 
-        expect(fn () => $runner->run(new JobRunnerPlainJob(fails: true), 'default'))->toThrow(RuntimeException::class);
+        expect(fn () => $runner->run(new JobRunnerPlainJob(true), 'default'))->toThrow(RuntimeException::class);
 
         expect($events->dispatched(JobProcessingEvent::class))->toHaveCount(1)
             ->and($events->dispatched(JobProcessedEvent::class))->toBe([]);

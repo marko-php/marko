@@ -114,9 +114,9 @@ readonly class CheckConfigSectionsOnBoot
         }
 
         throw ConfigSectionException::inheritedConstructor(
-            $built,
-            $replaced,
-            $this->configSectionDefinition->sectionName(new ReflectionClass($replaced)),
+            preference: $built,
+            replaced: $replaced,
+            section: $this->configSectionDefinition->sectionName(new ReflectionClass($replaced)),
         );
     }
 }

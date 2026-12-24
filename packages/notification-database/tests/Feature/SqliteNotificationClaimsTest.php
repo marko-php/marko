@@ -118,7 +118,7 @@ it('does nothing when a claim that does not exist is released', function (string
 
 it('keeps a claim for the configured number of days and allows a new one after that', function (string $kind): void {
     withSqliteClaims($kind, function (SqliteTestDatabase $database, FakeClock $clock): void {
-        $store = ClaimsTable::store($database->connection, $clock, retentionDays: 3);
+        $store = ClaimsTable::store($database->connection, $clock, 3);
         $notifiable = new ClaimNotifiable();
 
         $store->claim('order-shipped:42', $notifiable, 'mail');
@@ -138,7 +138,7 @@ it('keeps a claim for the configured number of days and allows a new one after t
 
 it('renews an expired claim that was not cleaned up yet', function (string $kind): void {
     withSqliteClaims($kind, function (SqliteTestDatabase $database, FakeClock $clock): void {
-        $store = ClaimsTable::store($database->connection, $clock, retentionDays: 3);
+        $store = ClaimsTable::store($database->connection, $clock, 3);
         $notifiable = new ClaimNotifiable();
 
         $store->claim('order-shipped:42', $notifiable, 'mail');
@@ -159,7 +159,7 @@ it('claims again when another process deletes the expired claim while it is rene
     );
     ClaimsTable::create($connection, new SqliteGenerator(DatabaseTimezoneConfig::fromName('UTC')));
     $clock = ClaimsTable::clock();
-    $store = ClaimsTable::store($connection, $clock, retentionDays: 3);
+    $store = ClaimsTable::store($connection, $clock, 3);
     $notifiable = new ClaimNotifiable();
 
     $store->claim('order-shipped:42', $notifiable, 'mail');
@@ -174,7 +174,7 @@ it('claims again when another process deletes the expired claim while it is rene
 
 it('deletes at most 100 expired claims with each new claim', function (string $kind): void {
     withSqliteClaims($kind, function (SqliteTestDatabase $database, FakeClock $clock): void {
-        $store = ClaimsTable::store($database->connection, $clock, retentionDays: 3);
+        $store = ClaimsTable::store($database->connection, $clock, 3);
         insertSqliteClaims($database->connection, 101, '2026-02-01 12:00:00');
 
         $store->claim('order-shipped:42', new ClaimNotifiable(), 'mail');
@@ -186,7 +186,7 @@ it('deletes at most 100 expired claims with each new claim', function (string $k
 
 it('keeps claims forever and deletes none when the retention is null', function (string $kind): void {
     withSqliteClaims($kind, function (SqliteTestDatabase $database, FakeClock $clock): void {
-        $store = ClaimsTable::store($database->connection, $clock, retentionDays: null);
+        $store = ClaimsTable::store($database->connection, $clock, null);
         $notifiable = new ClaimNotifiable();
         insertSqliteClaims($database->connection, 3, '2000-01-01 00:00:00');
 
@@ -201,7 +201,7 @@ it('keeps claims forever and deletes none when the retention is null', function 
 it('stores the claim time in the database timezone', function (string $kind): void {
     withSqliteClaims($kind, function (SqliteTestDatabase $database): void {
         $clock = new FakeClock('2026-03-01 12:00:00 UTC');
-        $store = ClaimsTable::store($database->connection, $clock, retentionDays: 3, timezone: 'Asia/Tokyo');
+        $store = ClaimsTable::store($database->connection, $clock, 3, 'Asia/Tokyo');
         $notifiable = new ClaimNotifiable();
 
         $store->claim('order-shipped:42', $notifiable, 'mail');

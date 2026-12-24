@@ -189,7 +189,7 @@ it('leaves the 422 response body unchanged when errors carry rule names', functi
 
     $response = new ExceptionRenderer()->render(
         ValidationException::withErrors($errors),
-        new Request(server: ['HTTP_ACCEPT' => 'application/json']),
+        new Request(['HTTP_ACCEPT' => 'application/json']),
     );
 
     expect($errors->failedRules('email'))->toBe(['required'])

@@ -49,8 +49,8 @@ beforeEach(function (): void {
     $this->metadataFactory = new EntityMetadataFactory();
     $this->schemaBuilder = new SchemaBuilder();
     $this->registry = new SchemaRegistry(
-        metadataFactory: $this->metadataFactory,
-        schemaBuilder: $this->schemaBuilder,
+        $this->metadataFactory,
+        $this->schemaBuilder,
     );
 });
 

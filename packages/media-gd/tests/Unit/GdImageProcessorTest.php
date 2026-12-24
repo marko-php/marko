@@ -20,7 +20,7 @@ class GdImageProcessorWithFailingEncode extends GdImageProcessor
         string $extension,
         string $outputPath,
     ): void {
-        throw GdProcessingException::processingFailed('encode', $outputPath);
+        throw GdProcessingException::processingFailed(operation: 'encode', imagePath: $outputPath);
     }
 }
 

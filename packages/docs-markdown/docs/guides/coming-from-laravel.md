@@ -1326,7 +1326,7 @@ use Marko\Testing\Fake\FakeAuthenticatable;
 
 it('shows the dashboard to a logged-in user', function () {
     $this->database->client()
-        ->actingAs(new FakeAuthenticatable(id: 7))
+        ->actingAs(new FakeAuthenticatable(7))
         ->get('/dashboard')
         ->assertOk()
         ->assertSee('Welcome');

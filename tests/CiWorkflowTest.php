@@ -51,6 +51,13 @@ it('runs docs:lint in the required Lint job on every pull request', function () 
     expect($lintJob)->toContain('run: composer docs:lint');
 });
 
+it('runs the positional arguments check in the required Lint job', function () use ($ci, $workflowJob): void {
+    expect($workflowJob($ci, 'lint'))
+        ->toContain('name: Lint')
+        // Still runs when an earlier lint step failed, so one run reports everything
+        ->toMatch('/if: \$\{\{ !cancelled\(\) \}\}\n\s+run: composer rector:check\n/');
+});
+
 it('runs the release script unit tests in the lint job', function () use ($ci): void {
     $start = (int) strpos($ci, 'name: Lint');
     $lintJob = substr($ci, $start, (int) strpos($ci, 'name: Static analysis') - $start);
@@ -63,6 +70,28 @@ it('includes docs:lint in composer ci', function (): void {
 
     expect($composer['scripts']['docs:lint'])->toBe(['php bin/docs-lint.php', 'php bin/docs-sidebar-lint.php'])
         ->and($composer['scripts']['ci'])->toContain('@docs:lint');
+});
+
+it(
+    'defines a rector:check composer script that runs only the positional arguments rule as a dry run',
+    function (): void {
+        $composer = json_decode((string) file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+
+        expect($composer['scripts'])->toHaveKey('rector:check')
+            ->and($composer['scripts']['rector:check'])
+            ->toStartWith('rector process ')
+            ->toContain('--dry-run')
+            // Rector's cache misses a change in the rule or in another file's signature
+            ->toContain('--clear-cache')
+            // Only this rule: CI has never run the stock rules over all of packages/
+            ->toContain('--only=PositionalArgumentsRector');
+    },
+);
+
+it('includes rector:check in composer ci', function (): void {
+    $composer = json_decode((string) file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+
+    expect($composer['scripts']['ci'])->toContain('@rector:check');
 });
 
 it(
@@ -166,7 +195,7 @@ it(
 it('runs the queue and session MySQL suites against both MariaDB services', function () use ($ci): void {
     $steps = array_values(array_filter(
         preg_split('/\n(?=      - name: )/', $ci) ?: [],
-        fn (string $step): bool => str_contains($step, 'MARKO_TEST_MYSQL_SERVER: mariadb'),
+        str_contains(?, 'MARKO_TEST_MYSQL_SERVER: mariadb'),
     ));
     $suites = [
         'packages/queue-database/tests/Integration/MySqlRoundTripTest.php',
@@ -177,46 +206,46 @@ it('runs the queue and session MySQL suites against both MariaDB services', func
     expect($steps)->toHaveCount(2)
         ->and(array_filter(
             $steps,
-            fn (string $step): bool => array_all($suites, fn (string $suite): bool => str_contains($step, $suite)),
+            fn (string $step): bool => array_all($suites, str_contains($step, ?)),
         ))->toHaveCount(2);
 })->issue(337);
 
 it('runs the search MySQL suite against both MariaDB services', function () use ($ci): void {
     $steps = array_values(array_filter(
         preg_split('/\n(?=      - name: )/', $ci) ?: [],
-        fn (string $step): bool => str_contains($step, 'MARKO_TEST_MYSQL_SERVER: mariadb'),
+        str_contains(?, 'MARKO_TEST_MYSQL_SERVER: mariadb'),
     ));
 
     expect($steps)->toHaveCount(2)
         ->and(array_filter(
             $steps,
-            fn (string $step): bool => str_contains($step, 'packages/search/tests/Integration/MySql'),
+            str_contains(?, 'packages/search/tests/Integration/MySql'),
         ))->toHaveCount(2);
 })->issue(338);
 
 it('runs the validation-database MySQL suite against both MariaDB services', function () use ($ci): void {
     $steps = array_values(array_filter(
         preg_split('/\n(?=      - name: )/', $ci) ?: [],
-        fn (string $step): bool => str_contains($step, 'MARKO_TEST_MYSQL_SERVER: mariadb'),
+        str_contains(?, 'MARKO_TEST_MYSQL_SERVER: mariadb'),
     ));
 
     expect($steps)->toHaveCount(2)
         ->and(array_filter(
             $steps,
-            fn (string $step): bool => str_contains($step, 'packages/validation-database/tests/Integration/MySql'),
+            str_contains(?, 'packages/validation-database/tests/Integration/MySql'),
         ))->toHaveCount(2);
 })->issue(563);
 
 it('runs the notification-database MySQL suite against both MariaDB services', function () use ($ci): void {
     $steps = array_values(array_filter(
         preg_split('/\n(?=      - name: )/', $ci) ?: [],
-        fn (string $step): bool => str_contains($step, 'MARKO_TEST_MYSQL_SERVER: mariadb'),
+        str_contains(?, 'MARKO_TEST_MYSQL_SERVER: mariadb'),
     ));
 
     expect($steps)->toHaveCount(2)
         ->and(array_filter(
             $steps,
-            fn (string $step): bool => str_contains($step, 'packages/notification-database/tests/Integration/MySql'),
+            str_contains(?, 'packages/notification-database/tests/Integration/MySql'),
         ))->toHaveCount(2);
 })->issue(959);
 

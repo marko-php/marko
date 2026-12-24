@@ -53,7 +53,7 @@ describe('WorkerStopReason', function (): void {
 
 describe('WorkerRunState', function (): void {
     it('holds when the worker started, the jobs processed and the memory in use', function (): void {
-        $state = stopState(jobsProcessed: 3, memoryBytes: 2048);
+        $state = stopState(3, 2048);
 
         expect($state->startedAt->format('Y-m-d H:i:s'))->toBe('2026-01-01 00:00:00')
             ->and($state->jobsProcessed)->toBe(3)
@@ -70,9 +70,9 @@ describe('MaxJobsStopCondition', function (): void {
     it('stops once the worker has processed the maximum number of jobs', function (): void {
         $condition = new MaxJobsStopCondition(3);
 
-        expect($condition->check(stopState(jobsProcessed: 2)))->toBeNull()
-            ->and($condition->check(stopState(jobsProcessed: 3)))->toBe(WorkerStopReason::MaxJobs)
-            ->and($condition->check(stopState(jobsProcessed: 4)))->toBe(WorkerStopReason::MaxJobs);
+        expect($condition->check(stopState(2)))->toBeNull()
+            ->and($condition->check(stopState(3)))->toBe(WorkerStopReason::MaxJobs)
+            ->and($condition->check(stopState(4)))->toBe(WorkerStopReason::MaxJobs);
     });
 });
 

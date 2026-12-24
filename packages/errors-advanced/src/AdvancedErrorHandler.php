@@ -6,6 +6,7 @@ namespace Marko\ErrorsAdvanced;
 
 use ErrorException;
 use Marko\Core\Error\BootstrapErrorHandler;
+use Marko\Errors\Contracts\DeprecationLogInterface;
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\Errors\Contracts\FormatterInterface;
 use Marko\Errors\ErrorReport;
@@ -49,6 +50,7 @@ class AdvancedErrorHandler implements ErrorHandlerInterface
      */
     public function __construct(
         private readonly ClockInterface $clock,
+        private readonly DeprecationLogInterface $deprecationLog,
         ?Environment $environment = null,
         ?FormatterInterface $prettyHtmlFormatter = null,
     ) {
@@ -163,6 +165,9 @@ class AdvancedErrorHandler implements ErrorHandlerInterface
         error_log($message);
     }
 
+    /**
+     * @throws ErrorException
+     */
     public function handleError(
         int $level,
         string $message,
@@ -170,6 +175,18 @@ class AdvancedErrorHandler implements ErrorHandlerInterface
         int $line,
     ): bool {
         if (!(error_reporting() & $level)) {
+            // A stock production php.ini masks deprecations. They are still recorded.
+            if (
+                Severity::fromErrorLevel($level) === Severity::Deprecated
+                && !$this->isSuppressedWithAt()
+            ) {
+                $this->deprecationLog->record(ErrorReport::fromThrowable(
+                    new ErrorException($message, 0, $level, $file, $line),
+                    Severity::Deprecated,
+                    $this->clock->now(),
+                ));
+            }
+
             return false;
         }
 
@@ -192,6 +209,11 @@ class AdvancedErrorHandler implements ErrorHandlerInterface
             || $severity === Severity::Warning
         ) {
             $report = ErrorReport::fromThrowable($exception, $severity, $this->clock->now());
+
+            if ($severity === Severity::Deprecated) {
+                $this->deprecationLog->record($report);
+            }
+
             $this->handleNonFatal($report);
 
             return true;
@@ -200,6 +222,16 @@ class AdvancedErrorHandler implements ErrorHandlerInterface
         $this->handleException($exception);
 
         return true;
+    }
+
+    /**
+     * Inside an error handler, @ leaves only the fatal levels in error_reporting().
+     */
+    private function isSuppressedWithAt(): bool
+    {
+        $fatalLevels = E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR;
+
+        return (error_reporting() & ~$fatalLevels) === 0;
     }
 
     public function handleShutdown(): void

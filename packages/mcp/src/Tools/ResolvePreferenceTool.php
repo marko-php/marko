@@ -14,14 +14,14 @@ readonly class ResolvePreferenceTool implements ToolHandlerInterface
         IndexCache $index,
     ): ToolDefinition {
         return new ToolDefinition(
-            name: 'resolve_preference',
-            description: 'Find the #[Preference] class that replaces a given class. Interfaces are bound in module.php, which this tool does not read',
-            inputSchema: [
+            'resolve_preference',
+            'Find the #[Preference] class that replaces a given class. Interfaces are bound in module.php, which this tool does not read',
+            [
                 'type' => 'object',
                 'properties' => ['class' => ['type' => 'string']],
                 'required' => ['class'],
             ],
-            handler: new self($index),
+            new self($index),
         );
     }
 

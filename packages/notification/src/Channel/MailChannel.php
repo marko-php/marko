@@ -35,7 +35,10 @@ class MailChannel implements ChannelInterface
                 $route === null
                 || $route === ''
             ) {
-                throw ChannelException::routeMissing('mail', $notifiable->getNotifiableType());
+                throw ChannelException::routeMissing(
+                    channel: 'mail',
+                    notifiableType: $notifiable->getNotifiableType(),
+                );
             }
 
             $message->to($route);
@@ -44,7 +47,7 @@ class MailChannel implements ChannelInterface
         try {
             $this->mailer->send($message);
         } catch (TransportException $e) {
-            throw ChannelException::deliveryFailed('mail', $e->getMessage());
+            throw ChannelException::deliveryFailed(channel: 'mail', error: $e->getMessage());
         }
     }
 }

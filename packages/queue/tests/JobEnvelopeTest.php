@@ -21,7 +21,7 @@ function createJobEnvelope(
     string $key = 'test-key-for-hmac-verification',
     array $previousKeys = [],
 ): JobEnvelope {
-    $config = EncryptionConfigs::create(key: $key, previousKeys: $previousKeys);
+    $config = EncryptionConfigs::create($key, $previousKeys);
 
     return new JobEnvelope($config);
 }
@@ -30,19 +30,19 @@ describe('JobEnvelope', function (): void {
     it('unwraps a job signed with a previous key', function (): void {
         $oldKey = base64_encode(str_repeat('o', 32));
         $newKey = base64_encode(str_repeat('n', 32));
-        $wrapped = createJobEnvelope(key: $oldKey)->wrap('O:8:"TestJob":0:{}');
+        $wrapped = createJobEnvelope($oldKey)->wrap('O:8:"TestJob":0:{}');
 
-        expect(createJobEnvelope(key: $newKey, previousKeys: [$oldKey])->verifyAndUnwrap($wrapped))
+        expect(createJobEnvelope($newKey, [$oldKey])->verifyAndUnwrap($wrapped))
             ->toBe('O:8:"TestJob":0:{}');
     });
 
     it('wraps with the current key while previous keys are set', function (): void {
         $oldKey = base64_encode(str_repeat('o', 32));
         $newKey = base64_encode(str_repeat('n', 32));
-        $wrapped = createJobEnvelope(key: $newKey, previousKeys: [$oldKey])->wrap('O:8:"TestJob":0:{}');
+        $wrapped = createJobEnvelope($newKey, [$oldKey])->wrap('O:8:"TestJob":0:{}');
 
-        expect(createJobEnvelope(key: $newKey)->verifyAndUnwrap($wrapped))->toBe('O:8:"TestJob":0:{}')
-            ->and(fn () => createJobEnvelope(key: $oldKey)->verifyAndUnwrap($wrapped))
+        expect(createJobEnvelope($newKey)->verifyAndUnwrap($wrapped))->toBe('O:8:"TestJob":0:{}')
+            ->and(fn () => createJobEnvelope($oldKey)->verifyAndUnwrap($wrapped))
             ->toThrow(SerializationException::class, 'HMAC signature does not match');
     });
 
@@ -50,16 +50,16 @@ describe('JobEnvelope', function (): void {
         $oldKey = base64_encode(str_repeat('o', 32));
         $newKey = base64_encode(str_repeat('n', 32));
         $otherKey = base64_encode(str_repeat('x', 32));
-        $wrapped = createJobEnvelope(key: $oldKey)->wrap('O:8:"TestJob":0:{}');
+        $wrapped = createJobEnvelope($oldKey)->wrap('O:8:"TestJob":0:{}');
 
-        expect(fn () => createJobEnvelope(key: $newKey, previousKeys: [$otherKey])->verifyAndUnwrap($wrapped))
+        expect(fn () => createJobEnvelope($newKey, [$otherKey])->verifyAndUnwrap($wrapped))
             ->toThrow(SerializationException::class, 'HMAC signature does not match');
     });
 
     it('throws its own exception for a malformed previous key', function (string $malformed): void {
         $key = base64_encode(str_repeat('n', 32));
-        $envelope = createJobEnvelope(key: $key, previousKeys: [base64_encode(str_repeat('o', 32)), $malformed]);
-        $signedWithCurrent = createJobEnvelope(key: $key)->wrap('O:8:"TestJob":0:{}');
+        $envelope = createJobEnvelope($key, [base64_encode(str_repeat('o', 32)), $malformed]);
+        $signedWithCurrent = createJobEnvelope($key)->wrap('O:8:"TestJob":0:{}');
         $cause = EncryptionException::malformedPreviousSigningKey(1);
         $assertKeyError = function (callable $call) use ($cause): void {
             try {
@@ -209,7 +209,7 @@ describe('JobEnvelope', function (): void {
     });
 
     it('throws loudly when the signing key is empty', function (): void {
-        $envelope = createJobEnvelope(key: '');
+        $envelope = createJobEnvelope('');
 
         expect(fn () => $envelope->wrap('O:8:"TestJob":0:{}'))
             ->toThrow(SerializationException::class);

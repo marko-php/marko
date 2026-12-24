@@ -6,7 +6,10 @@ use Marko\Core\Exceptions\PluginException;
 
 describe('final targets', function (): void {
     it('suggests targeting an interface when a plugin targets a final class', function (): void {
-        $exception = PluginException::cannotTargetFinalClass('App\\Plugin\\FooPlugin', 'Vendor\\Foo');
+        $exception = PluginException::cannotTargetFinalClass(
+            pluginClass: 'App\\Plugin\\FooPlugin',
+            targetClass: 'Vendor\\Foo',
+        );
 
         expect($exception)->toBeInstanceOf(PluginException::class)
             ->and($exception->getMessage())->toContain('App\\Plugin\\FooPlugin')
@@ -15,7 +18,11 @@ describe('final targets', function (): void {
     });
 
     it('names the final method a plugin tried to hook', function (): void {
-        $exception = PluginException::cannotTargetFinalMethod('App\\Plugin\\FooPlugin', 'Vendor\\Foo', 'bar');
+        $exception = PluginException::cannotTargetFinalMethod(
+            pluginClass: 'App\\Plugin\\FooPlugin',
+            targetClass: 'Vendor\\Foo',
+            method: 'bar',
+        );
 
         expect($exception->getMessage())->toContain('Vendor\\Foo::bar()')
             ->and($exception->getMessage())->toContain('App\\Plugin\\FooPlugin')
@@ -33,9 +40,9 @@ describe('final targets', function (): void {
 describe('finalClassLosesInterface', function (): void {
     it('names the class, the requested interface and the plugged interface', function (): void {
         $exception = PluginException::finalClassLosesInterface(
-            'Vendor\\Foo',
-            'App\\Contracts\\Counted',
-            'App\\Contracts\\Priced',
+            concreteClass: 'Vendor\\Foo',
+            requestedInterface: 'App\\Contracts\\Counted',
+            pluggedInterface: 'App\\Contracts\\Priced',
         );
 
         expect($exception)->toBeInstanceOf(PluginException::class)
@@ -52,9 +59,9 @@ describe('finalClassLosesInterface', function (): void {
 describe('cannotInterceptReturnedObject', function (): void {
     it('names the class, the requested name and the plugged type', function (): void {
         $exception = PluginException::cannotInterceptReturnedObject(
-            'Vendor\\Foo',
-            'App\\Contracts\\Counted',
-            'App\\Contracts\\Priced',
+            concreteClass: 'Vendor\\Foo',
+            requestedId: 'App\\Contracts\\Counted',
+            pluginTarget: 'App\\Contracts\\Priced',
         );
 
         expect($exception)->toBeInstanceOf(PluginException::class)
@@ -74,9 +81,9 @@ describe('replacementNotSubtype', function (): void {
         'names the plugin, the replaced class and the replacement when a replacement is not a subtype',
         function (): void {
             $exception = PluginException::replacementNotSubtype(
-                'App\\Plugin\\FooPlugin',
-                'Vendor\\Foo',
-                'App\\Custom\\Foo',
+                pluginClass: 'App\\Plugin\\FooPlugin',
+                targetClass: 'Vendor\\Foo',
+                replacement: 'App\\Custom\\Foo',
             );
 
             expect($exception)->toBeInstanceOf(PluginException::class)
@@ -92,7 +99,11 @@ describe('replacementNotSubtype', function (): void {
 
 describe('unsupportedDefaultValue', function (): void {
     it('names the method, parameter and object class in unsupportedDefaultValue', function (): void {
-        $exception = PluginException::unsupportedDefaultValue('App\Service::run', 'clock', 'App\Clock');
+        $exception = PluginException::unsupportedDefaultValue(
+            method: 'App\Service::run',
+            parameter: 'clock',
+            objectClass: 'App\Clock',
+        );
 
         expect($exception->getMessage())->toContain("'App\Service::run()'")
             ->and($exception->getMessage())->toContain('$clock')
@@ -101,7 +112,11 @@ describe('unsupportedDefaultValue', function (): void {
     });
 
     it('suggests a nullable parameter with a null default in unsupportedDefaultValue', function (): void {
-        $exception = PluginException::unsupportedDefaultValue('App\Service::run', 'clock', 'App\Clock');
+        $exception = PluginException::unsupportedDefaultValue(
+            method: 'App\Service::run',
+            parameter: 'clock',
+            objectClass: 'App\Clock',
+        );
 
         expect($exception->getSuggestion())->toContain('?App\Clock $clock = null')
             ->and($exception->getSuggestion())->toContain('$clock ??= new App\Clock()');

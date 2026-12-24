@@ -310,7 +310,7 @@ Scans the project root for Docker Compose files (`compose.yaml`, `compose.yml`, 
 ```php
 use Marko\DevServer\Detection\DockerDetector;
 
-$dockerDetector = new DockerDetector(projectRoot: '/path/to/project');
+$dockerDetector = new DockerDetector('/path/to/project');
 
 /** @return array{upCommand: string, downCommand: string}|null */
 $dockerDetector->detect();
@@ -323,7 +323,7 @@ Checks for a `package.json` with a `dev` script and auto-detects the package man
 ```php
 use Marko\DevServer\Detection\FrontendDetector;
 
-$frontendDetector = new FrontendDetector(projectRoot: '/path/to/project');
+$frontendDetector = new FrontendDetector('/path/to/project');
 $frontendDetector->detect(); // e.g. 'bun run dev', or null
 ```
 
@@ -358,12 +358,12 @@ $processManager->waitUntilAccepting(string $name, string $host, int $port): bool
 use Marko\DevServer\Process\ProcessManager;
 
 $processManager = new ProcessManager(
-    output: $output,
-    stopTimeoutSeconds: 10.0, // grace period between SIGTERM and SIGKILL
-    startProbeSeconds: 1.0, // how long start()/startDetached() watch a new process for an early exit
-    statusDirectory: '/tmp', // where startDetached() keeps its short-lived exit status files
-    serverReadyTimeoutSeconds: 30.0, // how long waitUntilAccepting() waits for a connection
-    logDirectory: '/path/to/project/.marko/logs', // where startDetached() writes the output of each process
+    $output,
+    10.0, // grace period between SIGTERM and SIGKILL
+    1.0, // how long start()/startDetached() watch a new process for an early exit
+    '/tmp', // where startDetached() keeps its short-lived exit status files
+    30.0, // how long waitUntilAccepting() waits for a connection
+    '/path/to/project/.marko/logs', // where startDetached() writes the output of each process
 );
 ```
 

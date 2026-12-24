@@ -78,11 +78,11 @@ readonly class ContextRedactor
         }
 
         return new LogRecord(
-            level: $record->level,
-            message: $record->message,
-            context: $this->redactArray($record->context),
-            datetime: $record->datetime,
-            channel: $record->channel,
+            $record->level,
+            $record->message,
+            $this->redactArray($record->context),
+            $record->datetime,
+            $record->channel,
         );
     }
 

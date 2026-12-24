@@ -21,8 +21,8 @@ function executeResetCommand(
     ?ConfirmationPrompterInterface $prompter = null,
 ): array {
     $command = new ResetCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard($environment, $prompter),
+        $migrator,
+        Helpers::createDestructiveCommandGuard($environment, $prompter),
     );
     ['stream' => $stream, 'output' => $output] = Helpers::createOutputStream();
 
@@ -82,7 +82,7 @@ it('runs in staging with --force when nobody can answer', function (): void {
 
 it('asks for confirmation with --force when interactive', function (bool $answer): void {
     $migrator = Helpers::createResettingMigrator();
-    $prompter = new FakeConfirmationPrompter(answers: [$answer]);
+    $prompter = new FakeConfirmationPrompter([$answer]);
 
     $result = executeResetCommand($migrator, 'staging', ['marko', 'db:reset', '--force'], $prompter);
 

@@ -541,7 +541,7 @@ describe('queue:work limits', function (): void {
         $worker = new CapturingWorker();
 
         ['output' => $output, 'exitCode' => $exitCode] = executeWorkCommand(
-            createWorkCommand($worker, createWorkCommandConfig(), new FakeProcessControl(supported: false)),
+            createWorkCommand($worker, createWorkCommandConfig(), new FakeProcessControl(false)),
         );
 
         expect($exitCode)->toBe(0)

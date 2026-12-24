@@ -56,18 +56,22 @@ class RemoteFile
                 fn (): string|false => file_get_contents($url, context: $context, length: self::MAX_BYTES + 1),
             );
         } catch (StreamException $e) {
-            throw UpgradeException::downloadFailed($url, $this->failureReason($e, $warning), $e);
+            throw UpgradeException::downloadFailed(
+                url: $url,
+                reason: $this->failureReason($e, $warning),
+                previous: $e,
+            );
         }
 
         $headers = http_get_last_response_headers() ?? [];
         $status = explode(' ', $headers[0] ?? '')[1] ?? 'unknown';
 
         if ($status !== '200') {
-            throw UpgradeException::unexpectedStatus($url, $status);
+            throw UpgradeException::unexpectedStatus(url: $url, status: $status);
         }
 
         if (strlen($body) > self::MAX_BYTES) {
-            throw UpgradeException::fileTooLarge($url, self::MAX_BYTES);
+            throw UpgradeException::fileTooLarge(url: $url, limit: self::MAX_BYTES);
         }
 
         // PHP returns what it has when a connection breaks or times out, without an error
@@ -77,7 +81,7 @@ class RemoteFile
             $announced !== null
             && strlen($body) !== $announced
         ) {
-            throw UpgradeException::incompleteDownload($url, strlen($body), $announced);
+            throw UpgradeException::incompleteDownload(url: $url, received: strlen($body), announced: $announced);
         }
 
         return $body;

@@ -22,7 +22,7 @@ describe('ViewProviderCacheContributor', function (): void {
 
     it('compiles the discovered provider class names', function (): void {
         $contributor = new ViewProviderCacheContributor(new ViewProviderDiscovery());
-        $module = new ModuleManifest(name: 'marko/view', version: '1.0.0', path: dirname(__DIR__, 2));
+        $module = new ModuleManifest('marko/view', '1.0.0', path: dirname(__DIR__, 2));
 
         $compiled = $contributor->compile([$module]);
 

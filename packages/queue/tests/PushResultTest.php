@@ -27,22 +27,22 @@ describe('PushResult', function (): void {
     });
 
     it('rejects a pushed result without an id', function (): void {
-        expect(fn () => new PushResult(id: null, pushed: true, skipReason: null))
+        expect(fn () => new PushResult(null, true, null))
             ->toThrow(QueueException::class, 'Invalid push result');
     });
 
     it('rejects a pushed result that also carries a skip reason', function (): void {
-        expect(fn () => new PushResult(id: 'job-1', pushed: true, skipReason: 'duplicate'))
+        expect(fn () => new PushResult('job-1', true, 'duplicate'))
             ->toThrow(QueueException::class, 'Invalid push result');
     });
 
     it('rejects a skipped result without a reason', function (): void {
-        expect(fn () => new PushResult(id: null, pushed: false, skipReason: null))
+        expect(fn () => new PushResult(null, false, null))
             ->toThrow(QueueException::class, 'Invalid push result');
     });
 
     it('rejects a skipped result that carries an id', function (): void {
-        expect(fn () => new PushResult(id: 'job-1', pushed: false, skipReason: 'duplicate'))
+        expect(fn () => new PushResult('job-1', false, 'duplicate'))
             ->toThrow(QueueException::class, 'Invalid push result');
     });
 });

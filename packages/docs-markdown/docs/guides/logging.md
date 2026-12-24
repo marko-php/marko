@@ -25,6 +25,7 @@ All log settings live in `config/log.php`:
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'handlers' => Env::list('LOG_HANDLERS', ['file']),
@@ -35,8 +36,8 @@ return [
     'unhandled_exceptions' => Env::bool('LOG_UNHANDLED_EXCEPTIONS', true),
     'format' => '[{datetime}] {channel}.{level}: {message} {context}',
     'date_format' => 'Y-m-d H:i:s',
-    'max_files' => Env::int('LOG_MAX_FILES', 30, min: 0),
-    'max_file_size' => Env::int('LOG_MAX_FILE_SIZE', 10 * 1024 * 1024, min: 1),
+    'max_files' => Env::int('LOG_MAX_FILES', 30, Range::atLeast(0)),
+    'max_file_size' => Env::int('LOG_MAX_FILE_SIZE', 10 * 1024 * 1024, Range::atLeast(1)),
     'escape_newlines' => true,
     'redact_keys' => [
         'password',
@@ -261,7 +262,7 @@ readonly class LargeFileRotation extends SizeRotation
 {
     public function __construct()
     {
-        parent::__construct(maxSize: 50 * 1024 * 1024); // 50 MB
+        parent::__construct(50 * 1024 * 1024); // 50 MB
     }
 }
 ```

@@ -48,8 +48,8 @@ class ChannelRegistry
 
             if ($authorizer instanceof PresenceChannelAuthorizerInterface) {
                 throw ChannelAuthorizationException::privateAuthorizerRequired(
-                    $channelName,
-                    $definition->authorizerClass,
+                    channelName: $channelName,
+                    authorizerClass: $definition->authorizerClass,
                 );
             }
 
@@ -81,8 +81,8 @@ class ChannelRegistry
 
             if (!$authorizer instanceof PresenceChannelAuthorizerInterface) {
                 throw ChannelAuthorizationException::presenceAuthorizerRequired(
-                    $channelName,
-                    $definition->authorizerClass,
+                    channelName: $channelName,
+                    authorizerClass: $definition->authorizerClass,
                 );
             }
 

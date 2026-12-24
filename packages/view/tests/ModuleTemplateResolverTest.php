@@ -31,8 +31,8 @@ it('ModuleTemplateResolver resolves templates with module prefix', function (): 
 
     $modules = [
         new ModuleManifest(
-            name: 'vendor/blog',
-            version: '1.0.0',
+            'vendor/blog',
+            '1.0.0',
             path: $tempDir,
             source: 'vendor',
         ),
@@ -62,8 +62,8 @@ it('ModuleTemplateResolver resolves templates without module prefix', function (
 
     $modules = [
         new ModuleManifest(
-            name: 'vendor/blog',
-            version: '1.0.0',
+            'vendor/blog',
+            '1.0.0',
             path: $tempDir,
             source: 'vendor',
         ),
@@ -100,8 +100,8 @@ function priorityTestModule(
     file_put_contents($directory . '/resources/views/base.latte', $name);
 
     return new ModuleManifest(
-        name: $name,
-        version: '1.0.0',
+        $name,
+        '1.0.0',
         path: $directory,
         source: $source,
         extra: $templatesFor === null ? [] : ['marko' => ['templates_for' => $templatesFor]],
@@ -206,14 +206,14 @@ it('ModuleTemplateResolver respects app override priority', function (): void {
     // App module comes first in the repository order (higher priority)
     $modules = [
         new ModuleManifest(
-            name: 'app/blog',
-            version: '1.0.0',
+            'app/blog',
+            '1.0.0',
             path: $appDir,
             source: 'app',
         ),
         new ModuleManifest(
-            name: 'vendor/blog',
-            version: '1.0.0',
+            'vendor/blog',
+            '1.0.0',
             path: $vendorDir,
             source: 'vendor',
         ),
@@ -248,8 +248,8 @@ it('ModuleTemplateResolver throws TemplateNotFoundException when not found', fun
 
     $modules = [
         new ModuleManifest(
-            name: 'vendor/blog',
-            version: '1.0.0',
+            'vendor/blog',
+            '1.0.0',
             path: $tempDir,
             source: 'vendor',
         ),
@@ -277,14 +277,14 @@ it('ModuleTemplateResolver includes all paths in not found error', function (): 
 
     $modules = [
         new ModuleManifest(
-            name: 'app/blog',
-            version: '1.0.0',
+            'app/blog',
+            '1.0.0',
             path: $tempDir1,
             source: 'app',
         ),
         new ModuleManifest(
-            name: 'vendor/blog',
-            version: '1.0.0',
+            'vendor/blog',
+            '1.0.0',
             path: $tempDir2,
             source: 'vendor',
         ),
@@ -323,14 +323,14 @@ it('ModuleTemplateResolver getSearchedPaths returns all paths checked', function
 
     $modules = [
         new ModuleManifest(
-            name: 'app/blog',
-            version: '1.0.0',
+            'app/blog',
+            '1.0.0',
             path: $tempDir1,
             source: 'app',
         ),
         new ModuleManifest(
-            name: 'vendor/blog',
-            version: '1.0.0',
+            'vendor/blog',
+            '1.0.0',
             path: $tempDir2,
             source: 'vendor',
         ),
@@ -360,8 +360,8 @@ it('it matches templates_for by basename (marko/admin-panel matches admin-panel:
 
     $modules = [
         new ModuleManifest(
-            name: 'marko/admin-panel-latte',
-            version: '1.0.0',
+            'marko/admin-panel-latte',
+            '1.0.0',
             path: $siblingDir,
             source: 'vendor',
             // Full package name "marko/admin-panel" should match short name "admin-panel"
@@ -393,8 +393,8 @@ it('it does not throw when templates_for is present but not a string', function 
 
     $modules = [
         new ModuleManifest(
-            name: 'marko/some-module',
-            version: '1.0.0',
+            'marko/some-module',
+            '1.0.0',
             path: $dir,
             source: 'vendor',
             extra: ['marko' => ['templates_for' => ['not', 'a', 'string']]],
@@ -419,8 +419,8 @@ it('it does not throw when a module\'s extra.marko key is missing entirely', fun
 
     $modules = [
         new ModuleManifest(
-            name: 'marko/some-module',
-            version: '1.0.0',
+            'marko/some-module',
+            '1.0.0',
             path: $dir,
             source: 'vendor',
             extra: [],  // extra exists but marko key is missing
@@ -445,8 +445,8 @@ it('it ignores modules without a templates_for declaration when looking for sibl
 
     $modules = [
         new ModuleManifest(
-            name: 'marko/other-module',
-            version: '1.0.0',
+            'marko/other-module',
+            '1.0.0',
             path: $irrelevantDir,
             source: 'vendor',
             // No extra / templates_for declared
@@ -476,15 +476,15 @@ it('it puts the parent path before the sibling path in the search order', functi
     // Put sibling first in the module list to ensure ordering is by match type, not list order
     $modules = [
         new ModuleManifest(
-            name: 'marko/admin-panel-latte',
-            version: '1.0.0',
+            'marko/admin-panel-latte',
+            '1.0.0',
             path: $siblingDir,
             source: 'vendor',
             extra: ['marko' => ['templates_for' => 'marko/admin-panel']],
         ),
         new ModuleManifest(
-            name: 'marko/admin-panel',
-            version: '1.0.0',
+            'marko/admin-panel',
+            '1.0.0',
             path: $parentDir,
             source: 'vendor',
         ),
@@ -521,14 +521,14 @@ it('it includes both the parent and the sibling paths in getSearchedPaths when b
 
     $modules = [
         new ModuleManifest(
-            name: 'marko/admin-panel',
-            version: '1.0.0',
+            'marko/admin-panel',
+            '1.0.0',
             path: $parentDir,
             source: 'vendor',
         ),
         new ModuleManifest(
-            name: 'marko/admin-panel-latte',
-            version: '1.0.0',
+            'marko/admin-panel-latte',
+            '1.0.0',
             path: $siblingDir,
             source: 'vendor',
             extra: ['marko' => ['templates_for' => 'marko/admin-panel']],
@@ -558,8 +558,8 @@ it('resolves a template via a templates_for declaration on a sibling module', fu
 
     $modules = [
         new ModuleManifest(
-            name: 'marko/admin-panel-latte',
-            version: '1.0.0',
+            'marko/admin-panel-latte',
+            '1.0.0',
             path: $siblingDir,
             source: 'vendor',
             extra: ['marko' => ['templates_for' => 'marko/admin-panel']],
@@ -590,8 +590,8 @@ it('resolves a template via the parent module name match (existing behavior pres
 
     $modules = [
         new ModuleManifest(
-            name: 'marko/admin-panel',
-            version: '1.0.0',
+            'marko/admin-panel',
+            '1.0.0',
             path: $tempDir,
             source: 'vendor',
         ),
@@ -633,8 +633,8 @@ describe('template name validation', function (): void {
         $this->resolver = new ModuleTemplateResolver(
             new ModuleRepository([
                 new ModuleManifest(
-                    name: 'vendor/blog',
-                    version: '1.0.0',
+                    'vendor/blog',
+                    '1.0.0',
                     path: $this->moduleDir,
                     source: 'vendor',
                 ),

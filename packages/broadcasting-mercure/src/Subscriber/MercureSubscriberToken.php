@@ -77,7 +77,11 @@ readonly class MercureSubscriberToken
         try {
             return $this->mercureJwt->encode($claims, $this->mercureConfig->subscriberJwtKey);
         } catch (JsonException $e) {
-            throw BroadcastException::unencodablePayload('subscriber token', $e->getMessage(), $e);
+            throw BroadcastException::unencodablePayload(
+                event: 'subscriber token',
+                reason: $e->getMessage(),
+                previous: $e,
+            );
         }
     }
 
@@ -98,16 +102,16 @@ readonly class MercureSubscriberToken
         $path = $this->cookiePath();
 
         return $response->withCookie(new Cookie(
-            name: self::COOKIE_NAME,
-            value: $this->for($channels, $user),
-            expires: $this->clock->now()->getTimestamp() + Durations::toSeconds(
+            self::COOKIE_NAME,
+            $this->for($channels, $user),
+            $this->clock->now()->getTimestamp() + Durations::toSeconds(
                 $this->mercureConfig->subscriberJwtTtl,
             ),
-            path: $path,
-            domain: $this->mercureConfig->cookieDomain !== '' ? $this->mercureConfig->cookieDomain : null,
-            secure: $this->mercureConfig->cookieSecure,
-            httpOnly: true,
-            sameSite: 'Strict',
+            $path,
+            $this->mercureConfig->cookieDomain !== '' ? $this->mercureConfig->cookieDomain : null,
+            $this->mercureConfig->cookieSecure,
+            true,
+            'Strict',
         ));
     }
 
@@ -157,7 +161,7 @@ readonly class MercureSubscriberToken
         Channel $channel,
     ): Channel {
         if ($channel->isPresence()) {
-            throw BroadcastException::presenceChannelsUnsupported('Mercure', $channel->name);
+            throw BroadcastException::presenceChannelsUnsupported(driver: 'Mercure', channel: $channel->name);
         }
 
         return $channel;

@@ -26,7 +26,7 @@ readonly class ScheduledCommand
     ) {
         foreach ($arguments as $argument) {
             if (!is_string($argument)) {
-                throw SchedulerException::invalidCommandArgument($name, get_debug_type($argument));
+                throw SchedulerException::invalidCommandArgument(command: $name, givenType: get_debug_type($argument));
             }
         }
 

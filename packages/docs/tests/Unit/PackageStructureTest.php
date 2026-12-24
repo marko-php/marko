@@ -40,7 +40,7 @@ it('defines DocsSearchInterface with search query limit, getPage id, listNav met
 });
 
 it('defines readonly DocsQuery value object with query text and limit', function (): void {
-    $query = new DocsQuery(query: 'how to install', limit: 5);
+    $query = new DocsQuery('how to install', 5);
     $reflection = new ReflectionClass(DocsQuery::class);
 
     expect($reflection->isReadOnly())->toBeTrue()
@@ -51,10 +51,10 @@ it('defines readonly DocsQuery value object with query text and limit', function
 
 it('defines readonly DocsResult value object with pageId title excerpt score', function (): void {
     $result = new DocsResult(
-        pageId: 'getting-started/installation',
-        title: 'Installation',
-        excerpt: 'How to install Marko...',
-        score: 0.92,
+        'getting-started/installation',
+        'Installation',
+        'How to install Marko...',
+        0.92,
     );
     $reflection = new ReflectionClass(DocsResult::class);
 
@@ -67,10 +67,10 @@ it('defines readonly DocsResult value object with pageId title excerpt score', f
 
 it('defines readonly DocsPage value object with id title content path', function (): void {
     $page = new DocsPage(
-        id: 'guides/routing',
-        title: 'Routing',
-        content: '# Routing\n\nMarko uses attribute-based routes.',
-        path: 'guides/routing.md',
+        'guides/routing',
+        'Routing',
+        '# Routing\n\nMarko uses attribute-based routes.',
+        'guides/routing.md',
     );
     $reflection = new ReflectionClass(DocsPage::class);
 
@@ -106,5 +106,5 @@ it('has no runtime classes beyond value objects and interfaces', function (): vo
         expect($allowedDirs)->toContain($item);
     }
 
-    expect(new DocsNavEntry(id: 'a', title: 'A', path: 'a'))->toBeInstanceOf(DocsNavEntry::class);
+    expect(new DocsNavEntry('a', 'A', 'a'))->toBeInstanceOf(DocsNavEntry::class);
 });

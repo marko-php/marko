@@ -87,9 +87,9 @@ readonly class PluginInterceptor
                 && !$this->generator->canExtend($realClass, $targets, $this->registry)
             ) {
                 throw PluginException::cannotInterceptReturnedObject(
-                    $realClass,
-                    $originalId,
-                    $classWithPlugins ?? $targets[0],
+                    concreteClass: $realClass,
+                    requestedId: $originalId,
+                    pluginTarget: $classWithPlugins ?? $targets[0],
                 );
             }
 
@@ -183,12 +183,20 @@ readonly class PluginInterceptor
                 interface_exists($originalId)
                 && new ReflectionClass($target)->isFinal()
             ) {
-                throw PluginException::finalClassLosesInterface($target::class, $originalId, $interface);
+                throw PluginException::finalClassLosesInterface(
+                    concreteClass: $target::class,
+                    requestedInterface: $originalId,
+                    pluggedInterface: $interface,
+                );
             }
 
             // The plugins came with the returned object, not with the name it is bound under
             if (!$this->hasPlugins($originalId, $resolvedId)) {
-                throw PluginException::cannotInterceptReturnedObject($target::class, $originalId, $interface);
+                throw PluginException::cannotInterceptReturnedObject(
+                    concreteClass: $target::class,
+                    requestedId: $originalId,
+                    pluginTarget: $interface,
+                );
             }
         }
 

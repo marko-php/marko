@@ -10,7 +10,7 @@ use Marko\Database\Schema\IdentifierName;
 describe('IdentifierName', function (): void {
     it('returns a derived name that fits unchanged', function (): void {
         expect(IdentifierName::derive('users_email', suffix: '_unique'))->toBe('users_email_unique')
-            ->and(IdentifierName::derive('users_team_id', prefix: 'fk_'))->toBe('fk_users_team_id');
+            ->and(IdentifierName::derive('users_team_id', 'fk_'))->toBe('fk_users_team_id');
     });
 
     it('returns a derived name of exactly 63 bytes unchanged', function (): void {
@@ -22,7 +22,7 @@ describe('IdentifierName', function (): void {
     it('shortens a derived name over 63 bytes to at most 63 bytes keeping the prefix and suffix', function (): void {
         $body = 'customer_subscription_events_external_billing_reference_id';
         $name = IdentifierName::derive($body, suffix: '_unique');
-        $foreignKey = IdentifierName::derive($body . '_long', prefix: 'fk_');
+        $foreignKey = IdentifierName::derive($body . '_long', 'fk_');
 
         expect(strlen($name))->toBeLessThanOrEqual(63)
             ->and($name)->toStartWith('customer_subscription_events_external_bil')

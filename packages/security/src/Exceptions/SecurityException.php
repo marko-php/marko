@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Marko\Security\Exceptions;
 
 use Exception;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use Throwable;
 
-class SecurityException extends Exception
+class SecurityException extends Exception implements DetailedExceptionInterface
 {
     public function __construct(
         string $message,

@@ -84,19 +84,19 @@ function bootRouter(
     $preferenceRegistry ??= new PreferenceRegistry();
     $container = new Container($preferenceRegistry);
     $bootstrapper = new RoutingBootstrapper(
-        modules: [],
-        container: $container,
-        preferenceRegistry: $preferenceRegistry,
-        classFileParser: new ClassFileParser(),
+        [],
+        $container,
+        $preferenceRegistry,
+        new ClassFileParser(),
     );
     $router = $bootstrapper->boot($globalMiddleware);
 
     $container->get(RouteCollection::class)->add(new RouteDefinition(
-        method: 'GET',
-        path: '/test',
-        controller: ThrowingController::class,
-        action: $action,
-        middleware: $routeMiddleware,
+        'GET',
+        '/test',
+        ThrowingController::class,
+        $action,
+        $routeMiddleware,
     ));
 
     return $router;
@@ -108,7 +108,7 @@ function bootRouter(
 function httpRequest(
     array $server = [],
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/test', ...$server]);
+    return new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/test', ...$server]);
 }
 
 describe('HTTP exceptions through Router::handle()', function (): void {

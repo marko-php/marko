@@ -52,11 +52,12 @@ Marko reads the connection from `config/database.php`:
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'driver' => 'pgsql',
     'host' => Env::string('DB_HOST', 'localhost'),
-    'port' => Env::int('DB_PORT', 5432, min: 1, max: 65535),
+    'port' => Env::int('DB_PORT', 5432, Range::between(1, 65535)),
     'database' => Env::string('DB_DATABASE', 'my_api'),
     'username' => Env::string('DB_USERNAME', 'marko'),
     'password' => Env::string('DB_PASSWORD', ''),
@@ -210,7 +211,7 @@ readonly class ArticleController
     #[Get('/api/articles')]
     public function index(): Response
     {
-        return Response::json(data: $this->articleRepository->findLatest());
+        return Response::json($this->articleRepository->findLatest());
     }
 
     /**
@@ -220,7 +221,7 @@ readonly class ArticleController
     public function show(
         #[BindEntity(ArticleRepository::class)] Article $article,
     ): Response {
-        return Response::json(data: $article);
+        return Response::json($article);
     }
 
     /**
@@ -246,7 +247,7 @@ readonly class ArticleController
 
         $this->articleRepository->save($article);
 
-        return Response::json(data: $article, statusCode: 201);
+        return Response::json($article, 201);
     }
 
     /**
@@ -273,7 +274,7 @@ readonly class ArticleController
 
         $this->articleRepository->save($article);
 
-        return Response::json(data: $article);
+        return Response::json($article);
     }
 
     /**
@@ -596,8 +597,8 @@ readonly class CreateTokenCommand implements CommandInterface
         }
 
         $newToken = $this->tokenManager->createToken(
-            user: $user,
-            name: 'cli',
+            $user,
+            'cli',
         );
 
         $output->writeLine($newToken->plainTextToken);

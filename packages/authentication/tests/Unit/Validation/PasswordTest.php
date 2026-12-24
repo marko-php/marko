@@ -9,11 +9,11 @@ use Marko\Validation\Validation\Validator;
 function basePassword(): Password
 {
     return new Password(
-        min: 1,
-        mixedCase: false,
-        letters: false,
-        numbers: false,
-        symbols: false,
+        1,
+        false,
+        false,
+        false,
+        false,
     );
 }
 

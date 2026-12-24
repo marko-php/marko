@@ -63,7 +63,7 @@ class EventDispatcher implements EventDispatcherInterface
         }
 
         if (!$this->container->has(AsyncObserverDispatcherInterface::class)) {
-            throw EventException::noAsyncObserverDispatcher($observerClass, $eventClass);
+            throw EventException::noAsyncObserverDispatcher(observerClass: $observerClass, eventClass: $eventClass);
         }
 
         return $this->asyncObserverDispatcher = $this->container->get(AsyncObserverDispatcherInterface::class);

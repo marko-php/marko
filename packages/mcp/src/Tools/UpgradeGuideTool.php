@@ -34,10 +34,10 @@ class UpgradeGuideTool implements ToolHandlerInterface
         ReleaseSource $releaseSource,
     ): ToolDefinition {
         return new ToolDefinition(
-            name: 'upgrade_guide',
-            description: 'Return the official Marko upgrade notes for every release between two versions. '
+            'upgrade_guide',
+            'Return the official Marko upgrade notes for every release between two versions. '
                 . 'Call this before upgrading Marko, and before running Composer to do it.',
-            inputSchema: [
+            [
                 'type' => 'object',
                 'properties' => [
                     'from' => [
@@ -55,7 +55,7 @@ class UpgradeGuideTool implements ToolHandlerInterface
                     'page' => ['type' => 'integer', 'description' => 'Page of that release, such as 2 (default: 1)'],
                 ],
             ],
-            handler: new self($installedMarko, $releaseSource),
+            new self($installedMarko, $releaseSource),
         );
     }
 
@@ -93,10 +93,10 @@ class UpgradeGuideTool implements ToolHandlerInterface
 
             if ($release === null) {
                 throw UpgradeException::releaseNotInUpgrade(
-                    $version,
-                    $from,
-                    $to,
-                    array_map(fn (ReleaseNotes $release): string => $release->release, $releases),
+                    release: $version,
+                    from: $from,
+                    to: $to,
+                    releases: array_map(fn (ReleaseNotes $release): string => $release->release, $releases),
                 );
             }
 
@@ -124,7 +124,7 @@ class UpgradeGuideTool implements ToolHandlerInterface
                 isset($arguments[$name])
                 && preg_match($pattern, $arguments[$name]) !== 1
             ) {
-                throw UpgradeException::unreadableVersion($name, $arguments[$name]);
+                throw UpgradeException::unreadableVersion(argument: $name, value: $arguments[$name]);
             }
         }
 
@@ -206,7 +206,7 @@ class UpgradeGuideTool implements ToolHandlerInterface
                 && version_compare($to, $from, '<')
             )
         ) {
-            throw UpgradeException::olderTarget($from, $to);
+            throw UpgradeException::olderTarget(from: $from, to: $to);
         }
     }
 
@@ -270,7 +270,7 @@ class UpgradeGuideTool implements ToolHandlerInterface
         $count = count($pages);
 
         if (!isset($pages[$page - 1])) {
-            throw UpgradeException::pageOutOfRange($release->release, $page, $count);
+            throw UpgradeException::pageOutOfRange(release: $release->release, page: $page, pages: $count);
         }
 
         return $this->text("$release->release, page $page of $count\n" . $pages[$page - 1]);

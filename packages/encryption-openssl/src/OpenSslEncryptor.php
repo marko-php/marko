@@ -46,7 +46,7 @@ class OpenSslEncryptor implements EncryptorInterface
         $key = $cipher->decodeKey($this->config->key);
 
         if ($key === null) {
-            throw EncryptionException::invalidKeyLength($cipher->name, $cipher->keyLength);
+            throw EncryptionException::invalidKeyLength(cipher: $cipher->name, expectedLength: $cipher->keyLength);
         }
 
         $previousKeys = [];
@@ -55,7 +55,11 @@ class OpenSslEncryptor implements EncryptorInterface
             $decoded = $cipher->decodeKey($previousKey);
 
             if ($decoded === null) {
-                throw EncryptionException::invalidPreviousKey($index, $cipher->name, $cipher->keyLength);
+                throw EncryptionException::invalidPreviousKey(
+                    index: $index,
+                    cipher: $cipher->name,
+                    expectedLength: $cipher->keyLength,
+                );
             }
 
             $previousKeys[] = $decoded;
@@ -161,11 +165,11 @@ class OpenSslEncryptor implements EncryptorInterface
         }
 
         if (strlen($iv) !== $this->ivLength) {
-            throw DecryptionException::invalidIvLength(strlen($iv), $this->ivLength);
+            throw DecryptionException::invalidIvLength(actual: strlen($iv), expected: $this->ivLength);
         }
 
         if (strlen($tag) !== self::TAG_LENGTH) {
-            throw DecryptionException::invalidTagLength(strlen($tag), self::TAG_LENGTH);
+            throw DecryptionException::invalidTagLength(actual: strlen($tag), expected: self::TAG_LENGTH);
         }
 
         $aadCandidates = ($aad !== '' && $this->aadFallback)

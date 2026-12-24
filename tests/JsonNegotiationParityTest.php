@@ -13,6 +13,7 @@ use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Error\BootstrapErrorHandler;
 use Marko\ErrorsSimple\Environment;
 use Marko\ErrorsSimple\SimpleErrorHandler;
+use Marko\ErrorsSimple\Tests\Fixtures\RecordingDeprecationLog;
 use Marko\Routing\Exceptions\HttpException;
 use Marko\Routing\Http\ExceptionRenderer;
 use Marko\Routing\Http\Request;
@@ -65,20 +66,20 @@ function parityGuestAuthManager(): AuthManager
     $session->start();
 
     return new AuthManager(
-        config: new AuthConfig(new FakeConfigRepository([
+        new AuthConfig(new FakeConfigRepository([
             'authentication.remember.cookie.prefix' => 'remember_',
             'authentication.default.guard' => 'web',
             'authentication.guards' => [
                 'web' => ['driver' => 'session', 'provider' => 'users'],
             ],
         ])),
-        session: $session,
-        providerResolver: BoundProviderResolver::for(new FakeUserProvider()),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $session,
+        BoundProviderResolver::for(new FakeUserProvider()),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 }
 
@@ -92,7 +93,7 @@ function parityControllerResponse(
         ? Response::json(['format' => 'json'])
         : Response::html('<p>html</p>');
 
-    return $controller(new Request(server: $server));
+    return $controller(new Request($server));
 }
 
 /**
@@ -104,13 +105,13 @@ function parityAuthMiddlewareResponse(
     $container = new Container();
     $container->instance(
         AuthMiddleware::class,
-        new AuthMiddleware(auth: parityGuestAuthManager(), guard: 'web'),
+        new AuthMiddleware(parityGuestAuthManager(), 'web'),
     );
 
     return new MiddlewarePipeline($container)->process(
         [AuthMiddleware::class],
-        new Request(server: $server),
-        fn (Request $request): Response => new Response(body: 'success'),
+        new Request($server),
+        fn (Request $request): Response => new Response('success'),
     );
 }
 
@@ -120,7 +121,7 @@ function parityAuthMiddlewareResponse(
 function parityExceptionRendererResponse(
     array $server,
 ): Response {
-    return new ExceptionRenderer()->render(HttpException::notFound(), new Request(server: $server));
+    return new ExceptionRenderer()->render(HttpException::notFound(), new Request($server));
 }
 
 /**
@@ -130,8 +131,9 @@ function parityErrorHandlerContentType(
     array $server,
 ): ?string {
     $handler = new ParityCapturingErrorHandler(
-        new Environment(sapi: 'fpm-fcgi', envVars: ['MARKO_ENV' => 'production'], server: $server),
+        new Environment('fpm-fcgi', ['MARKO_ENV' => 'production'], $server),
         new FakeClock(),
+        new RecordingDeprecationLog(),
     );
 
     ob_start();

@@ -78,7 +78,7 @@ class InfiniteSubscriptionMockPostgresListener implements PostgresListener, Iter
         }
 
         while (!$this->unlistenCalled) {
-            yield new PostgresNotification(channel: $this->channel, pid: 0, payload: 'filler');
+            yield new PostgresNotification($this->channel, 0, 'filler');
         }
     }
 }
@@ -91,8 +91,8 @@ it('creates PgSqlSubscription implementing Subscription interface', function ():
 
 it('iterates notifications as Message value objects with channel and payload', function (): void {
     $notifications = [
-        new PostgresNotification(channel: 'marko_events', pid: 1, payload: '{"type":"user.created"}'),
-        new PostgresNotification(channel: 'marko_events', pid: 2, payload: '{"type":"user.updated"}'),
+        new PostgresNotification('marko_events', 1, '{"type":"user.created"}'),
+        new PostgresNotification('marko_events', 2, '{"type":"user.updated"}'),
     ];
     $listener = new SubscriptionMockPostgresListener('marko_events', $notifications);
     $subscription = new PgSqlSubscription([$listener], 'marko_');
@@ -109,7 +109,7 @@ it('iterates notifications as Message value objects with channel and payload', f
 
 it('strips prefix from channel name in received messages', function (): void {
     $notifications = [
-        new PostgresNotification(channel: 'app_prefix_orders', pid: 1, payload: 'order-placed'),
+        new PostgresNotification('app_prefix_orders', 1, 'order-placed'),
     ];
     $listener = new SubscriptionMockPostgresListener('app_prefix_orders', $notifications);
     $subscription = new PgSqlSubscription([$listener], 'app_prefix_');
@@ -135,7 +135,7 @@ it('cancels subscription by calling unlisten on all PostgresListeners', function
 it('multiplexes pgsql listeners so a non-first channel notification is delivered', function (): void {
     $listener0 = new SubscriptionMockPostgresListener('app_first');
     $listener1 = new SubscriptionMockPostgresListener('app_second', [
-        new PostgresNotification(channel: 'app_second', pid: 1, payload: 'hello-from-second'),
+        new PostgresNotification('app_second', 1, 'hello-from-second'),
     ]);
     $subscription = new PgSqlSubscription([$listener0, $listener1], 'app_');
 
@@ -148,11 +148,11 @@ it('multiplexes pgsql listeners so a non-first channel notification is delivered
 
 it('does not block pgsql delivery on the first listener', function (): void {
     $listener0 = new InfiniteSubscriptionMockPostgresListener(
-        channel: 'app_first',
-        initial: [new PostgresNotification(channel: 'app_first', pid: 1, payload: 'from-first')],
+        'app_first',
+        [new PostgresNotification('app_first', 1, 'from-first')],
     );
     $listener1 = new SubscriptionMockPostgresListener('app_second', [
-        new PostgresNotification(channel: 'app_second', pid: 2, payload: 'from-second'),
+        new PostgresNotification('app_second', 2, 'from-second'),
     ]);
     $subscription = new PgSqlSubscription([$listener0, $listener1], 'app_');
 
@@ -219,7 +219,7 @@ class QueueBackedSubscriptionPostgresListener implements PostgresListener, Itera
     ): string {
         return EventLoop::delay($seconds, function () use ($payload): void {
             $this->queue->pushAsync(
-                new PostgresNotification(channel: $this->channel, pid: 0, payload: $payload),
+                new PostgresNotification($this->channel, 0, $payload),
             )->ignore();
         });
     }

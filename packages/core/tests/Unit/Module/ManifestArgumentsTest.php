@@ -78,10 +78,10 @@ describe('ModuleManifest arguments', function (): void {
         $dir = t002ModuleDir("<?php return ['arguments' => ['Acme\\\\Blog\\\\Mailer' => ['host' => 'smtp.local']]];");
 
         $manifest = (new ManifestParser())->parseCached(new CachedModule(
-            name: 'acme/blog',
-            version: '1.0.0',
-            path: $dir,
-            source: 'app',
+            'acme/blog',
+            '1.0.0',
+            $dir,
+            'app',
         ));
         t002Cleanup($dir);
 

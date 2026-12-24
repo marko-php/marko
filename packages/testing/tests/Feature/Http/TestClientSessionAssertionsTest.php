@@ -198,14 +198,14 @@ describe('TestClient auth assertions', function (): void {
 
         $client->assertAuthenticated()
             ->assertAuthenticated('web')
-            ->assertAuthenticatedAs(new FakeAuthenticatable(id: 1));
+            ->assertAuthenticatedAs(new FakeAuthenticatable(1));
 
         expect(fn () => $client->assertGuest())
             ->toThrow(
                 AssertionFailedException::class,
                 'Expected a guest on guard [web] but user [1] is authenticated.',
             )
-            ->and(fn () => $client->assertAuthenticatedAs(new FakeAuthenticatable(id: 2)))
+            ->and(fn () => $client->assertAuthenticatedAs(new FakeAuthenticatable(2)))
             ->toThrow(
                 AssertionFailedException::class,
                 'Expected user [2] to be authenticated on guard [web] but user [1] is.',
@@ -227,7 +227,7 @@ describe('TestClient auth assertions', function (): void {
 
         $client->assertGuest();
 
-        expect(fn () => $client->assertAuthenticatedAs(new FakeAuthenticatable(id: 1)))
+        expect(fn () => $client->assertAuthenticatedAs(new FakeAuthenticatable(1)))
             ->toThrow(
                 AssertionFailedException::class,
                 'Expected user [1] to be authenticated on guard [web] but there is none.',
@@ -235,16 +235,16 @@ describe('TestClient auth assertions', function (): void {
     });
 
     it('reports the FakeGuard state after actingAs', function (): void {
-        $client = TestClient::boot(httpAppPath())->actingAs(new FakeAuthenticatable(id: 7));
+        $client = TestClient::boot(httpAppPath())->actingAs(new FakeAuthenticatable(7));
 
-        $client->assertAuthenticatedAs(new FakeAuthenticatable(id: 7));
+        $client->assertAuthenticatedAs(new FakeAuthenticatable(7));
     });
 
     it('throws for a stateless guard', function (): void {
         $client = TestClient::boot(httpAppPath());
         $client->application()->container->get(AuthManager::class)->useGuard(
             'api',
-            new class (name: 'api') extends FakeGuard implements StatelessGuardInterface
+            new class ('api') extends FakeGuard implements StatelessGuardInterface
             {
                 public function getChallenge(): string
                 {

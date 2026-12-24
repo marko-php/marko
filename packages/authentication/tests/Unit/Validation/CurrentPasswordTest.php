@@ -36,16 +36,16 @@ class RecordingPasswordVerifier implements PasswordVerifierInterface
 
 function signedInGuard(): FakeGuard
 {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
     $guard = new FakeGuard();
-    $guard->setUser(new FakeAuthenticatable(id: 7, password: $hasher->hash('secret')));
+    $guard->setUser(new FakeAuthenticatable(7, $hasher->hash('secret')));
 
     return $guard;
 }
 
 function bcryptVerifier(): PasswordVerifier
 {
-    return new PasswordVerifier(new BcryptPasswordHasher(cost: 4));
+    return new PasswordVerifier(new BcryptPasswordHasher(4));
 }
 
 it('is a validation rule', function (): void {
@@ -72,7 +72,7 @@ it('fails with no authenticated user', function (): void {
 });
 
 it('fails with no authenticated user through the verifier, without calling the hasher directly', function (): void {
-    $verifier = new RecordingPasswordVerifier(result: true);
+    $verifier = new RecordingPasswordVerifier(true);
     $rule = new CurrentPassword(new FakeGuard(), $verifier);
 
     expect($rule->passes('current_password', 'secret', []))->toBeFalse()
@@ -80,9 +80,9 @@ it('fails with no authenticated user through the verifier, without calling the h
 });
 
 it('checks the user of the guard it was built with', function (): void {
-    $verifier = new RecordingPasswordVerifier(result: true);
-    $adminGuard = new FakeGuard(name: 'admin');
-    $admin = new FakeAuthenticatable(id: 99);
+    $verifier = new RecordingPasswordVerifier(true);
+    $adminGuard = new FakeGuard('admin');
+    $admin = new FakeAuthenticatable(99);
     $adminGuard->setUser($admin);
 
     $rule = new CurrentPassword($adminGuard, $verifier);
@@ -92,7 +92,7 @@ it('checks the user of the guard it was built with', function (): void {
 });
 
 it('fails for a non-string value without verifying it', function (): void {
-    $verifier = new RecordingPasswordVerifier(result: true);
+    $verifier = new RecordingPasswordVerifier(true);
     $rule = new CurrentPassword(signedInGuard(), $verifier);
 
     expect($rule->passes('current_password', ['secret'], []))->toBeFalse()

@@ -51,7 +51,7 @@ function makeStandardIndex(): IndexCache
         makeTranslationEntry('messages.welcome', locale: 'es', file: '/lang/es/messages.php'),
         makeTranslationEntry(
             'login.title',
-            group: 'login',
+            'login',
             namespace: 'auth',
             file: '/modules/auth/lang/en/login.php',
             line: 3,

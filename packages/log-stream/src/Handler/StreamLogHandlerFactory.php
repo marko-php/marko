@@ -31,7 +31,7 @@ readonly class StreamLogHandlerFactory
         $target = $this->config->getString('log.stream.target');
 
         if (!in_array($target, self::TARGETS, true)) {
-            throw InvalidStreamTargetException::unsupported($target, self::TARGETS);
+            throw InvalidStreamTargetException::unsupported(target: $target, supported: self::TARGETS);
         }
 
         // RoadRunner sets RR_MODE in every worker; its relay protocol owns the worker's stdout.
@@ -45,13 +45,13 @@ readonly class StreamLogHandlerFactory
         try {
             $stream = fopen($target, 'w', false, StreamContext::throwing());
         } catch (StreamException $e) {
-            throw LogWriteException::forStream($target, StreamContext::reason($e), $e);
+            throw LogWriteException::forStream(stream: $target, reason: StreamContext::reason($e), previous: $e);
         }
 
         if ($stream === false) {
             throw LogWriteException::forStream(
-                $target,
-                StreamContext::lastReason() ?? 'the stream could not be opened',
+                stream: $target,
+                reason: StreamContext::lastReason() ?? 'the stream could not be opened',
             );
         }
 

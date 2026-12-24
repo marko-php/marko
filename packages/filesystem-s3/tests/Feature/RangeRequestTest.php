@@ -21,7 +21,7 @@ it('fetches only the range of an S3 object for an HTTP range request', function 
         'getObject' => RangeAnsweringObject::handler('media/clip.bin', $contents),
     ]);
     $source = new FilesystemFileSource(new S3Filesystem($client, MockS3Client::createConfig()), 'media/clip.bin');
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTP_RANGE' => 'bytes=100-149']);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'HTTP_RANGE' => 'bytes=100-149']);
 
     $response = FileResponse::fromSource($request, $source);
     $range = $response->byteRange();

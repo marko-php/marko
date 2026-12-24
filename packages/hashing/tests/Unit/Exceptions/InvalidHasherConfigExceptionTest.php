@@ -7,7 +7,7 @@ use Marko\Hashing\Exceptions\InvalidHasherConfigException;
 
 it('extends HasherException', function () {
     $exception = new InvalidHasherConfigException(
-        message: 'Invalid configuration',
+        'Invalid configuration',
     );
 
     expect($exception)->toBeInstanceOf(HasherException::class);
@@ -15,7 +15,7 @@ it('extends HasherException', function () {
 
 it('stores message correctly', function () {
     $exception = new InvalidHasherConfigException(
-        message: 'Invalid bcrypt cost',
+        'Invalid bcrypt cost',
     );
 
     expect($exception->getMessage())->toBe('Invalid bcrypt cost');

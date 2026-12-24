@@ -14,7 +14,7 @@ it('detects CLI context from PHP_SAPI', function (): void {
 
 it('detects web context from PHP_SAPI', function (): void {
     // Override the SAPI to simulate web context
-    $environment = new Environment(sapi: 'apache2handler');
+    $environment = new Environment('apache2handler');
 
     expect($environment->isWeb())->toBeTrue()
         ->and($environment->isCli())->toBeFalse();
@@ -126,8 +126,8 @@ it('provides isProduction method', function (): void {
 it('can be overridden for testing', function (): void {
     // Test that both SAPI and environment can be overridden via constructor
     $environment = new Environment(
-        sapi: 'fpm-fcgi',
-        envVars: ['MARKO_ENV' => 'development'],
+        'fpm-fcgi',
+        ['MARKO_ENV' => 'development'],
     );
 
     // SAPI override: should not be CLI even though running in CLI
@@ -154,7 +154,7 @@ it('builds its AppEnvironment from envVars when none is injected', function (): 
 });
 
 it('throws warnings only in a development web request', function (string $sapi, string $env, bool $expected): void {
-    $environment = new Environment(sapi: $sapi, envVars: ['MARKO_ENV' => $env]);
+    $environment = new Environment($sapi, ['MARKO_ENV' => $env]);
 
     expect($environment->throwsWarnings())->toBe($expected);
 })->with([

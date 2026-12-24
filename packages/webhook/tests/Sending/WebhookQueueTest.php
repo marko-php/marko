@@ -16,10 +16,10 @@ describe('WebhookQueue', function (): void {
     it('pushes a DispatchWebhookJob whose serialized form never contains the signing secret', function (): void {
         $queue = new FakeQueue();
         $payload = new WebhookPayload(
-            url: 'https://example.com/webhook',
-            event: 'order.created',
-            data: ['order_id' => 42],
-            secret: 'whsec-subscriber-secret',
+            'https://example.com/webhook',
+            'order.created',
+            ['order_id' => 42],
+            'whsec-subscriber-secret',
         );
 
         new WebhookQueue($queue, new FakeEncryptor())->push($payload);

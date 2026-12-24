@@ -7,6 +7,8 @@ Pretty error pages with syntax-highlighted code, stack traces, and request detai
 
 Non-fatal PHP errors (warnings, notices, deprecations) never replace the response: the web SAPI reports them via `error_log`, and the CLI writes them to `STDERR`. Only fatal errors and uncaught exceptions render the error page, as in errors-simple.
 
+This handler also records deprecations in `storage/deprecations.log`, the same way as errors-simple. See [Deprecation Log](/docs/packages/errors-simple/#deprecation-log) for what is recorded and how to replace the log.
+
 The one exception is a warning in a development web request (`MARKO_ENV` of `development`, `dev` or `local`). It is thrown as an `ErrorException`, so the request stops at the line that warned and the error page shows it. Code that runs on after a warning in production (a failed `imagecreatefromstring()` that returns `false`, for example) shows the error page in development instead, so check its input before the call rather than relying on the warning.
 
 ## Installation
@@ -96,6 +98,7 @@ A `PrettyHtmlFormatter` subclass takes the same `AppEnvironment`. When none is p
 The main error handler. Implements `ErrorHandlerInterface` from [marko/errors](/docs/packages/errors/) and delegates to the appropriate formatter based on environment. It stamps each `ErrorReport` it builds with the time from the injected PSR-20 `ClockInterface` ([`marko/clock`](/docs/packages/clock/)), so a [`FakeClock`](/docs/packages/testing/#fakeclock) freezes report timestamps in tests.
 
 ```php
+use Marko\Errors\Contracts\DeprecationLogInterface;
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\Errors\ErrorReport;
 use Psr\Clock\ClockInterface;
@@ -104,6 +107,7 @@ class AdvancedErrorHandler implements ErrorHandlerInterface
 {
     public function __construct(
         ClockInterface $clock, // stamps each ErrorReport
+        DeprecationLogInterface $deprecationLog, // records each deprecation
         ?Environment $environment = null,
         ?FormatterInterface $prettyHtmlFormatter = null, // defaults to an environment-aware PrettyHtmlFormatter
     );

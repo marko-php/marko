@@ -303,9 +303,9 @@ it('refuses to confirm with another user\'s passkey', function (): void {
 it('refuses sign-in with a passkey that only a stale replica still returns', function (): void {
     $metadataFactory = new EntityMetadataFactory();
     $this->harness->repository = new PasskeyCredentialRepository(
-        connection: new ReplicaPasskeyConnection(replica: $this->harness->connection),
-        metadataFactory: $metadataFactory,
-        hydrator: new EntityHydrator($metadataFactory),
+        new ReplicaPasskeyConnection(replica: $this->harness->connection),
+        $metadataFactory,
+        new EntityHydrator($metadataFactory),
         clock: $this->harness->clock,
     );
 
@@ -319,9 +319,9 @@ function concurrentUseHarness(
 ): void {
     $metadataFactory = new EntityMetadataFactory();
     $harness->repository = new ConcurrentUsePasskeyCredentialRepository(
-        connection: $harness->connection,
-        metadataFactory: $metadataFactory,
-        hydrator: new EntityHydrator($metadataFactory),
+        $harness->connection,
+        $metadataFactory,
+        new EntityHydrator($metadataFactory),
         clock: $harness->clock,
     );
 }

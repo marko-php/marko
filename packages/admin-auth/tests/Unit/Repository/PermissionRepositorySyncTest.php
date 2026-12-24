@@ -82,8 +82,8 @@ it('reports unregistered permissions with the number of roles holding each', fun
     $result = $this->repository->syncFromRegistry($this->registry);
 
     expect($result->unregistered)->toEqual([
-        new UnregisteredPermission(id: 2, key: 'legacy.export', label: 'Export', group: 'legacy', roleCount: 2),
-        new UnregisteredPermission(id: 3, key: 'legacy.import', label: 'Import', group: 'legacy', roleCount: 0),
+        new UnregisteredPermission(2, 'legacy.export', 'Export', 'legacy', 2),
+        new UnregisteredPermission(3, 'legacy.import', 'Import', 'legacy', 0),
     ])
         ->and($this->repository->findUnregistered($this->registry))->toEqual($result->unregistered);
 });
@@ -180,7 +180,7 @@ it('matches the exact key and reports the case variant as unregistered when both
     expect($result->updated)->toBe([])
         ->and($result->created)->toBe([])
         ->and($result->unregistered)->toEqual([
-            new UnregisteredPermission(id: 1, key: 'Posts.Edit', label: 'Edit Posts', group: 'posts', roleCount: 1),
+            new UnregisteredPermission(1, 'Posts.Edit', 'Edit Posts', 'posts', 1),
         ])
         ->and($this->repository->findByKey('posts.edit')?->id)->toBe($exactId);
 });

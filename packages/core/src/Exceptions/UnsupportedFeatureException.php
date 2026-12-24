@@ -28,13 +28,13 @@ class UnsupportedFeatureException extends MarkoException implements UnsupportedF
         ?Throwable $previous = null,
     ): self {
         return self::fromUnsupportedFeature(
-            new UnsupportedFeature(
+            unsupportedFeature: new UnsupportedFeature(
                 feature: $feature,
                 driver: $driver,
                 suggestion: $suggestion,
                 context: $context,
             ),
-            $previous,
+            previous: $previous,
         );
     }
 
@@ -42,7 +42,7 @@ class UnsupportedFeatureException extends MarkoException implements UnsupportedF
         UnsupportedFeature $unsupportedFeature,
         ?Throwable $previous = null,
     ): self {
-        return new self($unsupportedFeature, $previous);
+        return new self(unsupportedFeature: $unsupportedFeature, previous: $previous);
     }
 
     public function getFeature(): string

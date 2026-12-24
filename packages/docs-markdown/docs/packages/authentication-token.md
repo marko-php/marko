@@ -39,9 +39,10 @@ Any other value (`0`, a negative number, text such as `'thirty'`) stops the boot
 
 ```php title="config/authentication-token.php"
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
-    'token_expiration_days' => Env::int('TOKEN_EXPIRATION_DAYS', 365, min: 1),
+    'token_expiration_days' => Env::int('TOKEN_EXPIRATION_DAYS', 365, Range::atLeast(1)),
 ];
 ```
 
@@ -67,9 +68,9 @@ class ApiTokenController
         AuthenticatableInterface $user,
     ): Response {
         $newToken = $this->tokenManager->createToken(
-            user: $user,
-            name: 'mobile-app',
-            abilities: ['posts:read', 'posts:write'],
+            $user,
+            'mobile-app',
+            ['posts:read', 'posts:write'],
         );
 
         // plainTextToken is ONLY available here — store it immediately
@@ -82,10 +83,10 @@ class ApiTokenController
         AuthenticatableInterface $user,
     ): Response {
         $newToken = $this->tokenManager->createToken(
-            user: $user,
-            name: 'short-lived',
-            abilities: ['posts:read'],
-            expiresAt: new DateTimeImmutable('+30 days'),
+            $user,
+            'short-lived',
+            ['posts:read'],
+            new DateTimeImmutable('+30 days'),
         );
 
         return Response::json([

@@ -93,6 +93,6 @@ readonly class WorkerRequestHandler
             ? sprintf("%s: %s\n\n%s", $throwable::class, $throwable->getMessage(), $throwable->getTraceAsString())
             : self::PRODUCTION_ERROR_BODY;
 
-        return new Psr7Response(status: 500, body: $body);
+        return new Psr7Response(500, body: $body);
     }
 }

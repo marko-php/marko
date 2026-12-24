@@ -12,50 +12,50 @@ use Marko\Database\Entity\PropertyMetadata;
 it('creates EntityMetadata class to hold parsed attribute data', function (): void {
     $columns = [
         new ColumnMetadata(
-            name: 'id',
-            type: 'INT',
+            'id',
+            'INT',
             nullable: false,
             primaryKey: true,
             autoIncrement: true,
         ),
         new ColumnMetadata(
-            name: 'title',
-            type: 'VARCHAR',
-            length: 255,
-            nullable: false,
+            'title',
+            'VARCHAR',
+            255,
+            false,
         ),
     ];
 
     $indexes = [
         new IndexMetadata(
+            ['title'],
+            false,
             name: 'idx_title',
-            columns: ['title'],
-            unique: false,
         ),
     ];
 
     $properties = [
         'id' => new PropertyMetadata(
-            name: 'id',
-            columnName: 'id',
-            type: 'int',
+            'id',
+            'id',
+            'int',
             isPrimaryKey: true,
             isAutoIncrement: true,
         ),
         'title' => new PropertyMetadata(
-            name: 'title',
-            columnName: 'title',
-            type: 'string',
+            'title',
+            'title',
+            'string',
         ),
     ];
 
     $metadata = new EntityMetadata(
-        entityClass: 'App\Blog\Entity\Post',
-        tableName: 'posts',
-        primaryKey: 'id',
-        properties: $properties,
-        columns: $columns,
-        indexes: $indexes,
+        'App\Blog\Entity\Post',
+        'posts',
+        'id',
+        $properties,
+        $columns,
+        $indexes,
     );
 
     expect($metadata->entityClass)
@@ -69,8 +69,8 @@ it('creates EntityMetadata class to hold parsed attribute data', function (): vo
 
 it('creates ColumnMetadata with all properties', function (): void {
     $column = new ColumnMetadata(
-        name: 'user_id',
-        type: 'INT',
+        'user_id',
+        'INT',
         nullable: true,
         default: 0,
         unique: false,
@@ -97,9 +97,9 @@ it('creates ColumnMetadata with all properties', function (): void {
 
 it('creates IndexMetadata with all properties', function (): void {
     $index = new IndexMetadata(
+        ['name', 'email'],
+        true,
         name: 'idx_name_email',
-        columns: ['name', 'email'],
-        unique: true,
     );
 
     expect($index->name)
@@ -110,12 +110,12 @@ it('creates IndexMetadata with all properties', function (): void {
 
 it('creates PropertyMetadata with all properties', function (): void {
     $property = new PropertyMetadata(
-        name: 'userId',
-        columnName: 'user_id',
-        type: 'int',
-        nullable: true,
-        isPrimaryKey: false,
-        isAutoIncrement: false,
+        'userId',
+        'user_id',
+        'int',
+        true,
+        false,
+        false,
         default: 0,
     );
 
@@ -133,23 +133,23 @@ it('creates PropertyMetadata with all properties', function (): void {
 it('gets property metadata by name', function (): void {
     $properties = [
         'id' => new PropertyMetadata(
-            name: 'id',
-            columnName: 'id',
-            type: 'int',
+            'id',
+            'id',
+            'int',
             isPrimaryKey: true,
         ),
         'title' => new PropertyMetadata(
-            name: 'title',
-            columnName: 'title',
-            type: 'string',
+            'title',
+            'title',
+            'string',
         ),
     ];
 
     $metadata = new EntityMetadata(
-        entityClass: 'App\Blog\Entity\Post',
-        tableName: 'posts',
-        primaryKey: 'id',
-        properties: $properties,
+        'App\Blog\Entity\Post',
+        'posts',
+        'id',
+        $properties,
     );
 
     expect($metadata->getProperty('id'))
@@ -160,17 +160,17 @@ it('gets property metadata by name', function (): void {
 
 it('gets primary key property metadata', function (): void {
     $idProperty = new PropertyMetadata(
-        name: 'id',
-        columnName: 'id',
-        type: 'int',
+        'id',
+        'id',
+        'int',
         isPrimaryKey: true,
     );
 
     $metadata = new EntityMetadata(
-        entityClass: 'App\Blog\Entity\Post',
-        tableName: 'posts',
-        primaryKey: 'id',
-        properties: ['id' => $idProperty],
+        'App\Blog\Entity\Post',
+        'posts',
+        'id',
+        ['id' => $idProperty],
     );
 
     expect($metadata->getPrimaryKeyProperty())->toBe($idProperty);
@@ -179,22 +179,22 @@ it('gets primary key property metadata', function (): void {
 it('gets column to property map', function (): void {
     $properties = [
         'userId' => new PropertyMetadata(
-            name: 'userId',
-            columnName: 'user_id',
-            type: 'int',
+            'userId',
+            'user_id',
+            'int',
         ),
         'firstName' => new PropertyMetadata(
-            name: 'firstName',
-            columnName: 'first_name',
-            type: 'string',
+            'firstName',
+            'first_name',
+            'string',
         ),
     ];
 
     $metadata = new EntityMetadata(
-        entityClass: 'App\Entity\User',
-        tableName: 'users',
-        primaryKey: 'userId',
-        properties: $properties,
+        'App\Entity\User',
+        'users',
+        'userId',
+        $properties,
     );
 
     expect($metadata->getColumnToPropertyMap())->toBe([
@@ -205,9 +205,9 @@ it('gets column to property map', function (): void {
 
 it('returns a new instance from withExtenders without mutating the original', function (): void {
     $original = new EntityMetadata(
-        entityClass: 'App\Entity\Post',
-        tableName: 'posts',
-        primaryKey: 'id',
+        'App\Entity\Post',
+        'posts',
+        'id',
     );
 
     $updated = $original->withExtenders(['App\Entity\ExtPost1', 'App\Entity\ExtPost2']);
@@ -219,9 +219,9 @@ it('returns a new instance from withExtenders without mutating the original', fu
 
 it('reports isExtended false when extenders is empty', function (): void {
     $metadata = new EntityMetadata(
-        entityClass: 'App\Entity\Post',
-        tableName: 'posts',
-        primaryKey: 'id',
+        'App\Entity\Post',
+        'posts',
+        'id',
     );
 
     expect($metadata->isExtended())->toBeFalse();
@@ -229,9 +229,9 @@ it('reports isExtended false when extenders is empty', function (): void {
 
 it('reports isExtended true when extenders is non-empty', function (): void {
     $metadata = new EntityMetadata(
-        entityClass: 'App\Entity\Post',
-        tableName: 'posts',
-        primaryKey: 'id',
+        'App\Entity\Post',
+        'posts',
+        'id',
         extenders: ['App\Entity\ExtPost1'],
     );
 
@@ -240,9 +240,9 @@ it('reports isExtended true when extenders is non-empty', function (): void {
 
 it('reports isExtender false when extends is null', function (): void {
     $metadata = new EntityMetadata(
-        entityClass: 'App\Entity\Post',
-        tableName: 'posts',
-        primaryKey: 'id',
+        'App\Entity\Post',
+        'posts',
+        'id',
     );
 
     expect($metadata->isExtender())->toBeFalse();
@@ -250,9 +250,9 @@ it('reports isExtender false when extends is null', function (): void {
 
 it('reports isExtender true when extends is set', function (): void {
     $metadata = new EntityMetadata(
-        entityClass: 'App\Entity\ExtendedPost',
-        tableName: 'posts',
-        primaryKey: 'id',
+        'App\Entity\ExtendedPost',
+        'posts',
+        'id',
         extends: 'App\Entity\Post',
     );
 
@@ -263,9 +263,9 @@ it('accepts an extenders array', function (): void {
     $extenders = ['App\Entity\ExtPost1', 'App\Entity\ExtPost2'];
 
     $metadata = new EntityMetadata(
-        entityClass: 'App\Entity\Post',
-        tableName: 'posts',
-        primaryKey: 'id',
+        'App\Entity\Post',
+        'posts',
+        'id',
         extenders: $extenders,
     );
 
@@ -274,9 +274,9 @@ it('accepts an extenders array', function (): void {
 
 it('accepts an extends class-string', function (): void {
     $metadata = new EntityMetadata(
-        entityClass: 'App\Entity\ExtendedPost',
-        tableName: 'posts',
-        primaryKey: 'id',
+        'App\Entity\ExtendedPost',
+        'posts',
+        'id',
         extends: 'App\Entity\Post',
     );
 
@@ -285,9 +285,9 @@ it('accepts an extends class-string', function (): void {
 
 it('constructs with no extends and empty extenders by default', function (): void {
     $metadata = new EntityMetadata(
-        entityClass: 'App\Entity\Post',
-        tableName: 'posts',
-        primaryKey: 'id',
+        'App\Entity\Post',
+        'posts',
+        'id',
     );
 
     expect($metadata->extends)
@@ -298,22 +298,22 @@ it('constructs with no extends and empty extenders by default', function (): voi
 it('gets property to column map', function (): void {
     $properties = [
         'userId' => new PropertyMetadata(
-            name: 'userId',
-            columnName: 'user_id',
-            type: 'int',
+            'userId',
+            'user_id',
+            'int',
         ),
         'firstName' => new PropertyMetadata(
-            name: 'firstName',
-            columnName: 'first_name',
-            type: 'string',
+            'firstName',
+            'first_name',
+            'string',
         ),
     ];
 
     $metadata = new EntityMetadata(
-        entityClass: 'App\Entity\User',
-        tableName: 'users',
-        primaryKey: 'userId',
-        properties: $properties,
+        'App\Entity\User',
+        'users',
+        'userId',
+        $properties,
     );
 
     expect($metadata->getPropertyToColumnMap())->toBe([

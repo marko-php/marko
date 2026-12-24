@@ -125,7 +125,7 @@ class RequestOptions
 
         foreach (array_keys($options) as $key) {
             if (!in_array($key, $supported, true)) {
-                throw InvalidRequestOptionException::unknownOption((string) $key, $supported);
+                throw InvalidRequestOptionException::unknownOption(key: (string) $key, supported: $supported);
             }
         }
 
@@ -149,7 +149,11 @@ class RequestOptions
             array_key_exists(self::HTTP_ERRORS, $options)
             && !is_bool($options[self::HTTP_ERRORS])
         ) {
-            throw InvalidRequestOptionException::invalidType(self::HTTP_ERRORS, 'bool', $options[self::HTTP_ERRORS]);
+            throw InvalidRequestOptionException::invalidType(
+                key: self::HTTP_ERRORS,
+                expected: 'bool',
+                value: $options[self::HTTP_ERRORS],
+            );
         }
 
         if (array_key_exists(self::ALLOW_REDIRECTS, $options)) {
@@ -163,9 +167,9 @@ class RequestOptions
                 )
             ) {
                 throw InvalidRequestOptionException::invalidType(
-                    self::ALLOW_REDIRECTS,
-                    'bool or a non-negative int',
-                    $value,
+                    key: self::ALLOW_REDIRECTS,
+                    expected: 'bool or a non-negative int',
+                    value: $value,
                 );
             }
         }
@@ -177,7 +181,11 @@ class RequestOptions
                 !is_bool($value)
                 && !is_string($value)
             ) {
-                throw InvalidRequestOptionException::invalidType(self::VERIFY, 'bool or a CA bundle path', $value);
+                throw InvalidRequestOptionException::invalidType(
+                    key: self::VERIFY,
+                    expected: 'bool or a CA bundle path',
+                    value: $value,
+                );
             }
         }
 
@@ -188,7 +196,11 @@ class RequestOptions
                 !is_int($value)
                 || $value < 1
             ) {
-                throw InvalidRequestOptionException::invalidType(self::MAX_RESPONSE_BYTES, 'a positive int', $value);
+                throw InvalidRequestOptionException::invalidType(
+                    key: self::MAX_RESPONSE_BYTES,
+                    expected: 'a positive int',
+                    value: $value,
+                );
             }
         }
 
@@ -197,9 +209,9 @@ class RequestOptions
             && !is_bool($options[self::DECODE_CONTENT])
         ) {
             throw InvalidRequestOptionException::invalidType(
-                self::DECODE_CONTENT,
-                'bool',
-                $options[self::DECODE_CONTENT],
+                key: self::DECODE_CONTENT,
+                expected: 'bool',
+                value: $options[self::DECODE_CONTENT],
             );
         }
 
@@ -211,17 +223,17 @@ class RequestOptions
                 || filter_var($value, FILTER_VALIDATE_IP) === false
             ) {
                 throw InvalidRequestOptionException::invalidType(
-                    self::RESOLVE_TO,
-                    'an IPv4 or IPv6 address string',
-                    $value,
+                    key: self::RESOLVE_TO,
+                    expected: 'an IPv4 or IPv6 address string',
+                    value: $value,
                 );
             }
 
             if (array_key_exists(self::PROXY, $options)) {
                 throw InvalidRequestOptionException::conflictingOptions(
-                    self::RESOLVE_TO,
-                    self::PROXY,
-                    'A proxy resolves the destination host itself, so the connection cannot be pinned to an IP.',
+                    key: self::RESOLVE_TO,
+                    otherKey: self::PROXY,
+                    reason: 'A proxy resolves the destination host itself, so the connection cannot be pinned to an IP.',
                 );
             }
 

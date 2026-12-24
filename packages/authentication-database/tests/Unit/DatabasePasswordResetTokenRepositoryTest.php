@@ -73,7 +73,7 @@ it('treats integer and string identifiers as the same user and keeps string iden
 });
 
 it('keeps tokens of the configured reset provider apart from other providers', function (): void {
-    $admins = PasswordResetTokenTable::repository($this->connection, $this->queryBuilderFactory, provider: 'admins');
+    $admins = PasswordResetTokenTable::repository($this->connection, $this->queryBuilderFactory, 'admins');
     $createdAt = new DateTimeImmutable('2026-10-06 12:00:00 UTC');
 
     $this->repository->store(7, 'user-hash', $createdAt);
@@ -97,7 +97,7 @@ it('deletes only the given user\'s token', function (): void {
 });
 
 it('deletes every token created before the cutoff, of every provider, and counts them', function (): void {
-    $admins = PasswordResetTokenTable::repository($this->connection, $this->queryBuilderFactory, provider: 'admins');
+    $admins = PasswordResetTokenTable::repository($this->connection, $this->queryBuilderFactory, 'admins');
     $this->repository->store(1, 'stale', new DateTimeImmutable('2026-10-06 10:00:00 UTC'));
     $admins->store(2, 'stale-admin', new DateTimeImmutable('2026-10-06 10:59:59 UTC'));
     $this->repository->store(3, 'at-cutoff', new DateTimeImmutable('2026-10-06 11:00:00 UTC'));

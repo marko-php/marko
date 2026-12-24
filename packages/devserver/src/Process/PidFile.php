@@ -64,15 +64,15 @@ class PidFile
         }
 
         return array_map(fn (array $p) => new ProcessEntry(
-            name: $p['name'],
-            pid: $p['pid'],
-            command: $p['command'],
-            port: $p['port'],
-            startedAt: $p['startedAt'],
+            $p['name'],
+            $p['pid'],
+            $p['command'],
+            $p['port'],
+            $p['startedAt'],
             // PID files written before the host was recorded have no host key
-            host: $p['host'] ?? null,
+            $p['host'] ?? null,
             // ... and so have those written before the log was recorded
-            log: $p['log'] ?? null,
+            $p['log'] ?? null,
         ), $data['processes']);
     }
 

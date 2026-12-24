@@ -60,7 +60,7 @@ readonly class WebhookDispatcher implements WebhookDispatcherInterface
         try {
             $body = JsonEncoder::encode(['event' => $payload->event, 'data' => $payload->data]);
         } catch (JsonException $e) {
-            throw InvalidWebhookPayloadException::unencodable($payload->event, $e);
+            throw InvalidWebhookPayloadException::unencodable(event: $payload->event, previous: $e);
         }
 
         $timestamp = $this->clock->now()->getTimestamp();
@@ -83,9 +83,9 @@ readonly class WebhookDispatcher implements WebhookDispatcherInterface
         ]);
 
         return new WebhookResponse(
-            statusCode: $httpResponse->statusCode(),
-            body: $httpResponse->body(),
-            successful: $httpResponse->isSuccessful(),
+            $httpResponse->statusCode(),
+            $httpResponse->body(),
+            $httpResponse->isSuccessful(),
         );
     }
 }

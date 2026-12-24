@@ -52,7 +52,7 @@ function discoverPreferencesInSource(
 
     try {
         return (new PreferenceDiscovery())->discoverInModule(
-            new ModuleManifest(name: 'acme/spelling', version: '1.0.0', path: $tempDir),
+            new ModuleManifest('acme/spelling', '1.0.0', path: $tempDir),
         );
     } finally {
         cleanupPreferenceSpellingDirectory($tempDir);
@@ -124,7 +124,7 @@ function discoverPreferencesWithAutoloader(
         }
 
         return (new PreferenceDiscovery())->discoverInModule(
-            new ModuleManifest(name: 'acme/spelling', version: '1.0.0', path: $tempDir),
+            new ModuleManifest('acme/spelling', '1.0.0', path: $tempDir),
         );
     } finally {
         spl_autoload_unregister($autoloader);

@@ -135,14 +135,14 @@ function trustedProxyBootRequest(
     array $query = [],
 ): Request {
     return new Request(
-        server: [
+        [
             'REQUEST_METHOD' => 'GET',
             'REQUEST_URI' => $path,
             'REMOTE_ADDR' => '10.0.0.1',
             'HTTP_HOST' => 'shop.example',
             ...$server,
         ],
-        query: $query,
+        $query,
     );
 }
 

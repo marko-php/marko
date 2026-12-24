@@ -89,9 +89,9 @@ readonly class PageCacheMiddleware implements MiddlewareInterface
             $request,
             $response,
             new CachePolicy(
-                ttl: Durations::ofSeconds($cacheable->ttlSeconds, '#[Cacheable] ttlSeconds'),
-                tags: $finalTags,
-                queryParams: $cacheable->query,
+                Durations::ofSeconds($cacheable->ttlSeconds, '#[Cacheable] ttlSeconds'),
+                $finalTags,
+                $cacheable->query,
             ),
         );
     }

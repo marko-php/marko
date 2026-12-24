@@ -42,9 +42,9 @@ beforeEach(function (): void {
         rename(__DIR__ . '/record.tmp', __DIR__ . '/record.json');
         PHP);
     $this->launcher = new ProcOpenBackgroundCommandLauncher(
-        phpBinary: PHP_BINARY,
-        markoBinary: $this->markoBinary,
-        workingDirectory: $this->directory,
+        PHP_BINARY,
+        $this->markoBinary,
+        $this->directory,
     );
 });
 
@@ -122,9 +122,9 @@ it('still names the mutex when no expiry is given so the child refuses to run', 
 
 it('throws when the marko binary does not exist', function (): void {
     $launcher = new ProcOpenBackgroundCommandLauncher(
-        phpBinary: PHP_BINARY,
-        markoBinary: $this->directory . '/missing/marko',
-        workingDirectory: $this->directory,
+        PHP_BINARY,
+        $this->directory . '/missing/marko',
+        $this->directory,
     );
 
     expect(fn () => $launcher->launch('app:prune', [], null, null))
@@ -136,9 +136,9 @@ it('throws when the marko binary does not exist', function (): void {
 
 it('throws when the process cannot be started', function (): void {
     $launcher = new ProcOpenBackgroundCommandLauncher(
-        phpBinary: PHP_BINARY,
-        markoBinary: $this->markoBinary,
-        workingDirectory: $this->directory . '/does-not-exist',
+        PHP_BINARY,
+        $this->markoBinary,
+        $this->directory . '/does-not-exist',
     );
 
     expect(fn () => $launcher->launch('app:prune', [], null, null))

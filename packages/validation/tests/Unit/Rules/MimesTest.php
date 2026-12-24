@@ -21,7 +21,7 @@ it('fails when the sniffed extension is not listed', function (): void {
 });
 
 it('ignores a lying client filename and media type', function (): void {
-    $liar = TestUploads::text(clientFilename: 'photo.png', clientMediaType: 'image/png');
+    $liar = TestUploads::text('photo.png', 'image/png');
 
     expect(new Mimes('png')->passes('upload', $liar, []))->toBeFalse()
         ->and(new Mimes('txt')->passes('upload', $liar, []))->toBeTrue();

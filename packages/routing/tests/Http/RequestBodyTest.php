@@ -26,7 +26,7 @@ function oversizedMultipartRequest(
     return new Request(
         query: $query,
         server: ['REQUEST_METHOD' => $method, 'CONTENT_TYPE' => 'multipart/form-data; boundary=x'],
-        body: RequestBody::fromStream('/never', declaredLength: 2048, maxLength: 1024),
+        body: RequestBody::fromStream('/never', 2048, 1024),
     );
 }
 
@@ -69,7 +69,7 @@ describe('RequestBody', function (): void {
     });
 
     it('throws a 413 instead of reading a body whose declared length exceeds the limit', function (): void {
-        $body = RequestBody::fromStream('/path/that/must/never/be/opened', declaredLength: 2048, maxLength: 1024);
+        $body = RequestBody::fromStream('/path/that/must/never/be/opened', 2048, 1024);
 
         expect(fn () => $body->contents())->toThrow(RequestBodyTooLargeException::class);
 
@@ -88,7 +88,7 @@ describe('RequestBody', function (): void {
         file_put_contents($path, '0123456789');
 
         try {
-            $body = RequestBody::fromStream($path, declaredLength: 0, maxLength: 3);
+            $body = RequestBody::fromStream($path, 0, 3);
 
             expect(fn () => $body->contents())->toThrow(RequestBodyTooLargeException::class);
         } finally {
@@ -101,8 +101,8 @@ describe('RequestBody', function (): void {
         file_put_contents($path, 'abc');
 
         try {
-            expect(RequestBody::fromStream($path, declaredLength: 3, maxLength: 3)->contents())->toBe('abc')
-                ->and(RequestBody::fromStream($path, declaredLength: 4096, maxLength: 0)->contents())->toBe('abc');
+            expect(RequestBody::fromStream($path, 3, 3)->contents())->toBe('abc')
+                ->and(RequestBody::fromStream($path, 4096, 0)->contents())->toBe('abc');
         } finally {
             unlink($path);
         }
@@ -116,9 +116,9 @@ describe('RequestBody', function (): void {
     });
 
     it('reports whether the declared length exceeds the limit without reading', function (): void {
-        expect(RequestBody::fromStream('/never', declaredLength: 10, maxLength: 5)->exceedsLimit())->toBeTrue()
-            ->and(RequestBody::fromStream('/never', declaredLength: 5, maxLength: 5)->exceedsLimit())->toBeFalse()
-            ->and(RequestBody::fromStream('/never', declaredLength: 10, maxLength: 0)->exceedsLimit())->toBeFalse()
+        expect(RequestBody::fromStream('/never', 10, 5)->exceedsLimit())->toBeTrue()
+            ->and(RequestBody::fromStream('/never', 5, 5)->exceedsLimit())->toBeFalse()
+            ->and(RequestBody::fromStream('/never', 10, 0)->exceedsLimit())->toBeFalse()
             ->and(RequestBody::fromString('x')->exceedsLimit())->toBeFalse();
     });
 });
@@ -128,7 +128,7 @@ describe('Request with a lazy body', function (): void {
         $reads = 0;
 
         new Request(
-            server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json'],
+            ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json'],
             body: countingBody('{"a":1}', $reads),
         );
 
@@ -138,7 +138,7 @@ describe('Request with a lazy body', function (): void {
     it('reads and decodes the body on first json() access, once', function (): void {
         $reads = 0;
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json'],
+            ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json'],
             body: countingBody('{"user":{"email":"a@b.c"}}', $reads),
         );
 
@@ -151,7 +151,7 @@ describe('Request with a lazy body', function (): void {
     it('never reads the body of a form or multipart request for post(), input() or files()', function (): void {
         $reads = 0;
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'multipart/form-data; boundary=x'],
+            ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'multipart/form-data; boundary=x'],
             post: ['name' => 'Ada'],
             body: countingBody('--x huge upload --x--', $reads),
         );
@@ -166,7 +166,7 @@ describe('Request with a lazy body', function (): void {
     it('shares the lazily read body with a request cloned by withRoute()', function (): void {
         $reads = 0;
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json'],
+            ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json'],
             body: countingBody('{"a":1}', $reads),
         );
 
@@ -180,7 +180,7 @@ describe('Request with a lazy body', function (): void {
     it('parses a urlencoded PUT body on first access to its fields', function (): void {
         $reads = 0;
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'PUT', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded'],
+            ['REQUEST_METHOD' => 'PUT', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded'],
             body: countingBody('name=Ada&role=admin', $reads),
         );
 
@@ -193,7 +193,7 @@ describe('Request with a lazy body', function (): void {
     it('parses a lazily read form body once across withRoute clones', function (): void {
         $reads = 0;
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'PATCH', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded'],
+            ['REQUEST_METHOD' => 'PATCH', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded'],
             body: countingBody('name=Ada', $reads),
         );
 
@@ -207,8 +207,8 @@ describe('Request with a lazy body', function (): void {
 
     it('throws a 413 from json() for an oversized JSON body instead of exhausting memory', function (): void {
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json'],
-            body: RequestBody::fromStream('/never', declaredLength: 2048, maxLength: 1024),
+            ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json'],
+            body: RequestBody::fromStream('/never', 2048, 1024),
         );
 
         expect(fn () => $request->json())->toThrow(RequestBodyTooLargeException::class)
@@ -264,7 +264,7 @@ describe('Request with a lazy body', function (): void {
                 'CONTENT_TYPE' => 'multipart/form-data; boundary=x',
                 'HTTP_X_TRACE' => 'abc',
             ],
-            body: RequestBody::fromStream('/never', declaredLength: 2048, maxLength: 1024),
+            body: RequestBody::fromStream('/never', 2048, 1024),
         );
 
         expect($request->query('page'))->toBe('2')
@@ -545,9 +545,9 @@ describe('RequestBody copying', function (): void {
         $opened = 0;
         $body = new RequestBody(
             static fn (): string => 'unused',
-            declaredLength: 2048,
-            maxLength: 1024,
-            opener: function () use (&$opened): mixed {
+            2048,
+            1024,
+            function () use (&$opened): mixed {
                 $opened++;
 
                 return fopen('php://memory', 'rb');
@@ -627,7 +627,7 @@ describe('RequestBody copying', function (): void {
             $stream = RequestBody::fromStream($path)->stream();
 
             expect(stream_get_contents($stream))->toBe('payload')
-                ->and(fn () => RequestBody::fromStream('/never', declaredLength: 2048, maxLength: 1024)->stream())
+                ->and(fn () => RequestBody::fromStream('/never', 2048, 1024)->stream())
                 ->toThrow(RequestBodyTooLargeException::class);
         } finally {
             unlink($path);
@@ -703,7 +703,7 @@ describe('RequestBody copying', function (): void {
         $resource = fopen('php://temp', 'w+b');
         fwrite($resource, 'payload');
         fseek($resource, 3);
-        $body = RequestBody::fromResource($resource, declaredLength: 7);
+        $body = RequestBody::fromResource($resource, 7);
         $first = memoryTarget();
         $second = memoryTarget();
 

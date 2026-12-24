@@ -181,16 +181,16 @@ function dispatchParameterAttribute(
 ): Response {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: $path,
-        controller: $controller::class,
-        action: 'action',
+        'GET',
+        $path,
+        $controller::class,
+        'action',
     ));
 
     $container->instance($controller::class, $controller);
 
-    return new Router(matcher: new RouteMatcher($routes), container: $container)->handle(new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri, 'HTTP_ACCEPT' => 'application/json'],
+    return new Router(new RouteMatcher($routes), $container)->handle(new Request(
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri, 'HTTP_ACCEPT' => 'application/json'],
     ));
 }
 
@@ -218,8 +218,8 @@ function collectParameterAttributeRoutes(
     array $replacements = [],
 ): RouteCollection {
     $manifest = new ModuleManifest(
-        name: 'test/parameter-attributes',
-        version: '1.0.0',
+        'test/parameter-attributes',
+        '1.0.0',
         path: __DIR__ . "/Fixtures/ParameterAttributes/$module",
     );
     $registry = new PreferenceRegistry();

@@ -14,7 +14,7 @@ function processPidFile(): string
 it('stops a command that outlives its timeout and reports timedOut', function (): void {
     $result = new ProcOpenProcessRunner()->run(
         ['sh', '-c', 'echo before; sleep 60'],
-        timeout: Duration::fromSeconds(3),
+        Duration::fromSeconds(3),
     );
 
     expect($result->timedOut)->toBeTrue()

@@ -33,7 +33,7 @@ Reads every page from `marko/docs-markdown` and writes an FTS5 index to `resourc
 use Marko\Docs\Contract\DocsSearchInterface;
 use Marko\Docs\ValueObject\DocsQuery;
 
-$results = $search->search(new DocsQuery('routing middleware', limit: 10));
+$results = $search->search(new DocsQuery('routing middleware', 10));
 ```
 
 ## API

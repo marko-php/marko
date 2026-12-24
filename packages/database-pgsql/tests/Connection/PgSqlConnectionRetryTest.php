@@ -58,9 +58,9 @@ function makeRetryPgSqlConnection(
 function pgsqlDeadlock(): DeadlockException
 {
     return DeadlockException::fromDriverError(
-        new PDOException('SQLSTATE[40P01]: Deadlock detected: 7 ERROR:  deadlock detected'),
-        'UPDATE items SET name = $1',
-        [],
+        previous: new PDOException('SQLSTATE[40P01]: Deadlock detected: 7 ERROR:  deadlock detected'),
+        sql: 'UPDATE items SET name = $1',
+        bindings: [],
     );
 }
 
@@ -89,7 +89,7 @@ describe('PgSqlConnection::transaction() retries', function (): void {
             }
 
             return 'done';
-        }, attempts: 3);
+        }, 3);
 
         expect($result)->toBe('done')
             ->and($calls)->toBe(3)
@@ -107,7 +107,7 @@ describe('PgSqlConnection::transaction() retries', function (): void {
                 $thrown[] = $conflict = pgsqlDeadlock();
 
                 throw $conflict;
-            }, attempts: 3);
+            }, 3);
         } catch (DeadlockException $e) {
             $caught = $e;
         }
@@ -126,7 +126,7 @@ describe('PgSqlConnection::transaction() retries', function (): void {
                 $calls++;
 
                 throw new RuntimeException('Not a conflict');
-            }, attempts: 3);
+            }, 3);
         };
 
         expect($run)->toThrow(RuntimeException::class, 'Not a conflict')
@@ -164,7 +164,7 @@ describe('PgSqlConnection::transaction() retries', function (): void {
             if ($attempt === 1) {
                 throw pgsqlDeadlock();
             }
-        }, attempts: 2);
+        }, 2);
 
         expect($log)->toBe(['committed attempt 2']);
     });
@@ -184,7 +184,7 @@ describe('PgSqlConnection::transaction() retries', function (): void {
             if ($attempt < 3) {
                 throw pgsqlDeadlock();
             }
-        }, attempts: 3);
+        }, 3);
 
         expect($log)->toBe(['rolled back attempt 1', 'rolled back attempt 2']);
     });
@@ -199,7 +199,7 @@ describe('PgSqlConnection::transaction() retries', function (): void {
             if (count($levels) < 3) {
                 throw pgsqlDeadlock();
             }
-        }, attempts: 3);
+        }, 3);
 
         expect($levels)->toBe([1, 1, 1])
             ->and($connection->transactionLevel())->toBe(0);
@@ -216,7 +216,7 @@ describe('PgSqlConnection::transaction() retries', function (): void {
                     $innerCalls++;
 
                     throw pgsqlDeadlock();
-                }, attempts: 3);
+                }, 3);
             });
         };
 
@@ -244,7 +244,7 @@ describe('PgSqlConnection::transaction() retries', function (): void {
                     throw pgsqlDeadlock();
                 }
             });
-        }, attempts: 2);
+        }, 2);
 
         expect($outerCalls)->toBe(2)
             ->and($innerCalls)->toBe(2);
@@ -263,7 +263,7 @@ describe('PgSqlConnection::transaction() retries', function (): void {
                     throw pgsqlDeadlock();
                 }
             });
-        }, attempts: 2);
+        }, 2);
 
         expect($outerCalls)->toBe(2)
             ->and($connection->transactionLevel())->toBe(0);
@@ -280,7 +280,7 @@ describe('PgSqlConnection::transaction() retries', function (): void {
 
         $result = $connection->transaction(function () use (&$calls): int {
             return ++$calls;
-        }, attempts: 2);
+        }, 2);
 
         expect($result)->toBe(2)
             ->and($pdo->statements)->toBe(['BEGIN', 'COMMIT', 'ROLLBACK', 'BEGIN', 'COMMIT']);
@@ -296,7 +296,7 @@ describe('PgSqlConnection::transaction() retries', function (): void {
                 $connection->afterCommit(function (): void {
                     throw pgsqlDeadlock();
                 });
-            }, attempts: 3);
+            }, 3);
         };
 
         expect($run)->toThrow(DeadlockException::class)
@@ -308,13 +308,13 @@ describe('PgSqlConnection::transaction() retries', function (): void {
         $connection = makeRetryPgSqlConnection($pdo);
         $levelAfterNested = null;
 
-        expect(fn () => $connection->transaction(fn () => null, attempts: 0))
+        expect(fn () => $connection->transaction(fn () => null, 0))
             ->toThrow(TransactionException::class, 'at least 1 attempt')
             ->and($pdo->statements)->toBeEmpty();
 
         $connection->transaction(function () use ($connection, &$levelAfterNested): void {
             try {
-                $connection->transaction(fn () => null, attempts: -1);
+                $connection->transaction(fn () => null, -1);
             } catch (TransactionException) {
                 $levelAfterNested = $connection->transactionLevel();
             }
@@ -366,7 +366,7 @@ function runPgSqlConflictingTransaction(
         }
 
         return $calls;
-    }, attempts: $attempts, backoff: $backoff);
+    }, $attempts, $backoff);
 }
 
 describe('PgSqlConnection::transaction() backoff', function (): void {
@@ -378,7 +378,7 @@ describe('PgSqlConnection::transaction() backoff', function (): void {
         );
         $reference = new Randomizer(new Mt19937(11));
 
-        $result = runPgSqlConflictingTransaction($connection, conflicts: 3, attempts: 4);
+        $result = runPgSqlConflictingTransaction($connection, 3, 4);
 
         expect($result)->toBe(4)
             ->and($sleeper->sleeps)->toBe(
@@ -390,7 +390,7 @@ describe('PgSqlConnection::transaction() backoff', function (): void {
         $sleeper = new FakeSleeper();
         $connection = makeRetryPgSqlConnection(new ScriptedPdo(), new TransactionBackoff($sleeper));
 
-        $result = runPgSqlConflictingTransaction($connection, conflicts: 2, attempts: 3, backoff: 0);
+        $result = runPgSqlConflictingTransaction($connection, 2, 3, 0);
 
         expect($result)->toBe(3)
             ->and($sleeper->sleeps)->toBe([0, 0]);
@@ -400,7 +400,7 @@ describe('PgSqlConnection::transaction() backoff', function (): void {
         $sleeper = new FakeSleeper();
         $connection = makeRetryPgSqlConnection(new ScriptedPdo(), new TransactionBackoff($sleeper));
 
-        runPgSqlConflictingTransaction($connection, conflicts: 2, attempts: 3, backoff: 75);
+        runPgSqlConflictingTransaction($connection, 2, 3, 75);
 
         expect($sleeper->sleeps)->toBe([75, 75]);
     });
@@ -412,9 +412,9 @@ describe('PgSqlConnection::transaction() backoff', function (): void {
 
         runPgSqlConflictingTransaction(
             $connection,
-            conflicts: 2,
-            attempts: 3,
-            backoff: function (int $attempt, TransactionConflictException $conflict) use (&$seen): int {
+            2,
+            3,
+            function (int $attempt, TransactionConflictException $conflict) use (&$seen): int {
                 $seen[] = $conflict::class;
 
                 return $attempt * 30;
@@ -431,7 +431,7 @@ describe('PgSqlConnection::transaction() backoff', function (): void {
         $sleeper = new FakeSleeper();
         $connection = makeRetryPgSqlConnection($pdo, new TransactionBackoff($sleeper));
 
-        $connection->transaction(fn (): bool => true, attempts: 2, backoff: 15);
+        $connection->transaction(fn (): bool => true, 2, 15);
 
         expect($sleeper->sleeps)->toBe([15])
             ->and($pdo->statements)->toBe(['BEGIN', 'COMMIT', 'ROLLBACK', 'BEGIN', 'COMMIT']);
@@ -441,7 +441,7 @@ describe('PgSqlConnection::transaction() backoff', function (): void {
         $sleeper = new FakeSleeper();
         $connection = makeRetryPgSqlConnection(new ScriptedPdo(), new TransactionBackoff($sleeper));
 
-        expect(fn () => runPgSqlConflictingTransaction($connection, conflicts: 1, attempts: 1, backoff: 50))
+        expect(fn () => runPgSqlConflictingTransaction($connection, 1, 1, 50))
             ->toThrow(DeadlockException::class)
             ->and($sleeper->sleeps)->toBe([]);
     });
@@ -453,11 +453,11 @@ describe('PgSqlConnection::transaction() backoff', function (): void {
 
         $connection->transaction(function () use ($connection, $sleeper, &$innerSleeps): void {
             try {
-                runPgSqlConflictingTransaction($connection, conflicts: 1, attempts: 5, backoff: 40);
+                runPgSqlConflictingTransaction($connection, 1, 5, 40);
             } catch (DeadlockException) {
                 $innerSleeps = $sleeper->sleeps;
             }
-        }, attempts: 3, backoff: 40);
+        }, 3, 40);
 
         expect($innerSleeps)->toBe([])
             ->and($sleeper->sleeps)->toBe([]);
@@ -467,7 +467,7 @@ describe('PgSqlConnection::transaction() backoff', function (): void {
         $sleeper = new FakeSleeper();
         $connection = makeRetryPgSqlConnection(new ScriptedPdo(), new TransactionBackoff($sleeper));
 
-        expect(fn () => runPgSqlConflictingTransaction($connection, conflicts: 3, attempts: 3, backoff: 20))
+        expect(fn () => runPgSqlConflictingTransaction($connection, 3, 3, 20))
             ->toThrow(DeadlockException::class)
             ->and($sleeper->sleeps)->toBe([20, 20]);
     });
@@ -480,7 +480,7 @@ describe('PgSqlConnection::transaction() backoff', function (): void {
         $run = function () use ($connection, &$calls): void {
             $connection->transaction(function () use (&$calls): void {
                 $calls++;
-            }, attempts: 3, backoff: -10);
+            }, 3, -10);
         };
 
         expect($run)->toThrow(TransactionException::class, 'A transaction backoff cannot be negative')

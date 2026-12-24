@@ -36,23 +36,23 @@ class NullableJsonColumnEntity extends Entity
 function createJsonColumnMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: JsonColumnEntity::class,
-        tableName: 'products',
-        primaryKey: 'id',
-        properties: [
+        JsonColumnEntity::class,
+        'products',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'metadata' => new PropertyMetadata(
-                name: 'metadata',
-                columnName: 'metadata',
-                type: 'array',
-                nullable: false,
+                'metadata',
+                'metadata',
+                'array',
+                false,
                 columnType: 'json',
             ),
         ],
@@ -62,23 +62,23 @@ function createJsonColumnMetadata(): EntityMetadata
 function createNullableJsonColumnMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: NullableJsonColumnEntity::class,
-        tableName: 'profiles',
-        primaryKey: 'id',
-        properties: [
+        NullableJsonColumnEntity::class,
+        'profiles',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'settings' => new PropertyMetadata(
-                name: 'settings',
-                columnName: 'settings',
-                type: 'array',
-                nullable: true,
+                'settings',
+                'settings',
+                'array',
+                true,
                 columnType: 'json',
             ),
         ],

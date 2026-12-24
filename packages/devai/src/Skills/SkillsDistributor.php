@@ -333,7 +333,7 @@ class SkillsDistributor
 
             $files = $this->collectFiles($skillDir, $skillName);
             if ($files !== []) {
-                $skills[] = new SkillBundle(bundleName: $packageName . ':' . $skillName, skills: $files);
+                $skills[] = new SkillBundle($packageName . ':' . $skillName, $files);
             }
         }
 

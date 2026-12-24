@@ -33,9 +33,9 @@ readonly class ViteFunctionProvider implements TemplateFunctionProviderInterface
     public function functions(): array
     {
         return [
-            new TemplateFunction('vite', $this->vite->tags(...), isSafeHtml: true),
+            new TemplateFunction('vite', $this->vite->tags(...), true),
             new TemplateFunction('vite_asset', $this->vite->asset(...)),
-            new TemplateFunction('vite_preload', $this->vite->preload(...), isSafeHtml: true),
+            new TemplateFunction('vite_preload', $this->vite->preload(...), true),
         ];
     }
 }

@@ -86,13 +86,13 @@ readonly class CommandDiscovery
 
             $attribute = $attributes[0]->newInstance();
             $commands[] = new CommandDefinition(
-                commandClass: $className,
-                name: $attribute->name,
-                description: $attribute->description,
-                aliases: $attribute->aliases,
-                flags: $attribute->flags,
-                destructive: $attribute->destructive,
-                options: $attribute->options,
+                $className,
+                $attribute->name,
+                $attribute->description,
+                $attribute->aliases,
+                $attribute->flags,
+                $attribute->destructive,
+                $attribute->options,
             );
         }
 

@@ -57,13 +57,13 @@ class ManifestParser
         $composerData = $this->parseComposerJson($modulePath);
 
         return $this->build(
-            moduleData: $this->parseModulePhp($modulePath),
-            name: $composerData['name'],
-            version: $composerData['version'] ?? '1.0.0',
-            require: $this->extractMarkoRequirements($composerData['require'] ?? []),
-            autoload: $composerData['autoload']['psr-4'] ?? [],
-            extra: $composerData['extra'] ?? [],
-            modulePhpPath: $modulePath . '/module.php',
+            $this->parseModulePhp($modulePath),
+            $composerData['name'],
+            $composerData['version'] ?? '1.0.0',
+            $this->extractMarkoRequirements($composerData['require'] ?? []),
+            $composerData['autoload']['psr-4'] ?? [],
+            $composerData['extra'] ?? [],
+            $modulePath . '/module.php',
         );
     }
 
@@ -80,15 +80,15 @@ class ManifestParser
         CachedModule $cachedModule,
     ): ModuleManifest {
         return $this->build(
-            moduleData: $this->parseModulePhp($cachedModule->path),
-            name: $cachedModule->name,
-            version: $cachedModule->version,
-            require: $cachedModule->require,
-            autoload: $cachedModule->autoload,
-            extra: $cachedModule->extra,
-            modulePhpPath: $cachedModule->path . '/module.php',
-            path: $cachedModule->path,
-            source: $cachedModule->source,
+            $this->parseModulePhp($cachedModule->path),
+            $cachedModule->name,
+            $cachedModule->version,
+            $cachedModule->require,
+            $cachedModule->autoload,
+            $cachedModule->extra,
+            $cachedModule->path . '/module.php',
+            $cachedModule->path,
+            $cachedModule->source,
         );
     }
 
@@ -113,33 +113,33 @@ class ManifestParser
         $sequence = $moduleData['sequence'] ?? [];
 
         return new ModuleManifest(
-            name: $name,
-            version: $version,
-            enabled: $moduleData['enabled'] ?? true,
-            require: $require,
-            after: $sequence['after'] ?? [],
-            before: $sequence['before'] ?? [],
-            bindings: $moduleData['bindings'] ?? [],
-            singletons: $moduleData['singletons'] ?? [],
-            path: $path,
-            source: $source,
-            autoload: $autoload,
-            boot: $moduleData['boot'] ?? null,
-            globalMiddleware: $moduleData['globalMiddleware'] ?? [],
-            extra: $extra,
-            discovery: $moduleData['discovery'] ?? [],
-            shutdown: $moduleData['shutdown'] ?? null,
-            arguments: $this->validatedArguments($moduleData['arguments'] ?? [], $name),
-            fallbacks: $moduleData['fallbacks'] ?? [],
-            plugins: $this->validatedPlugins($moduleData['plugins'] ?? [], $name, $modulePhpPath),
-            disabledPlugins: $this->validatedSwitchList(
+            $name,
+            $version,
+            $moduleData['enabled'] ?? true,
+            $require,
+            $sequence['after'] ?? [],
+            $sequence['before'] ?? [],
+            $moduleData['bindings'] ?? [],
+            $moduleData['singletons'] ?? [],
+            $path,
+            $source,
+            $autoload,
+            $moduleData['boot'] ?? null,
+            $moduleData['globalMiddleware'] ?? [],
+            $extra,
+            $moduleData['discovery'] ?? [],
+            $moduleData['shutdown'] ?? null,
+            $this->validatedArguments($moduleData['arguments'] ?? [], $name),
+            $moduleData['fallbacks'] ?? [],
+            $this->validatedPlugins($moduleData['plugins'] ?? [], $name, $modulePhpPath),
+            $this->validatedSwitchList(
                 $moduleData['disabledPlugins'] ?? [],
                 $name,
                 $modulePhpPath,
                 "'disabledPlugins'",
                 "'disabledPlugins' => [MyPlugin::class]",
             ),
-            enabledPlugins: $this->validatedSwitchList(
+            $this->validatedSwitchList(
                 $moduleData['enabledPlugins'] ?? [],
                 $name,
                 $modulePhpPath,
@@ -159,8 +159,8 @@ class ManifestParser
     ): array {
         if (!is_array($arguments)) {
             throw ArgumentException::invalidShape(
-                $module,
-                'it must be an array, ' . get_debug_type($arguments) . ' given',
+                module: $module,
+                problem: 'it must be an array, ' . get_debug_type($arguments) . ' given',
             );
         }
 
@@ -169,13 +169,16 @@ class ManifestParser
                 !is_string($class)
                 || $class === ''
             ) {
-                throw ArgumentException::invalidShape($module, 'each key must be a non-empty class name string');
+                throw ArgumentException::invalidShape(
+                    module: $module,
+                    problem: 'each key must be a non-empty class name string',
+                );
             }
 
             if (!is_array($parameters)) {
                 throw ArgumentException::invalidShape(
-                    $module,
-                    "the entry for '$class' must be an array keyed by parameter name",
+                    module: $module,
+                    problem: "the entry for '$class' must be an array keyed by parameter name",
                 );
             }
 
@@ -185,8 +188,8 @@ class ManifestParser
                     || $parameter === ''
                 ) {
                     throw ArgumentException::invalidShape(
-                        $module,
-                        "every key under '$class' must be a non-empty parameter name string",
+                        module: $module,
+                        problem: "every key under '$class' must be a non-empty parameter name string",
                     );
                 }
             }
@@ -208,10 +211,10 @@ class ManifestParser
     ): array {
         if (!is_array($plugins)) {
             throw PluginException::invalidModuleEntry(
-                $module,
-                $moduleFile,
-                "'plugins' must be an array, " . get_debug_type($plugins) . ' given',
-                $this->pluginsLine(),
+                module: $module,
+                moduleFile: $moduleFile,
+                problem: "'plugins' must be an array, " . get_debug_type($plugins) . ' given',
+                line: $this->pluginsLine(),
             );
         }
 
@@ -222,19 +225,19 @@ class ManifestParser
 
             if ($targetClass === '') {
                 throw PluginException::invalidModuleEntry(
-                    $module,
-                    $moduleFile,
-                    "each key of 'plugins' must be a target class name",
-                    $this->pluginsLine(),
+                    module: $module,
+                    moduleFile: $moduleFile,
+                    problem: "each key of 'plugins' must be a target class name",
+                    line: $this->pluginsLine(),
                 );
             }
 
             if (isset($validated[$targetClass])) {
                 throw PluginException::invalidModuleEntry(
-                    $module,
-                    $moduleFile,
-                    "'$targetClass' is a key of 'plugins' twice, with and without a leading backslash",
-                    $this->pluginsLine("\\$targetClass::class"),
+                    module: $module,
+                    moduleFile: $moduleFile,
+                    problem: "'$targetClass' is a key of 'plugins' twice, with and without a leading backslash",
+                    line: $this->pluginsLine("\\$targetClass::class"),
                 );
             }
 
@@ -258,10 +261,10 @@ class ManifestParser
 
         if (!is_array($methods)) {
             throw PluginException::invalidModuleEntry(
-                $module,
-                $moduleFile,
-                "the entry for '$targetClass' must be an array keyed by method name",
-                $targetLine,
+                module: $module,
+                moduleFile: $moduleFile,
+                problem: "the entry for '$targetClass' must be an array keyed by method name",
+                line: $targetLine,
             );
         }
 
@@ -273,19 +276,19 @@ class ManifestParser
                 || $method === ''
             ) {
                 throw PluginException::invalidModuleEntry(
-                    $module,
-                    $moduleFile,
-                    "the entry for '$targetClass' must be keyed by method name",
-                    $targetLine,
+                    module: $module,
+                    moduleFile: $moduleFile,
+                    problem: "the entry for '$targetClass' must be keyed by method name",
+                    line: $targetLine,
                 );
             }
 
             if (!is_array($lists)) {
                 throw PluginException::invalidModuleEntry(
-                    $module,
-                    $moduleFile,
-                    "the entry for '$targetClass::$method()' must be an array",
-                    $this->pluginsLine("\\$targetClass::class", $method),
+                    module: $module,
+                    moduleFile: $moduleFile,
+                    problem: "the entry for '$targetClass::$method()' must be an array",
+                    line: $this->pluginsLine("\\$targetClass::class", $method),
                 );
             }
 
@@ -298,21 +301,21 @@ class ManifestParser
                     && in_array($method, self::PLUGIN_METHOD_KEYS, true)
                 ) {
                     throw PluginException::invalidModuleEntry(
-                        $module,
-                        $moduleFile,
-                        "'$method' is written directly under '$targetClass': the method name is missing between "
+                        module: $module,
+                        moduleFile: $moduleFile,
+                        problem: "'$method' is written directly under '$targetClass': the method name is missing between "
                             . "the class and '$method'",
-                        $this->pluginsLine("\\$targetClass::class", key: $method),
+                        line: $this->pluginsLine("\\$targetClass::class", key: $method),
                     );
                 }
 
                 if (!in_array($key, self::PLUGIN_METHOD_KEYS, true)) {
                     throw PluginException::invalidModuleEntry(
-                        $module,
-                        $moduleFile,
-                        "unknown key '$key' for '$targetClass::$method()', valid keys are: "
+                        module: $module,
+                        moduleFile: $moduleFile,
+                        problem: "unknown key '$key' for '$targetClass::$method()', valid keys are: "
                             . implode(', ', self::PLUGIN_METHOD_KEYS),
-                        $this->pluginsLine("\\$targetClass::class", $method),
+                        line: $this->pluginsLine("\\$targetClass::class", $method),
                     );
                 }
 
@@ -344,10 +347,10 @@ class ManifestParser
             || !array_all($classNames, $this->isClassName(?))
         ) {
             throw PluginException::invalidModuleEntry(
-                $module,
-                $moduleFile,
-                "$subject must be a list of non-empty class name strings",
-                $line,
+                module: $module,
+                moduleFile: $moduleFile,
+                problem: "$subject must be a list of non-empty class name strings",
+                line: $line,
             );
         }
 
@@ -378,10 +381,10 @@ class ManifestParser
 
         if (in_array(OtherPlugins::class, $validated, true)) {
             throw PluginException::invalidModuleEntry(
-                $module,
-                $moduleFile,
-                "$subject cannot contain OtherPlugins, the marker only belongs in 'before' and 'after'",
-                $line,
+                module: $module,
+                moduleFile: $moduleFile,
+                problem: "$subject cannot contain OtherPlugins, the marker only belongs in 'before' and 'after'",
+                line: $line,
             );
         }
 
@@ -416,8 +419,8 @@ class ManifestParser
 
         if (!is_file($composerPath)) {
             throw ModuleException::invalidManifest(
-                basename($modulePath),
-                'Missing required composer.json file',
+                moduleName: basename($modulePath),
+                reason: 'Missing required composer.json file',
             );
         }
 
@@ -425,9 +428,9 @@ class ManifestParser
             $content = file_get_contents($composerPath, context: StreamContext::throwing());
         } catch (StreamException $e) {
             throw ModuleException::invalidManifest(
-                basename($modulePath),
-                'Unable to read composer.json file: ' . StreamContext::reason($e),
-                $e,
+                moduleName: basename($modulePath),
+                reason: 'Unable to read composer.json file: ' . StreamContext::reason($e),
+                previous: $e,
             );
         }
 
@@ -439,8 +442,8 @@ class ManifestParser
             || $reason !== null
         ) {
             throw ModuleException::invalidManifest(
-                basename($modulePath),
-                'Unable to read composer.json file: ' . ($reason ?? 'it could not be read'),
+                moduleName: basename($modulePath),
+                reason: 'Unable to read composer.json file: ' . ($reason ?? 'it could not be read'),
             );
         }
 
@@ -448,8 +451,8 @@ class ManifestParser
 
         if (json_last_error() !== JSON_ERROR_NONE) {
             throw ModuleException::invalidManifest(
-                basename($modulePath),
-                'Invalid JSON in composer.json: ' . json_last_error_msg(),
+                moduleName: basename($modulePath),
+                reason: 'Invalid JSON in composer.json: ' . json_last_error_msg(),
             );
         }
 
@@ -458,8 +461,8 @@ class ManifestParser
             || !is_string($data['name'])
         ) {
             throw ModuleException::invalidManifest(
-                basename($modulePath),
-                "Missing required 'name' field in composer.json",
+                moduleName: basename($modulePath),
+                reason: "Missing required 'name' field in composer.json",
             );
         }
 
@@ -485,15 +488,15 @@ class ManifestParser
             $data = require $modulePhpPath;
         } catch (ParseError $e) {
             throw ModuleException::invalidManifest(
-                basename($modulePath),
-                "PHP syntax error in module.php: {$e->getMessage()}",
+                moduleName: basename($modulePath),
+                reason: "PHP syntax error in module.php: {$e->getMessage()}",
             );
         }
 
         if (!is_array($data)) {
             throw ModuleException::invalidManifest(
-                basename($modulePath),
-                'module.php must return an array',
+                moduleName: basename($modulePath),
+                reason: 'module.php must return an array',
             );
         }
 
@@ -512,11 +515,18 @@ class ManifestParser
     ): void {
         foreach (array_keys($data) as $key) {
             if (is_int($key)) {
-                throw ModuleException::manifestEntryWithoutKey($modulePhpPath, self::KNOWN_KEYS);
+                throw ModuleException::manifestEntryWithoutKey(
+                    modulePhpPath: $modulePhpPath,
+                    validKeys: self::KNOWN_KEYS,
+                );
             }
 
             if (!in_array($key, self::KNOWN_KEYS, true)) {
-                throw ModuleException::unknownManifestKey($modulePhpPath, $key, self::KNOWN_KEYS);
+                throw ModuleException::unknownManifestKey(
+                    modulePhpPath: $modulePhpPath,
+                    key: $key,
+                    validKeys: self::KNOWN_KEYS,
+                );
             }
         }
     }

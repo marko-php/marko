@@ -76,11 +76,11 @@ function createRegistryWithUnbuildableSection(): AdminSectionRegistry
 {
     $registry = new AdminSectionRegistry(new Container());
     $registry->registerDefinition(new AdminSectionDefinition(
-        className: UnbuildableSection::class,
-        id: 'broken',
-        label: 'Broken',
-        icon: '',
-        sortOrder: 0,
+        UnbuildableSection::class,
+        'broken',
+        'Broken',
+        '',
+        0,
     ));
 
     return $registry;
@@ -151,7 +151,7 @@ function createTestAdminUser(
     $user->email = 'admin@example.com';
     $user->password = 'hashed';
     $user->name = 'Admin User';
-    $user->setRoles(roles: $roles, permissionKeys: $permissionKeys);
+    $user->setRoles($roles, $permissionKeys);
 
     return $user;
 }
@@ -164,20 +164,20 @@ function createEditorUser(
     $editorRole->name = 'Editor';
     $editorRole->slug = 'editor';
 
-    return createTestAdminUser(roles: [$editorRole], permissionKeys: $permissionKeys);
+    return createTestAdminUser([$editorRole], $permissionKeys);
 }
 
 function createSectionDetailController(
     AdminSectionRegistry $registry,
     AuthenticatableInterface $user,
 ): SectionController {
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
     $guard->setUser($user);
 
     return new SectionController(
-        sectionRegistry: $registry,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        permissionRegistry: new PermissionRegistry(),
+        $registry,
+        new FixedAdminGuardResolver($guard),
+        new PermissionRegistry(),
     );
 }
 
@@ -186,18 +186,18 @@ it('returns list of admin sections on GET /admin/api/v1/sections', function (): 
     $registry->register(createTestSection('catalog', 'Catalog', 'box', 10));
     $registry->register(createTestSection('sales', 'Sales', 'cart', 20));
 
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
     $superAdminRole = new Role();
     $superAdminRole->id = 1;
     $superAdminRole->name = 'Super Admin';
     $superAdminRole->slug = 'super-admin';
     $superAdminRole->isSuperAdmin = '1';
-    $guard->setUser(createTestAdminUser(roles: [$superAdminRole]));
+    $guard->setUser(createTestAdminUser([$superAdminRole]));
 
     $controller = new SectionController(
-        sectionRegistry: $registry,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        permissionRegistry: new PermissionRegistry(),
+        $registry,
+        new FixedAdminGuardResolver($guard),
+        new PermissionRegistry(),
     );
 
     $response = $controller->index();
@@ -225,35 +225,35 @@ it('filters sections by user permissions', function (): void {
     // Catalog section with menu items requiring catalog.* permissions
     $registry->register(createTestSection('catalog', 'Catalog', 'box', 10, [
         new MenuItem(
-            id: 'products',
-            label: 'Products',
-            url: '/admin/catalog/products',
+            'products',
+            'Products',
+            '/admin/catalog/products',
             permission: 'catalog.products.view',
         ),
         new MenuItem(
-            id: 'categories',
-            label: 'Categories',
-            url: '/admin/catalog/categories',
+            'categories',
+            'Categories',
+            '/admin/catalog/categories',
             permission: 'catalog.categories.view',
         ),
     ]));
 
     // Sales section with menu items requiring sales.* permissions
     $registry->register(createTestSection('sales', 'Sales', 'cart', 20, [
-        new MenuItem(id: 'orders', label: 'Orders', url: '/admin/sales/orders', permission: 'sales.orders.view'),
+        new MenuItem('orders', 'Orders', '/admin/sales/orders', permission: 'sales.orders.view'),
     ]));
 
     // System section with menu items requiring system.* permissions
     $registry->register(createTestSection('system', 'System', 'cog', 30, [
         new MenuItem(
-            id: 'config',
-            label: 'Configuration',
-            url: '/admin/system/config',
+            'config',
+            'Configuration',
+            '/admin/system/config',
             permission: 'system.config.view',
         ),
     ]));
 
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
     $editorRole = new Role();
     $editorRole->id = 2;
     $editorRole->name = 'Editor';
@@ -261,14 +261,14 @@ it('filters sections by user permissions', function (): void {
 
     // User only has catalog permissions, not sales or system
     $guard->setUser(createTestAdminUser(
-        roles: [$editorRole],
-        permissionKeys: ['catalog.products.view', 'catalog.categories.view'],
+        [$editorRole],
+        ['catalog.products.view', 'catalog.categories.view'],
     ));
 
     $controller = new SectionController(
-        sectionRegistry: $registry,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        permissionRegistry: new PermissionRegistry(),
+        $registry,
+        new FixedAdminGuardResolver($guard),
+        new PermissionRegistry(),
     );
 
     $response = $controller->index();
@@ -283,35 +283,35 @@ it('returns section detail with menu items on GET /admin/api/v1/sections/{id}', 
     $registry = new AdminSectionRegistry(new Container());
     $registry->register(createTestSection('catalog', 'Catalog', 'box', 10, [
         new MenuItem(
-            id: 'products',
-            label: 'Products',
-            url: '/admin/catalog/products',
-            icon: 'package',
-            sortOrder: 10,
-            permission: 'catalog.products.view',
+            'products',
+            'Products',
+            '/admin/catalog/products',
+            'package',
+            10,
+            'catalog.products.view',
         ),
         new MenuItem(
-            id: 'categories',
-            label: 'Categories',
-            url: '/admin/catalog/categories',
-            icon: 'folder',
-            sortOrder: 20,
-            permission: 'catalog.categories.view',
+            'categories',
+            'Categories',
+            '/admin/catalog/categories',
+            'folder',
+            20,
+            'catalog.categories.view',
         ),
     ]));
 
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
     $superAdminRole = new Role();
     $superAdminRole->id = 1;
     $superAdminRole->name = 'Super Admin';
     $superAdminRole->slug = 'super-admin';
     $superAdminRole->isSuperAdmin = '1';
-    $guard->setUser(createTestAdminUser(roles: [$superAdminRole]));
+    $guard->setUser(createTestAdminUser([$superAdminRole]));
 
     $controller = new SectionController(
-        sectionRegistry: $registry,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        permissionRegistry: new PermissionRegistry(),
+        $registry,
+        new FixedAdminGuardResolver($guard),
+        new PermissionRegistry(),
     );
 
     $response = $controller->show('catalog');
@@ -339,18 +339,18 @@ it('returns section detail with menu items on GET /admin/api/v1/sections/{id}', 
 it('throws a 404 HttpException for an unknown section', function (): void {
     $registry = new AdminSectionRegistry(new Container());
 
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
     $superAdminRole = new Role();
     $superAdminRole->id = 1;
     $superAdminRole->name = 'Super Admin';
     $superAdminRole->slug = 'super-admin';
     $superAdminRole->isSuperAdmin = '1';
-    $guard->setUser(createTestAdminUser(roles: [$superAdminRole]));
+    $guard->setUser(createTestAdminUser([$superAdminRole]));
 
     $controller = new SectionController(
-        sectionRegistry: $registry,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        permissionRegistry: new PermissionRegistry(),
+        $registry,
+        new FixedAdminGuardResolver($guard),
+        new PermissionRegistry(),
     );
 
     $exception = catchSectionHttpException(fn () => $controller->show('nonexistent'));
@@ -363,18 +363,18 @@ it('uses the ApiResponse envelope for every successful response', function (): v
     $registry = new AdminSectionRegistry(new Container());
     $registry->register(createTestSection('catalog', 'Catalog', 'box', 10));
 
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
     $superAdminRole = new Role();
     $superAdminRole->id = 1;
     $superAdminRole->name = 'Super Admin';
     $superAdminRole->slug = 'super-admin';
     $superAdminRole->isSuperAdmin = '1';
-    $guard->setUser(createTestAdminUser(roles: [$superAdminRole]));
+    $guard->setUser(createTestAdminUser([$superAdminRole]));
 
     $controller = new SectionController(
-        sectionRegistry: $registry,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        permissionRegistry: new PermissionRegistry(),
+        $registry,
+        new FixedAdminGuardResolver($guard),
+        new PermissionRegistry(),
     );
 
     // Index response has data and meta keys
@@ -393,31 +393,31 @@ it('shows catalog sections to a user granted the catalog wildcard permission', f
     $registry = new AdminSectionRegistry(new Container());
     $registry->register(createTestSection('catalog', 'Catalog', 'box', 10, [
         new MenuItem(
-            id: 'products',
-            label: 'Products',
-            url: '/admin/catalog/products',
+            'products',
+            'Products',
+            '/admin/catalog/products',
             permission: 'catalog.products.view',
         ),
     ]));
     $registry->register(createTestSection('sales', 'Sales', 'cart', 20, [
-        new MenuItem(id: 'orders', label: 'Orders', url: '/admin/sales/orders', permission: 'sales.orders.view'),
+        new MenuItem('orders', 'Orders', '/admin/sales/orders', permission: 'sales.orders.view'),
     ]));
 
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
     $editorRole = new Role();
     $editorRole->id = 2;
     $editorRole->name = 'Editor';
     $editorRole->slug = 'editor';
     $guard->setUser(createTestAdminUser(
-        roles: [$editorRole],
-        permissionKeys: ['catalog.*'],
+        [$editorRole],
+        ['catalog.*'],
     ));
 
     $permissionRegistry = new PermissionRegistry();
     $controller = new SectionController(
-        sectionRegistry: $registry,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        permissionRegistry: $permissionRegistry,
+        $registry,
+        new FixedAdminGuardResolver($guard),
+        $permissionRegistry,
     );
 
     $response = $controller->index();
@@ -431,30 +431,30 @@ it('hides sections the user has no matching permission for', function (): void {
     $registry = new AdminSectionRegistry(new Container());
     $registry->register(createTestSection('catalog', 'Catalog', 'box', 10, [
         new MenuItem(
-            id: 'products',
-            label: 'Products',
-            url: '/admin/catalog/products',
+            'products',
+            'Products',
+            '/admin/catalog/products',
             permission: 'catalog.products.view',
         ),
     ]));
     $registry->register(createTestSection('sales', 'Sales', 'cart', 20, [
-        new MenuItem(id: 'orders', label: 'Orders', url: '/admin/sales/orders', permission: 'sales.orders.view'),
+        new MenuItem('orders', 'Orders', '/admin/sales/orders', permission: 'sales.orders.view'),
     ]));
 
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
     $editorRole = new Role();
     $editorRole->id = 2;
     $editorRole->name = 'Editor';
     $editorRole->slug = 'editor';
     $guard->setUser(createTestAdminUser(
-        roles: [$editorRole],
-        permissionKeys: ['system.config.view'],
+        [$editorRole],
+        ['system.config.view'],
     ));
 
     $controller = new SectionController(
-        sectionRegistry: $registry,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        permissionRegistry: new PermissionRegistry(),
+        $registry,
+        new FixedAdminGuardResolver($guard),
+        new PermissionRegistry(),
     );
 
     $response = $controller->index();
@@ -467,27 +467,27 @@ it('shows a section to a user with the exact permission', function (): void {
     $registry = new AdminSectionRegistry(new Container());
     $registry->register(createTestSection('catalog', 'Catalog', 'box', 10, [
         new MenuItem(
-            id: 'products',
-            label: 'Products',
-            url: '/admin/catalog/products',
+            'products',
+            'Products',
+            '/admin/catalog/products',
             permission: 'catalog.products.view',
         ),
     ]));
 
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
     $editorRole = new Role();
     $editorRole->id = 2;
     $editorRole->name = 'Editor';
     $editorRole->slug = 'editor';
     $guard->setUser(createTestAdminUser(
-        roles: [$editorRole],
-        permissionKeys: ['catalog.products.view'],
+        [$editorRole],
+        ['catalog.products.view'],
     ));
 
     $controller = new SectionController(
-        sectionRegistry: $registry,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        permissionRegistry: new PermissionRegistry(),
+        $registry,
+        new FixedAdminGuardResolver($guard),
+        new PermissionRegistry(),
     );
 
     $response = $controller->index();
@@ -501,27 +501,27 @@ it('throws a 404 HttpException when the user cannot access any menu item in the 
     $registry = new AdminSectionRegistry(new Container());
     $registry->register(createTestSection('catalog', 'Catalog', 'box', 10, [
         new MenuItem(
-            id: 'products',
-            label: 'Products',
-            url: '/admin/catalog/products',
+            'products',
+            'Products',
+            '/admin/catalog/products',
             permission: 'catalog.products.view',
         ),
     ]));
 
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
     $editorRole = new Role();
     $editorRole->id = 2;
     $editorRole->name = 'Editor';
     $editorRole->slug = 'editor';
     $guard->setUser(createTestAdminUser(
-        roles: [$editorRole],
-        permissionKeys: ['sales.orders.view'],
+        [$editorRole],
+        ['sales.orders.view'],
     ));
 
     $controller = new SectionController(
-        sectionRegistry: $registry,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        permissionRegistry: new PermissionRegistry(),
+        $registry,
+        new FixedAdminGuardResolver($guard),
+        new PermissionRegistry(),
     );
 
     $exception = catchSectionHttpException(fn () => $controller->show('catalog'));
@@ -534,27 +534,27 @@ it('returns the section from show for an accessible section', function (): void 
     $registry = new AdminSectionRegistry(new Container());
     $registry->register(createTestSection('catalog', 'Catalog', 'box', 10, [
         new MenuItem(
-            id: 'products',
-            label: 'Products',
-            url: '/admin/catalog/products',
+            'products',
+            'Products',
+            '/admin/catalog/products',
             permission: 'catalog.products.view',
         ),
     ]));
 
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
     $editorRole = new Role();
     $editorRole->id = 2;
     $editorRole->name = 'Editor';
     $editorRole->slug = 'editor';
     $guard->setUser(createTestAdminUser(
-        roles: [$editorRole],
-        permissionKeys: ['catalog.*'],
+        [$editorRole],
+        ['catalog.*'],
     ));
 
     $controller = new SectionController(
-        sectionRegistry: $registry,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        permissionRegistry: new PermissionRegistry(),
+        $registry,
+        new FixedAdminGuardResolver($guard),
+        new PermissionRegistry(),
     );
 
     $response = $controller->show('catalog');
@@ -570,24 +570,24 @@ function createSectionControllerFor(
     $registry = new AdminSectionRegistry(new Container());
     $registry->register(createTestSection('catalog', 'Catalog', 'box', 10, [
         new MenuItem(
-            id: 'products',
-            label: 'Products',
-            url: '/admin/catalog/products',
+            'products',
+            'Products',
+            '/admin/catalog/products',
             permission: 'catalog.products.view',
         ),
     ]));
     $registry->register(createTestSection('dashboard', 'Dashboard', 'home', 0));
 
     return new SectionController(
-        sectionRegistry: $registry,
-        adminGuard: new FixedAdminGuardResolver($guard),
-        permissionRegistry: new PermissionRegistry(),
+        $registry,
+        new FixedAdminGuardResolver($guard),
+        new PermissionRegistry(),
     );
 }
 
 it('lists no sections for an authenticated user that is not an admin user', function (): void {
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
-    $guard->setUser(new FakeAuthenticatable(id: 7));
+    $guard = new FakeGuard('admin-api', false);
+    $guard->setUser(new FakeAuthenticatable(7));
 
     $body = json_decode(createSectionControllerFor($guard)->index()->body(), true);
 
@@ -595,7 +595,7 @@ it('lists no sections for an authenticated user that is not an admin user', func
 });
 
 it('lists no sections when no user is authenticated', function (): void {
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
 
     $body = json_decode(createSectionControllerFor($guard)->index()->body(), true);
 
@@ -603,8 +603,8 @@ it('lists no sections when no user is authenticated', function (): void {
 });
 
 it('throws a 404 HttpException from show for an authenticated user that is not an admin user', function (): void {
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
-    $guard->setUser(new FakeAuthenticatable(id: 7));
+    $guard = new FakeGuard('admin-api', false);
+    $guard->setUser(new FakeAuthenticatable(7));
     $controller = createSectionControllerFor($guard);
 
     $exception = catchSectionHttpException(fn () => $controller->show('catalog'));
@@ -614,7 +614,7 @@ it('throws a 404 HttpException from show for an authenticated user that is not a
 });
 
 it('throws a 404 HttpException from show when no user is authenticated', function (): void {
-    $guard = new FakeGuard(name: 'admin-api', attemptResult: false);
+    $guard = new FakeGuard('admin-api', false);
     $controller = createSectionControllerFor($guard);
 
     $exception = catchSectionHttpException(fn () => $controller->show('dashboard'));
@@ -642,15 +642,15 @@ it('leaves out menu items the user has no permission for', function (): void {
     $registry = new AdminSectionRegistry(new Container());
     $registry->register(createTestSection('catalog', 'Catalog', 'box', 10, [
         new MenuItem(
-            id: 'products',
-            label: 'Products',
-            url: '/admin/catalog/products',
+            'products',
+            'Products',
+            '/admin/catalog/products',
             permission: 'catalog.products.view',
         ),
         new MenuItem(
-            id: 'categories',
-            label: 'Categories',
-            url: '/admin/catalog/categories',
+            'categories',
+            'Categories',
+            '/admin/catalog/categories',
             permission: 'catalog.categories.view',
         ),
     ]));
@@ -664,21 +664,21 @@ it('leaves out menu items the user has no permission for', function (): void {
 it('keeps items without a permission, and items covered by a wildcard permission', function (): void {
     $registry = new AdminSectionRegistry(new Container());
     $registry->register(createTestSection('catalog', 'Catalog', 'box', 10, [
-        new MenuItem(id: 'overview', label: 'Overview', url: '/admin/catalog'),
+        new MenuItem('overview', 'Overview', '/admin/catalog'),
         new MenuItem(
-            id: 'products',
-            label: 'Products',
-            url: '/admin/catalog/products',
+            'products',
+            'Products',
+            '/admin/catalog/products',
             permission: 'catalog.products.view',
         ),
-        new MenuItem(id: 'orders', label: 'Orders', url: '/admin/sales/orders', permission: 'sales.orders.view'),
+        new MenuItem('orders', 'Orders', '/admin/sales/orders', permission: 'sales.orders.view'),
     ]));
     $user = new ExactKeyAdminUser();
     $user->id = 1;
     $user->email = 'admin@example.com';
     $user->password = 'hashed';
     $user->name = 'Admin User';
-    $user->setRoles(roles: [], permissionKeys: ['catalog.*']);
+    $user->setRoles([], ['catalog.*']);
     $controller = createSectionDetailController($registry, $user);
 
     $body = json_decode($controller->show('catalog')->body(), true);
@@ -690,15 +690,15 @@ it('returns menu_items as a JSON array when the first item is filtered out', fun
     $registry = new AdminSectionRegistry(new Container());
     $registry->register(createTestSection('catalog', 'Catalog', 'box', 10, [
         new MenuItem(
-            id: 'categories',
-            label: 'Categories',
-            url: '/admin/catalog/categories',
+            'categories',
+            'Categories',
+            '/admin/catalog/categories',
             permission: 'catalog.categories.view',
         ),
         new MenuItem(
-            id: 'products',
-            label: 'Products',
-            url: '/admin/catalog/products',
+            'products',
+            'Products',
+            '/admin/catalog/products',
             permission: 'catalog.products.view',
         ),
     ]));
@@ -718,9 +718,9 @@ it('answers 404 for an unknown section and for a section the user cannot see, wi
     $withHiddenSection = new AdminSectionRegistry(new Container());
     $withHiddenSection->register(createTestSection('catalog', 'Catalog', 'box', 10, [
         new MenuItem(
-            id: 'products',
-            label: 'Products',
-            url: '/admin/catalog/products',
+            'products',
+            'Products',
+            '/admin/catalog/products',
             permission: 'catalog.products.view',
         ),
     ]));
@@ -749,15 +749,15 @@ it('lets a section build failure through instead of answering 404', function ():
 
 it('answers 404 to a user who is not an admin, even for a section that cannot be built', function (): void {
     $registry = createRegistryWithUnbuildableSection();
-    $guardWithoutUser = new FakeGuard(name: 'admin-api', attemptResult: false);
-    $guardWithPlainUser = new FakeGuard(name: 'admin-api', attemptResult: false);
-    $guardWithPlainUser->setUser(new FakeAuthenticatable(id: 7));
+    $guardWithoutUser = new FakeGuard('admin-api', false);
+    $guardWithPlainUser = new FakeGuard('admin-api', false);
+    $guardWithPlainUser->setUser(new FakeAuthenticatable(7));
 
     foreach ([$guardWithPlainUser, $guardWithoutUser] as $guard) {
         $controller = new SectionController(
-            sectionRegistry: $registry,
-            adminGuard: new FixedAdminGuardResolver($guard),
-            permissionRegistry: new PermissionRegistry(),
+            $registry,
+            new FixedAdminGuardResolver($guard),
+            new PermissionRegistry(),
         );
 
         $exception = catchSectionHttpException(fn () => $controller->show('broken'));

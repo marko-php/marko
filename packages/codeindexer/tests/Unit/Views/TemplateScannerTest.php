@@ -11,9 +11,9 @@ $fixtures = __DIR__ . '/../../Fixtures/TemplateFixtures';
 it('discovers templates in resources/views/ across every module', function () use ($fixtures): void {
     $scanner = new TemplateScanner();
     $module = new ModuleInfo(
-        name: 'module-a',
-        path: $fixtures . '/module-a',
-        namespace: 'ModuleA',
+        'module-a',
+        $fixtures . '/module-a',
+        'ModuleA',
     );
 
     $entries = $scanner->scan($module);
@@ -25,9 +25,9 @@ it('discovers templates in resources/views/ across every module', function () us
 it('produces entries keyed by module::template name', function () use ($fixtures): void {
     $scanner = new TemplateScanner();
     $module = new ModuleInfo(
-        name: 'module-a',
-        path: $fixtures . '/module-a',
-        namespace: 'ModuleA',
+        'module-a',
+        $fixtures . '/module-a',
+        'ModuleA',
     );
 
     $entries = $scanner->scan($module);
@@ -39,9 +39,9 @@ it('produces entries keyed by module::template name', function () use ($fixtures
 it('supports nested template names like posts/index', function () use ($fixtures): void {
     $scanner = new TemplateScanner();
     $module = new ModuleInfo(
-        name: 'module-a',
-        path: $fixtures . '/module-a',
-        namespace: 'ModuleA',
+        'module-a',
+        $fixtures . '/module-a',
+        'ModuleA',
     );
 
     $entries = $scanner->scan($module);
@@ -54,9 +54,9 @@ it('supports nested template names like posts/index', function () use ($fixtures
 it('records absolute file path for each template', function () use ($fixtures): void {
     $scanner = new TemplateScanner();
     $module = new ModuleInfo(
-        name: 'module-a',
-        path: $fixtures . '/module-a',
-        namespace: 'ModuleA',
+        'module-a',
+        $fixtures . '/module-a',
+        'ModuleA',
     );
 
     $entries = $scanner->scan($module);
@@ -68,11 +68,11 @@ it('records absolute file path for each template', function () use ($fixtures): 
 });
 
 it('handles multiple template extensions when configured', function () use ($fixtures): void {
-    $scanner = new TemplateScanner(extensions: ['latte', 'twig']);
+    $scanner = new TemplateScanner(['latte', 'twig']);
     $moduleD = new ModuleInfo(
-        name: 'module-d',
-        path: $fixtures . '/module-d',
-        namespace: 'ModuleD',
+        'module-d',
+        $fixtures . '/module-d',
+        'ModuleD',
     );
 
     $entries = $scanner->scan($moduleD);
@@ -85,9 +85,9 @@ it('handles multiple template extensions when configured', function () use ($fix
 it('returns empty when a module has no resources/views directory', function () use ($fixtures): void {
     $scanner = new TemplateScanner();
     $module = new ModuleInfo(
-        name: 'module-c',
-        path: $fixtures . '/module-c',
-        namespace: 'ModuleC',
+        'module-c',
+        $fixtures . '/module-c',
+        'ModuleC',
     );
 
     $entries = $scanner->scan($module);
@@ -98,9 +98,9 @@ it('returns empty when a module has no resources/views directory', function () u
 it('indexes twig templates', function () use ($fixtures): void {
     $scanner = new TemplateScanner();
     $moduleD = new ModuleInfo(
-        name: 'module-d',
-        path: $fixtures . '/module-d',
-        namespace: 'ModuleD',
+        'module-d',
+        $fixtures . '/module-d',
+        'ModuleD',
     );
 
     $entries = $scanner->scan($moduleD);
@@ -128,7 +128,7 @@ it('lists the templates of a module in path order', function (): void {
 
     $paths = array_map(
         fn (TemplateEntry $entry): string => $entry->absolutePath,
-        new TemplateScanner()->scan(new ModuleInfo(name: 'acme/web', path: $module, namespace: 'Acme\Web')),
+        new TemplateScanner()->scan(new ModuleInfo('acme/web', $module, 'Acme\Web')),
     );
     $expected = $paths;
     sort($expected);

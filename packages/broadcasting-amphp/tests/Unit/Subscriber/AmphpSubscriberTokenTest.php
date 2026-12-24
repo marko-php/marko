@@ -54,10 +54,10 @@ function amphpSubscriberToken(
     $clock ??= new FakeClock();
 
     return new AmphpSubscriberToken(
-        amphpSignature: new AmphpSignature($config, $clock),
-        amphpBroadcastingConfig: $config,
-        channelRegistry: $channelRegistry,
-        clock: $clock,
+        new AmphpSignature($config, $clock),
+        $config,
+        $channelRegistry,
+        $clock,
     );
 }
 
@@ -65,7 +65,7 @@ describe('AmphpSubscriberToken', function (): void {
     it('includes only authorized private channels', function (): void {
         $token = amphpSubscriberToken()->for(
             ['shows.42', new PrivateChannel('orders.7'), new PrivateChannel('orders.8')],
-            new FakeAuthenticatable(id: 7),
+            new FakeAuthenticatable(7),
         );
 
         $claims = new AmphpSignature(amphpBroadcastingTestConfig(), new FakeClock())->verify($token);
@@ -78,7 +78,7 @@ describe('AmphpSubscriberToken', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
         $token = amphpSubscriberToken(clock: $clock, tokenTtl: Duration::fromSeconds(90))->for(
             [new PrivateChannel('orders.7')],
-            new FakeAuthenticatable(id: 7),
+            new FakeAuthenticatable(7),
         );
 
         $claims = new AmphpSignature(amphpBroadcastingTestConfig(), $clock)->verify($token);
@@ -102,7 +102,7 @@ describe('AmphpSubscriberToken', function (): void {
             ->and($signature->verify($issuedBeforeUpgrade))->toBeNull()
             ->and(amphpSubscriberToken(clock: new FakeClock('2026-01-01 12:00:00 UTC'))->for(
                 [new PrivateChannel('orders.7')],
-                new FakeAuthenticatable(id: 7),
+                new FakeAuthenticatable(7),
             ))->toBe($issuedBeforeUpgrade);
     });
 
@@ -110,7 +110,7 @@ describe('AmphpSubscriberToken', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
         $token = amphpSubscriberToken(clock: $clock, tokenTtl: Duration::fromMilliseconds(90_500))->for(
             [new PrivateChannel('orders.7')],
-            new FakeAuthenticatable(id: 7),
+            new FakeAuthenticatable(7),
         );
 
         $claims = new AmphpSignature(amphpBroadcastingTestConfig(), $clock)->verify($token);
@@ -131,13 +131,13 @@ describe('AmphpSubscriberToken', function (): void {
     })->throws(ChannelAuthorizationException::class);
 
     it('throws when the app key is empty', function (): void {
-        amphpSubscriberToken('')->for([new PrivateChannel('orders.7')], new FakeAuthenticatable(id: 7));
+        amphpSubscriberToken('')->for([new PrivateChannel('orders.7')], new FakeAuthenticatable(7));
     })->throws(AmphpBroadcastException::class, 'No amphp broadcasting app key is configured.');
 
     it('rejects a private channel name outside the amphp pattern before authorizing it', function (): void {
         expect(fn () => amphpSubscriberToken()->for(
             [new PrivateChannel('user.1/private-admin')],
-            new FakeAuthenticatable(id: 1),
+            new FakeAuthenticatable(1),
         ))->toThrow(BroadcastException::class, "Channel name 'user.1/private-admin' is not valid for Amphp.");
     });
 
@@ -154,7 +154,7 @@ describe('AmphpSubscriberToken', function (): void {
     it('builds a stream url with channels and token', function (): void {
         $url = amphpSubscriberToken()->streamUrl(
             ['shows.42', new PrivateChannel('orders.7')],
-            new FakeAuthenticatable(id: 7),
+            new FakeAuthenticatable(7),
         );
 
         expect($url)->toStartWith('https://realtime.example.com/stream?channels=shows.42%2Cprivate-orders.7&token=');
@@ -171,7 +171,7 @@ describe('AmphpSubscriberToken', function (): void {
     });
 
     it('throws a clear exception when issuing a subscriber token for a presence channel', function (): void {
-        expect(fn () => amphpSubscriberToken()->for([new PresenceChannel('room.1')], new FakeAuthenticatable(id: 7)))
+        expect(fn () => amphpSubscriberToken()->for([new PresenceChannel('room.1')], new FakeAuthenticatable(7)))
             ->toThrow(BroadcastException::class, "Presence channel 'room.1' is not supported by Amphp.");
     });
 

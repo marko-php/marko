@@ -27,19 +27,19 @@ describe('Driver Parity', function (): void {
 
     it('works identically on MySQL and PostgreSQL for table creation', function (): void {
         $table = new Table(
-            name: 'users',
-            columns: [
-                new Column(name: 'id', type: 'INT', primaryKey: true, autoIncrement: true),
-                new Column(name: 'name', type: 'VARCHAR', length: 255),
-                new Column(name: 'email', type: 'VARCHAR', length: 255, unique: true),
-                new Column(name: 'is_active', type: 'BOOLEAN', default: true),
+            'users',
+            [
+                new Column('id', 'INT', primaryKey: true, autoIncrement: true),
+                new Column('name', 'VARCHAR', 255),
+                new Column('email', 'VARCHAR', 255, unique: true),
+                new Column('is_active', 'BOOLEAN', default: true),
             ],
-            indexes: [
-                new Index(name: 'idx_name', columns: ['name'], type: IndexType::Btree),
+            [
+                new Index('idx_name', ['name'], IndexType::Btree),
             ],
         );
 
-        $diff = new SchemaDiff(tablesToCreate: [$table]);
+        $diff = new SchemaDiff([$table]);
 
         // MySQL includes indexes inline in CREATE TABLE (1 statement)
         // PostgreSQL generates separate CREATE INDEX statements (1 CREATE TABLE + 1 CREATE INDEX)
@@ -66,13 +66,13 @@ describe('Driver Parity', function (): void {
 
     it('generates equivalent column definitions with different syntax', function (): void {
         $table = new Table(
-            name: 'test',
-            columns: [
-                new Column(name: 'id', type: 'INT', primaryKey: true),
-                new Column(name: 'status', type: 'VARCHAR', length: 50, default: 'active'),
-                new Column(name: 'count', type: 'INT', default: 0, nullable: true),
+            'test',
+            [
+                new Column('id', 'INT', primaryKey: true),
+                new Column('status', 'VARCHAR', 50, default: 'active'),
+                new Column('count', 'INT', default: 0, nullable: true),
             ],
-            indexes: [],
+            [],
         );
 
         $mysqlSql = $this->mysqlGenerator->generateCreateTable($table);
@@ -92,9 +92,9 @@ describe('Driver Parity', function (): void {
 
     it('generates equivalent index operations', function (): void {
         $index = new Index(
-            name: 'idx_email',
-            columns: ['email'],
-            type: IndexType::Unique,
+            'idx_email',
+            ['email'],
+            IndexType::Unique,
         );
 
         $mysqlSql = $this->mysqlGenerator->generateAddIndex('users', $index);
@@ -111,11 +111,11 @@ describe('Driver Parity', function (): void {
 
     it('generates equivalent foreign key operations', function (): void {
         $foreignKey = new ForeignKey(
-            name: 'fk_author_id',
-            columns: ['author_id'],
-            referencedTable: 'users',
-            referencedColumns: ['id'],
-            onDelete: 'CASCADE',
+            'fk_author_id',
+            ['author_id'],
+            'users',
+            ['id'],
+            'CASCADE',
         );
 
         $mysqlSql = $this->mysqlGenerator->generateAddForeignKey('posts', $foreignKey);
@@ -138,29 +138,29 @@ describe('Driver Parity', function (): void {
 
     it('generates correct statements for complex migrations on both drivers', function (): void {
         $table1 = new Table(
-            name: 'categories',
-            columns: [
-                new Column(name: 'id', type: 'INT', primaryKey: true, autoIncrement: true),
-                new Column(name: 'name', type: 'VARCHAR', length: 100),
+            'categories',
+            [
+                new Column('id', 'INT', primaryKey: true, autoIncrement: true),
+                new Column('name', 'VARCHAR', 100),
             ],
-            indexes: [],
+            [],
         );
 
         $table2 = new Table(
-            name: 'products',
-            columns: [
-                new Column(name: 'id', type: 'INT', primaryKey: true, autoIncrement: true),
-                new Column(name: 'category_id', type: 'INT'),
-                new Column(name: 'name', type: 'VARCHAR', length: 255),
-                new Column(name: 'price', type: 'DECIMAL'),
+            'products',
+            [
+                new Column('id', 'INT', primaryKey: true, autoIncrement: true),
+                new Column('category_id', 'INT'),
+                new Column('name', 'VARCHAR', 255),
+                new Column('price', 'DECIMAL'),
             ],
-            indexes: [
-                new Index(name: 'idx_category', columns: ['category_id'], type: IndexType::Btree),
+            [
+                new Index('idx_category', ['category_id'], IndexType::Btree),
             ],
         );
 
         $diff = new SchemaDiff(
-            tablesToCreate: [$table1, $table2],
+            [$table1, $table2],
         );
 
         // MySQL includes indexes inline: 2 CREATE TABLE statements
@@ -228,24 +228,24 @@ describe('Driver Parity', function (): void {
 
     it('includes sqlite in the cross-driver parity tests', function (): void {
         $table = new Table(
-            name: 'users',
-            columns: [
-                new Column(name: 'id', type: 'INT', primaryKey: true, autoIncrement: true),
-                new Column(name: 'name', type: 'VARCHAR', length: 255),
-                new Column(name: 'is_active', type: 'BOOLEAN', default: true),
+            'users',
+            [
+                new Column('id', 'INT', primaryKey: true, autoIncrement: true),
+                new Column('name', 'VARCHAR', 255),
+                new Column('is_active', 'BOOLEAN', default: true),
             ],
-            indexes: [
-                new Index(name: 'idx_name', columns: ['name'], type: IndexType::Btree),
+            [
+                new Index('idx_name', ['name'], IndexType::Btree),
             ],
         );
-        $diff = new SchemaDiff(tablesToCreate: [$table]);
-        $index = new Index(name: 'idx_email', columns: ['email'], type: IndexType::Unique);
+        $diff = new SchemaDiff([$table]);
+        $index = new Index('idx_email', ['email'], IndexType::Unique);
         $foreignKey = new ForeignKey(
-            name: 'fk_author_id',
-            columns: ['author_id'],
-            referencedTable: 'users',
-            referencedColumns: ['id'],
-            onDelete: 'CASCADE',
+            'fk_author_id',
+            ['author_id'],
+            'users',
+            ['id'],
+            'CASCADE',
         );
         $up = $this->sqliteGenerator->generateUp($diff);
 
@@ -265,16 +265,16 @@ describe('Driver Parity', function (): void {
             ->toThrow(MigrationException::class)
             ->and(fn () => $this->sqliteGenerator->generateModifyColumn(
                 'posts',
-                new Column(name: 'title', type: 'varchar', length: 500),
-                new Column(name: 'title', type: 'varchar', nullable: true),
+                new Column('title', 'varchar', 500),
+                new Column('title', 'varchar', nullable: true),
             ))->toThrow(MigrationException::class);
     });
 
     describe('column modifications', function (): void {
         it('keeps an undeclared length on both drivers', function (): void {
             $diff = parityModifyDiff(
-                new Column(name: 'title', type: 'varchar', nullable: true),
-                new Column(name: 'title', type: 'varchar', length: 500),
+                new Column('title', 'varchar', nullable: true),
+                new Column('title', 'varchar', 500),
             );
 
             expect($this->mysqlGenerator->generateUp($diff))
@@ -285,8 +285,8 @@ describe('Driver Parity', function (): void {
 
         it('keeps an undeclared default on both drivers', function (): void {
             $diff = parityModifyDiff(
-                new Column(name: 'status', type: 'varchar', length: 20, nullable: true),
-                new Column(name: 'status', type: 'varchar', length: 20, default: 'draft'),
+                new Column('status', 'varchar', 20, true),
+                new Column('status', 'varchar', 20, default: 'draft'),
             );
 
             expect($this->mysqlGenerator->generateUp($diff))
@@ -297,8 +297,8 @@ describe('Driver Parity', function (): void {
 
         it('emits nothing on either driver when only an accepted difference remains', function (): void {
             $diff = parityModifyDiff(
-                new Column(name: 'email', type: 'varchar', unique: true),
-                new Column(name: 'email', type: 'varchar', length: 500, default: 'none'),
+                new Column('email', 'varchar', unique: true),
+                new Column('email', 'varchar', 500, default: 'none'),
             );
 
             expect($this->mysqlGenerator->generateUp($diff))->toBeEmpty()
@@ -318,7 +318,7 @@ function parityModifyDiff(
 ): SchemaDiff {
     return new SchemaDiff(tablesToAlter: [
         'posts' => new TableDiff(
-            tableName: 'posts',
+            'posts',
             columnsToModify: [$column->name => $column],
             columnsToModifyFrom: [$column->name => $previous],
         ),

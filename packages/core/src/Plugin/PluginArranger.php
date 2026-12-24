@@ -298,11 +298,11 @@ readonly class PluginArranger
 
             foreach ($here as $pluginClass) {
                 $chain[] = new PluginChainEntry(
-                    pluginClass: $pluginClass,
-                    module: $moduleOf[$pluginClass],
-                    enabled: $states[$pluginClass]['enabled'],
-                    placedBy: $name === OtherPlugins::class ? null : $list->module,
-                    switchedBy: $states[$pluginClass]['switchedBy'],
+                    $pluginClass,
+                    $moduleOf[$pluginClass],
+                    $states[$pluginClass]['enabled'],
+                    $name === OtherPlugins::class ? null : $list->module,
+                    $states[$pluginClass]['switchedBy'],
                 );
             }
         }

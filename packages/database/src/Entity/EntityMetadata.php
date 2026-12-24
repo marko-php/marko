@@ -69,19 +69,19 @@ readonly class EntityMetadata
         array $extenders,
     ): self {
         return new self(
-            entityClass: $this->entityClass,
-            tableName: $this->tableName,
-            primaryKey: $this->primaryKey,
-            properties: $this->properties,
-            columns: $this->columns,
-            indexes: $this->indexes,
-            relationships: $this->relationships,
-            extends: $this->extends,
-            extenders: $extenders,
-            createdAtProperty: $this->createdAtProperty,
-            updatedAtProperty: $this->updatedAtProperty,
-            unmanagedIndexes: $this->unmanagedIndexes,
-            foreignKeys: $this->foreignKeys,
+            $this->entityClass,
+            $this->tableName,
+            $this->primaryKey,
+            $this->properties,
+            $this->columns,
+            $this->indexes,
+            $this->relationships,
+            $this->extends,
+            $extenders,
+            $this->createdAtProperty,
+            $this->updatedAtProperty,
+            $this->unmanagedIndexes,
+            $this->foreignKeys,
         );
     }
 

@@ -62,8 +62,8 @@ readonly class ModuleTemplateResolver implements TemplateResolverInterface
         }
 
         throw TemplateNotFoundException::forTemplate(
-            $template,
-            array_column($candidates, 1),
+            templateName: $template,
+            searchedPaths: array_column($candidates, 1),
         );
     }
 
@@ -243,11 +243,11 @@ readonly class ModuleTemplateResolver implements TemplateResolverInterface
         string $template,
     ): array {
         if (str_contains($template, "\0")) {
-            throw InvalidTemplateException::invalidName($template, 'it contains a NUL byte');
+            throw InvalidTemplateException::invalidName(templateName: $template, reason: 'it contains a NUL byte');
         }
 
         if (str_contains($template, '\\')) {
-            throw InvalidTemplateException::invalidName($template, 'it contains a backslash');
+            throw InvalidTemplateException::invalidName(templateName: $template, reason: 'it contains a backslash');
         }
 
         $moduleName = '';
@@ -258,8 +258,8 @@ readonly class ModuleTemplateResolver implements TemplateResolverInterface
 
             if (preg_match(self::MODULE_NAME_PATTERN, $moduleName) !== 1) {
                 throw InvalidTemplateException::invalidName(
-                    $template,
-                    "the module name '$moduleName' is empty or contains characters outside [A-Za-z0-9_.-]",
+                    templateName: $template,
+                    reason: "the module name '$moduleName' is empty or contains characters outside [A-Za-z0-9_.-]",
                 );
             }
         }
@@ -277,16 +277,22 @@ readonly class ModuleTemplateResolver implements TemplateResolverInterface
         string $templatePath,
     ): void {
         if ($templatePath === '') {
-            throw InvalidTemplateException::invalidName($template, 'the template path is empty');
+            throw InvalidTemplateException::invalidName(templateName: $template, reason: 'the template path is empty');
         }
 
         if (str_starts_with($templatePath, '/')) {
-            throw InvalidTemplateException::invalidName($template, 'absolute paths are not allowed');
+            throw InvalidTemplateException::invalidName(
+                templateName: $template,
+                reason: 'absolute paths are not allowed',
+            );
         }
 
         foreach (explode('/', $templatePath) as $segment) {
             if ($segment === '') {
-                throw InvalidTemplateException::invalidName($template, 'it contains an empty path segment');
+                throw InvalidTemplateException::invalidName(
+                    templateName: $template,
+                    reason: 'it contains an empty path segment',
+                );
             }
 
             if (
@@ -294,15 +300,15 @@ readonly class ModuleTemplateResolver implements TemplateResolverInterface
                 || $segment === '..'
             ) {
                 throw InvalidTemplateException::invalidName(
-                    $template,
-                    "it contains a '$segment' path segment",
+                    templateName: $template,
+                    reason: "it contains a '$segment' path segment",
                 );
             }
 
             if (preg_match(self::PATH_SEGMENT_PATTERN, $segment) !== 1) {
                 throw InvalidTemplateException::invalidName(
-                    $template,
-                    "the path segment '$segment' contains characters outside [A-Za-z0-9_.-]",
+                    templateName: $template,
+                    reason: "the path segment '$segment' contains characters outside [A-Za-z0-9_.-]",
                 );
             }
         }
@@ -327,9 +333,9 @@ readonly class ModuleTemplateResolver implements TemplateResolverInterface
             || !str_starts_with($realPath, rtrim($realViewsDirectory, '/') . '/')
         ) {
             throw InvalidTemplateException::outsideViewsDirectory(
-                $template,
-                $realPath === false ? $path : $realPath,
-                $viewsDirectory,
+                templateName: $template,
+                resolvedPath: $realPath === false ? $path : $realPath,
+                viewsDirectory: $viewsDirectory,
             );
         }
     }

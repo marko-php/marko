@@ -107,7 +107,7 @@ class TestDatabase
             $database->assertNotProduction();
 
             if (self::$booted[$key]['fresh'] !== $fresh) {
-                throw DatabaseTestException::conflictingFresh($key, $fresh);
+                throw DatabaseTestException::conflictingFresh(basePath: $key, fresh: $fresh);
             }
 
             return $database;
@@ -289,7 +289,10 @@ class TestDatabase
         $environment = $this->environment();
 
         if (!$environment->isTesting()) {
-            throw DatabaseTestException::destructiveInEnvironment($operation, $environment->name());
+            throw DatabaseTestException::destructiveInEnvironment(
+                operation: $operation,
+                environment: $environment->name(),
+            );
         }
     }
 

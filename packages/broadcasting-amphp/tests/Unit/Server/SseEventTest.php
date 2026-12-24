@@ -8,12 +8,12 @@ use Marko\Broadcasting\Amphp\Server\SseFrame;
 describe('SseEvent', function (): void {
     it('formats id, event and data lines', function (): void {
         $event = new SseEvent(
-            sequence: 3,
-            channel: 'shows.42',
-            id: 'evt-1',
-            event: 'seat.sold',
-            data: '{"seat":"A1"}',
-            receivedAt: 100.0,
+            3,
+            'shows.42',
+            'evt-1',
+            'seat.sold',
+            '{"seat":"A1"}',
+            100.0,
         );
 
         expect($event->toFrame())->toBe("id: evt-1\nevent: seat.sold\ndata: {\"seat\":\"A1\"}\n\n");

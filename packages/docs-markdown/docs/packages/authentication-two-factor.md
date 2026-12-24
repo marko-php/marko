@@ -154,7 +154,7 @@ class TwoFactorSetupController
     public function enable(
         #[CurrentUser] User $user,
     ): Response {
-        $setup = $this->twoFactorManager->enable($user, label: $user->email);
+        $setup = $this->twoFactorManager->enable($user, $user->email);
 
         // Show these once: only hashes of the recovery codes are stored
         return Response::json([
@@ -236,7 +236,7 @@ class LoginController
     ): Response {
         $credentials = ['email' => $email, 'password' => $password];
 
-        if ($this->authManager->attempt($credentials, remember: $remember)) {
+        if ($this->authManager->attempt($credentials, $remember)) {
             return Response::redirect($this->intendedUrl->pull('/dashboard'));
         }
 

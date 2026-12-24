@@ -208,11 +208,11 @@ describe('log Preferences', function (): void {
 
         $formatter = $this->app->container->get(LogFormatterInterface::class);
         $output = $formatter->format(new LogRecord(
-            level: LogLevel::Info,
-            message: "a\nb",
-            context: ['ssn' => '1', 'password' => 'p'],
-            datetime: new DateTimeImmutable('2026-03-04 05:06:07'),
-            channel: 'app',
+            LogLevel::Info,
+            "a\nb",
+            ['ssn' => '1', 'password' => 'p'],
+            new DateTimeImmutable('2026-03-04 05:06:07'),
+            'app',
         ));
 
         expect($formatter)->toBeInstanceOf($project['namespace'] . '\AppLineFormatter')
@@ -249,11 +249,11 @@ describe('log Preferences', function (): void {
         $this->app = Application::boot($this->base);
 
         $output = $this->app->container->get(LogFormatterInterface::class)->format(new LogRecord(
-            level: LogLevel::Info,
-            message: 'Login',
-            context: ['ssn' => '1', 'password' => 'p'],
-            datetime: new DateTimeImmutable('2026-03-04 05:06:07'),
-            channel: 'app',
+            LogLevel::Info,
+            'Login',
+            ['ssn' => '1', 'password' => 'p'],
+            new DateTimeImmutable('2026-03-04 05:06:07'),
+            'app',
         ));
 
         expect($output)

@@ -574,10 +574,10 @@ describe('PrettyHtmlFormatter Request Display', function () {
 
     it('renders list-style request data from a real collector without crashing', function () {
         $collector = new RequestDataCollector(
-            server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/?0=x&ids[]=1&ids[]=2'],
-            get: [0 => 'x', 'ids' => [1, 2]],
-            post: [],
-            cookie: [],
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/?0=x&ids[]=1&ids[]=2'],
+            [0 => 'x', 'ids' => [1, 2]],
+            [],
+            [],
         );
 
         $formatter = new PrettyHtmlFormatter(

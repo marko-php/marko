@@ -11,14 +11,14 @@ it('implements the core ConfirmationPrompterInterface', function (): void {
 });
 
 it('returns scripted answers in order', function (): void {
-    $prompter = new FakeConfirmationPrompter(answers: [true, false]);
+    $prompter = new FakeConfirmationPrompter([true, false]);
 
     expect($prompter->confirm('First?'))->toBeTrue()
-        ->and($prompter->confirm('Second?', default: true))->toBeFalse();
+        ->and($prompter->confirm('Second?', true))->toBeFalse();
 });
 
 it('records each question asked', function (): void {
-    $prompter = new FakeConfirmationPrompter(answers: [true, false]);
+    $prompter = new FakeConfirmationPrompter([true, false]);
 
     $prompter->confirm('First?');
     $prompter->confirm('Second?');
@@ -32,15 +32,15 @@ it('reports interactive unless told otherwise', function (): void {
 });
 
 it('returns the default without consuming an answer when not interactive', function (): void {
-    $prompter = new FakeConfirmationPrompter(answers: [false], interactive: false);
+    $prompter = new FakeConfirmationPrompter([false], false);
 
-    expect($prompter->confirm('Install it?', default: true))->toBeTrue()
+    expect($prompter->confirm('Install it?', true))->toBeTrue()
         ->and($prompter->confirm('Drop it?'))->toBeFalse()
         ->and($prompter->asked)->toBeEmpty();
 });
 
 it('throws loudly when asked more questions than answers were scripted', function (): void {
-    $prompter = new FakeConfirmationPrompter(answers: [true]);
+    $prompter = new FakeConfirmationPrompter([true]);
     $prompter->confirm('First?');
 
     expect(fn () => $prompter->confirm('Second?'))
@@ -48,7 +48,7 @@ it('throws loudly when asked more questions than answers were scripted', functio
 });
 
 it('asserts a question was asked and fails when it was not', function (): void {
-    $prompter = new FakeConfirmationPrompter(answers: [true]);
+    $prompter = new FakeConfirmationPrompter([true]);
     $prompter->confirm('Drop the table?');
 
     $prompter->assertAsked('Drop the table?');
@@ -58,7 +58,7 @@ it('asserts a question was asked and fails when it was not', function (): void {
 });
 
 it('asserts nothing was asked and fails when something was', function (): void {
-    $prompter = new FakeConfirmationPrompter(answers: [true]);
+    $prompter = new FakeConfirmationPrompter([true]);
 
     $prompter->assertNothingAsked();
     $prompter->confirm('Drop the table?');

@@ -23,7 +23,10 @@ class BackoffValidator
     ): array|int {
         if (is_int($backoff)) {
             if ($backoff < 0) {
-                throw QueueException::invalidBackoff($source, "delay must not be negative; got $backoff");
+                throw QueueException::invalidBackoff(
+                    source: $source,
+                    reason: "delay must not be negative; got $backoff",
+                );
             }
 
             return $backoff;
@@ -31,8 +34,8 @@ class BackoffValidator
 
         if (!is_array($backoff)) {
             throw QueueException::invalidBackoff(
-                $source,
-                'expected an int, a list of ints, or null; got ' . get_debug_type($backoff),
+                source: $source,
+                reason: 'expected an int, a list of ints, or null; got ' . get_debug_type($backoff),
             );
         }
 
@@ -40,7 +43,10 @@ class BackoffValidator
             $backoff === []
             || !array_is_list($backoff)
         ) {
-            throw QueueException::invalidBackoff($source, 'a backoff array must be a non-empty list of ints');
+            throw QueueException::invalidBackoff(
+                source: $source,
+                reason: 'a backoff array must be a non-empty list of ints',
+            );
         }
 
         foreach ($backoff as $delay) {
@@ -49,8 +55,8 @@ class BackoffValidator
                 || $delay < 0
             ) {
                 throw QueueException::invalidBackoff(
-                    $source,
-                    'every backoff list entry must be a non-negative int; got ' . var_export($delay, true),
+                    source: $source,
+                    reason: 'every backoff list entry must be a non-negative int; got ' . var_export($delay, true),
                 );
             }
         }

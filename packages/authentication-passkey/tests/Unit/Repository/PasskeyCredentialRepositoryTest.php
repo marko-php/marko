@@ -60,7 +60,7 @@ it('saves a passkey and finds it again by credential id', function (): void {
 it('lists one user\'s passkeys of one provider, oldest first', function (): void {
     $this->repository->save(passkeyEntity('first'));
     $this->repository->save(passkeyEntity('other-user', userId: 8));
-    $this->repository->save(passkeyEntity('other-provider', provider: 'admins'));
+    $this->repository->save(passkeyEntity('other-provider', 'admins'));
     $this->repository->save(passkeyEntity('second'));
 
     expect(
@@ -89,9 +89,9 @@ function replicaPasskeyRepository(
     $metadataFactory = new EntityMetadataFactory();
 
     return new PasskeyCredentialRepository(
-        connection: $connection,
-        metadataFactory: $metadataFactory,
-        hydrator: new EntityHydrator($metadataFactory),
+        $connection,
+        $metadataFactory,
+        new EntityHydrator($metadataFactory),
         clock: new FakeClock('2026-06-01 12:00:00'),
     );
 }
@@ -109,9 +109,9 @@ it('does not return a passkey that only a stale replica still has', function ():
     $connection = new ReplicaPasskeyConnection();
     $metadataFactory = new EntityMetadataFactory();
     new PasskeyCredentialRepository(
-        connection: $connection->replica,
-        metadataFactory: $metadataFactory,
-        hydrator: new EntityHydrator($metadataFactory),
+        $connection->replica,
+        $metadataFactory,
+        new EntityHydrator($metadataFactory),
         clock: new FakeClock('2026-06-01 12:00:00'),
     )->save(passkeyEntity('deleted'));
 

@@ -27,14 +27,14 @@ function createRestartSignalRedisDriver(
     return new RedisCacheDriver(
         IntegrationRedis::connectionFactory(),
         new RedisCacheConfig(
-            connection: IntegrationRedis::CONNECTION,
-            prefix: $prefix,
+            IntegrationRedis::CONNECTION,
+            $prefix,
         ),
         new CacheConfig(new FakeConfigRepository([
             'cache.path' => sys_get_temp_dir(),
             'cache.default_ttl' => 60,
         ]), new ProjectPaths(sys_get_temp_dir())),
-        new CacheValueSigner(EncryptionConfigs::create(key: 'integration-signing-key')),
+        new CacheValueSigner(EncryptionConfigs::create('integration-signing-key')),
         new SystemClock(),
         new CacheOperations(),
     );

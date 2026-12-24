@@ -142,7 +142,7 @@ describe('MySQL concurrency errors', function (): void {
                     }
                 }
             });
-        }, attempts: 2);
+        }, 2);
 
         $rows = $this->observer->query('SELECT id, n FROM concurrency_items WHERE id IN (1, 2) ORDER BY id');
 
@@ -197,7 +197,7 @@ describe('MariaDB snapshot conflicts', function (): void {
             }
 
             $this->connection->execute('UPDATE concurrency_items SET n = ? WHERE id = 1', [$n + 1]);
-        }, attempts: 2);
+        }, 2);
 
         $n = (int) $this->observer->query('SELECT n FROM concurrency_items WHERE id = 1')[0]['n'];
 

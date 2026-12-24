@@ -22,9 +22,9 @@ class Durations
         try {
             return Duration::fromSeconds($seconds);
         } catch (ValueError) {
-            throw InvalidDurationException::negative($source, $seconds, 'seconds');
+            throw InvalidDurationException::negative(source: $source, value: $seconds, unit: 'seconds');
         } catch (TimeException) {
-            throw InvalidDurationException::outOfRange($source, $seconds, 'seconds');
+            throw InvalidDurationException::outOfRange(source: $source, value: $seconds, unit: 'seconds');
         }
     }
 
@@ -38,9 +38,9 @@ class Durations
         try {
             return Duration::fromMinutes($minutes);
         } catch (ValueError) {
-            throw InvalidDurationException::negative($source, $minutes, 'minutes');
+            throw InvalidDurationException::negative(source: $source, value: $minutes, unit: 'minutes');
         } catch (TimeException) {
-            throw InvalidDurationException::outOfRange($source, $minutes, 'minutes');
+            throw InvalidDurationException::outOfRange(source: $source, value: $minutes, unit: 'minutes');
         }
     }
 

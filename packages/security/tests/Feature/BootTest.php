@@ -238,7 +238,7 @@ describe('marko/security with only a session driver', function (): void {
     });
 
     it('fails loudly when no session driver is installed', function (): void {
-        $this->base = securityBootProject(withSessionDriver: false);
+        $this->base = securityBootProject(false);
         $this->app = Application::boot($this->base);
         $client = TestClient::forApplication($this->app);
 

@@ -50,7 +50,11 @@ describe('job lifecycle events', function (): void {
 
 describe('JobAttemptsExhaustedException', function (): void {
     it('describes a job whose attempts were used up by crashed reservations', function (): void {
-        $exception = JobAttemptsExhaustedException::afterCrashedReservations('job-3', 3, 3);
+        $exception = JobAttemptsExhaustedException::afterCrashedReservations(
+            jobId: 'job-3',
+            attempts: 3,
+            maxAttempts: 3,
+        );
 
         expect($exception)->toBeInstanceOf(QueueException::class)
             ->and($exception->getMessage())->toBe(

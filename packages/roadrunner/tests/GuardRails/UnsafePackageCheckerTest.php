@@ -17,7 +17,7 @@ use Marko\Testing\Fake\FakeConfigRepository;
 describe('UnsafePackageChecker', function (): void {
     it('refuses to boot when the sse package is installed', function (): void {
         $moduleRepository = createModuleRepository([
-            new ModuleManifest(name: 'marko/sse', version: '1.0.0'),
+            new ModuleManifest('marko/sse', '1.0.0'),
         ]);
         $configRepository = new FakeConfigRepository([
             'roadrunner.acknowledged_unsafe_packages' => [],
@@ -29,7 +29,7 @@ describe('UnsafePackageChecker', function (): void {
 
     it('explains why sse cannot work in worker mode when refusing', function (): void {
         $moduleRepository = createModuleRepository([
-            new ModuleManifest(name: 'marko/sse', version: '1.0.0'),
+            new ModuleManifest('marko/sse', '1.0.0'),
         ]);
         $configRepository = new FakeConfigRepository([
             'roadrunner.acknowledged_unsafe_packages' => [],
@@ -45,7 +45,7 @@ describe('UnsafePackageChecker', function (): void {
 
     it('names the config override in the refusal message', function (): void {
         $moduleRepository = createModuleRepository([
-            new ModuleManifest(name: 'marko/sse', version: '1.0.0'),
+            new ModuleManifest('marko/sse', '1.0.0'),
         ]);
         $configRepository = new FakeConfigRepository([
             'roadrunner.acknowledged_unsafe_packages' => [],
@@ -60,7 +60,7 @@ describe('UnsafePackageChecker', function (): void {
 
     it('boots with a warning when the sse package is explicitly acknowledged in config', function (): void {
         $moduleRepository = createModuleRepository([
-            new ModuleManifest(name: 'marko/sse', version: '1.0.0'),
+            new ModuleManifest('marko/sse', '1.0.0'),
         ]);
         $configRepository = new FakeConfigRepository([
             'roadrunner.acknowledged_unsafe_packages' => ['marko/sse'],
@@ -75,7 +75,7 @@ describe('UnsafePackageChecker', function (): void {
 
     it('warns but continues when the debugbar package is installed', function (): void {
         $moduleRepository = createModuleRepository([
-            new ModuleManifest(name: 'marko/debugbar', version: '1.0.0'),
+            new ModuleManifest('marko/debugbar', '1.0.0'),
         ]);
         $configRepository = new FakeConfigRepository([
             'roadrunner.acknowledged_unsafe_packages' => [],
@@ -89,8 +89,8 @@ describe('UnsafePackageChecker', function (): void {
 
     it('boots without complaint when no unsafe package is installed', function (): void {
         $moduleRepository = createModuleRepository([
-            new ModuleManifest(name: 'marko/core', version: '1.0.0'),
-            new ModuleManifest(name: 'marko/routing', version: '1.0.0'),
+            new ModuleManifest('marko/core', '1.0.0'),
+            new ModuleManifest('marko/routing', '1.0.0'),
         ]);
         $configRepository = new FakeConfigRepository([]);
         $checker = new UnsafePackageChecker($moduleRepository, $configRepository);
@@ -107,7 +107,7 @@ describe('UnsafePackageChecker', function (): void {
         expect(class_exists(StreamingResponse::class))->toBeTrue();
 
         $moduleRepository = createModuleRepository([
-            new ModuleManifest(name: 'marko/core', version: '1.0.0'),
+            new ModuleManifest('marko/core', '1.0.0'),
         ]);
         $configRepository = new FakeConfigRepository([]);
         $checker = new UnsafePackageChecker($moduleRepository, $configRepository);
@@ -119,8 +119,8 @@ describe('UnsafePackageChecker', function (): void {
     it('runs guard rail checks once rather than per request', function (): void {
         $moduleRepositoryCalls = 0;
         $moduleRepository = createModuleRepository(
-            [new ModuleManifest(name: 'marko/debugbar', version: '1.0.0')],
-            onAll: function () use (&$moduleRepositoryCalls): void {
+            [new ModuleManifest('marko/debugbar', '1.0.0')],
+            function () use (&$moduleRepositoryCalls): void {
                 $moduleRepositoryCalls++;
             },
         );

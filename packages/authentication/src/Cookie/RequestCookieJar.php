@@ -75,9 +75,9 @@ class RequestCookieJar implements CookieJarInterface, ResettableInterface
         $seconds = $lifetime === null ? 0 : Durations::toSeconds($lifetime);
 
         $this->queue(
-            name: $name,
-            value: $value,
-            expires: $seconds > 0 ? $this->clock->now()->getTimestamp() + $seconds : null,
+            $name,
+            $value,
+            $seconds > 0 ? $this->clock->now()->getTimestamp() + $seconds : null,
         );
         $this->queuedValues[$name] = $value;
     }
@@ -89,9 +89,9 @@ class RequestCookieJar implements CookieJarInterface, ResettableInterface
         string $name,
     ): void {
         $this->queue(
-            name: $name,
-            value: '',
-            expires: $this->clock->now()->getTimestamp() - self::EXPIRED_COOKIE_OFFSET_SECONDS,
+            $name,
+            '',
+            $this->clock->now()->getTimestamp() - self::EXPIRED_COOKIE_OFFSET_SECONDS,
         );
         $this->queuedValues[$name] = null;
     }
@@ -130,14 +130,14 @@ class RequestCookieJar implements CookieJarInterface, ResettableInterface
         }
 
         $this->queued[$name] = new Cookie(
-            name: $name,
-            value: $value,
-            expires: $expires,
-            path: $this->config->rememberCookiePath(),
-            domain: $this->config->rememberCookieDomain(),
-            secure: $this->config->rememberCookieSecure(),
-            httpOnly: $this->config->rememberCookieHttpOnly(),
-            sameSite: $this->config->rememberCookieSameSite(),
+            $name,
+            $value,
+            $expires,
+            $this->config->rememberCookiePath(),
+            $this->config->rememberCookieDomain(),
+            $this->config->rememberCookieSecure(),
+            $this->config->rememberCookieHttpOnly(),
+            $this->config->rememberCookieSameSite(),
         );
     }
 }

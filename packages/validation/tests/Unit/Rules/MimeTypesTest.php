@@ -45,7 +45,7 @@ it('matches types case-insensitively', function (): void {
 });
 
 it('ignores a lying client filename and media type', function (): void {
-    $liar = TestUploads::text(clientFilename: 'invoice.pdf', clientMediaType: 'application/pdf');
+    $liar = TestUploads::text('invoice.pdf', 'application/pdf');
 
     expect(new MimeTypes('application/pdf')->passes('upload', $liar, []))->toBeFalse()
         ->and(new MimeTypes('text/plain')->passes('upload', $liar, []))->toBeTrue();

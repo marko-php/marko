@@ -30,7 +30,7 @@ $config = new FakeConfigRepository([
 $storage = new FileEntryStorage(
     new CacheConfig($config, new ProjectPaths()),
     new FakeClock(),
-    new CacheValueSigner(EncryptionConfigs::create(key: $signingKey)),
+    new CacheValueSigner(EncryptionConfigs::create($signingKey)),
 );
 
 echo "started\n";

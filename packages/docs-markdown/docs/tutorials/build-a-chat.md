@@ -57,11 +57,12 @@ Marko reads the connection from `config/database.php`:
 declare(strict_types=1);
 
 use Marko\Config\Env;
+use Marko\Config\Range;
 
 return [
     'driver' => 'pgsql',
     'host' => Env::string('DB_HOST', 'localhost'),
-    'port' => Env::int('DB_PORT', 5432, min: 1, max: 65535),
+    'port' => Env::int('DB_PORT', 5432, Range::between(1, 65535)),
     'database' => Env::string('DB_DATABASE', 'my_chat'),
     'username' => Env::string('DB_USERNAME', 'marko'),
     'password' => Env::string('DB_PASSWORD', ''),
@@ -293,11 +294,11 @@ readonly class ChatController
         ], JSON_THROW_ON_ERROR);
 
         $this->publisher->publish(
-            channel: "room.$room",
-            message: new Message(channel: "room.$room", payload: $payload),
+            "room.$room",
+            new Message("room.$room", $payload),
         );
 
-        return Response::json(data: ['id' => $message->id], statusCode: 201);
+        return Response::json(['id' => $message->id], 201);
     }
 }
 ```
@@ -342,7 +343,7 @@ readonly class StreamController
             timeout: Duration::fromMinutes(5),
         );
 
-        return new StreamingResponse(stream: $stream);
+        return new StreamingResponse($stream);
     }
 }
 ```
@@ -500,7 +501,7 @@ readonly class StreamController
             replay: fn (): array => $this->missedEvents($room, $lastId),
         );
 
-        return new StreamingResponse(stream: $stream);
+        return new StreamingResponse($stream);
     }
 
     /**
@@ -514,9 +515,9 @@ readonly class StreamController
         $payload = json_decode($message->payload, true, flags: JSON_THROW_ON_ERROR);
 
         return new SseEvent(
-            data: $message->payload,
-            event: $message->channel,
-            id: $payload['id'],
+            $message->payload,
+            $message->channel,
+            $payload['id'],
         );
     }
 
@@ -537,14 +538,14 @@ readonly class StreamController
 
         foreach ($this->messageRepository->sinceId($room, $lastId) as $message) {
             $events[] = new SseEvent(
-                data: json_encode([
+                json_encode([
                     'id' => $message->id,
                     'room' => $message->room,
                     'username' => $message->username,
                     'body' => $message->body,
                 ], JSON_THROW_ON_ERROR),
-                event: "room.$room",
-                id: (int) $message->id,
+                "room.$room",
+                (int) $message->id,
             );
         }
 

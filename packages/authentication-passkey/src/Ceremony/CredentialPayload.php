@@ -154,6 +154,6 @@ readonly class CredentialPayload
     private static function malformed(
         string $detail,
     ): PasskeyVerificationException {
-        return PasskeyVerificationException::because(PasskeyFailureReason::MalformedResponse, $detail);
+        return PasskeyVerificationException::because(reason: PasskeyFailureReason::MalformedResponse, detail: $detail);
     }
 }

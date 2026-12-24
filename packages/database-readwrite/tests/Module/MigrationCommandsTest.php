@@ -284,17 +284,17 @@ describe('migration commands with the readwrite driver', function (): void {
         $this->app = Application::boot($this->project);
         $entitySchema = [
             'notes' => new Table(
-                name: 'notes',
-                columns: [new Column(name: 'id', type: 'INT', primaryKey: true)],
+                'notes',
+                [new Column('id', 'INT', primaryKey: true)],
             ),
         ];
         $databaseSchema = [
             'notes' => new Table(
-                name: 'notes',
-                columns: [new Column(name: 'id', type: 'INT', primaryKey: true)],
-                indexes: [
-                    new Index(name: 'notes_manual_idx', columns: ['id']),
-                    new Index(name: 'notes_other_idx', columns: ['id']),
+                'notes',
+                [new Column('id', 'INT', primaryKey: true)],
+                [
+                    new Index('notes_manual_idx', ['id']),
+                    new Index('notes_other_idx', ['id']),
                 ],
             ),
         ];

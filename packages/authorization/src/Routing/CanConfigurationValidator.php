@@ -63,7 +63,11 @@ readonly class CanConfigurationValidator
             $this->container->get(AuthManager::class)->guard($guard);
             $this->container->get(PolicyRegistry::class);
         } catch (Throwable $e) {
-            throw AuthorizationConfigurationException::cannotBuildForCan($guard, $canRoutes, $e);
+            throw AuthorizationConfigurationException::cannotBuildForCan(
+                guard: $guard,
+                canRoutes: $canRoutes,
+                previous: $e,
+            );
         }
 
         return $canRoutes;
