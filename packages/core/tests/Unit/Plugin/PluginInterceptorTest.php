@@ -39,9 +39,10 @@ class PIT_GreeterBeforePlugin
 {
     public static array $callLog = [];
 
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function greet(
         string $name,
-    ): ?string {
+    ): null {
         self::$callLog[] = "PIT_GreeterBeforePlugin::greet($name)";
 
         return null;
@@ -82,7 +83,8 @@ class PIT_SimpleBeforePlugin
 {
     public static array $callLog = [];
 
-    public function doAction(): ?string
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function doAction(): null
     {
         self::$callLog[] = 'PIT_SimpleBeforePlugin::doAction';
 
@@ -94,7 +96,8 @@ class PIT_SimpleSecondBeforePlugin
 {
     public static array $callLog = [];
 
-    public function doAction(): ?string
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function doAction(): null
     {
         self::$callLog[] = 'PIT_SimpleSecondBeforePlugin::doAction';
 
@@ -106,6 +109,7 @@ class PIT_SimpleAfterPlugin
 {
     public static array $callLog = [];
 
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function doAction(
         mixed $result,
     ): mixed {
@@ -119,6 +123,7 @@ class PIT_SimpleSecondAfterPlugin
 {
     public static array $callLog = [];
 
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function doAction(
         mixed $result,
     ): mixed {
@@ -150,10 +155,11 @@ class PIT_ArgsBeforePlugin
 {
     public static array $receivedArgs = [];
 
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function process(
         string $name,
         int $count,
-    ): ?string {
+    ): null {
         self::$receivedArgs = ['name' => $name, 'count' => $count];
         PIT_ArgsService::$callLog[] = "PIT_ArgsBeforePlugin::process($name, $count)";
 
@@ -163,10 +169,11 @@ class PIT_ArgsBeforePlugin
 
 class PIT_ArgsModifyingBeforePlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function process(
         string $name,
         int $count,
-    ): ?array {
+    ): array {
         return ['modified-name', $count + 10];
     }
 }
@@ -175,6 +182,7 @@ class PIT_ArgsAfterPlugin
 {
     public static array $receivedArgs = [];
 
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function process(
         mixed $result,
         string $name,
@@ -205,6 +213,7 @@ class PIT_ShortCircuitService
 
 class PIT_ShortCircuitBeforePlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function fetch(
         string $key,
     ): string {
@@ -214,9 +223,10 @@ class PIT_ShortCircuitBeforePlugin
 
 class PIT_PassThroughBeforePlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function fetch(
         string $key,
-    ): ?string {
+    ): null {
         return null;
     }
 }
@@ -237,6 +247,7 @@ class PIT_DoublerAfterPlugin
 {
     public static ?int $received = null;
 
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function getValue(
         mixed $result,
     ): int {
@@ -250,6 +261,7 @@ class PIT_AdderAfterPlugin
 {
     public static ?int $received = null;
 
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function getValue(
         mixed $result,
     ): int {
@@ -275,10 +287,11 @@ class PIT_RequiredParamService
 
 class PIT_WrongCountBeforePlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function create(
         string $name,
         int $age,
-    ): ?array {
+    ): array {
         return ['only-one'];
     }
 }
@@ -299,20 +312,22 @@ class PIT_ChainArgService
 
 class PIT_ChainArgFirstPlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function transform(
         string $text,
         int $mult,
-    ): ?array {
+    ): array {
         return ["$text-first", $mult + 1];
     }
 }
 
 class PIT_ChainArgSecondPlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function transform(
         string $text,
         int $mult,
-    ): ?array {
+    ): array {
         return ["$text-second", $mult + 1];
     }
 }
@@ -336,9 +351,10 @@ class PIT_CompleteFlowService
 
 class PIT_CompleteFlowBeforePlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function process(
         string $input,
-    ): ?string {
+    ): null {
         PIT_CompleteFlowService::$callLog[] = "PIT_CompleteFlowBeforePlugin::process($input)";
 
         return null;
@@ -347,6 +363,7 @@ class PIT_CompleteFlowBeforePlugin
 
 class PIT_CompleteFlowAfterPlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function process(
         mixed $result,
         string $input,
@@ -415,9 +432,10 @@ readonly class PIT_DIPlugin
         private PIT_LoggerDep $logger,
     ) {}
 
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function save(
         string $data,
-    ): ?string {
+    ): null {
         $this->logger->log("About to save: $data");
         PIT_DISaveService::$callLog[] = 'PIT_DIPlugin::save';
 
@@ -446,9 +464,10 @@ class PIT_ExplicitMethodPlugin
 {
     public static array $callLog = [];
 
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function validateInput(
         string $data,
-    ): ?string {
+    ): null {
         self::$callLog[] = "PIT_ExplicitMethodPlugin::validateInput($data)";
 
         return null;
@@ -481,9 +500,10 @@ class PIT_HasherPlugin
 {
     public static array $callLog = [];
 
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function hash(
         string $value,
-    ): ?string {
+    ): null {
         self::$callLog[] = "PIT_HasherPlugin::hash($value)";
 
         return null;
@@ -1560,7 +1580,7 @@ it('returns a wrapper for a service requested by a name that is no class', funct
 
 interface PITK_KeyedInterface
 {
-    public function getPluginTargetClass(): string;
+    public function getPluginTargetClasses(): array;
 }
 
 class PITK_Keyed implements PITS_PricedInterface, PITK_KeyedInterface
@@ -1570,9 +1590,9 @@ class PITK_Keyed implements PITS_PricedInterface, PITK_KeyedInterface
         return 100;
     }
 
-    public function getPluginTargetClass(): string
+    public function getPluginTargetClasses(): array
     {
-        return 'own';
+        return ['own'];
     }
 }
 
@@ -1612,14 +1632,14 @@ it('returns the class or interface its plugins are registered under', function (
         pitkClassAndInterfaceRegistry(),
     )->createProxy(PITS_Base::class, PITS_Base::class, new PITS_Base());
 
-    expect($wrapper->getPluginTargetClass())->toBe(PITS_PricedInterface::class)
+    expect($wrapper->getPluginTargetClasses())->toBe([PITS_PricedInterface::class])
         ->and($interfaceSubclass)->toBeInstanceOf(PITS_Base::class)
-        ->and($interfaceSubclass->getPluginTargetClass())->toBe(PITS_PricedInterface::class)
+        ->and($interfaceSubclass->getPluginTargetClasses())->toBe([PITS_PricedInterface::class])
         ->and($classSubclass)->toBeInstanceOf(PITS_Base::class)
-        ->and($classSubclass->getPluginTargetClass())->toBe(PITS_Base::class);
+        ->and($classSubclass->getPluginTargetClasses())->toBe([PITS_PricedInterface::class, PITS_Base::class]);
 });
 
-it('leaves out another interface that declares getPluginTargetClass', function (): void {
+it('leaves out another interface that declares getPluginTargetClasses', function (): void {
     $proxy = makePluginInterceptor(new Container(), pitsPricedRegistry())->createProxy(
         PITS_PricedInterface::class,
         PITK_Keyed::class,
@@ -1629,7 +1649,7 @@ it('leaves out another interface that declares getPluginTargetClass', function (
     expect($proxy)->toBeInstanceOf(PITS_PricedInterface::class)
         ->toBeInstanceOf(PluginInterceptedInterface::class)
         ->not->toBeInstanceOf(PITK_KeyedInterface::class)
-        ->and($proxy->getPluginTargetClass())->toBe(PITS_PricedInterface::class)
+        ->and($proxy->getPluginTargetClasses())->toBe([PITS_PricedInterface::class])
         ->and($proxy->price())->toBe(90);
 });
 
@@ -1660,7 +1680,7 @@ it('runs an interface plugin once for a decorator and once for the object inside
         ->and($decorator->price())->toBe(80);
 });
 
-it('wraps an interceptor of the same plugins that is not an instance of the requested class', function (): void {
+it('hands back an interceptor of the same plugins that is not an instance of the requested class', function (): void {
     $container = new Container();
     $container->setPluginInterceptor(makePluginInterceptor($container, pitsPricedRegistry()));
     $container->bind(
@@ -1672,5 +1692,6 @@ it('wraps an interceptor of the same plugins that is not an instance of the requ
     $service = $container->get(PITS_Base::class);
 
     expect($service)->toBeInstanceOf(PluginInterceptedInterface::class)
-        ->and($service->price())->toBe(80);
+        ->not->toBeInstanceOf(PITS_Base::class)
+        ->and($service->price())->toBe(90);
 });

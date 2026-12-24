@@ -68,14 +68,16 @@ class PI_TrackingPlugin
         self::$callLog = [];
     }
 
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function beforeHash(
         string $value,
-    ): ?string {
+    ): null {
         self::$callLog[] = 'PI_TrackingPlugin::beforeHash';
 
         return null;
     }
 
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function afterHash(
         string $result,
     ): string {
@@ -87,9 +89,10 @@ class PI_TrackingPlugin
 
 class PI_SecondTrackingPlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function beforeHash(
         string $value,
-    ): ?string {
+    ): null {
         PI_TrackingPlugin::$callLog[] = 'PI_SecondTrackingPlugin::beforeHash';
 
         return null;
@@ -98,6 +101,7 @@ class PI_SecondTrackingPlugin
 
 class PI_ShortCircuitPlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function beforeHash(
         string $value,
     ): string {
@@ -107,9 +111,10 @@ class PI_ShortCircuitPlugin
 
 class PI_SecondShortCircuitPlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function beforeHash(
         string $value,
-    ): ?string {
+    ): null {
         PI_TrackingPlugin::$callLog[] = 'PI_SecondShortCircuitPlugin::beforeHash';
 
         return null;
@@ -118,6 +123,7 @@ class PI_SecondShortCircuitPlugin
 
 class PI_ArgModifyPlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function beforeHash(
         string $value,
     ): array {
@@ -127,6 +133,7 @@ class PI_ArgModifyPlugin
 
 class PI_SecondArgModifyPlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function beforeHash(
         string $value,
     ): array {
@@ -136,6 +143,7 @@ class PI_SecondArgModifyPlugin
 
 class PI_WrongArgCountPlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function beforeHash(
         string $value,
     ): array {
@@ -145,6 +153,7 @@ class PI_WrongArgCountPlugin
 
 class PI_ResultDoublePlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function afterHash(
         string $result,
     ): string {
@@ -154,6 +163,7 @@ class PI_ResultDoublePlugin
 
 class PI_SecondResultPlugin
 {
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function afterHash(
         string $result,
     ): string {
@@ -165,6 +175,7 @@ class PI_AfterWithArgsPlugin
 {
     public static array $receivedArgs = [];
 
+    /** @noinspection PhpUnused - Invoked via reflection */
     public function afterHash(
         string $result,
         string $value,
@@ -178,28 +189,6 @@ class PI_AfterWithArgsPlugin
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function makeRegistry(
-    array $beforeMethods = [],
-    array $afterMethods = [],
-    string $targetClass = InterceptionTestTarget::class,
-): PluginRegistry {
-    $registry = new PluginRegistry();
-
-    if (
-        $beforeMethods !== []
-        || $afterMethods !== []
-    ) {
-        $registry->register(new PluginDefinition(
-            pluginClass: DummyPlugin::class,
-            targetClass: $targetClass,
-            beforeMethods: $beforeMethods,
-            afterMethods: $afterMethods,
-        ));
-    }
-
-    return $registry;
-}
 
 function makeRegistryWith(
     array $definitions,
@@ -281,7 +270,7 @@ function makeInterceptor(
     $interceptor = new ConcreteInterceptor();
     $interceptor->initInterception(
         pluginTarget: $target ?? new InterceptionTestTarget(),
-        pluginTargetClass: InterceptionTestTarget::class,
+        pluginTargetClasses: [InterceptionTestTarget::class],
         pluginContainer: $container ?? makeContainer(),
         pluginRegistry: $registry ?? new PluginRegistry(),
     );
@@ -306,7 +295,7 @@ it('initializes interception state via initInterception', function (): void {
     $interceptor = new ConcreteInterceptor();
     $interceptor->initInterception(
         pluginTarget: $target,
-        pluginTargetClass: InterceptionTestTarget::class,
+        pluginTargetClasses: [InterceptionTestTarget::class],
         pluginContainer: $container,
         pluginRegistry: $registry,
     );
@@ -344,9 +333,10 @@ it('passes method arguments to before plugins', function (): void {
             private array &$received,
         ) {}
 
+        /** @noinspection PhpUnused - Invoked via reflection */
         public function beforeHash(
             string $value,
-        ): ?string {
+        ): null {
             $this->received[] = $value;
 
             return null;
@@ -526,9 +516,10 @@ it('executes complete flow of before plugins then target then after plugins', fu
             private array &$log,
         ) {}
 
+        /** @noinspection PhpUnused - Invoked via reflection */
         public function beforeHash(
             string $value,
-        ): ?string {
+        ): null {
             $this->log[] = 'before';
 
             return null;
@@ -541,6 +532,7 @@ it('executes complete flow of before plugins then target then after plugins', fu
             private array &$log,
         ) {}
 
+        /** @noinspection PhpUnused - Invoked via reflection */
         public function afterHash(
             string $result,
         ): string {
@@ -580,6 +572,18 @@ it('returns target instance via getPluginTarget', function (): void {
     expect($interceptor->getPluginTarget())->toBe($target);
 });
 
+it('returns the targets of its plugins', function (): void {
+    $interceptor = new ConcreteInterceptor();
+    $interceptor->initInterception(
+        pluginTarget: new InterceptionTestTarget(),
+        pluginTargetClasses: ['FirstTarget', InterceptionTestTarget::class],
+        pluginContainer: makeContainer(),
+        pluginRegistry: new PluginRegistry(),
+    );
+
+    expect($interceptor->getPluginTargetClasses())->toBe(['FirstTarget', InterceptionTestTarget::class]);
+});
+
 it('executes parent call via interceptParentCall for subclass strategy', function (): void {
     $parentCalled = false;
     $parentCall = function (string $value) use (&$parentCalled): string {
@@ -605,4 +609,66 @@ it('executes parent call via interceptParentCall for subclass strategy', functio
     // ArgModifyPlugin uppercases to 'HELLO', parent returns 'parent:HELLO', ResultDoublePlugin doubles it
     expect($parentCalled)->toBeTrue()
         ->and($result)->toBe('parent:HELLOparent:HELLO');
+});
+
+interface PI_HashingInterface
+{
+    public function hash(
+        string $value,
+    ): string;
+}
+
+it('runs the plugins of all targets, in the order of the targets', function (): void {
+    // The class plugins are registered first: the interface still goes first
+    $registry = makeRegistryWith([
+        [
+            'pluginClass' => PI_SecondTrackingPlugin::class,
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
+        ],
+        [
+            'pluginClass' => PI_TrackingPlugin::class,
+            'targetClass' => PI_HashingInterface::class,
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
+            'afterMethods' => ['hash' => ['pluginMethod' => 'afterHash']],
+        ],
+    ]);
+    $interceptor = new ConcreteInterceptor();
+    $interceptor->initInterception(
+        pluginTarget: new InterceptionTestTarget(),
+        pluginTargetClasses: [PI_HashingInterface::class, InterceptionTestTarget::class],
+        pluginContainer: makeContainer(),
+        pluginRegistry: $registry,
+    );
+
+    $interceptor->callIntercept('hash', ['value']);
+
+    expect(PI_TrackingPlugin::$callLog)->toBe([
+        'PI_TrackingPlugin::beforeHash',
+        'PI_SecondTrackingPlugin::beforeHash',
+        'PI_TrackingPlugin::afterHash',
+    ]);
+});
+
+it('names the target a plugin is registered under when it returns the wrong argument count', function (): void {
+    $registry = makeRegistryWith([
+        [
+            'pluginClass' => PI_TrackingPlugin::class,
+            'targetClass' => PI_HashingInterface::class,
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
+        ],
+        [
+            'pluginClass' => PI_WrongArgCountPlugin::class,
+            'beforeMethods' => ['hash' => ['pluginMethod' => 'beforeHash']],
+        ],
+    ]);
+    $interceptor = new ConcreteInterceptor();
+    $interceptor->initInterception(
+        pluginTarget: new InterceptionTestTarget(),
+        pluginTargetClasses: [PI_HashingInterface::class, InterceptionTestTarget::class],
+        pluginContainer: makeContainer(),
+        pluginRegistry: $registry,
+    );
+
+    expect(fn () => $interceptor->callIntercept('hash', ['value']))
+        ->toThrow(PluginArgumentCountException::class, InterceptionTestTarget::class . '::hash');
 });

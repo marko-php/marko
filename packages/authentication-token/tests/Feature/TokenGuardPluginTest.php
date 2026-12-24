@@ -6,9 +6,7 @@ namespace Marko\AuthenticationToken\Tests\Feature;
 
 use Marko\Authentication\Contracts\AbilityScopedGuardInterface;
 use Marko\Authentication\Contracts\GuardInterface;
-use Marko\AuthenticationToken\Guard\TokenGuard;
 use Marko\Core\Application;
-use Marko\Core\Exceptions\PluginException;
 
 /**
  * A project whose vendor/marko/* link to this monorepo, with one app module that binds the token
@@ -65,7 +63,7 @@ function tokenGuardPluginProject(): string
             ],
         ];
         PHP);
-    file_put_contents("$src/GuardNamePlugin.php", <<<PHP
+    file_put_contents("$src/GuardCheckPlugin.php", <<<PHP
         <?php
 
         declare(strict_types=1);
@@ -77,13 +75,13 @@ function tokenGuardPluginProject(): string
         use Marko\\Core\\Attributes\\Plugin;
 
         #[Plugin(target: GuardInterface::class)]
-        class GuardNamePlugin
+        class GuardCheckPlugin
         {
             #[After]
-            public function getName(
-                string \$result,
-            ): string {
-                return \$result . '+plugin';
+            public function check(
+                bool \$result,
+            ): bool {
+                return !\$result;
             }
         }
         PHP);
@@ -105,7 +103,7 @@ function tokenGuardPluginProject(): string
             public function hasAbility(
                 bool \$result,
             ): bool {
-                return \$result;
+                return !\$result;
             }
         }
         PHP);
@@ -177,20 +175,13 @@ describe('Plugins on GuardInterface and AbilityScopedGuardInterface', function (
         }
     });
 
-    it('throws when GuardInterface and AbilityScopedGuardInterface both have plugins', function (): void {
+    it('runs the plugins of GuardInterface and AbilityScopedGuardInterface', function (): void {
         $this->base = tokenGuardPluginProject();
-        $container = Application::boot($this->base)->container;
+        $guard = Application::boot($this->base)->container->get(GuardInterface::class);
 
-        try {
-            $container->get(GuardInterface::class);
-            $message = null;
-        } catch (PluginException $e) {
-            $message = $e->getMessage();
-        }
-
-        expect($message)->not->toBeNull()
-            ->and($message)->toContain(TokenGuard::class)
-            ->toContain(GuardInterface::class)
-            ->toContain(AbilityScopedGuardInterface::class);
+        // The request carries no token, so the guard itself is not authenticated and grants no ability
+        expect($guard)->toBeInstanceOf(AbilityScopedGuardInterface::class)
+            ->and($guard->check())->toBeTrue()
+            ->and($guard->hasAbility('posts.edit'))->toBeTrue();
     });
 });

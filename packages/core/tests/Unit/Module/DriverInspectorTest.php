@@ -29,7 +29,7 @@ class DriverInspectorFileStore implements DriverInspectorFileStoreInterface
 class DriverInspectorFileStorePlugin
 {
     /** @noinspection PhpUnused - Invoked via reflection */
-    public function beforeName(): ?array
+    public function beforeName(): null
     {
         return null;
     }
@@ -110,13 +110,17 @@ describe('DriverInspector', function (): void {
                 beforeMethods: ['name' => ['pluginMethod' => 'beforeName']],
             ));
         }
-        $interceptor = new PluginInterceptor($container, $registry, new InterceptorClassGenerator());
+        $generator = new InterceptorClassGenerator();
+        $interceptor = new PluginInterceptor($container, $registry, $generator);
         $inner = $interceptor->createProxy(
             DriverInspectorFileStore::class,
             DriverInspectorFileStore::class,
             new DriverInspectorFileStore(),
         );
-        $outer = $interceptor->createProxy(DriverInspectorFileStoreInterface::class, $inner::class, $inner);
+        // PluginInterceptor never nests interceptors, so the outer proxy is built by hand
+        $outerClass = $generator->generateInterfaceWrapper(DriverInspectorFileStoreInterface::class, $registry);
+        $outer = new $outerClass();
+        $outer->initInterception($inner, [DriverInspectorFileStoreInterface::class], $container, $registry);
         $inspector = new DriverInspector(new ModuleRepository([
             driverInspectorModule('marko/store-file', ['DriverInspectorFile' => 'src/']),
         ]));

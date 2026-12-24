@@ -20,10 +20,13 @@ use UnitEnum;
 /**
  * Generates the classes that put plugins around a service.
  *
- * An interface wrapper implements the plugged interface and intercepts its methods. Given the
+ * A generated class runs the plugins of a list of targets: interfaces of the object, and classes.
+ *
+ * An interface wrapper implements one plugged interface and intercepts its methods. Given the
  * concrete class behind it, the wrapper also implements that class's other interfaces, so the
- * proxy still satisfies type checks against them; their methods call the target directly and
- * bypass plugins, and a method the plugged interface also declares stays intercepted.
+ * proxy still satisfies type checks against them. A method of one of those goes through the
+ * plugins when any target hooks it, and calls the target directly otherwise; a method the first
+ * interface also declares stays intercepted.
  *
  * A method of the plugged interface with a by-reference parameter or a by-reference return is
  * passed straight to the target, keeping its `&`. Plugins work on values, so the registry refuses
@@ -33,25 +36,23 @@ use UnitEnum;
  * with the hooks the interfaces ask for, and passes reads and writes on to the target. Plugins do not
  * run for properties.
  *
- * PluginInterceptor refuses to build a wrapper when the object implements another interface that
- * has plugins. A caller that uses the generator directly can still reach that case: the other
- * interface is then left out, and its plugins do not run.
+ * A plugged interface that is not among the targets is left out, since its plugins would not run.
+ * PluginInterceptor passes every plugged target of the object.
  *
  * An other interface is left out when it, or a parent the plugged interface does not cover, is
- * internal to PHP or has plugins of its own; when one of its methods is static, returns by reference,
- * uses a reserved name, returns static or has an object default; or when a method signature, a
- * constant or a property declaration clashes with one already emitted (plugged interface first, then
- * the other interfaces by name; an interface without a property of its own is checked before those
- * with one, so that no interface kept before properties were supported is pushed out by one that is
- * kept since). Method names are compared in lower case, as PHP does. Leaving an interface out keeps
- * the behaviour from before other interfaces were kept. A declaration the wrapper cannot reproduce
+ * internal to PHP or has plugins of its own without being a target; when one of its methods is a
+ * constructor, is static, returns by reference, uses a reserved name, returns static or has an
+ * object default; or when a method signature, a constant or a property declaration clashes with one
+ * already emitted (plugged interface first, then the other interfaces by name; those without a
+ * property of their own are checked first, so that one with a property never pushes them out).
+ * Method names are compared in lower case, as PHP does. A declaration the wrapper cannot reproduce
  * would be a fatal error in eval(), so each interface is checked by reflection before any code is
  * generated.
  */
 class InterceptorClassGenerator
 {
     /**
-     * @var array<string, string> Cache of target class => generated class name
+     * @var array<string, string> Generated class names, keyed by everything that shapes the class
      */
     private array $cache = [];
 
@@ -71,20 +72,29 @@ class InterceptorClassGenerator
      * @param class-string $interfaceName
      * @param class-string|null $concreteClass The class behind the interface; its other interfaces
      *     are kept where the wrapper can reproduce them
+     * @param list<class-string> $pluginTargets The targets whose plugins the wrapper runs; empty
+     *     means the interface itself
      * @throws PluginException|ReflectionException
      */
     public function generateInterfaceWrapper(
         string $interfaceName,
         PluginRegistry $pluginRegistry,
         ?string $concreteClass = null,
+        array $pluginTargets = [],
     ): string {
-        $cacheKey = 'wrapper:' . $interfaceName . ($concreteClass === null ? '' : ':' . $concreteClass);
+        $cacheKey = implode(':', [
+            'wrapper',
+            $interfaceName,
+            $concreteClass,
+            implode(',', $pluginTargets),
+            implode(',', $this->hookedNames($pluginTargets, $pluginRegistry)),
+        ]);
 
         if (isset($this->cache[$cacheKey])) {
             return $this->cache[$cacheKey];
         }
 
-        $code = $this->generateInterfaceWrapperCode($interfaceName, $pluginRegistry, $concreteClass);
+        $code = $this->generateInterfaceWrapperCode($interfaceName, $pluginRegistry, $concreteClass, $pluginTargets);
         $className = $this->extractClassName($code);
 
         if (!class_exists($className)) {
@@ -102,27 +112,24 @@ class InterceptorClassGenerator
      * @param class-string $interfaceName
      * @param class-string|null $concreteClass The class behind the interface; its other interfaces
      *     are kept where the wrapper can reproduce them
+     * @param list<class-string> $pluginTargets The targets whose plugins the wrapper runs; empty
+     *     means the interface itself
      * @throws PluginException|ReflectionException
      */
     public function generateInterfaceWrapperCode(
         string $interfaceName,
         PluginRegistry $pluginRegistry,
         ?string $concreteClass = null,
+        array $pluginTargets = [],
     ): string {
         $reflection = new ReflectionClass($interfaceName);
         $this->assertWrappable($reflection);
-        $otherInterfaces = $this->collectOtherInterfaces($reflection, $concreteClass, $pluginRegistry);
-        $className = $this->buildClassName($interfaceName);
-
-        if ($otherInterfaces !== []) {
-            $className .= '_' . substr(md5(implode(',', $otherInterfaces)), 0, 8);
-        }
-
-        $implements = implode(', ', array_map(
-            fn (string $name) => '\\' . $name,
-            [$interfaceName, ...$otherInterfaces],
-        ));
-
+        $otherInterfaces = $this->collectOtherInterfaces(
+            $reflection,
+            $concreteClass,
+            $pluginRegistry,
+            $pluginTargets,
+        );
         $methods = [];
 
         foreach ($this->collectInterfaceMethods($reflection) as $method) {
@@ -131,12 +138,33 @@ class InterceptorClassGenerator
                 : $this->generateWrapperMethod($method);
         }
 
+        $hookedNames = $this->hookedNames($pluginTargets, $pluginRegistry);
+        $interceptedOfOthers = [];
+
         foreach ($otherInterfaces as $otherInterface) {
             foreach ($this->collectInterfaceMethods(new ReflectionClass($otherInterface)) as $method) {
-                $methods[strtolower($method->getName())] ??= $this->generateDelegatedMethod($method);
+                $name = strtolower($method->getName());
+
+                if (isset($methods[$name])) {
+                    continue;
+                }
+
+                $isHooked = in_array($name, $hookedNames, true);
+                $methods[$name] = $isHooked
+                    ? $this->generateWrapperMethod($method)
+                    : $this->generateDelegatedMethod($method);
+
+                if ($isHooked) {
+                    $interceptedOfOthers[] = $name;
+                }
             }
         }
 
+        $className = $this->buildWrapperName($interfaceName, $otherInterfaces, $interceptedOfOthers);
+        $implements = implode(', ', array_map(
+            fn (string $name) => '\\' . $name,
+            [$interfaceName, ...$otherInterfaces],
+        ));
         $memberCode = implode("\n\n", [
             ...$this->collectWrapperProperties($reflection, $otherInterfaces),
             ...$methods,
@@ -148,6 +176,21 @@ class InterceptorClassGenerator
         $memberCode
         }
         PHP;
+    }
+
+    /**
+     * Whether a wrapper can be built for a plugged interface.
+     *
+     * @param class-string $interfaceName
+     * @throws ReflectionException
+     */
+    public function canWrap(
+        string $interfaceName,
+    ): bool {
+        return !array_any(
+            new ReflectionClass($interfaceName)->getMethods(),
+            fn (ReflectionMethod $method) => $this->wrapperRefusalReason($method) !== null,
+        );
     }
 
     /**
@@ -210,17 +253,16 @@ class InterceptorClassGenerator
      * Generate and eval a concrete subclass, returning the generated class name.
      *
      * @param class-string $targetClass
-     * @param class-string|null $pluginTarget The class or interface the plugins are registered under;
-     *     defaults to $targetClass
+     * @param list<class-string> $pluginTargets The targets whose plugins the subclass runs; empty
+     *     means the class itself
      * @throws PluginException|ReflectionException
      */
     public function generateConcreteSubclass(
         string $targetClass,
         PluginRegistry $pluginRegistry,
-        ?string $pluginTarget = null,
+        array $pluginTargets = [],
     ): string {
-        $pluginTarget ??= $targetClass;
-        $pluggedMethods = $this->resolvePluggedMethods($pluginTarget, $pluginRegistry);
+        $pluggedMethods = $this->hookedNames($pluginTargets ?: [$targetClass], $pluginRegistry);
         sort($pluggedMethods);
         $cacheKey = 'subclass:' . $targetClass . ':' . implode(',', $pluggedMethods);
 
@@ -228,7 +270,7 @@ class InterceptorClassGenerator
             return $this->cache[$cacheKey];
         }
 
-        $code = $this->generateConcreteSubclassCode($targetClass, $pluginRegistry, $pluginTarget);
+        $code = $this->generateConcreteSubclassCode($targetClass, $pluginRegistry, $pluginTargets);
         $className = $this->extractClassName($code);
 
         if (!class_exists($className)) {
@@ -244,14 +286,14 @@ class InterceptorClassGenerator
      * Generate the PHP code string for a concrete subclass.
      *
      * @param class-string $targetClass
-     * @param class-string|null $pluginTarget The class or interface the plugins are registered under;
-     *     defaults to $targetClass
+     * @param list<class-string> $pluginTargets The targets whose plugins the subclass runs; empty
+     *     means the class itself
      * @throws PluginException|ReflectionException
      */
     public function generateConcreteSubclassCode(
         string $targetClass,
         PluginRegistry $pluginRegistry,
-        ?string $pluginTarget = null,
+        array $pluginTargets = [],
     ): string {
         $reflection = new ReflectionClass($targetClass);
 
@@ -265,15 +307,23 @@ class InterceptorClassGenerator
             throw PluginException::reservedMemberName($targetClass, $reservedMember);
         }
 
-        $pluggedMethods = $this->resolvePluggedMethods($pluginTarget ?? $targetClass, $pluginRegistry);
+        $pluggedMethods = $this->hookedNames($pluginTargets ?: [$targetClass], $pluginRegistry);
         sort($pluggedMethods);
         $methodsHash = substr(md5(implode(',', $pluggedMethods)), 0, 8);
         $className = $this->buildClassName($targetClass) . '_' . $methodsHash;
 
-        $methodCode = implode("\n\n", array_map(
-            $this->generateSubclassMethod(?),
-            $this->hookedMethods($reflection, $pluggedMethods),
-        ));
+        $hookedMethods = $this->hookedMethods($reflection, $pluggedMethods);
+
+        // A hook on an interface can name a method that the class declares in a way no subclass can override
+        foreach ($hookedMethods as $method) {
+            $reason = $this->overrideRefusalReason($method);
+
+            if ($reason !== null) {
+                throw PluginException::cannotOverrideHookedMethod($targetClass, $method->getName(), $reason);
+            }
+        }
+
+        $methodCode = implode("\n\n", array_map($this->generateSubclassMethod(?), $hookedMethods));
 
         $readonly = $reflection->isReadOnly()
             ? 'readonly '
@@ -290,7 +340,7 @@ class InterceptorClassGenerator
     }
 
     /**
-     * Check whether a subclass of a class can carry the plugins registered under $pluginTarget.
+     * Check whether a subclass of a class can carry the plugins of the targets.
      *
      * A subclass is refused when the class is final or anonymous, is itself an interceptor (a second
      * use of the trait would override the first one's methods), is or extends a class internal to
@@ -300,12 +350,12 @@ class InterceptorClassGenerator
      * method would be a fatal error in eval(), which cannot be caught.
      *
      * @param class-string $class
-     * @param class-string $pluginTarget
+     * @param list<class-string> $pluginTargets
      * @throws ReflectionException
      */
     public function canExtend(
         string $class,
-        string $pluginTarget,
+        array $pluginTargets,
         PluginRegistry $pluginRegistry,
     ): bool {
         $reflection = new ReflectionClass($class);
@@ -316,7 +366,7 @@ class InterceptorClassGenerator
             && !$this->extendsInternalClass($reflection)
             && $this->findReservedMember($reflection) === null
             && !array_any(
-                $this->hookedMethods($reflection, $this->resolvePluggedMethods($pluginTarget, $pluginRegistry)),
+                $this->hookedMethods($reflection, $this->hookedNames($pluginTargets, $pluginRegistry)),
                 $this->cannotBeOverridden(?),
             );
     }
@@ -325,7 +375,7 @@ class InterceptorClassGenerator
      * The public, non-static methods of a class that carry a plugin hook, constructor excluded.
      *
      * @param ReflectionClass<object> $reflection
-     * @param array<string> $pluggedMethods
+     * @param list<string> $pluggedMethods In lower case
      *
      * @return array<ReflectionMethod>
      */
@@ -335,7 +385,7 @@ class InterceptorClassGenerator
     ): array {
         return array_filter(
             $reflection->getMethods(ReflectionMethod::IS_PUBLIC),
-            fn (ReflectionMethod $m) => in_array($m->getName(), $pluggedMethods, true)
+            fn (ReflectionMethod $m) => in_array(strtolower($m->getName()), $pluggedMethods, true)
                 && !$m->isConstructor()
                 && !$m->isStatic(),
         );
@@ -421,19 +471,30 @@ class InterceptorClassGenerator
     private function cannotBeOverridden(
         ReflectionMethod $method,
     ): bool {
+        return $this->overrideRefusalReason($method) !== null
+            || array_any($method->getParameters(), $this->hasObjectDefault(?));
+    }
+
+    /**
+     * Why a generated override of a method would be a fatal error, or null when it would not. Object
+     * defaults are left to the rendering of the parameter, which names it.
+     */
+    private function overrideRefusalReason(
+        ReflectionMethod $method,
+    ): ?string {
         $returnType = $method->getReturnType();
 
-        return $method->isFinal()
-            || $method->returnsReference()
-            || (
-                $returnType instanceof ReflectionNamedType
-                && $returnType->getName() === 'never'
-            )
-            || array_any(
+        return match (true) {
+            $method->isFinal() => 'is final',
+            $method->returnsReference() => 'returns by reference',
+            $returnType instanceof ReflectionNamedType
+                && $returnType->getName() === 'never' => 'never returns',
+            array_any(
                 $method->getParameters(),
-                fn (ReflectionParameter $p) => $p->isPassedByReference()
-                    || $this->hasObjectDefault($p),
-            );
+                fn (ReflectionParameter $p) => $p->isPassedByReference(),
+            ) => 'has a parameter passed by reference',
+            default => null,
+        };
     }
 
     /**
@@ -458,6 +519,34 @@ class InterceptorClassGenerator
     }
 
     /**
+     * Build the class name of a wrapper. It names everything that shapes the code: the interface,
+     * the other interfaces it keeps, and those of their methods it intercepts.
+     *
+     * @param list<class-string> $otherInterfaces
+     * @param list<string> $interceptedOfOthers
+     */
+    private function buildWrapperName(
+        string $interfaceName,
+        array $otherInterfaces,
+        array $interceptedOfOthers,
+    ): string {
+        $className = $this->buildClassName($interfaceName);
+
+        if ($otherInterfaces === []) {
+            return $className;
+        }
+
+        $shape = implode(',', $otherInterfaces);
+
+        if ($interceptedOfOthers !== []) {
+            sort($interceptedOfOthers);
+            $shape .= ':' . implode(',', $interceptedOfOthers);
+        }
+
+        return $className . '_' . substr(md5($shape), 0, 8);
+    }
+
+    /**
      * Extract the class name from a generated code snippet.
      */
     private function extractClassName(
@@ -473,11 +562,11 @@ class InterceptorClassGenerator
      *
      * The plugged interface, its parents and the marker interface are already on the wrapper.
      * Each remaining interface is kept only if canKeepInterface() accepts it and it does not
-     * clash with the plugged interface or one kept before it; an interface left out behaves as
-     * it did before.
+     * clash with the plugged interface or one already kept.
      *
      * @param ReflectionClass<object> $pluggedInterface
      * @param class-string|null $concreteClass
+     * @param list<class-string> $pluginTargets
      *
      * @return array<class-string>
      * @throws PluginException|ReflectionException
@@ -486,6 +575,7 @@ class InterceptorClassGenerator
         ReflectionClass $pluggedInterface,
         ?string $concreteClass,
         PluginRegistry $pluginRegistry,
+        array $pluginTargets,
     ): array {
         if ($concreteClass === null) {
             return [];
@@ -494,7 +584,7 @@ class InterceptorClassGenerator
         $excluded = $this->coveredInterfaces($pluggedInterface);
         $others = array_values(array_filter(
             array_diff(class_implements($concreteClass), $excluded),
-            $this->canKeepInterface(?, $excluded, $pluginRegistry),
+            $this->canKeepInterface(?, $excluded, $pluginRegistry, $pluginTargets),
         ));
         sort($others);
 
@@ -530,7 +620,7 @@ class InterceptorClassGenerator
             );
         }
 
-        // An interface that is kept without a property of its own must stay kept: check those first
+        // Checked first, so that an interface with a property never pushes out one without
         $withoutProperties = array_filter($candidates, fn (string $name) => $declaredProperties[$name] === []);
         $kept = [];
 
@@ -707,17 +797,20 @@ class InterceptorClassGenerator
      * Decide whether the wrapper can safely implement another interface of the concrete class.
      *
      * Refused when the interface or any parent is internal to PHP, when it or an uncovered parent
-     * has plugins of its own (delegating would skip them), or when any of its methods is
-     * unreproducible. Deciding here, by reflection, avoids a fatal error in eval().
+     * has plugins of its own and is no target (delegating would skip them), or when any of its
+     * methods is a constructor or unreproducible. Deciding here, by reflection, avoids a fatal error
+     * in eval().
      *
      * @param class-string $interface
      * @param array<class-string> $coveredInterfaces The plugged interface, its parents and the marker interface
+     * @param list<class-string> $pluginTargets
      * @throws ReflectionException
      */
     private function canKeepInterface(
         string $interface,
         array $coveredInterfaces,
         PluginRegistry $pluginRegistry,
+        array $pluginTargets,
     ): bool {
         $hierarchy = [$interface, ...array_values(class_implements($interface))];
 
@@ -726,7 +819,7 @@ class InterceptorClassGenerator
         }
 
         if (array_any(
-            array_diff($hierarchy, $coveredInterfaces),
+            array_diff($hierarchy, $coveredInterfaces, $pluginTargets),
             $pluginRegistry->hasPluginsFor(?),
         )) {
             return false;
@@ -746,11 +839,10 @@ class InterceptorClassGenerator
     }
 
     /**
-     * Check if a delegated method has a shape the generated wrapper cannot declare exactly.
+     * Check if a method of an other interface has a shape that keeps the interface off the wrapper.
      *
-     * Static methods have no target instance to call, reserved names collide with the
-     * interception trait, a static return would get the target instead of the wrapper, and
-     * object defaults cannot be rendered as a constant expression.
+     * Refused are static methods, by-reference returns, names the interceptor uses itself, static
+     * return types, and object defaults, which cannot be rendered as a constant expression.
      *
      * @throws ReflectionException
      */
@@ -826,7 +918,9 @@ class InterceptorClassGenerator
     }
 
     /**
-     * Generate a single method stub for the interface wrapper strategy.
+     * Generate a single intercepted method for the interface wrapper strategy.
+     *
+     * @throws PluginException|ReflectionException
      */
     private function generateWrapperMethod(
         ReflectionMethod $method,
@@ -836,12 +930,11 @@ class InterceptorClassGenerator
         $returnType = $this->renderReturnType($method);
         $args = $this->renderArgumentsArray($method);
 
-        $isVoid = $this->isVoidReturn($method);
         $returnsStatic = $this->containsStaticType($method->getReturnType())
             ? ', true'
             : '';
         $callArguments = "'$name', $args$returnsStatic";
-        $body = $isVoid
+        $body = $this->returnsNothing($method)
             ? "\$this->interceptCall($callArguments);"
             : "return \$this->interceptCall($callArguments);";
 
@@ -1017,6 +1110,8 @@ class InterceptorClassGenerator
 
     /**
      * Generate a single overridden method for the concrete subclass strategy.
+     *
+     * @throws PluginException|ReflectionException
      */
     private function generateSubclassMethod(
         ReflectionMethod $method,
@@ -1265,28 +1360,25 @@ class InterceptorClassGenerator
     }
 
     /**
-     * Resolve which method names have registered plugins for the given target class.
+     * The method names that any of the targets hooks.
      *
-     * @param class-string $targetClass
-     * @return array<string>
+     * @param list<class-string> $pluginTargets
+     * @return list<string> In lower case, as PHP compares method names
      */
-    private function resolvePluggedMethods(
-        string $targetClass,
+    private function hookedNames(
+        array $pluginTargets,
         PluginRegistry $pluginRegistry,
     ): array {
-        $plugins = $pluginRegistry->getPluginsFor($targetClass);
-        $methods = [];
+        $names = [];
 
-        foreach ($plugins as $plugin) {
-            foreach (array_keys($plugin->beforeMethods) as $method) {
-                $methods[] = $method;
-            }
-
-            foreach (array_keys($plugin->afterMethods) as $method) {
-                $methods[] = $method;
+        foreach ($pluginTargets as $pluginTarget) {
+            foreach ($pluginRegistry->getPluginsFor($pluginTarget) as $plugin) {
+                foreach (array_keys($plugin->beforeMethods + $plugin->afterMethods) as $method) {
+                    $names[strtolower($method)] = true;
+                }
             }
         }
 
-        return array_unique($methods);
+        return array_keys($names);
     }
 }

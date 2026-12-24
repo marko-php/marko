@@ -23,17 +23,18 @@ use StreamException;
  * Reads and writes the compiled discovery cache file.
  *
  * Besides the preferences, plugins, observers and commands found by attribute
- * discovery, the file holds the plugin arrangement, the resolved module list (composer-derived fields,
- * paths relative to the project root), the global middleware order, one
- * section per DiscoveryCacheContributorInterface, and a fingerprint of the
- * installed packages and module directories so a stale file fails loudly.
+ * discovery, the file holds the plugin arrangement, the resolved module list
+ * (composer-derived fields, paths relative to the project root), the global
+ * middleware order, one section per DiscoveryCacheContributorInterface, and a
+ * fingerprint of the installed packages, module directories and root config
+ * files so a stale file fails loudly.
  *
  * @phpstan-type CachePayload array{preferences: PreferenceRecord[], plugins: PluginDefinition[], observers: ObserverDefinition[], commands: CommandDefinition[], modules?: array<ModuleManifest|CachedModule>, globalMiddleware?: array<int, string>, sections?: array<string, array<mixed>>, pluginArrangement?: PluginArrangement}
  * @phpstan-type LoadedCache array{preferences: PreferenceRecord[], plugins: PluginDefinition[], observers: ObserverDefinition[], commands: CommandDefinition[], modules: CachedModule[], globalMiddleware: array<int, string>, sections: array<string, array<mixed>>, pluginArrangement: PluginArrangement}
  */
 class DiscoveryCache
 {
-    public const int CACHE_VERSION = 7;
+    public const int CACHE_VERSION = 8;
 
     private const array REQUIRED_KEYS = [
         'fingerprint',
@@ -191,7 +192,7 @@ class DiscoveryCache
         $previousUmask = umask(0077);
 
         try {
-            // ErrorCapture stays because a full disk raises a plain warning no stream context stops
+            // A full disk raises a plain warning that no stream context stops, so ErrorCapture catches it
             $written = ErrorCapture::run($reason, fn (): int|false => $this->writeTempFile($tmp, $content));
         } catch (StreamException $e) {
             throw DiscoveryCacheException::notWritable($path, StreamContext::reason($e), $e);

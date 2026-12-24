@@ -363,8 +363,33 @@ readonly class PluginStatementReader
             return true;
         }
 
-        $timings = $this->timingsOn($definition, $preferenceRegistry, $targetClass, $method);
         $listTiming = in_array($key, ['before', 'after'], true) ? $key : null;
+        $ofInterface = $this->isInterfaceOf($definition->targetClass, $targetClass);
+
+        // A list, unlike a switch, can name a plugin of an interface of its class
+        if (
+            $ofInterface
+            && $listTiming === null
+            && $this->timingsOf($definition, $method, ignoreCase: true) !== []
+        ) {
+            throw PluginException::switchOfInterfacePlugin(
+                $module->name,
+                $moduleFile,
+                $subject,
+                $pluginClass,
+                $definition->targetClass,
+                // As the interface spells it
+                new ReflectionClass($definition->targetClass)->getMethod($method)->getName(),
+                $key,
+            );
+        }
+
+        $actsOnInterface = $ofInterface
+            && $listTiming !== null;
+        // An interface can spell the method in another case than the class
+        $timings = $actsOnInterface
+            ? $this->timingsOf($definition, $method, ignoreCase: true)
+            : $this->timingsOn($definition, $preferenceRegistry, $targetClass, $method);
 
         if (
             $timings === []
@@ -380,6 +405,8 @@ readonly class PluginStatementReader
                 $pluginClass,
                 $line,
                 $timings === [] ? null : $listTiming,
+                $targetClass,
+                $listTiming === null ? [] : $this->interfacesOf($targetClass),
             );
         }
 
@@ -447,13 +474,51 @@ readonly class PluginStatementReader
     ): array {
         $actsOnClass = $preferenceRegistry->getPreference($definition->targetClass) ?? $definition->targetClass;
 
-        if ($actsOnClass !== $targetClass) {
-            return [];
-        }
+        return $actsOnClass === $targetClass
+            ? $this->timingsOf($definition, $method)
+            : [];
+    }
+
+    /**
+     * The interfaces whose plugins a list on the target can name; none for an interface.
+     *
+     * @param class-string $targetClass
+     * @return list<class-string>
+     */
+    private function interfacesOf(
+        string $targetClass,
+    ): array {
+        return interface_exists($targetClass)
+            ? []
+            : array_values(class_implements($targetClass) ?: []);
+    }
+
+    private function isInterfaceOf(
+        string $interface,
+        string $class,
+    ): bool {
+        return interface_exists($interface)
+            && !interface_exists($class)
+            && is_subclass_of($class, $interface);
+    }
+
+    /**
+     * @return list<'before'|'after'>
+     */
+    private function timingsOf(
+        PluginDefinition $definition,
+        string $method,
+        bool $ignoreCase = false,
+    ): array {
+        $hooks = fn (array $methods): bool => isset($methods[$method])
+            || (
+                $ignoreCase
+                && array_key_exists(strtolower($method), array_change_key_case($methods))
+            );
 
         return array_keys(array_filter([
-            'before' => isset($definition->beforeMethods[$method]),
-            'after' => isset($definition->afterMethods[$method]),
+            'before' => $hooks($definition->beforeMethods),
+            'after' => $hooks($definition->afterMethods),
         ]));
     }
 

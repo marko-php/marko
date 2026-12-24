@@ -493,7 +493,8 @@ it('refuses plain arrays of another shape', function (mixed $data): void {
         ->toThrow(DiscoveryCacheException::class, "'/tmp/cache.php' is malformed: pluginArrangement");
 })->with(function (): array {
     $entry = ['pluginClass' => 'A', 'module' => 'a/b', 'enabled' => true, 'placedBy' => null, 'switchedBy' => null];
-    $data = fn (array $sections): array => [...['chains' => [], 'orderSetBy' => [], 'replacedLists' => []], ...$sections];
+    $empty = ['chains' => [], 'orderSetBy' => [], 'replacedLists' => [], 'classLists' => []];
+    $data = fn (array $sections): array => [...$empty, ...$sections];
     $at = fn (mixed $leaf): array => ['Target' => ['place' => ['before' => $leaf]]];
 
     return [
@@ -513,5 +514,7 @@ it('refuses plain arrays of another shape', function (mixed $data): void {
         'a replaced entry that is no string' => [
             $data(['replacedLists' => $at([['module' => 'a/b', 'plugins' => [1]]])]),
         ],
+        'a class list that is no array' => [$data(['classLists' => $at('A')])],
+        'a class list entry that is no string' => [$data(['classLists' => $at([1])])],
     ];
 });

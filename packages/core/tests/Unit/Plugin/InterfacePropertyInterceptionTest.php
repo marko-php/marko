@@ -415,18 +415,18 @@ class IPT_CollideTargetTarget implements IPT_CollideTargetInterface
 
 interface IPT_CollideTargetClassInterface
 {
-    public string $pluginTargetClass { get; set; }
+    public string $pluginTargetClasses { get; set; }
 
     public function describe(): string;
 }
 
 class IPT_CollideTargetClassTarget implements IPT_CollideTargetClassInterface
 {
-    public string $pluginTargetClass = 'start';
+    public string $pluginTargetClasses = 'start';
 
     public function describe(): string
     {
-        return $this->pluginTargetClass;
+        return $this->pluginTargetClasses;
     }
 }
 
@@ -477,14 +477,14 @@ it(
             ->and($service->getPluginTarget()->$property)->toBe('written')
             ->and($service->describe())->toBe('written!')
             ->and($service->getPluginTarget())->toBeInstanceOf($concrete)
-            ->and($service->getPluginTargetClass())->toBe($interface);
+            ->and($service->getPluginTargetClasses())->toBe([$interface]);
     },
 )->with([
     'pluginTarget' => [IPT_CollideTargetInterface::class, IPT_CollideTargetTarget::class, 'pluginTarget'],
-    'pluginTargetClass' => [
+    'pluginTargetClasses' => [
         IPT_CollideTargetClassInterface::class,
         IPT_CollideTargetClassTarget::class,
-        'pluginTargetClass',
+        'pluginTargetClasses',
     ],
     'pluginContainer' => [IPT_CollideContainerInterface::class, IPT_CollideContainerTarget::class, 'pluginContainer'],
     'pluginRegistry' => [IPT_CollideRegistryInterface::class, IPT_CollideRegistryTarget::class, 'pluginRegistry'],
@@ -583,7 +583,7 @@ it('wraps another kind of interceptor that a static method returns', function ()
     expect($result)->toBeInstanceOf(PluginInterceptedInterface::class)
         ->toBeInstanceOf(IPT_KindInterface::class)
         ->not->toBe($service)
-        ->and($result->getPluginTargetClass())->toBe(IPT_KindInterface::class)
+        ->and($result->getPluginTargetClasses())->toBe([IPT_KindInterface::class])
         ->and($result->describe())->toBe('child!!');
 });
 

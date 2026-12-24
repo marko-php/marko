@@ -46,7 +46,8 @@ class ResetterCurrentUser implements ResetterCurrentUserInterface, ResettableInt
 
 class ResetterCurrentUserPlugin
 {
-    public function beforeName(): ?array
+    /** @noinspection PhpUnused - Invoked via reflection */
+    public function beforeName(): null
     {
         return null;
     }
@@ -87,6 +88,7 @@ function requestStateResetterSpy(
          * @param array<string> $log
          */
         public function __construct(
+            /** @noinspection PhpPropertyOnlyWrittenInspection - Reference property modifies external variable */
             private array &$log,
             private readonly string $label,
         ) {}
@@ -145,6 +147,7 @@ describe('RequestStateResetter', function (): void {
 
         new RequestStateResetter($container)->reset();
     })->throws(RuntimeException::class, 'reset failed');
+
     it('resets a resettable service that a plugin interface proxy wraps', function (): void {
         $container = resetterContainerPlugging(ResetterCurrentUserInterface::class);
         $user = $container->get(ResetterCurrentUserInterface::class);
@@ -177,13 +180,17 @@ describe('RequestStateResetter', function (): void {
                 beforeMethods: ['name' => ['pluginMethod' => 'beforeName']],
             ));
         }
-        $interceptor = new PluginInterceptor($container, $registry, new InterceptorClassGenerator());
+        $generator = new InterceptorClassGenerator();
+        $interceptor = new PluginInterceptor($container, $registry, $generator);
         $inner = $interceptor->createProxy(
             ResetterCurrentUser::class,
             ResetterCurrentUser::class,
             new ResetterCurrentUser(),
         );
-        $outer = $interceptor->createProxy(ResetterCurrentUserInterface::class, $inner::class, $inner);
+        // PluginInterceptor never nests interceptors, so the outer proxy is built by hand
+        $outerClass = $generator->generateInterfaceWrapper(ResetterCurrentUserInterface::class, $registry);
+        $outer = new $outerClass();
+        $outer->initInterception($inner, [ResetterCurrentUserInterface::class], $container, $registry);
         $container->instance(ResetterCurrentUserInterface::class, $outer);
         $inner->remember('Etienne Aaron Scherrer');
 

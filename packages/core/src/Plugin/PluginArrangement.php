@@ -27,12 +27,15 @@ readonly class PluginArrangement
      * @param array<class-string, array<string, array<string, list<array{module: string, plugins: array<int,
      *        class-string>}>>>> $replacedLists The lists a higher one replaced, entries as written, keyed by
      *        canonical target. Only for display
+     * @param array<class-string, array<string, array<string, list<class-string>>>> $classLists The list of a
+     *        class for a method and timing, with the OtherPlugins marker
      */
     public function __construct(
         public array $definitions = [],
         public array $chains = [],
         public array $orderSetBy = [],
         public array $replacedLists = [],
+        public array $classLists = [],
     ) {
         $this->positions = array_map(
             fn (array $methods): array => array_map(
@@ -67,6 +70,7 @@ readonly class PluginArrangement
             ),
             'orderSetBy' => $this->orderSetBy,
             'replacedLists' => $this->replacedLists,
+            'classLists' => $this->classLists,
         ];
     }
 
@@ -95,6 +99,7 @@ readonly class PluginArrangement
                 'replacedLists',
                 fn (mixed $lists, string $at): array => self::replacedListsFrom($lists, $at, $path),
             ),
+            $section('classLists', fn (mixed $list, string $at): array => self::classListFrom($list, $at, $path)),
         );
     }
 
@@ -206,6 +211,80 @@ readonly class PluginArrangement
         }
 
         return array_values($lists);
+    }
+
+    /**
+     * @return list<class-string>
+     * @throws DiscoveryCacheException
+     */
+    private static function classListFrom(
+        mixed $list,
+        string $at,
+        string $path,
+    ): array {
+        if (
+            !is_array($list)
+            || !array_all($list, is_string(?))
+        ) {
+            throw DiscoveryCacheException::malformed($path, "$at must be a list of plugin classes");
+        }
+
+        return array_values($list);
+    }
+
+    /**
+     * The plugins of an object in the order a list on one of its classes sets; without one, as given.
+     *
+     * @template T of array{pluginClass: class-string}
+     * @param list<T> $plugins In the default order
+     * @param list<class-string> $targetClasses The plugged targets of the object
+     * @return list<T>
+     */
+    public function inClassOrder(
+        array $plugins,
+        array $targetClasses,
+        string $method,
+        string $timing,
+    ): array {
+        $list = $this->classListFor($targetClasses, $method, $timing);
+
+        if ($list === null) {
+            return $plugins;
+        }
+
+        $places = array_flip($list);
+        // The sort is stable, so the plugins at the marker keep the default order
+        usort(
+            $plugins,
+            fn (array $a, array $b): int => ($places[$a['pluginClass']] ?? $places[OtherPlugins::class])
+                <=> ($places[$b['pluginClass']] ?? $places[OtherPlugins::class]),
+        );
+
+        return $plugins;
+    }
+
+    /**
+     * The list of the last class that has one: the real class comes after the bound one. PHP compares method
+     * names without case.
+     *
+     * @param list<class-string> $targetClasses
+     * @return ?list<class-string>
+     */
+    private function classListFor(
+        array $targetClasses,
+        string $method,
+        string $timing,
+    ): ?array {
+        foreach (array_reverse($targetClasses) as $targetClass) {
+            $listed = array_change_key_case($this->classLists[$targetClass] ?? []);
+            $list = $listed[strtolower($method)][$timing] ?? null;
+
+            if ($list !== null) {
+                return $list;
+            }
+        }
+
+        return null;
     }
 
     /**

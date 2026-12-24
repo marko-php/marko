@@ -20,7 +20,25 @@ class PluginRegistry
      */
     private array $plugins = [];
 
+    /**
+     * Every plugin of every target, in the order they were registered.
+     *
+     * @var list<PluginDefinition>
+     */
+    private array $registered = [];
+
     private ?PluginArrangement $arrangement = null;
+
+    /**
+     * @var array<string, list<class-string>>
+     */
+    private array $targets = [];
+
+    /**
+     * @var array<string, list<array{pluginClass: class-string, method: string, subject: bool,
+     *     targetClass: class-string}>>
+     */
+    private array $targetMethods = [];
 
     /**
      * Set the order plugins run in. It is given after construction, because it is only known once every
@@ -30,6 +48,7 @@ class PluginRegistry
         PluginArrangement $arrangement,
     ): void {
         $this->arrangement = $arrangement;
+        $this->forgetLookups();
     }
 
     /**
@@ -130,6 +149,14 @@ class PluginRegistry
         }
 
         $this->plugins[$targetClass][] = $plugin;
+        $this->registered[] = $plugin;
+        $this->forgetLookups();
+    }
+
+    private function forgetLookups(): void
+    {
+        $this->targets = [];
+        $this->targetMethods = [];
     }
 
     /**
@@ -183,69 +210,167 @@ class PluginRegistry
     }
 
     /**
-     * Check if any plugins are registered for the given class or any of its implemented interfaces.
+     * The plugged targets of an object of $realClass.
      *
-     * @param class-string $class
-     * @throws PluginException
+     * @param class-string $realClass
+     * @param list<string> $boundClasses The names the object is bound under
+     * @return list<class-string>
      */
-    public function hasPluginsForClassOrInterfaces(
-        string $class,
-    ): bool {
-        return $this->getEffectiveTargetClass($class) !== null;
-    }
-
-    /**
-     * Returns the registry key (class or interface) that has plugins for the given class.
-     * Returns null if no plugins are found for the class or any of its interfaces.
-     * Throws PluginException if multiple interfaces of the class have plugins registered.
-     *
-     * @param class-string $class
-     * @throws PluginException
-     */
-    public function getEffectiveTargetClass(
-        string $class,
-    ): ?string {
-        if ($this->hasPluginsFor($class)) {
-            return $class;
-        }
-
-        $matchingInterfaces = $this->getPluggedInterfaces($class);
-
-        if (count($matchingInterfaces) > 1) {
-            throw PluginException::ambiguousInterfacePlugins($class, $matchingInterfaces);
-        }
-
-        if (count($matchingInterfaces) === 1) {
-            return $matchingInterfaces[0];
-        }
-
-        return null;
-    }
-
-    /**
-     * The interfaces of a class that have plugins registered, sorted by name.
-     *
-     * @param class-string $class
-     * @return array<class-string>
-     */
-    public function getPluggedInterfaces(
-        string $class,
+    public function getPluginTargets(
+        string $realClass,
+        array $boundClasses = [],
     ): array {
-        // A closure binding can be put under a name that is no class or interface, such as 'prices'
-        if (
-            !class_exists($class)
-            && !interface_exists($class)
-        ) {
+        return $this->targets[implode(',', [$realClass, ...$boundClasses])]
+            ??= $this->findPluginTargets($realClass, $boundClasses);
+    }
+
+    /**
+     * @param class-string $realClass
+     * @param list<string> $boundClasses
+     * @return list<class-string>
+     */
+    private function findPluginTargets(
+        string $realClass,
+        array $boundClasses,
+    ): array {
+        // A closure binding can be put under an interface or under a name such as 'prices'. Interfaces
+        // only come from the real class
+        $candidates = [
+            ...array_values(class_implements($realClass) ?: []),
+            ...array_filter(array_diff($boundClasses, [$realClass]), class_exists(?)),
+            $realClass,
+        ];
+        $firstPositions = [];
+
+        foreach ($candidates as $candidate) {
+            $position = array_find_key(
+                $this->registered,
+                fn (PluginDefinition $plugin): bool => $plugin->targetClass === $candidate,
+            );
+
+            // A class with only an order list counts too, so that the list is found. Its position does not
+            // matter: classes keep the order they are in here
+            $hasList = isset($this->arrangement?->classLists[$candidate]);
+
+            if (
+                $position !== null
+                || $hasList
+            ) {
+                $firstPositions[$candidate] = $position ?? PHP_INT_MAX;
+            }
+        }
+
+        // Lists alone plug nothing
+        if (!array_any(array_keys($firstPositions), $this->hasPluginsFor(?))) {
             return [];
         }
 
-        $pluggedInterfaces = array_values(array_filter(
-            class_implements($class) ?: [],
-            $this->hasPluginsFor(?),
-        ));
-        sort($pluggedInterfaces);
+        return PluginTargetOrder::order($firstPositions);
+    }
 
-        return $pluggedInterfaces;
+    /**
+     * The plugin methods of one method over several targets, in the order they run.
+     *
+     * @param list<class-string> $targetClasses As getPluginTargets() gives them
+     * @param 'before'|'after' $type
+     * @return list<array{pluginClass: class-string, method: string, subject: bool, targetClass: class-string}>
+     */
+    public function getMethodsForTargets(
+        array $targetClasses,
+        string $targetMethod,
+        string $type,
+    ): array {
+        // Looked up at every intercepted call
+        return $this->targetMethods[implode(',', [...$targetClasses, strtolower($targetMethod), $type])]
+            ??= $this->inRunOrder($targetClasses, $targetMethod, $type);
+    }
+
+    /**
+     * The default order, unless a list on a class of the object sets another.
+     *
+     * @param list<class-string> $targetClasses
+     * @param 'before'|'after' $type
+     * @return list<array{pluginClass: class-string, method: string, subject: bool, targetClass: class-string}>
+     */
+    private function inRunOrder(
+        array $targetClasses,
+        string $targetMethod,
+        string $type,
+    ): array {
+        $plugins = $this->inDefaultOrder($targetClasses, $targetMethod, $type);
+
+        return $this->arrangement?->inClassOrder($plugins, $targetClasses, $targetMethod, $type) ?? $plugins;
+    }
+
+    /**
+     * The plugin methods of all targets in the default order, each once.
+     *
+     * @param list<class-string> $targetClasses
+     * @param 'before'|'after' $type
+     * @return list<array{pluginClass: class-string, method: string, subject: bool, targetClass: class-string}>
+     */
+    private function inDefaultOrder(
+        array $targetClasses,
+        string $targetMethod,
+        string $type,
+    ): array {
+        $firstPositions = [];
+        $spellings = [];
+
+        foreach ($targetClasses as $targetClass) {
+            $hook = $this->firstHook($targetClass, $targetMethod, $type);
+
+            if ($hook !== null) {
+                ['position' => $firstPositions[$targetClass], 'spelling' => $spellings[$targetClass]] = $hook;
+            }
+        }
+
+        $methods = [];
+
+        foreach (PluginTargetOrder::order($firstPositions) as $targetClass) {
+            foreach ($this->getSortedMethodsFor($targetClass, $spellings[$targetClass], $type) as $method) {
+                // A plugin of a replaced class is also registered on its replacement: it runs once
+                $methods[$method['pluginClass'] . '::' . $method['method']] ??= [
+                    ...$method,
+                    'targetClass' => $targetClass,
+                ];
+            }
+        }
+
+        return array_values($methods);
+    }
+
+    /**
+     * The first registered plugin of a target that hooks a method: its position, and how it spells the
+     * method. PHP compares method names without case, the order of a target is stored under its own
+     * spelling.
+     *
+     * @param 'before'|'after' $type
+     * @return ?array{position: int, spelling: string}
+     */
+    private function firstHook(
+        string $targetClass,
+        string $targetMethod,
+        string $type,
+    ): ?array {
+        $property = $type === 'before' ? 'beforeMethods' : 'afterMethods';
+
+        foreach ($this->registered as $position => $plugin) {
+            if ($plugin->targetClass !== $targetClass) {
+                continue;
+            }
+
+            $spelling = array_find(
+                array_keys($plugin->$property),
+                fn (string $hooked): bool => strcasecmp($hooked, $targetMethod) === 0,
+            );
+
+            if ($spelling !== null) {
+                return ['position' => $position, 'spelling' => $spelling];
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -349,9 +474,9 @@ class PluginRegistry
 
     /**
      * How near a method name is to the hooked name, lower is nearer; null when the names are not similar.
-     * A hooked name that is the method behind a leftover before or after prefix (beforeSave for save) ranks
-     * first. Otherwise the names must differ by at most two edits, ignoring case, with at least three letters
-     * of the longer name unchanged: indx and index are similar, get and set are not.
+     * A hooked name that is the method behind a before or after prefix (beforeSave for save) ranks first.
+     * Otherwise the names must differ by at most two edits, ignoring case, with at least three letters of the
+     * longer name unchanged: indx and index are similar, get and set are not.
      */
     private function similarityRank(
         string $name,

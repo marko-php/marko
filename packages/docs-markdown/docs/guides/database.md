@@ -239,7 +239,7 @@ return [
 
 The service injects `PublishedPostsInterface`, and a test double for it has one method to write. The interface does not need to extend `RepositoryInterface`.
 
-When a repository implements several interfaces, put its plugins on only one of them, or target the class itself. Marko throws a `PluginException` when two interfaces of the same class have plugins.
+When a repository implements several interfaces, plugins on each of them and on the class all run. See [Plugins on a Class and Its Interfaces](/docs/concepts/plugins/#plugins-on-a-class-and-its-interfaces).
 
 ### Entities in Controllers
 

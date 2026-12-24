@@ -75,7 +75,7 @@ Every hook must name a public, non-static method that the target declares, with 
 
 #### Plugin order and switches
 
-Several plugins on one method need no configuration. They run by tier (`vendor`, `modules`, `app`), then by module load order, then by full class name. A module changes the order, or turns a plugin off, with three keys in `module.php`:
+Several plugins on one method need no configuration. They run by tier (`vendor`, `modules`, `app`), then by module load order, then by full class name. On one object, plugins on its interfaces run before [plugins on its class](/docs/concepts/plugins/#plugins-on-a-class-and-its-interfaces). A module changes the order, or turns a plugin off, with three keys in `module.php`:
 
 ```php title="app/store/module.php"
 <?php

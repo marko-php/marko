@@ -83,7 +83,9 @@ calls `$subject->save()` from its `save` hook recurses without end.
 ### Order
 
 By default a plugin needs no list: plugins on the same method run `vendor`, then
-`modules`, then `app`, then by module load order, then by class name.
+`modules`, then `app`, then by module load order, then by class name. On one object,
+plugins on its interfaces run before plugins on its class. A list keyed by the class
+orders all of them.
 
 Only when position matters, add a list to your module's `module.php`, keyed by the
 plugin's target, the method, and the timing (`before` or `after`):

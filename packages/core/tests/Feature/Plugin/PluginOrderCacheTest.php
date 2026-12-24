@@ -83,6 +83,26 @@ describe('Plugin order from the discovery cache', function (): void {
             ->and($cached->container->get(PluginArrangement::class)->chains)->not->toBeEmpty();
     });
 
+    it('gives the same order from the discovery cache', function (): void {
+        $project = pluginOrderCatalog([
+            'app/store' => pluginOrderList(
+                ['StampPlugin', 'OtherPlugins', 'AuditSavePlugin'],
+                'ProductRepository',
+                'save',
+            ),
+        ]);
+        $this->base = $project['base'];
+        $live = pluginOrderBoot($project['base']);
+        pluginOrderCompile($live);
+
+        $cached = pluginOrderCachedBoot($project['base']);
+
+        expect($cached->container->get($project['ns'] . '\\ProductRepository')->save())
+            ->toBe('saved stamp log clean audit')
+            ->and($cached->container->get(PluginArrangement::class)->classLists)
+            ->toBe($live->container->get(PluginArrangement::class)->classLists);
+    });
+
     it('takes the order of a cached boot from the cache file without arranging again', function (): void {
         $project = pluginOrderStore();
         $this->base = $project['base'];

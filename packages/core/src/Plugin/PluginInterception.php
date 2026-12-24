@@ -25,8 +25,8 @@ trait PluginInterception
 {
     private readonly object $pluginTarget;
 
-    /** @var class-string */
-    private readonly string $pluginTargetClass;
+    /** @var list<class-string> */
+    private readonly array $pluginTargetClasses;
 
     private readonly ContainerInterface $pluginContainer;
 
@@ -36,16 +36,17 @@ trait PluginInterception
      * Initialize the interception state. Called after object construction by
      * the interceptor factory.
      *
-     * @param class-string $pluginTargetClass
+     * @param list<class-string> $pluginTargetClasses The targets whose plugins this interceptor runs,
+     *     as PluginRegistry::getPluginTargets() orders them
      */
     public function initInterception(
         object $pluginTarget,
-        string $pluginTargetClass,
+        array $pluginTargetClasses,
         ContainerInterface $pluginContainer,
         PluginRegistry $pluginRegistry,
     ): void {
         $this->pluginTarget = $pluginTarget;
-        $this->pluginTargetClass = $pluginTargetClass;
+        $this->pluginTargetClasses = $pluginTargetClasses;
         $this->pluginContainer = $pluginContainer;
         $this->pluginRegistry = $pluginRegistry;
     }
@@ -59,13 +60,13 @@ trait PluginInterception
     }
 
     /**
-     * Get the class or interface the plugins of this interceptor are registered under.
+     * Get the classes and interfaces whose plugins this interceptor runs.
      *
-     * @return class-string
+     * @return list<class-string>
      */
-    public function getPluginTargetClass(): string
+    public function getPluginTargetClasses(): array
     {
-        return $this->pluginTargetClass;
+        return $this->pluginTargetClasses;
     }
 
     /**
@@ -136,7 +137,8 @@ trait PluginInterception
             return $result;
         }
 
-        if ($result instanceof $this->pluginTargetClass) {
+        // In a wrapper the first target is an interface of the object
+        if ($result instanceof $this->pluginTargetClasses[0]) {
             return clone($this, ['pluginTarget' => $result]);
         }
 
@@ -157,7 +159,7 @@ trait PluginInterception
         mixed &$shortCircuit,
     ): array {
         $shortCircuit = null;
-        $beforeMethods = $this->pluginRegistry->getBeforeMethodsFor($this->pluginTargetClass, $method);
+        $beforeMethods = $this->pluginRegistry->getMethodsForTargets($this->pluginTargetClasses, $method, 'before');
 
         foreach ($beforeMethods as $beforeMethod) {
             $plugin = $this->pluginContainer->get($beforeMethod['pluginClass']);
@@ -170,7 +172,7 @@ trait PluginInterception
                 if (count($result) !== $expectedCount) {
                     throw PluginArgumentCountException::wrongCount(
                         pluginClass: $beforeMethod['pluginClass'],
-                        targetClass: $this->pluginTargetClass,
+                        targetClass: $beforeMethod['targetClass'],
                         targetMethod: $method,
                         expectedCount: $expectedCount,
                         actualCount: count($result),
@@ -198,7 +200,7 @@ trait PluginInterception
         array $arguments,
         mixed $result,
     ): mixed {
-        $afterMethods = $this->pluginRegistry->getAfterMethodsFor($this->pluginTargetClass, $method);
+        $afterMethods = $this->pluginRegistry->getMethodsForTargets($this->pluginTargetClasses, $method, 'after');
 
         foreach ($afterMethods as $afterMethod) {
             $plugin = $this->pluginContainer->get($afterMethod['pluginClass']);

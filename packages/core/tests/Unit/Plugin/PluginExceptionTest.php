@@ -90,47 +90,6 @@ describe('replacementNotSubtype', function (): void {
     );
 });
 
-describe('ambiguousInterfacePlugins', function (): void {
-    it('creates ambiguousInterfacePlugins exception listing the conflicting interfaces', function (): void {
-        $exception = PluginException::ambiguousInterfacePlugins(
-            'App\Models\User',
-            ['App\Contracts\UserInterface', 'App\Contracts\AuthInterface'],
-        );
-
-        expect($exception->getMessage())->toContain('App\Contracts\UserInterface')
-            ->and($exception->getMessage())->toContain('App\Contracts\AuthInterface');
-    });
-
-    it('includes suggestion to target the concrete class directly in ambiguousInterfacePlugins', function (): void {
-        $exception = PluginException::ambiguousInterfacePlugins(
-            'App\Models\User',
-            ['App\Contracts\UserInterface'],
-        );
-
-        expect($exception->getSuggestion())->toContain('App\Models\User');
-    });
-
-    it('suggests a plugin on the class for a closure binding too', function (): void {
-        $exception = PluginException::ambiguousInterfacePlugins(
-            'App\Models\User',
-            ['App\Contracts\UserInterface', 'App\Contracts\AuthInterface'],
-        );
-
-        expect($exception->getSuggestion())->not->toContain('not a closure')
-            ->toContain('closure')
-            ->toContain('final');
-    });
-
-    it('creates ambiguousInterfacePlugins exception that is instance of PluginException', function (): void {
-        $exception = PluginException::ambiguousInterfacePlugins(
-            'App\Models\User',
-            ['App\Contracts\UserInterface'],
-        );
-
-        expect($exception)->toBeInstanceOf(PluginException::class);
-    });
-});
-
 describe('unsupportedDefaultValue', function (): void {
     it('names the method, parameter and object class in unsupportedDefaultValue', function (): void {
         $exception = PluginException::unsupportedDefaultValue('App\Service::run', 'clock', 'App\Clock');
