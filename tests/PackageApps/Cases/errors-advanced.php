@@ -39,6 +39,24 @@ return new PackageCase(
 
             throw new RuntimeException('Gateway down');
             PHP,
+        'scripts/deprecate.php' => <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            use Marko\Core\Application;
+
+            require dirname(__DIR__) . '/vendor/autoload.php';
+
+            Application::boot(dirname(__DIR__));
+
+            // The production php.ini masks deprecations
+            error_reporting(E_ALL);
+
+            foreach ([1, 2] as $attempt) {
+                trigger_error('Old API used', E_USER_DEPRECATED);
+            }
+            PHP,
     ],
     use: function (Application $app): void {
         $hidden = runPackageAppScript('scripts/boom.php');
@@ -50,5 +68,10 @@ return new PackageCase(
             ->not->toContain('Gateway down')
             ->and($shown['stdout'])->toContain('Gateway down')
             ->toContain('prefers-color-scheme: dark');
+
+        runPackageAppScript('scripts/deprecate.php');
+
+        expect(file_get_contents('storage/deprecations.log'))
+            ->toMatch('#^\[[^\]]+\] Old API used in scripts/deprecate\.php:\d+\n$#D');
     },
 );

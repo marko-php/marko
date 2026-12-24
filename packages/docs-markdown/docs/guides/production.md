@@ -283,6 +283,10 @@ Outside development, Marko turns `display_errors` off during boot and answers an
 - To send exceptions to a service such as Sentry, add a class to `error_reporters` in `config/routing.php`. See [Reporting Unexpected Exceptions](/docs/guides/error-handling/#reporting-unexpected-exceptions).
 - A `marko` command that fails exits with a non-zero status, so a deploy script can stop on it.
 
+### Deprecations
+
+Marko writes each distinct deprecation your app triggers to `storage/deprecations.log`, in production too. The application user must be able to write it, and each server keeps its own file. Read it before an upgrade. See [Deprecation Log](/docs/packages/errors-simple/#deprecation-log).
+
 ### Health Checks
 
 [`marko/health`](/docs/packages/health/) adds `GET /health` for load balancers and monitoring. No check runs until you list one:

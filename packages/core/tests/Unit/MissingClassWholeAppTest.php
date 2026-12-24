@@ -194,6 +194,7 @@ describe('a missing Marko class in a whole app', function (): void {
             $caught = $e;
             // A failed boot leaves the bootstrap error handler installed, and boot() hides the app.
             restore_exception_handler();
+            restore_error_handler();
         }
 
         expect($caught)->toBeInstanceOf(ModuleException::class)
@@ -328,6 +329,7 @@ describe('a missing Marko class in a whole app', function (): void {
         } catch (PreferenceConflictException $e) {
             $caught = $e;
             restore_exception_handler();
+            restore_error_handler();
         }
 
         expect($caught)->toBeInstanceOf(PreferenceConflictException::class)
@@ -386,6 +388,7 @@ describe('a missing Marko class in a whole app', function (): void {
             $caught = $e;
             // A failed boot leaves the bootstrap error handler installed
             restore_exception_handler();
+            restore_error_handler();
         }
 
         expect($caught)->toBeInstanceOf(Error::class)

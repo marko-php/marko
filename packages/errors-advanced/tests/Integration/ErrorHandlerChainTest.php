@@ -7,6 +7,7 @@ use Marko\Errors\ErrorReport;
 use Marko\Errors\Severity;
 use Marko\ErrorsAdvanced\Tests\Fixtures\OutputSafeAdvancedErrorHandler;
 use Marko\ErrorsSimple\Environment;
+use Marko\ErrorsSimple\Tests\Fixtures\RecordingDeprecationLog;
 use Marko\Testing\Fake\FakeClock;
 
 describe('Error Handler Chain Integration', function () {
@@ -26,7 +27,7 @@ describe('Error Handler Chain Integration', function () {
             'cli',
             ['MARKO_ENV' => 'development'],
         );
-        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), new RecordingDeprecationLog(), $environment);
 
         ob_start();
         $handler->handle($report);
@@ -56,6 +57,7 @@ describe('Error Handler Chain Integration', function () {
 
         $handler = new OutputSafeAdvancedErrorHandler(
             new FakeClock(),
+            new RecordingDeprecationLog(),
             $environment,
             $failingFormatter,
         );
@@ -82,7 +84,7 @@ describe('Error Handler Chain Integration', function () {
             ['MARKO_ENV' => 'development'],
         );
 
-        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), new RecordingDeprecationLog(), $environment);
 
         $report = ErrorReport::fromThrowable(
             new Exception('CLI environment test'),
@@ -108,7 +110,7 @@ describe('Error Handler Chain Integration', function () {
             ['MARKO_ENV' => 'development'],
         );
 
-        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), new RecordingDeprecationLog(), $environment);
 
         $report = ErrorReport::fromThrowable(
             new Exception('Web environment test'),
