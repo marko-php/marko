@@ -32,7 +32,11 @@ class DashboardWidgetRegistry implements DashboardWidgetRegistryInterface
         $existing = $this->definitions[$definition->id] ?? null;
 
         if ($existing !== null) {
-            throw AdminException::duplicateWidget($definition->id, $existing->className, $definition->className);
+            throw AdminException::duplicateWidget(
+                id: $definition->id,
+                existingClass: $existing->className,
+                duplicateClass: $definition->className,
+            );
         }
 
         $this->definitions[$definition->id] = $definition;
@@ -75,7 +79,7 @@ class DashboardWidgetRegistry implements DashboardWidgetRegistryInterface
         try {
             $widget = $this->container->get($definition->className);
         } catch (Throwable $e) {
-            throw AdminException::widgetBuildFailed($id, $definition->className, $e);
+            throw AdminException::widgetBuildFailed(id: $id, className: $definition->className, previous: $e);
         }
 
         // A Preference can swap the class for one that no longer implements the interface.

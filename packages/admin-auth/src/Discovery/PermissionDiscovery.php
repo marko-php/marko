@@ -50,14 +50,17 @@ readonly class PermissionDiscovery
         foreach ($definitions as $definition) {
             foreach ($definition->permissions as $permission) {
                 if (!IdentifierFormat::isPermissionKey($permission->id)) {
-                    throw AdminAuthException::invalidPermissionKey($permission->id, $definition->className);
+                    throw AdminAuthException::invalidPermissionKey(
+                        key: $permission->id,
+                        declaringClass: $definition->className,
+                    );
                 }
 
                 if (isset($declaredBy[$permission->id])) {
                     throw AdminAuthException::duplicatePermission(
-                        $permission->id,
-                        $declaredBy[$permission->id],
-                        $definition->className,
+                        key: $permission->id,
+                        existingClass: $declaredBy[$permission->id],
+                        duplicateClass: $definition->className,
                     );
                 }
 
@@ -69,12 +72,16 @@ readonly class PermissionDiscovery
             foreach ($definition->permissions as $permission) {
                 try {
                     $this->registry->register(
-                        key: $permission->id,
-                        label: $permission->label,
-                        group: $this->deriveGroup($permission->id),
+                        $permission->id,
+                        $permission->label,
+                        $this->deriveGroup($permission->id),
                     );
                 } catch (AdminAuthException $e) {
-                    throw AdminAuthException::permissionAlreadyRegistered($permission->id, $definition->className, $e);
+                    throw AdminAuthException::permissionAlreadyRegistered(
+                        key: $permission->id,
+                        sectionClass: $definition->className,
+                        previous: $e,
+                    );
                 }
             }
         }

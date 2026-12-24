@@ -314,7 +314,7 @@ it('counts a condition returning a non-bool as a failure', function (): void {
 });
 
 it('defaults skippedByCondition to zero for existing callers', function (): void {
-    $result = new ScheduleRunResult(executed: 1, failed: 0, skipped: 2);
+    $result = new ScheduleRunResult(1, 0, 2);
 
     expect($result->skippedByCondition)->toBe(0);
 });

@@ -220,7 +220,7 @@ describe('BootstrapErrorHandler', function (): void {
             ->and($body['message'])->toBe('Server Error')
             ->and(json_encode($body, JSON_UNESCAPED_UNICODE))->toContain("\u{FFFD}");
     })->with([
-        'message' => [new MarkoException(message: "bad \xB1 byte")],
+        'message' => [new MarkoException("bad \xB1 byte")],
         'context' => [new MarkoException(message: 'The message', context: "bad \xB1 byte")],
         'suggestion' => [new MarkoException(message: 'The message', suggestion: "bad \xB1 byte")],
     ]);
@@ -318,7 +318,7 @@ describe('BootstrapErrorHandler', function (): void {
     });
 
     it('answers a web request with plain text that is not escaped', function (): void {
-        $response = bootstrapHandlerWebResponse(htmlSentFirst: false);
+        $response = bootstrapHandlerWebResponse(false);
         $report = implode("\n", $response['headers']) . "\n\n" . $response['body'];
 
         expect($response['headers'])
@@ -331,7 +331,7 @@ describe('BootstrapErrorHandler', function (): void {
     });
 
     it('escapes the output when the headers were already sent', function (): void {
-        $response = bootstrapHandlerWebResponse(htmlSentFirst: true);
+        $response = bootstrapHandlerWebResponse(true);
         $report = implode("\n", $response['headers']) . "\n\n" . $response['body'];
 
         expect(str_contains(
@@ -355,7 +355,7 @@ describe('BootstrapErrorHandler', function (): void {
             $handler,
             new MarkoException(message: 'The message', context: 'The context'),
         );
-        $neither = bootstrapHandlerRender($handler, new MarkoException(message: 'The message'));
+        $neither = bootstrapHandlerRender($handler, new MarkoException('The message'));
 
         expect($onlySuggestion)->toBe($head . "Suggestion: The suggestion\n")
             ->and($onlyContext)->toBe($head . "Context: The context\n")
@@ -372,7 +372,7 @@ describe('BootstrapErrorHandler', function (): void {
             $handler,
             new MarkoException(message: 'The message', context: 'The context'),
         );
-        $jsonNeither = bootstrapHandlerRender($handler, new MarkoException(message: 'The message'));
+        $jsonNeither = bootstrapHandlerRender($handler, new MarkoException('The message'));
 
         expect($jsonOnlySuggestion)->toBe($jsonHead . ',"suggestion":"The suggestion"}')
             ->and($jsonOnlyContext)->toBe($jsonHead . ',"context":"The context"}')

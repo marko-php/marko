@@ -76,11 +76,14 @@ class DiscoveryFingerprint
                 return [];
             }
 
-            throw ModuleException::unreadablePath($directory, StreamContext::reason($e), $e);
+            throw ModuleException::unreadablePath(path: $directory, reason: StreamContext::reason($e), previous: $e);
         }
 
         if ($items === false) {
-            throw ModuleException::unreadablePath($directory, StreamContext::lastReason() ?? 'it could not be read');
+            throw ModuleException::unreadablePath(
+                path: $directory,
+                reason: StreamContext::lastReason() ?? 'it could not be read',
+            );
         }
 
         $found = [];

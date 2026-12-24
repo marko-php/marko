@@ -67,8 +67,8 @@ function createRecordingLockStore(
     return new RedisLockStore(
         $factory,
         new RedisCacheConfig(
-            connection: 'default',
-            prefix: 'marko:cache:',
+            'default',
+            'marko:cache:',
         ),
     );
 }

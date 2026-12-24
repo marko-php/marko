@@ -57,7 +57,7 @@ class SoftwareAuthenticator
         array $overrides = [],
     ): array {
         $clientDataJson = $this->clientDataJson('webauthn.create', $challenge, $overrides);
-        $authenticatorData = $this->authenticatorData($overrides, attested: true);
+        $authenticatorData = $this->authenticatorData($overrides, true);
 
         $attestationObject = Cbor::map([
             [Cbor::text('fmt'), Cbor::text('none')],
@@ -92,7 +92,7 @@ class SoftwareAuthenticator
     ): array {
         $this->signCount++;
         $clientDataJson = $this->clientDataJson('webauthn.get', $challenge, $overrides);
-        $authenticatorData = $this->authenticatorData($overrides, attested: false);
+        $authenticatorData = $this->authenticatorData($overrides, false);
 
         openssl_sign(
             $authenticatorData . hash('sha256', $clientDataJson, true),

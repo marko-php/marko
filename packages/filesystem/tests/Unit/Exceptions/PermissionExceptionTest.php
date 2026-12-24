@@ -37,9 +37,9 @@ it('creates cannot delete exception', function () {
 it('includes the reason and previous exception in a PermissionException when given', function () {
     $previous = new RuntimeException('stream failed');
 
-    $read = PermissionException::cannotRead('a.txt', 'Permission denied', $previous);
-    $write = PermissionException::cannotWrite('b.txt', 'Disk full', $previous);
-    $delete = PermissionException::cannotDelete('c.txt', 'Is a directory', $previous);
+    $read = PermissionException::cannotRead(path: 'a.txt', reason: 'Permission denied', previous: $previous);
+    $write = PermissionException::cannotWrite(path: 'b.txt', reason: 'Disk full', previous: $previous);
+    $delete = PermissionException::cannotDelete(path: 'c.txt', reason: 'Is a directory', previous: $previous);
 
     expect($read->getContext())->toBe('File is not readable: Permission denied')
         ->and($write->getContext())->toBe('Directory or file is not writable: Disk full')

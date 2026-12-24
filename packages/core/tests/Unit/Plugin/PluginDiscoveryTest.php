@@ -92,11 +92,11 @@ it('discovers plugin classes in module src directories', function (): void {
 
     // Create a plugin class file
     createPluginClass(
-        path: $tempDir . '/src/Plugin/UserServicePlugin.php',
-        className: 'UserServicePlugin',
-        namespace: 'Acme\Blog\Plugin',
-        targetClass: 'Acme\Blog\Services\UserService',
-        beforeMethods: ['getUser'],
+        $tempDir . '/src/Plugin/UserServicePlugin.php',
+        'UserServicePlugin',
+        'Acme\Blog\Plugin',
+        'Acme\Blog\Services\UserService',
+        ['getUser'],
     );
 
     // Create composer.json for autoloading
@@ -111,8 +111,8 @@ it('discovers plugin classes in module src directories', function (): void {
     );
 
     $manifest = new ModuleManifest(
-        name: 'acme/blog',
-        version: '1.0.0',
+        'acme/blog',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -135,11 +135,11 @@ it('discovers plugin classes in module src directories with new naming', functio
 
     // Create a plugin class file using new unprefixed method naming with #[Before] attribute
     createPluginClass(
-        path: $tempDir . '/src/Plugin/ProductServicePlugin.php',
-        className: 'ProductServicePlugin',
-        namespace: 'Acme\Shop\Plugin',
-        targetClass: 'Acme\Shop\Services\ProductService',
-        beforeMethods: ['getProduct'],
+        $tempDir . '/src/Plugin/ProductServicePlugin.php',
+        'ProductServicePlugin',
+        'Acme\Shop\Plugin',
+        'Acme\Shop\Services\ProductService',
+        ['getProduct'],
     );
 
     file_put_contents(
@@ -153,8 +153,8 @@ it('discovers plugin classes in module src directories with new naming', functio
     );
 
     $manifest = new ModuleManifest(
-        name: 'acme/shop',
-        version: '1.0.0',
+        'acme/shop',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -979,14 +979,14 @@ it(
         $tempDir = sys_get_temp_dir() . '/marko-plugin-test-' . bin2hex(random_bytes(8));
         mkdir($tempDir . '/src', 0755, true);
         createPluginClass(
-            path: $tempDir . '/src/ValidPlugin.php',
-            className: 'ValidPlugin',
-            namespace: 'Acme\Dangling',
-            targetClass: 'Acme\Dangling\Target',
-            beforeMethods: ['run'],
+            $tempDir . '/src/ValidPlugin.php',
+            'ValidPlugin',
+            'Acme\Dangling',
+            'Acme\Dangling\Target',
+            ['run'],
         );
         symlink($tempDir . '/src/missing-target', $tempDir . '/src/.#ValidPlugin.php');
-        $manifest = new ModuleManifest(name: 'acme/dangling', version: '1.0.0', path: $tempDir);
+        $manifest = new ModuleManifest('acme/dangling', '1.0.0', path: $tempDir);
         $errors = [];
         set_error_handler(function (int $errno, string $errstr) use (&$errors): bool {
             $errors[] = $errstr;
@@ -1037,7 +1037,7 @@ function discoverPluginsInSource(
 
     try {
         return (new PluginDiscovery())->discoverInModule(
-            new ModuleManifest(name: 'acme/spelling', version: '1.0.0', path: $tempDir),
+            new ModuleManifest('acme/spelling', '1.0.0', path: $tempDir),
         );
     } finally {
         cleanupPluginTestDirectory($tempDir);

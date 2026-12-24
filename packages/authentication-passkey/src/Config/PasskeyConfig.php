@@ -38,10 +38,10 @@ readonly class PasskeyConfig
             || trim($id) === ''
         ) {
             throw PasskeyConfigurationException::invalidSetting(
-                'relying_party.id',
-                'must be set to your site\'s domain',
-                $id,
-                'Set PASSKEY_RP_ID (or authentication-passkey.relying_party.id) to the domain users sign in on, e.g. example.com',
+                key: 'relying_party.id',
+                problem: 'must be set to your site\'s domain',
+                value: $id,
+                suggestion: 'Set PASSKEY_RP_ID (or authentication-passkey.relying_party.id) to the domain users sign in on, e.g. example.com',
             );
         }
 
@@ -52,10 +52,10 @@ readonly class PasskeyConfig
             || filter_var($id, FILTER_VALIDATE_IP) !== false
         ) {
             throw PasskeyConfigurationException::invalidSetting(
-                'relying_party.id',
-                'must be a domain name without scheme, port or path',
-                $id,
-                'Use the bare domain, e.g. example.com rather than https://example.com:443/. IP addresses cannot be relying party ids; use localhost while developing',
+                key: 'relying_party.id',
+                problem: 'must be a domain name without scheme, port or path',
+                value: $id,
+                suggestion: 'Use the bare domain, e.g. example.com rather than https://example.com:443/. IP addresses cannot be relying party ids; use localhost while developing',
             );
         }
 
@@ -76,10 +76,10 @@ readonly class PasskeyConfig
             || trim($name) === ''
         ) {
             throw PasskeyConfigurationException::invalidSetting(
-                'relying_party.name',
-                'must be set to your site\'s name',
-                $name,
-                'Set PASSKEY_RP_NAME (or authentication-passkey.relying_party.name) to the name users know your site by, e.g. "Acme"',
+                key: 'relying_party.name',
+                problem: 'must be set to your site\'s name',
+                value: $name,
+                suggestion: 'Set PASSKEY_RP_NAME (or authentication-passkey.relying_party.name) to the name users know your site by, e.g. "Acme"',
             );
         }
 
@@ -103,10 +103,10 @@ readonly class PasskeyConfig
             || !array_is_list($origins)
         ) {
             throw PasskeyConfigurationException::invalidSetting(
-                'allowed_origins',
-                'must be a non-empty list of origins',
-                $origins,
-                'Set PASSKEY_ALLOWED_ORIGINS (comma-separated) or authentication-passkey.allowed_origins to the origins your passkey pages are served from, e.g. https://example.com',
+                key: 'allowed_origins',
+                problem: 'must be a non-empty list of origins',
+                value: $origins,
+                suggestion: 'Set PASSKEY_ALLOWED_ORIGINS (comma-separated) or authentication-passkey.allowed_origins to the origins your passkey pages are served from, e.g. https://example.com',
             );
         }
 
@@ -132,10 +132,10 @@ readonly class PasskeyConfig
             || $guard === ''
         ) {
             throw PasskeyConfigurationException::invalidSetting(
-                'guard',
-                'must name a guard from authentication.guards',
-                $guard,
-                'Set authentication-passkey.guard to a session guard, e.g. "session"',
+                key: 'guard',
+                problem: 'must name a guard from authentication.guards',
+                value: $guard,
+                suggestion: 'Set authentication-passkey.guard to a session guard, e.g. "session"',
             );
         }
 
@@ -186,10 +186,10 @@ readonly class PasskeyConfig
             || $value < 1
         ) {
             throw PasskeyConfigurationException::invalidSetting(
-                substr($key, strlen('authentication-passkey.')),
-                'must be a positive integer',
-                $value,
-                "Set $key to a whole number of 1 or more, $example",
+                key: substr($key, strlen('authentication-passkey.')),
+                problem: 'must be a positive integer',
+                value: $value,
+                suggestion: "Set $key to a whole number of 1 or more, $example",
             );
         }
 
@@ -219,10 +219,10 @@ readonly class PasskeyConfig
             || preg_match('/:\d{6,}$/', $normalised) === 1
         ) {
             throw PasskeyConfigurationException::invalidSetting(
-                'allowed_origins',
-                'must contain origins of the form scheme://host[:port]',
-                $origin,
-                'List each origin without a path, query or trailing slash, e.g. https://example.com or https://app.example.com:8443',
+                key: 'allowed_origins',
+                problem: 'must contain origins of the form scheme://host[:port]',
+                value: $origin,
+                suggestion: 'List each origin without a path, query or trailing slash, e.g. https://example.com or https://app.example.com:8443',
             );
         }
 
@@ -239,10 +239,10 @@ readonly class PasskeyConfig
             )
         ) {
             throw PasskeyConfigurationException::invalidSetting(
-                'allowed_origins',
-                'must only contain https origins (http is accepted for localhost alone)',
-                $origin,
-                'Serve passkey pages over https; browsers refuse WebAuthn on plain http anywhere but localhost',
+                key: 'allowed_origins',
+                problem: 'must only contain https origins (http is accepted for localhost alone)',
+                value: $origin,
+                suggestion: 'Serve passkey pages over https; browsers refuse WebAuthn on plain http anywhere but localhost',
             );
         }
 
@@ -251,10 +251,10 @@ readonly class PasskeyConfig
             && !str_ends_with($host, '.' . $relyingPartyId)
         ) {
             throw PasskeyConfigurationException::invalidSetting(
-                'allowed_origins',
-                "must only contain origins on the relying party id '$relyingPartyId' or its subdomains",
-                $origin,
-                'Remove the origin, or change authentication-passkey.relying_party.id to a domain that covers it',
+                key: 'allowed_origins',
+                problem: "must only contain origins on the relying party id '$relyingPartyId' or its subdomains",
+                value: $origin,
+                suggestion: 'Remove the origin, or change authentication-passkey.relying_party.id to a domain that covers it',
             );
         }
 

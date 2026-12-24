@@ -38,7 +38,7 @@ describe('Exists and Unique on SQLite', function (): void {
         sqliteLookupTables($this, SqliteTestDatabase::MEMORY);
     });
 
-    RecordLookupCases::register(caseSensitiveByDefault: true);
+    RecordLookupCases::register(true);
 });
 
 describe('Exists and Unique on a SQLite file', function (): void {
@@ -46,7 +46,7 @@ describe('Exists and Unique on a SQLite file', function (): void {
         sqliteLookupTables($this, SqliteTestDatabase::FILE);
     });
 
-    RecordLookupCases::register(caseSensitiveByDefault: true);
+    RecordLookupCases::register(true);
 });
 
 describe('Rules against SQLite tables', function (): void {

@@ -14,9 +14,9 @@ class ViteConfigurationException extends MarkoException
         Throwable $previous,
     ): self {
         return new self(
-            sprintf('Vite configuration key "%s" is missing or invalid.', $key),
-            $previous->getMessage(),
-            'Publish or update config/vite.php with the expected Vite configuration keys.',
+            message: sprintf('Vite configuration key "%s" is missing or invalid.', $key),
+            context: $previous->getMessage(),
+            suggestion: 'Publish or update config/vite.php with the expected Vite configuration keys.',
             previous: $previous,
         );
     }
@@ -26,9 +26,9 @@ class ViteConfigurationException extends MarkoException
         string $suggestion,
     ): self {
         return new self(
-            sprintf('Vite configuration key "%s" must not be empty.', $key),
-            sprintf('The "%s" value resolved to an empty string.', $key),
-            $suggestion,
+            message: sprintf('Vite configuration key "%s" must not be empty.', $key),
+            context: sprintf('The "%s" value resolved to an empty string.', $key),
+            suggestion: $suggestion,
         );
     }
 }

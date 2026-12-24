@@ -49,14 +49,14 @@ class TokenWiringController
     /** @noinspection PhpUnused - Invoked via the router */
     public function profile(): Response
     {
-        return new Response(body: 'profile');
+        return new Response('profile');
     }
 
     /** @noinspection PhpUnused - Invoked via the router */
     #[Can('reports.view')]
     public function reports(): Response
     {
-        return new Response(body: 'reports');
+        return new Response('reports');
     }
 }
 
@@ -82,10 +82,10 @@ readonly class TokenWiringAbilityOnlyController
             !$guard instanceof TokenGuard
             || !$guard->hasAbility('posts:write')
         ) {
-            return new Response(body: 'forbidden', statusCode: 403);
+            return new Response('forbidden', 403);
         }
 
-        return new Response(body: 'published');
+        return new Response('published');
     }
 }
 
@@ -105,8 +105,8 @@ function registerModule(
     array $module,
 ): void {
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         bindings: $module['bindings'] ?? [],
         singletons: $module['singletons'] ?? [],
         arguments: $module['arguments'] ?? [],
@@ -122,7 +122,7 @@ function bootTokenContainer(
     string $now = '2026-01-01 12:00:00',
     string $databaseTimezone = 'UTC',
     bool $sessionDriver = true,
-    array $users = [1 => new FakeAuthenticatable(id: 1)],
+    array $users = [1 => new FakeAuthenticatable(1)],
 ): Container {
     $packages = dirname(__DIR__, 3);
     $container = new Container();
@@ -166,35 +166,35 @@ function tokenRouter(
     Container $container,
 ): Router {
     $container->instance(AuthMiddleware::class, new AuthMiddleware(
-        auth: $container->get(AuthManager::class),
-        guard: 'api',
+        $container->get(AuthManager::class),
+        'api',
     ));
 
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/profile',
-        controller: TokenWiringController::class,
-        action: 'profile',
-        middleware: [AuthMiddleware::class],
+        'GET',
+        '/profile',
+        TokenWiringController::class,
+        'profile',
+        [AuthMiddleware::class],
     ));
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/reports',
-        controller: TokenWiringController::class,
-        action: 'reports',
+        'GET',
+        '/reports',
+        TokenWiringController::class,
+        'reports',
     ));
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/publish',
-        controller: TokenWiringAbilityOnlyController::class,
-        action: 'publish',
+        'GET',
+        '/publish',
+        TokenWiringAbilityOnlyController::class,
+        'publish',
     ));
 
     return new Router(
-        matcher: new RouteMatcher($routes),
-        container: $container,
-        globalMiddleware: [TokenRequestMiddleware::class, AuthorizationMiddleware::class],
+        new RouteMatcher($routes),
+        $container,
+        [TokenRequestMiddleware::class, AuthorizationMiddleware::class],
     );
 }
 
@@ -202,7 +202,7 @@ function bearerRequest(
     string $path,
     string $token,
 ): Request {
-    return new Request(server: [
+    return new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => $path,
         'HTTP_ACCEPT' => 'application/json',
@@ -215,7 +215,7 @@ function issueToken(
     ?string $expiresAt = null,
 ): string {
     return bootTokenContainer($tokenRepository)->get(TokenManager::class)->createToken(
-        user: new FakeAuthenticatable(id: 1),
+        user: new FakeAuthenticatable(1),
         name: 'cli',
         expiresAt: $expiresAt !== null ? new DateTimeImmutable($expiresAt) : null,
     )->plainTextToken;
@@ -252,7 +252,7 @@ it('builds the token guard with the database timezone config', function (): void
     $token = bootTokenContainer($tokenRepository, databaseTimezone: 'Asia/Tokyo')->get(
         TokenManager::class,
     )->createToken(
-        user: new FakeAuthenticatable(id: 1),
+        user: new FakeAuthenticatable(1),
         name: 'cli',
         expiresAt: new DateTimeImmutable('2026-01-01T12:30:00Z'),
     )->plainTextToken;
@@ -269,7 +269,7 @@ it('builds the token guard with the database timezone config', function (): void
 
 it('lets a valid token through AuthMiddleware', function (): void {
     $tokenRepository = new InMemoryTokenRepository();
-    $token = issueToken($tokenRepository, expiresAt: '2026-01-01 13:00:00');
+    $token = issueToken($tokenRepository, '2026-01-01 13:00:00');
 
     $response = tokenRouter(bootTokenContainer($tokenRepository))->handle(bearerRequest('/profile', $token));
 
@@ -293,7 +293,7 @@ it('authenticates a request with a bearer token without a session driver', funct
 
 it('returns 401 from AuthMiddleware for an expired token', function (): void {
     $tokenRepository = new InMemoryTokenRepository();
-    $token = issueToken($tokenRepository, expiresAt: '2026-01-01 11:00:00');
+    $token = issueToken($tokenRepository, '2026-01-01 11:00:00');
 
     $response = tokenRouter(bootTokenContainer($tokenRepository))->handle(bearerRequest('/profile', $token));
 
@@ -303,7 +303,7 @@ it('returns 401 from AuthMiddleware for an expired token', function (): void {
 
 it('sends WWW-Authenticate: Bearer on the AuthMiddleware 401 for an expired token', function (): void {
     $tokenRepository = new InMemoryTokenRepository();
-    $token = issueToken($tokenRepository, expiresAt: '2026-01-01 11:00:00');
+    $token = issueToken($tokenRepository, '2026-01-01 11:00:00');
 
     $response = tokenRouter(bootTokenContainer($tokenRepository))->handle(bearerRequest('/profile', $token));
 
@@ -312,7 +312,7 @@ it('sends WWW-Authenticate: Bearer on the AuthMiddleware 401 for an expired toke
 
 it('returns 401 from the #[Can] authorization middleware for an expired token', function (): void {
     $tokenRepository = new InMemoryTokenRepository();
-    $token = issueToken($tokenRepository, expiresAt: '2026-01-01 11:00:00');
+    $token = issueToken($tokenRepository, '2026-01-01 11:00:00');
 
     $response = tokenRouter(bootTokenContainer($tokenRepository))->handle(bearerRequest('/reports', $token));
 
@@ -335,7 +335,7 @@ it(
     function (): void {
         $tokenRepository = new InMemoryTokenRepository();
         $token = bootTokenContainer($tokenRepository)->get(TokenManager::class)->createToken(
-            user: new FakeAuthenticatable(id: 1),
+            user: new FakeAuthenticatable(1),
             name: 'cli',
             abilities: ['posts:write'],
         )->plainTextToken;
@@ -353,7 +353,7 @@ it('accepts a token issued without an expiry until the shipped default lifetime 
     $tokenRepository = new InMemoryTokenRepository();
     $token = issueToken($tokenRepository);
 
-    $container = bootTokenContainer($tokenRepository, now: '2027-01-01 11:59:59');
+    $container = bootTokenContainer($tokenRepository, '2027-01-01 11:59:59');
     $response = tokenRouter($container)->handle(bearerRequest('/profile', $token));
 
     expect($response->statusCode())->toBe(200);
@@ -363,7 +363,7 @@ it('rejects a token issued without an expiry once the shipped default lifetime h
     $tokenRepository = new InMemoryTokenRepository();
     $token = issueToken($tokenRepository);
 
-    $container = bootTokenContainer($tokenRepository, now: '2027-01-01 12:00:01');
+    $container = bootTokenContainer($tokenRepository, '2027-01-01 12:00:01');
     $response = tokenRouter($container)->handle(bearerRequest('/profile', $token));
 
     expect($response->statusCode())->toBe(401);
@@ -371,8 +371,8 @@ it('rejects a token issued without an expiry once the shipped default lifetime h
 
 it('orders TokenRequestMiddleware before AuthorizationMiddleware in the global middleware', function (): void {
     $manifest = fn (string $name, array $module): ModuleManifest => new ModuleManifest(
-        name: $name,
-        version: '1.0.0',
+        $name,
+        '1.0.0',
         after: $module['sequence']['after'] ?? [],
         before: $module['sequence']['before'] ?? [],
         globalMiddleware: $module['globalMiddleware'] ?? [],

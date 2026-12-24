@@ -35,11 +35,11 @@ class GateHooks
         $discovery = new GateHookDiscovery();
 
         return new GateHookRegistry(
-            cachedDiscovery: new CachedDiscovery([GateHookCacheContributor::KEY => $records]),
-            gateHookCacheContributor: new GateHookCacheContributor($discovery),
-            gateHookDiscovery: $discovery,
-            moduleRepository: new ModuleRepository([]),
-            container: $container,
+            new CachedDiscovery([GateHookCacheContributor::KEY => $records]),
+            new GateHookCacheContributor($discovery),
+            $discovery,
+            new ModuleRepository([]),
+            $container,
         );
     }
 }

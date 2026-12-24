@@ -39,10 +39,10 @@ function bootStatelessRouter(
 ): Router {
     $registry ??= new PreferenceRegistry();
     $bootstrapper = new RoutingBootstrapper(
-        modules: [new ModuleManifest(name: 'test/stateless', version: '1.0.0', path: __DIR__ . "/Fixtures/$module")],
-        container: new Container($registry),
-        preferenceRegistry: $registry,
-        classFileParser: new ClassFileParser(),
+        [new ModuleManifest('test/stateless', '1.0.0', path: __DIR__ . "/Fixtures/$module")],
+        new Container($registry),
+        $registry,
+        new ClassFileParser(),
     );
 
     return $bootstrapper->boot($globalMiddleware);
@@ -69,7 +69,7 @@ function statelessPreferenceRoutes(): array
 function statelessRequest(
     string $path,
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path]);
+    return new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path]);
 }
 
 describe('#[WithoutMiddleware]', function (): void {
@@ -98,7 +98,7 @@ describe('#[WithoutMiddleware]', function (): void {
     });
 
     it('defaults to no excluded middleware on a route definition', function (): void {
-        $route = new RouteDefinition(method: 'GET', path: '/', controller: 'C', action: 'a');
+        $route = new RouteDefinition('GET', '/', 'C', 'a');
 
         expect($route->withoutMiddleware)->toBeEmpty();
     });

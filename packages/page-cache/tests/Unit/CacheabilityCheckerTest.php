@@ -71,7 +71,7 @@ function makeCacheCheckerRequest(
     string $method = 'GET',
     string $uri = '/',
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => $method, 'REQUEST_URI' => $uri]);
+    return new Request(['REQUEST_METHOD' => $method, 'REQUEST_URI' => $uri]);
 }
 
 function makeCacheCheckerResponse(
@@ -85,14 +85,14 @@ function makeCacheCheckerResponse(
 
 it('rejects requests carrying the default session cookie', function (): void {
     $checker = makeChecker(makeNullMatcher());
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET'], cookies: ['marko_session' => 'abc']);
+    $request = new Request(['REQUEST_METHOD' => 'GET'], cookies: ['marko_session' => 'abc']);
 
     expect($checker->isRequestCacheable($request))->toBeFalse();
 });
 
 it('rejects requests carrying the session cookie name configured in session.cookie.name', function (): void {
     $checker = makeChecker(makeNullMatcher(), bypassCookies: [], sessionCookieName: 'shop_sid');
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET'], cookies: ['shop_sid' => 'abc']);
+    $request = new Request(['REQUEST_METHOD' => 'GET'], cookies: ['shop_sid' => 'abc']);
 
     expect($checker->isRequestCacheable($request))->toBeFalse();
 });
@@ -101,21 +101,21 @@ it('rejects requests carrying a cookie matching a configured bypass cookie patte
     string $cookie,
 ): void {
     $checker = makeChecker(makeNullMatcher(), bypassCookies: ['remember_*', 'auth_token']);
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET'], cookies: [$cookie => 'value']);
+    $request = new Request(['REQUEST_METHOD' => 'GET'], cookies: [$cookie => 'value']);
 
     expect($checker->isRequestCacheable($request))->toBeFalse();
 })->with(['remember_web', 'remember_admin', 'auth_token']);
 
 it('accepts requests carrying only cookies that match no bypass pattern', function (): void {
     $checker = makeChecker(makeNullMatcher(), sessionCookieName: 'marko_session');
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET'], cookies: ['_ga' => 'x', 'theme' => 'dark']);
+    $request = new Request(['REQUEST_METHOD' => 'GET'], cookies: ['_ga' => 'x', 'theme' => 'dark']);
 
     expect($checker->isRequestCacheable($request))->toBeTrue();
 });
 
 it('rejects requests carrying any Authorization credentials', function (array $server): void {
     $checker = makeChecker(makeNullMatcher());
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', ...$server]);
+    $request = new Request(['REQUEST_METHOD' => 'GET', ...$server]);
 
     expect($checker->isRequestCacheable($request))->toBeFalse();
 })->with([
@@ -127,7 +127,7 @@ it('rejects requests carrying any Authorization credentials', function (array $s
 
 it('accepts any host when no trusted hosts are configured', function (): void {
     $checker = makeChecker(makeNullMatcher());
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTP_HOST' => 'anything.test']);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'HTTP_HOST' => 'anything.test']);
 
     expect($checker->isRequestCacheable($request))->toBeTrue();
 });
@@ -135,10 +135,10 @@ it('accepts any host when no trusted hosts are configured', function (): void {
 it('rejects requests for a host outside the configured trusted hosts', function (): void {
     $checker = makeChecker(makeNullMatcher(), trustedHosts: ['example.com', '*.example.com']);
 
-    $trusted = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTP_HOST' => 'Example.com:8080']);
-    $subdomain = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTP_HOST' => 'shop.example.com']);
-    $untrusted = new Request(server: ['REQUEST_METHOD' => 'GET', 'HTTP_HOST' => 'evil.test']);
-    $missing = new Request(server: ['REQUEST_METHOD' => 'GET']);
+    $trusted = new Request(['REQUEST_METHOD' => 'GET', 'HTTP_HOST' => 'Example.com:8080']);
+    $subdomain = new Request(['REQUEST_METHOD' => 'GET', 'HTTP_HOST' => 'shop.example.com']);
+    $untrusted = new Request(['REQUEST_METHOD' => 'GET', 'HTTP_HOST' => 'evil.test']);
+    $missing = new Request(['REQUEST_METHOD' => 'GET']);
 
     expect($checker->isRequestCacheable($trusted))->toBeTrue()
         ->and($checker->isRequestCacheable($subdomain))->toBeTrue()
@@ -155,7 +155,7 @@ it('checks the visitor\'s host against the trusted hosts behind a trusted proxy'
     $proxies = new TrustedProxies(new RoutingConfig($config));
 
     $resolve = function (array $server) use ($proxies): Request {
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET', ...$server]);
+        $request = new Request(['REQUEST_METHOD' => 'GET', ...$server]);
         $origin = $proxies->resolve($server);
 
         return $origin === null ? $request : $request->withForwardedOrigin($origin);
@@ -204,7 +204,7 @@ it('rejects POST requests as not cacheable', function (): void {
 });
 
 it('rejects requests with methods not in the configured cacheable methods list', function (): void {
-    $checker = makeChecker(makeNullMatcher(), methods: ['GET']);
+    $checker = makeChecker(makeNullMatcher(), ['GET']);
     $request = makeCacheCheckerRequest('HEAD');
 
     expect($checker->isRequestCacheable($request))->toBeFalse();
@@ -292,7 +292,7 @@ it(
 
 it('does not cache a response that carries cookies', function (): void {
     $checker = makeChecker(makeNullMatcher());
-    $response = makeCacheCheckerResponse(200)->withCookie(new Cookie(name: 'session', value: 'abc123'));
+    $response = makeCacheCheckerResponse(200)->withCookie(new Cookie('session', 'abc123'));
 
     expect($checker->isResponseCacheable($response))->toBeFalse();
 });
@@ -327,10 +327,10 @@ it('returns the Cacheable attribute when the matched route declares it', functio
             string $path,
         ): ?MatchedRoute {
             $route = new RouteDefinition(
-                method: 'GET',
-                path: '/products',
-                controller: CacheableActionController::class,
-                action: 'index',
+                'GET',
+                '/products',
+                CacheableActionController::class,
+                'index',
             );
 
             return new MatchedRoute($route);
@@ -361,10 +361,10 @@ it('returns null when the matched route has no Cacheable attribute', function ()
             string $path,
         ): ?MatchedRoute {
             $route = new RouteDefinition(
-                method: 'GET',
-                path: '/products/{id}',
-                controller: CacheableActionController::class,
-                action: 'show',
+                'GET',
+                '/products/{id}',
+                CacheableActionController::class,
+                'show',
             );
 
             return new MatchedRoute($route);
@@ -398,10 +398,10 @@ it('returns null when the matched route\'s controller class does not exist (defe
             string $path,
         ): ?MatchedRoute {
             $route = new RouteDefinition(
-                method: 'GET',
-                path: '/test',
-                controller: 'NonExistentController',
-                action: 'index',
+                'GET',
+                '/test',
+                'NonExistentController',
+                'index',
             );
 
             return new MatchedRoute($route);
@@ -430,10 +430,10 @@ it(
                 string $path,
             ): ?MatchedRoute {
                 $route = new RouteDefinition(
-                    method: 'GET',
-                    path: '/test',
-                    controller: CacheableActionController::class,
-                    action: 'nonExistentMethod',
+                    'GET',
+                    '/test',
+                    CacheableActionController::class,
+                    'nonExistentMethod',
                 );
 
                 return new MatchedRoute($route);
@@ -453,7 +453,7 @@ it('treats a response without a Vary header as compatible', function (): void {
     $checker = makeChecker(makeNullMatcher());
 
     expect($checker->isVaryCompatible(
-        new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/', 'HTTP_X_INERTIA' => 'true']),
+        new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/', 'HTTP_X_INERTIA' => 'true']),
         makeCacheCheckerResponse(),
     ))->toBeTrue();
 });
@@ -461,10 +461,10 @@ it('treats a response without a Vary header as compatible', function (): void {
 it('treats a Vary header as compatible only when the request carries none of the named headers', function (): void {
     $checker = makeChecker(makeNullMatcher());
     $response = makeCacheCheckerResponse(headers: ['Vary' => 'Accept-Encoding, X-Inertia']);
-    $plain = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
-    $inertia = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/', 'HTTP_X_INERTIA' => 'true']);
+    $plain = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+    $inertia = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/', 'HTTP_X_INERTIA' => 'true']);
     $encoded = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/', 'HTTP_ACCEPT_ENCODING' => 'gzip'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/', 'HTTP_ACCEPT_ENCODING' => 'gzip'],
     );
 
     expect($checker->isVaryCompatible($plain, $response))->toBeTrue()
@@ -486,28 +486,28 @@ it('treats Vary star as never compatible', function (): void {
 it('accepts a request whose query parameters are all declared', function (): void {
     $checker = makeChecker(makeNullMatcher());
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?page=2'],
-        query: ['page' => '2'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?page=2'],
+        ['page' => '2'],
     );
 
-    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(ttlSeconds: 60, query: ['page'])))->toBeTrue();
+    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(60, query: ['page'])))->toBeTrue();
 });
 
 it('rejects a request with an undeclared query parameter', function (): void {
     $checker = makeChecker(makeNullMatcher());
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?page=2&evil=1'],
-        query: ['page' => '2', 'evil' => '1'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?page=2&evil=1'],
+        ['page' => '2', 'evil' => '1'],
     );
 
-    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(ttlSeconds: 60, query: ['page'])))->toBeFalse();
+    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(60, query: ['page'])))->toBeFalse();
 });
 
 it('rejects a raw query pair that PHP drops from the parsed query', function (): void {
     $checker = makeChecker(makeNullMatcher());
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?=payload']);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?=payload']);
 
-    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(ttlSeconds: 60, query: ['page'])))->toBeFalse();
+    expect($checker->hasOnlyDeclaredQuery($request, new Cacheable(60, query: ['page'])))->toBeFalse();
 });
 
 // ─── non-canonical paths ──────────────────────────────────────────────────────

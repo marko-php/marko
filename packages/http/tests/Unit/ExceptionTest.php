@@ -10,8 +10,8 @@ use Marko\Http\HttpResponse;
 describe('HttpException', function (): void {
     it('defines HttpException with response access', function (): void {
         $response = new HttpResponse(
-            statusCode: 404,
-            body: 'Not Found',
+            404,
+            'Not Found',
         );
         $exception = new HttpException(
             'Resource not found',
@@ -45,9 +45,9 @@ describe('ConnectionException', function (): void {
 describe('InvalidRequestOptionException', function (): void {
     it('names the option and driver when a driver cannot honour an option', function (): void {
         $exception = InvalidRequestOptionException::unsupportedByDriver(
-            'resolve_to',
-            'ExampleDriver',
-            'ExampleDriver resolves hosts itself.',
+            key: 'resolve_to',
+            driver: 'ExampleDriver',
+            reason: 'ExampleDriver resolves hosts itself.',
         );
 
         expect($exception->getMessage())->toBe("HTTP request option 'resolve_to' is not supported by ExampleDriver.")

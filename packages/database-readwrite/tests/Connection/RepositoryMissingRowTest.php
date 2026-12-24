@@ -180,7 +180,7 @@ function readWriteMissingRowRepository(
 
 describe('Repository save over a read/write connection', function (): void {
     it('throws when the row is gone from the primary but still on a replica', function (): void {
-        $primary = new ReadWriteMissingRowDatabase(affected: 0);
+        $primary = new ReadWriteMissingRowDatabase(0);
         $replica = new ReadWriteMissingRowDatabase(rows: [['1' => 1]]);
         [$repository, $item] = readWriteMissingRowRepository(readWriteMissingRowConnection($primary, $replica));
 
@@ -198,7 +198,7 @@ describe('Repository save over a read/write connection', function (): void {
     });
 
     it('does not throw when the row is on the primary but not yet on a replica', function (): void {
-        $primary = new ReadWriteMissingRowDatabase(affected: 0, rows: [['1' => 1]]);
+        $primary = new ReadWriteMissingRowDatabase(0, [['1' => 1]]);
         $replica = new ReadWriteMissingRowDatabase();
         [$repository, $item] = readWriteMissingRowRepository(readWriteMissingRowConnection($primary, $replica));
 
@@ -209,7 +209,7 @@ describe('Repository save over a read/write connection', function (): void {
     });
 
     it('throws inside a transaction when the row is gone from the primary', function (): void {
-        $primary = new ReadWriteMissingRowDatabase(affected: 0);
+        $primary = new ReadWriteMissingRowDatabase(0);
         $replica = new ReadWriteMissingRowDatabase(rows: [['1' => 1]]);
         $connection = readWriteMissingRowConnection($primary, $replica);
         [$repository, $item] = readWriteMissingRowRepository($connection);

@@ -38,7 +38,11 @@ readonly class DashboardWidgetDiscovery
                 $existing = $definitions[$definition->id] ?? null;
 
                 if ($existing !== null) {
-                    throw AdminException::duplicateWidget($definition->id, $existing->className, $className);
+                    throw AdminException::duplicateWidget(
+                        id: $definition->id,
+                        existingClass: $existing->className,
+                        duplicateClass: $className,
+                    );
                 }
 
                 $definitions[$definition->id] = $definition;
@@ -125,11 +129,11 @@ readonly class DashboardWidgetDiscovery
         $widgetAttribute = $widgetAttributes[0]->newInstance();
 
         return new DashboardWidgetDefinition(
-            className: $className,
-            id: $widgetAttribute->id,
-            label: $widgetAttribute->label,
-            permission: $widgetAttribute->permission,
-            sortOrder: $widgetAttribute->sortOrder,
+            $className,
+            $widgetAttribute->id,
+            $widgetAttribute->label,
+            $widgetAttribute->permission,
+            $widgetAttribute->sortOrder,
         );
     }
 }

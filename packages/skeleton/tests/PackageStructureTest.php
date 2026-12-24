@@ -134,14 +134,14 @@ it('serves Hello from Marko on GET / from the starter module', function (): void
 
     try {
         $app = new Application(
-            vendorPath: $vendor,
-            modulesPath: "$base/modules",
-            appPath: dirname(__DIR__) . '/app',
+            $vendor,
+            "$base/modules",
+            dirname(__DIR__) . '/app',
         );
         $app->initialize();
 
         $response = $app->router->handle(
-            new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
+            new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
         );
 
         expect($response->statusCode())->toBe(200)

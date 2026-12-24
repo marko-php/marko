@@ -103,7 +103,7 @@ readonly class HmacUrlSigner implements UrlSignerInterface
 
         foreach ([self::SIGNATURE, self::EXPIRES] as $reserved) {
             if (array_key_exists($reserved, $query)) {
-                throw UrlSigningException::reservedParameter($url, $reserved);
+                throw UrlSigningException::reservedParameter(url: $url, parameter: $reserved);
             }
         }
 
@@ -254,7 +254,11 @@ readonly class HmacUrlSigner implements UrlSignerInterface
         string $configKey,
     ): void {
         if (strlen($key) < self::MIN_KEY_LENGTH) {
-            throw UrlSigningException::keyTooShort($configKey, strlen($key), self::MIN_KEY_LENGTH);
+            throw UrlSigningException::keyTooShort(
+                configKey: $configKey,
+                length: strlen($key),
+                minLength: self::MIN_KEY_LENGTH,
+            );
         }
     }
 

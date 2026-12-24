@@ -31,7 +31,11 @@ class JsonConfigFile
         try {
             $contents = (string) file_get_contents($path, context: StreamContext::throwing());
         } catch (StreamException $e) {
-            throw UnreadableConfigException::notReadable($relativePath, StreamContext::reason($e), $e);
+            throw UnreadableConfigException::notReadable(
+                file: $relativePath,
+                reason: StreamContext::reason($e),
+                previous: $e,
+            );
         }
 
         if (trim($contents) === '') {
@@ -41,11 +45,19 @@ class JsonConfigFile
         $decoded = json_decode($contents);
 
         if (json_last_error() !== JSON_ERROR_NONE) {
-            throw UnreadableConfigException::invalidJson($relativePath, json_last_error_msg(), $suggestion);
+            throw UnreadableConfigException::invalidJson(
+                file: $relativePath,
+                reason: json_last_error_msg(),
+                suggestion: $suggestion,
+            );
         }
 
         if (!$decoded instanceof stdClass) {
-            throw UnreadableConfigException::notAnObject($relativePath, self::describe($decoded), $suggestion);
+            throw UnreadableConfigException::notAnObject(
+                file: $relativePath,
+                found: self::describe($decoded),
+                suggestion: $suggestion,
+            );
         }
 
         return $contents;

@@ -188,7 +188,7 @@ function unhandledExceptionBootCleanup(
 function unhandledExceptionBootRequest(
     string $uri,
 ): Request {
-    return new Request(server: [
+    return new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => $uri,
         'REMOTE_ADDR' => '10.0.0.1',
@@ -452,8 +452,8 @@ describe('the unhandled exception handler through the booted app', function (): 
 
     it('sends the response of an app handler that overrides render', function (): void {
         $this->base = unhandledExceptionBootProject(
-            reporters: ['FirstReporter'],
-            classes: [
+            ['FirstReporter'],
+            [
                 'ErrorPageHandler' => <<<'PHP'
                     <?php
 
@@ -500,7 +500,7 @@ describe('the unhandled exception handler through the booted app', function (): 
                     }
                     PHP,
             ],
-            globalMiddleware: ['StampMiddleware'],
+            ['StampMiddleware'],
         )['base'];
         $this->app = Application::boot($this->base);
 

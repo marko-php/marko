@@ -104,18 +104,18 @@ readonly class PusherBroadcaster implements BroadcasterInterface
             // the full request URL, signed query included, in the message, so the message is redacted and the
             // original exception is deliberately not chained.
             throw BroadcastException::publishFailed(
-                self::DRIVER,
-                $channel->name,
-                $this->redactSignedQuery($e->getMessage(), $signedQuery, $query['auth_signature']),
+                driver: self::DRIVER,
+                channel: $channel->name,
+                reason: $this->redactSignedQuery($e->getMessage(), $signedQuery, $query['auth_signature']),
             );
         }
 
         if (!$response->isSuccessful()) {
             throw BroadcastException::rejected(
-                self::DRIVER,
-                $channel->name,
-                $response->statusCode(),
-                $response->bodyExcerpt(),
+                driver: self::DRIVER,
+                channel: $channel->name,
+                status: $response->statusCode(),
+                body: $response->bodyExcerpt(),
             );
         }
     }
@@ -148,9 +148,9 @@ readonly class PusherBroadcaster implements BroadcasterInterface
 
         if (preg_match(self::CHANNEL_NAME_PATTERN, $channelName) !== 1) {
             throw BroadcastException::invalidChannelName(
-                self::DRIVER,
-                $channel->name,
-                'letters, digits and _ - = @ , . ; (164 characters at most, including the private- or presence- prefix)',
+                driver: self::DRIVER,
+                channel: $channel->name,
+                allowed: 'letters, digits and _ - = @ , . ; (164 characters at most, including the private- or presence- prefix)',
             );
         }
 
@@ -168,7 +168,7 @@ readonly class PusherBroadcaster implements BroadcasterInterface
         try {
             return JsonEncoder::encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         } catch (JsonException $e) {
-            throw BroadcastException::unencodablePayload($event, $e->getMessage(), $e);
+            throw BroadcastException::unencodablePayload(event: $event, reason: $e->getMessage(), previous: $e);
         }
     }
 }

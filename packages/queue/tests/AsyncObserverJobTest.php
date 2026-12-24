@@ -29,7 +29,7 @@ function createAsyncObserverJobEnvelope(
     array $previousKeys = [],
 ): JobEnvelope {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: $key, previousKeys: $previousKeys),
+        EncryptionConfigs::create($key, $previousKeys),
     );
 }
 
@@ -78,8 +78,8 @@ describe('AsyncObserverJob', function (): void {
         $event->value = 'resolved-from-container';
 
         $job = new AsyncObserverJob(
-            observerClass: $observer::class,
-            eventData: $envelope->wrap(serialize($event)),
+            $observer::class,
+            $envelope->wrap(serialize($event)),
         );
 
         $job->handle(createAsyncObserverJobContainer($observer, $envelope), $envelope);
@@ -109,8 +109,8 @@ describe('AsyncObserverJob', function (): void {
         $event = new stdClass();
         $event->value = 'dispatched before the rotation';
         $job = new AsyncObserverJob(
-            observerClass: $observer::class,
-            eventData: createAsyncObserverJobEnvelope($oldKey)->wrap(serialize($event)),
+            $observer::class,
+            createAsyncObserverJobEnvelope($oldKey)->wrap(serialize($event)),
         );
         $rotated = createAsyncObserverJobEnvelope($newKey, [$oldKey]);
 
@@ -140,8 +140,8 @@ describe('AsyncObserverJob', function (): void {
         };
 
         $job = new AsyncObserverJob(
-            observerClass: $observer::class,
-            eventData: serialize(new stdClass()),
+            $observer::class,
+            serialize(new stdClass()),
         );
 
         expect(fn () => $job->handle(createAsyncObserverJobContainer($observer, $envelope), $envelope))
@@ -153,8 +153,8 @@ describe('AsyncObserverJob', function (): void {
         $envelope = createAsyncObserverJobEnvelope();
         $observer = new AsyncObserverJobFailingObserver();
         $job = new AsyncObserverJob(
-            observerClass: AsyncObserverJobFailingObserver::class,
-            eventData: $envelope->wrap(serialize(new stdClass())),
+            AsyncObserverJobFailingObserver::class,
+            $envelope->wrap(serialize(new stdClass())),
         );
         $runner = new JobRunner(
             createAsyncObserverJobContainer($observer, $envelope),
@@ -167,7 +167,7 @@ describe('AsyncObserverJob', function (): void {
     });
 
     it('loads and runs an async observer job stored by 0.16 without a notice', function (): void {
-        $envelope = new JobEnvelope(EncryptionConfigs::create(key: StoredAsyncObserverJobPayloads::ENCRYPTION_KEY));
+        $envelope = new JobEnvelope(EncryptionConfigs::create(StoredAsyncObserverJobPayloads::ENCRYPTION_KEY));
         $container = new Container();
         $container->instance(ContainerInterface::class, $container);
         $container->instance(JobEnvelope::class, $envelope);
@@ -195,8 +195,8 @@ describe('AsyncObserverJob', function (): void {
 
     it('stores observer class', function (): void {
         $job = new AsyncObserverJob(
-            observerClass: 'App\Observers\EmailNotificationObserver',
-            eventData: serialize(['test' => 'data']),
+            'App\Observers\EmailNotificationObserver',
+            serialize(['test' => 'data']),
         );
 
         expect($job->observerClass)->toBe('App\Observers\EmailNotificationObserver');
@@ -206,8 +206,8 @@ describe('AsyncObserverJob', function (): void {
         $eventData = serialize(['user_id' => 123, 'action' => 'created']);
 
         $job = new AsyncObserverJob(
-            observerClass: 'App\Observers\AuditObserver',
-            eventData: $eventData,
+            'App\Observers\AuditObserver',
+            $eventData,
         );
 
         expect($job->eventData)->toBe($eventData);
@@ -236,8 +236,8 @@ describe('AsyncObserverJob', function (): void {
         $event->userId = 42;
 
         $job = new AsyncObserverJob(
-            observerClass: $observer::class,
-            eventData: $envelope->wrap(serialize($event)),
+            $observer::class,
+            $envelope->wrap(serialize($event)),
         );
 
         $job->handle(createAsyncObserverJobContainer($observer, $envelope), $envelope);
@@ -250,8 +250,8 @@ describe('AsyncObserverJob', function (): void {
 
     it('serializes and unserializes correctly', function (): void {
         $job = new AsyncObserverJob(
-            observerClass: 'App\Observers\TestObserver',
-            eventData: serialize(['test' => 'value']),
+            'App\Observers\TestObserver',
+            serialize(['test' => 'value']),
         );
         $job->setId('async-123');
         $job->incrementAttempts();
@@ -289,8 +289,8 @@ describe('AsyncObserverJob', function (): void {
         $event->userId = 99;
 
         $job = new AsyncObserverJob(
-            observerClass: $observer::class,
-            eventData: $envelope->wrap(serialize($event)),
+            $observer::class,
+            $envelope->wrap(serialize($event)),
         );
 
         $job->handle(createAsyncObserverJobContainer($observer, $envelope), $envelope);
@@ -313,8 +313,8 @@ describe('AsyncObserverJob', function (): void {
         };
 
         $job = new AsyncObserverJob(
-            observerClass: $observer::class,
-            eventData: $tamperedEventData,
+            $observer::class,
+            $tamperedEventData,
         );
 
         expect(fn () => $job->handle(createAsyncObserverJobContainer($observer, $envelope), $envelope))
@@ -345,8 +345,8 @@ describe('AsyncObserverJob', function (): void {
             $event->value = 'resolved-from-container';
 
             $job = new AsyncObserverJob(
-                observerClass: $observer::class,
-                eventData: $envelope->wrap(serialize($event)),
+                $observer::class,
+                $envelope->wrap(serialize($event)),
             );
 
             $job->handle(createAsyncObserverJobContainer($observer, $envelope), $envelope);
@@ -378,8 +378,8 @@ describe('AsyncObserverJob', function (): void {
             $event = new stdClass();
 
             $job = new AsyncObserverJob(
-                observerClass: $observer::class,
-                eventData: $envelope->wrap(serialize($event)),
+                $observer::class,
+                $envelope->wrap(serialize($event)),
             );
 
             $job->handle(createAsyncObserverJobContainer($observer, $envelope), $envelope);
@@ -395,8 +395,8 @@ describe('AsyncObserverJob', function (): void {
         $container->instance(JobEnvelope::class, $envelope);
 
         $job = new AsyncObserverJob(
-            observerClass: 'NonExistentObserver',
-            eventData: $envelope->wrap(serialize(new stdClass())),
+            'NonExistentObserver',
+            $envelope->wrap(serialize(new stdClass())),
         );
 
         expect(fn () => $job->handle($container, $envelope))
@@ -413,8 +413,8 @@ describe('AsyncObserverJob', function (): void {
             };
 
             $job = new AsyncObserverJob(
-                observerClass: $observer::class,
-                eventData: serialize(new stdClass()),
+                $observer::class,
+                serialize(new stdClass()),
             );
 
             $serialized = $job->serialize();

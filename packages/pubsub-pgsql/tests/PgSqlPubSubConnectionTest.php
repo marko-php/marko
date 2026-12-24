@@ -112,11 +112,11 @@ class ConfigExposingConnection extends PgSqlPubSubConnection
         ?string $database = null,
     ) {
         parent::__construct(
-            host: $host,
-            port: $port,
-            user: $user,
-            password: $password,
-            database: $database,
+            $host,
+            $port,
+            $user,
+            $password,
+            $database,
         );
     }
 
@@ -159,11 +159,11 @@ it('creates PgSqlPubSubConnection with host, port, user, password, database prop
 
 it('creates PostgresConfig lazily via protected createConfig hook', function (): void {
     $connection = new ConfigExposingConnection(
-        host: 'db.example.com',
-        port: 5433,
-        user: 'myuser',
-        password: 'mypass',
-        database: 'mydb',
+        'db.example.com',
+        5433,
+        'myuser',
+        'mypass',
+        'mydb',
     );
 
     $config = $connection->exposeCreateConfig();
@@ -212,7 +212,7 @@ it('passes sslmode through to the PostgresConfig connection string', function ()
     {
         public function __construct()
         {
-            parent::__construct(host: 'db.example.com', sslMode: 'verify-full');
+            parent::__construct('db.example.com', sslMode: 'verify-full');
         }
 
         public function exposeCreateConfig(): PostgresConfig

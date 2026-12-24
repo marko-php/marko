@@ -28,8 +28,8 @@ function configModuleContainer(
     $container->instance(ModuleRepositoryInterface::class, new ModuleRepository([]));
 
     (new BindingRegistry($container))->registerModule(new ModuleManifest(
-        name: 'marko/config',
-        version: '1.0.0',
+        'marko/config',
+        '1.0.0',
         bindings: $moduleConfig['bindings'],
         singletons: $moduleConfig['singletons'] ?? [],
     ));
@@ -91,10 +91,10 @@ it('builds the live config repository in source priority order', function (): vo
     $fixtures = __DIR__ . '/fixtures/order';
     $container = configModuleContainer($this->basePath);
     $container->instance(ModuleRepositoryInterface::class, new ModuleRepository([
-        new ModuleManifest(name: 'app/my-app', version: '1.0.0', path: $fixtures . '/app-module', source: 'app'),
+        new ModuleManifest('app/my-app', '1.0.0', path: $fixtures . '/app-module', source: 'app'),
         new ModuleManifest(
-            name: 'marko/cache',
-            version: '1.0.0',
+            'marko/cache',
+            '1.0.0',
             path: $fixtures . '/vendor-module',
             source: 'vendor',
         ),

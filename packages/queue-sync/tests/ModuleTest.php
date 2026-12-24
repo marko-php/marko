@@ -45,11 +45,11 @@ test('NullFailedJobRepository implements interface', function (): void {
 test('NullFailedJobRepository store is no-op', function (): void {
     $repository = new NullFailedJobRepository();
     $failedJob = new FailedJob(
-        id: 'test-id',
-        queue: 'default',
-        payload: '{}',
-        exception: 'Test exception',
-        failedAt: new DateTimeImmutable(),
+        'test-id',
+        'default',
+        '{}',
+        'Test exception',
+        new DateTimeImmutable(),
     );
 
     $repository->store($failedJob);
@@ -91,11 +91,11 @@ test('NullFailedJobRepository clear returns zero', function (): void {
 it('NullFailedJobRepository methods are no-ops', function (): void {
     $repository = new NullFailedJobRepository();
     $failedJob = new FailedJob(
-        id: 'test-123',
-        queue: 'default',
-        payload: '{"class":"TestJob"}',
-        exception: 'Exception: Test error',
-        failedAt: new DateTimeImmutable(),
+        'test-123',
+        'default',
+        '{"class":"TestJob"}',
+        'Exception: Test error',
+        new DateTimeImmutable(),
     );
 
     // All methods are no-ops

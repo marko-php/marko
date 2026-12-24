@@ -11,10 +11,10 @@ function constraintRoute(
     string $path,
 ): RouteDefinition {
     return new RouteDefinition(
-        method: 'GET',
-        path: $path,
-        controller: 'ConstraintController',
-        action: 'show',
+        'GET',
+        $path,
+        'ConstraintController',
+        'show',
     );
 }
 

@@ -84,8 +84,8 @@ class DatabasePasswordResetTokenRepository implements PasswordResetTokenReposito
         }
 
         return new PasswordResetTokenRecord(
-            tokenHash: (string) $rows[0]['token_hash'],
-            createdAt: $this->databaseTimezoneConfig->parse((string) $rows[0]['created_at']),
+            (string) $rows[0]['token_hash'],
+            $this->databaseTimezoneConfig->parse((string) $rows[0]['created_at']),
         );
     }
 

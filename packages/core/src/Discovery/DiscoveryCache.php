@@ -97,7 +97,11 @@ class DiscoveryCache
                 clearstatcache(true, $path);
 
                 if (file_exists($path)) {
-                    throw DiscoveryCacheException::notWritable($path, StreamContext::reason($e), $e);
+                    throw DiscoveryCacheException::notWritable(
+                        path: $path,
+                        reason: StreamContext::reason($e),
+                        previous: $e,
+                    );
                 }
             }
         }
@@ -128,7 +132,11 @@ class DiscoveryCache
             } catch (StreamException $e) {
                 // Another process may have created it first
                 if (!is_dir($dir)) {
-                    throw DiscoveryCacheException::notWritable($path, StreamContext::reason($e), $e);
+                    throw DiscoveryCacheException::notWritable(
+                        path: $path,
+                        reason: StreamContext::reason($e),
+                        previous: $e,
+                    );
                 }
             }
         }
@@ -195,20 +203,20 @@ class DiscoveryCache
             // A full disk raises a plain warning that no stream context stops, so ErrorCapture catches it
             $written = ErrorCapture::run($reason, fn (): int|false => $this->writeTempFile($tmp, $content));
         } catch (StreamException $e) {
-            throw DiscoveryCacheException::notWritable($path, StreamContext::reason($e), $e);
+            throw DiscoveryCacheException::notWritable(path: $path, reason: StreamContext::reason($e), previous: $e);
         } finally {
             umask($previousUmask);
         }
 
         if ($written === false) {
-            throw DiscoveryCacheException::notWritable($path, StreamContext::lastReason() ?? $reason);
+            throw DiscoveryCacheException::notWritable(path: $path, reason: StreamContext::lastReason() ?? $reason);
         }
 
         // Sections can hold resolved secrets (the config section holds database passwords and app keys)
         if (!ErrorCapture::run($reason, fn (): bool => chmod($tmp, 0600))) {
             unlink($tmp, StreamContext::silent());
 
-            throw DiscoveryCacheException::notWritable($path, $reason);
+            throw DiscoveryCacheException::notWritable(path: $path, reason: $reason);
         }
 
         try {
@@ -216,7 +224,7 @@ class DiscoveryCache
         } catch (StreamException $e) {
             unlink($tmp, StreamContext::silent());
 
-            throw DiscoveryCacheException::notWritable($path, StreamContext::reason($e), $e);
+            throw DiscoveryCacheException::notWritable(path: $path, reason: StreamContext::reason($e), previous: $e);
         }
     }
 
@@ -249,20 +257,24 @@ class DiscoveryCache
         $data = include $path;
 
         if (!is_array($data)) {
-            throw DiscoveryCacheException::malformed($path, 'cache file must return an array');
+            throw DiscoveryCacheException::malformed(path: $path, reason: 'cache file must return an array');
         }
 
         if (!array_key_exists('version', $data)) {
-            throw DiscoveryCacheException::malformed($path, "missing required key 'version'");
+            throw DiscoveryCacheException::malformed(path: $path, reason: "missing required key 'version'");
         }
 
         if ($data['version'] !== self::CACHE_VERSION) {
-            throw DiscoveryCacheException::versionMismatch($path, (int) $data['version'], self::CACHE_VERSION);
+            throw DiscoveryCacheException::versionMismatch(
+                path: $path,
+                found: (int) $data['version'],
+                expected: self::CACHE_VERSION,
+            );
         }
 
         foreach (self::REQUIRED_KEYS as $key) {
             if (!array_key_exists($key, $data)) {
-                throw DiscoveryCacheException::malformed($path, "missing required key '$key'");
+                throw DiscoveryCacheException::malformed(path: $path, reason: "missing required key '$key'");
             }
         }
 
@@ -281,8 +293,8 @@ class DiscoveryCache
 
         if ($data['fingerprint'] !== $this->discoveryFingerprint->compute($this->projectPaths)) {
             throw DiscoveryCacheException::stale(
-                $path,
-                'installed packages (vendor/composer/installed.json), the module directories under modules/ and app/, or the root config/*.php files changed since it was compiled',
+                path: $path,
+                reason: 'installed packages (vendor/composer/installed.json), the module directories under modules/ and app/, or the root config/*.php files changed since it was compiled',
             );
         }
 
@@ -345,13 +357,13 @@ class DiscoveryCache
 
         if ($perms === false) {
             throw DiscoveryCacheException::untrusted(
-                $target,
-                'its permissions could not be read' . ($reason !== null ? ": $reason" : ''),
+                path: $target,
+                reason: 'its permissions could not be read' . ($reason !== null ? ": $reason" : ''),
             );
         }
 
         if (($perms & 0002) !== 0) {
-            throw DiscoveryCacheException::untrusted($target, 'it is world-writable');
+            throw DiscoveryCacheException::untrusted(path: $target, reason: 'it is world-writable');
         }
 
         $uid = $this->currentUid();
@@ -364,8 +376,8 @@ class DiscoveryCache
 
         if ($owner === false) {
             throw DiscoveryCacheException::untrusted(
-                $target,
-                'its owner could not be read' . ($reason !== null ? ": $reason" : ''),
+                path: $target,
+                reason: 'its owner could not be read' . ($reason !== null ? ": $reason" : ''),
             );
         }
 
@@ -374,8 +386,8 @@ class DiscoveryCache
             && $owner !== 0
         ) {
             throw DiscoveryCacheException::untrusted(
-                $target,
-                "it is owned by uid $owner, not by uid $uid running PHP (or root)",
+                path: $target,
+                reason: "it is owned by uid $owner, not by uid $uid running PHP (or root)",
             );
         }
     }
@@ -416,13 +428,13 @@ class DiscoveryCache
         mixed $records,
     ): array {
         if (!is_array($records)) {
-            throw DiscoveryCacheException::malformed($path, "'modules' must be an array");
+            throw DiscoveryCacheException::malformed(path: $path, reason: "'modules' must be an array");
         }
 
         $result = [];
         foreach ($records as $i => $record) {
             if (!is_array($record)) {
-                throw DiscoveryCacheException::malformed($path, "modules[$i] must be an array");
+                throw DiscoveryCacheException::malformed(path: $path, reason: "modules[$i] must be an array");
             }
             $this->assertStringField($path, $record, 'modules', $i, 'name');
             $this->assertStringField($path, $record, 'modules', $i, 'version');
@@ -439,19 +451,19 @@ class DiscoveryCache
             $this->assertArrayField($path, $record, 'modules', $i, 'enabledPlugins');
 
             $result[] = new CachedModule(
-                name: $record['name'],
-                version: $record['version'],
-                path: $this->projectPaths->resolve($record['path']),
-                source: $record['source'],
-                require: $record['require'],
-                autoload: $record['autoload'],
-                extra: $record['extra'],
-                after: $record['after'],
-                before: $record['before'],
-                globalMiddleware: $record['globalMiddleware'],
-                plugins: $record['plugins'],
-                disabledPlugins: $record['disabledPlugins'],
-                enabledPlugins: $record['enabledPlugins'],
+                $record['name'],
+                $record['version'],
+                $this->projectPaths->resolve($record['path']),
+                $record['source'],
+                $record['require'],
+                $record['autoload'],
+                $record['extra'],
+                $record['after'],
+                $record['before'],
+                $record['globalMiddleware'],
+                $record['plugins'],
+                $record['disabledPlugins'],
+                $record['enabledPlugins'],
             );
         }
 
@@ -468,12 +480,12 @@ class DiscoveryCache
         mixed $classes,
     ): array {
         if (!is_array($classes)) {
-            throw DiscoveryCacheException::malformed($path, "'globalMiddleware' must be an array");
+            throw DiscoveryCacheException::malformed(path: $path, reason: "'globalMiddleware' must be an array");
         }
 
         foreach ($classes as $i => $class) {
             if (!is_string($class)) {
-                throw DiscoveryCacheException::malformed($path, "globalMiddleware[$i] must be a string");
+                throw DiscoveryCacheException::malformed(path: $path, reason: "globalMiddleware[$i] must be a string");
             }
         }
 
@@ -490,7 +502,7 @@ class DiscoveryCache
         mixed $sections,
     ): array {
         if (!is_array($sections)) {
-            throw DiscoveryCacheException::malformed($path, "'sections' must be an array");
+            throw DiscoveryCacheException::malformed(path: $path, reason: "'sections' must be an array");
         }
 
         foreach ($sections as $key => $section) {
@@ -498,7 +510,7 @@ class DiscoveryCache
                 !is_string($key)
                 || !is_array($section)
             ) {
-                throw DiscoveryCacheException::malformed($path, "sections.$key must be an array");
+                throw DiscoveryCacheException::malformed(path: $path, reason: "sections.$key must be an array");
             }
         }
 
@@ -514,20 +526,20 @@ class DiscoveryCache
         mixed $records,
     ): array {
         if (!is_array($records)) {
-            throw DiscoveryCacheException::malformed($path, "'preferences' must be an array");
+            throw DiscoveryCacheException::malformed(path: $path, reason: "'preferences' must be an array");
         }
 
         $result = [];
         foreach ($records as $i => $record) {
             if (!is_array($record)) {
-                throw DiscoveryCacheException::malformed($path, "preferences[$i] must be an array");
+                throw DiscoveryCacheException::malformed(path: $path, reason: "preferences[$i] must be an array");
             }
             $this->assertStringField($path, $record, 'preferences', $i, 'replacement');
             $this->assertStringField($path, $record, 'preferences', $i, 'replaces');
 
             $result[] = new PreferenceRecord(
-                replacement: $record['replacement'],
-                replaces: $record['replaces'],
+                $record['replacement'],
+                $record['replaces'],
             );
         }
 
@@ -543,13 +555,13 @@ class DiscoveryCache
         mixed $records,
     ): array {
         if (!is_array($records)) {
-            throw DiscoveryCacheException::malformed($path, "'plugins' must be an array");
+            throw DiscoveryCacheException::malformed(path: $path, reason: "'plugins' must be an array");
         }
 
         $result = [];
         foreach ($records as $i => $record) {
             if (!is_array($record)) {
-                throw DiscoveryCacheException::malformed($path, "plugins[$i] must be an array");
+                throw DiscoveryCacheException::malformed(path: $path, reason: "plugins[$i] must be an array");
             }
             $this->assertStringField($path, $record, 'plugins', $i, 'pluginClass');
             $this->assertStringField($path, $record, 'plugins', $i, 'targetClass');
@@ -557,10 +569,10 @@ class DiscoveryCache
             $this->assertArrayField($path, $record, 'plugins', $i, 'afterMethods');
 
             $result[] = new PluginDefinition(
-                pluginClass: $record['pluginClass'],
-                targetClass: $record['targetClass'],
-                beforeMethods: $record['beforeMethods'],
-                afterMethods: $record['afterMethods'],
+                $record['pluginClass'],
+                $record['targetClass'],
+                $record['beforeMethods'],
+                $record['afterMethods'],
             );
         }
 
@@ -576,13 +588,13 @@ class DiscoveryCache
         mixed $records,
     ): array {
         if (!is_array($records)) {
-            throw DiscoveryCacheException::malformed($path, "'observers' must be an array");
+            throw DiscoveryCacheException::malformed(path: $path, reason: "'observers' must be an array");
         }
 
         $result = [];
         foreach ($records as $i => $record) {
             if (!is_array($record)) {
-                throw DiscoveryCacheException::malformed($path, "observers[$i] must be an array");
+                throw DiscoveryCacheException::malformed(path: $path, reason: "observers[$i] must be an array");
             }
             $this->assertStringField($path, $record, 'observers', $i, 'observerClass');
             $this->assertStringField($path, $record, 'observers', $i, 'eventClass');
@@ -590,10 +602,10 @@ class DiscoveryCache
             $this->assertBoolField($path, $record, 'observers', $i, 'async');
 
             $result[] = new ObserverDefinition(
-                observerClass: $record['observerClass'],
-                eventClass: $record['eventClass'],
-                priority: $record['priority'],
-                async: $record['async'],
+                $record['observerClass'],
+                $record['eventClass'],
+                $record['priority'],
+                $record['async'],
             );
         }
 
@@ -609,13 +621,13 @@ class DiscoveryCache
         mixed $records,
     ): array {
         if (!is_array($records)) {
-            throw DiscoveryCacheException::malformed($path, "'commands' must be an array");
+            throw DiscoveryCacheException::malformed(path: $path, reason: "'commands' must be an array");
         }
 
         $result = [];
         foreach ($records as $i => $record) {
             if (!is_array($record)) {
-                throw DiscoveryCacheException::malformed($path, "commands[$i] must be an array");
+                throw DiscoveryCacheException::malformed(path: $path, reason: "commands[$i] must be an array");
             }
             $this->assertStringField($path, $record, 'commands', $i, 'commandClass');
             $this->assertStringField($path, $record, 'commands', $i, 'name');
@@ -626,13 +638,13 @@ class DiscoveryCache
             $this->assertArrayField($path, $record, 'commands', $i, 'options');
 
             $result[] = new CommandDefinition(
-                commandClass: $record['commandClass'],
-                name: $record['name'],
-                description: $record['description'],
-                aliases: $record['aliases'],
-                flags: $record['flags'],
-                destructive: $record['destructive'],
-                options: $record['options'],
+                $record['commandClass'],
+                $record['name'],
+                $record['description'],
+                $record['aliases'],
+                $record['flags'],
+                $record['destructive'],
+                $record['options'],
             );
         }
 
@@ -652,10 +664,16 @@ class DiscoveryCache
         string $field,
     ): void {
         if (!array_key_exists($field, $record)) {
-            throw DiscoveryCacheException::malformed($path, $section . "[$index] missing required field '$field'");
+            throw DiscoveryCacheException::malformed(
+                path: $path,
+                reason: $section . "[$index] missing required field '$field'",
+            );
         }
         if (!is_string($record[$field])) {
-            throw DiscoveryCacheException::malformed($path, $section . "[$index].$field must be a string");
+            throw DiscoveryCacheException::malformed(
+                path: $path,
+                reason: $section . "[$index].$field must be a string",
+            );
         }
     }
 
@@ -672,10 +690,16 @@ class DiscoveryCache
         string $field,
     ): void {
         if (!array_key_exists($field, $record)) {
-            throw DiscoveryCacheException::malformed($path, $section . "[$index] missing required field '$field'");
+            throw DiscoveryCacheException::malformed(
+                path: $path,
+                reason: $section . "[$index] missing required field '$field'",
+            );
         }
         if (!is_array($record[$field])) {
-            throw DiscoveryCacheException::malformed($path, $section . "[$index].$field must be an array");
+            throw DiscoveryCacheException::malformed(
+                path: $path,
+                reason: $section . "[$index].$field must be an array",
+            );
         }
     }
 
@@ -692,10 +716,13 @@ class DiscoveryCache
         string $field,
     ): void {
         if (!array_key_exists($field, $record)) {
-            throw DiscoveryCacheException::malformed($path, $section . "[$index] missing required field '$field'");
+            throw DiscoveryCacheException::malformed(
+                path: $path,
+                reason: $section . "[$index] missing required field '$field'",
+            );
         }
         if (!is_int($record[$field])) {
-            throw DiscoveryCacheException::malformed($path, $section . "[$index].$field must be an int");
+            throw DiscoveryCacheException::malformed(path: $path, reason: $section . "[$index].$field must be an int");
         }
     }
 
@@ -712,10 +739,13 @@ class DiscoveryCache
         string $field,
     ): void {
         if (!array_key_exists($field, $record)) {
-            throw DiscoveryCacheException::malformed($path, $section . "[$index] missing required field '$field'");
+            throw DiscoveryCacheException::malformed(
+                path: $path,
+                reason: $section . "[$index] missing required field '$field'",
+            );
         }
         if (!is_bool($record[$field])) {
-            throw DiscoveryCacheException::malformed($path, $section . "[$index].$field must be a bool");
+            throw DiscoveryCacheException::malformed(path: $path, reason: $section . "[$index].$field must be a bool");
         }
     }
 }

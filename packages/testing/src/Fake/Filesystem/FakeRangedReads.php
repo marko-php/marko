@@ -38,7 +38,7 @@ readonly class FakeRangedReads implements RangedReadInterface
                 && $length < 1
             )
         ) {
-            throw FileRangeException::invalid($path, $offset, $length);
+            throw FileRangeException::invalid(path: $path, offset: $offset, length: $length);
         }
 
         $stream = $this->filesystem->readStream($path);
@@ -47,7 +47,7 @@ readonly class FakeRangedReads implements RangedReadInterface
         if ($offset >= $size) {
             fclose($stream);
 
-            throw FileRangeException::outsideFile($path, $offset, $size);
+            throw FileRangeException::outsideFile(path: $path, offset: $offset, size: $size);
         }
 
         fseek($stream, $offset);

@@ -52,7 +52,7 @@ describe('QueuedCookiesMiddleware', function (): void {
     it('gives the inbound request to CurrentRequest for the login throttle', function (): void {
         $currentRequest = new CurrentRequest();
         $middleware = new QueuedCookiesMiddleware(createQueuedCookiesJar(), $currentRequest);
-        $request = new Request(server: ['REMOTE_ADDR' => '203.0.113.7']);
+        $request = new Request(['REMOTE_ADDR' => '203.0.113.7']);
         $seen = null;
 
         $middleware->handle(

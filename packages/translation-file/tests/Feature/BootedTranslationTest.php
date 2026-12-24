@@ -255,10 +255,10 @@ describe('Booted file translations', function (): void {
 
     it('lets the project lang folder override a module', function (): void {
         $base = $this->projects[] = fileTranslationProject(
-            modules: [
+            [
                 'app/blog' => ['name' => 'app/blog', 'lang' => ['en/posts' => ['title' => 'App title']]],
             ],
-            projectLang: ['en/posts' => ['title' => 'Project title']],
+            ['en/posts' => ['title' => 'Project title']],
         );
 
         $translator = Application::boot($base)->container->get(TranslatorInterface::class);

@@ -6,7 +6,7 @@ use Marko\Log\Exceptions\LogException;
 
 it('stores message correctly', function () {
     $exception = new LogException(
-        message: 'Log error occurred',
+        'Log error occurred',
     );
 
     expect($exception->getMessage())->toBe('Log error occurred');
@@ -32,7 +32,7 @@ it('stores suggestion correctly', function () {
 
 it('defaults context to empty string', function () {
     $exception = new LogException(
-        message: 'Log error',
+        'Log error',
     );
 
     expect($exception->getContext())->toBe('');
@@ -40,7 +40,7 @@ it('defaults context to empty string', function () {
 
 it('defaults suggestion to empty string', function () {
     $exception = new LogException(
-        message: 'Log error',
+        'Log error',
     );
 
     expect($exception->getSuggestion())->toBe('');
@@ -48,7 +48,7 @@ it('defaults suggestion to empty string', function () {
 
 it('extends Exception', function () {
     $exception = new LogException(
-        message: 'Log error',
+        'Log error',
     );
 
     expect($exception)->toBeInstanceOf(Exception::class);

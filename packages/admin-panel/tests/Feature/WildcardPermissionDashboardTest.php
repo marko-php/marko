@@ -38,8 +38,8 @@ function wildcardDashboardPackageModule(
     $module = require $path . '/module.php';
 
     return new ModuleManifest(
-        name: $name,
-        version: '1.0.0',
+        $name,
+        '1.0.0',
         bindings: $module['bindings'] ?? [],
         singletons: $module['singletons'] ?? [],
         path: $path,
@@ -121,8 +121,8 @@ class OrdersSection implements AdminSectionInterface
 PHP);
 
     return new ModuleManifest(
-        name: 'app/wildcard-dashboard',
-        version: '1.0.0',
+        'app/wildcard-dashboard',
+        '1.0.0',
         path: $path,
     );
 }

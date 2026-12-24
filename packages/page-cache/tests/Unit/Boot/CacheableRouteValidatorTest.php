@@ -46,11 +46,11 @@ function makeValidatorRoutes(
 
 it('fails loudly when a cacheable route uses authentication middleware', function (): void {
     $routes = makeValidatorRoutes(new RouteDefinition(
-        method: 'GET',
-        path: '/account/orders',
-        controller: RouteValidatorFixtureController::class,
-        action: 'cached',
-        middleware: [AccountAuthMiddleware::class],
+        'GET',
+        '/account/orders',
+        RouteValidatorFixtureController::class,
+        'cached',
+        [AccountAuthMiddleware::class],
     ));
 
     expect(fn () => makeCacheableRouteValidator()->validate($routes))
@@ -59,11 +59,11 @@ it('fails loudly when a cacheable route uses authentication middleware', functio
 
 it('matches auth middleware patterns case-insensitively against the short class name', function (): void {
     $routes = makeValidatorRoutes(new RouteDefinition(
-        method: 'GET',
-        path: '/account',
-        controller: RouteValidatorFixtureController::class,
-        action: 'cached',
-        middleware: ['App\\Http\\RequireLogin'],
+        'GET',
+        '/account',
+        RouteValidatorFixtureController::class,
+        'cached',
+        ['App\\Http\\RequireLogin'],
     ));
 
     expect(fn () => makeCacheableRouteValidator(['requirelogin'])->validate($routes))
@@ -72,11 +72,11 @@ it('matches auth middleware patterns case-insensitively against the short class 
 
 it('allows cacheable routes whose middleware matches no auth pattern', function (): void {
     $routes = makeValidatorRoutes(new RouteDefinition(
-        method: 'GET',
-        path: '/products',
-        controller: RouteValidatorFixtureController::class,
-        action: 'cached',
-        middleware: [LocaleMiddleware::class],
+        'GET',
+        '/products',
+        RouteValidatorFixtureController::class,
+        'cached',
+        [LocaleMiddleware::class],
     ));
 
     makeCacheableRouteValidator()->validate($routes);
@@ -86,11 +86,11 @@ it('allows cacheable routes whose middleware matches no auth pattern', function 
 
 it('allows auth middleware on routes without #[Cacheable]', function (): void {
     $routes = makeValidatorRoutes(new RouteDefinition(
-        method: 'GET',
-        path: '/account',
-        controller: RouteValidatorFixtureController::class,
-        action: 'uncached',
-        middleware: [AccountAuthMiddleware::class],
+        'GET',
+        '/account',
+        RouteValidatorFixtureController::class,
+        'uncached',
+        [AccountAuthMiddleware::class],
     ));
 
     makeCacheableRouteValidator()->validate($routes);
@@ -101,19 +101,19 @@ it('allows auth middleware on routes without #[Cacheable]', function (): void {
 it('skips routes that exclude the page cache or the auth middleware', function (): void {
     $routes = makeValidatorRoutes(
         new RouteDefinition(
-            method: 'GET',
-            path: '/no-page-cache',
-            controller: RouteValidatorFixtureController::class,
-            action: 'cached',
-            middleware: [AccountAuthMiddleware::class],
+            'GET',
+            '/no-page-cache',
+            RouteValidatorFixtureController::class,
+            'cached',
+            [AccountAuthMiddleware::class],
             withoutMiddleware: [PageCacheMiddleware::class],
         ),
         new RouteDefinition(
-            method: 'GET',
-            path: '/no-auth',
-            controller: RouteValidatorFixtureController::class,
-            action: 'cached',
-            middleware: [AccountAuthMiddleware::class],
+            'GET',
+            '/no-auth',
+            RouteValidatorFixtureController::class,
+            'cached',
+            [AccountAuthMiddleware::class],
             withoutMiddleware: [AccountAuthMiddleware::class],
         ),
     );
@@ -125,11 +125,11 @@ it('skips routes that exclude the page cache or the auth middleware', function (
 
 it('skips routes whose method is never cached', function (): void {
     $routes = makeValidatorRoutes(new RouteDefinition(
-        method: 'POST',
-        path: '/account',
-        controller: RouteValidatorFixtureController::class,
-        action: 'cached',
-        middleware: [AccountAuthMiddleware::class],
+        'POST',
+        '/account',
+        RouteValidatorFixtureController::class,
+        'cached',
+        [AccountAuthMiddleware::class],
     ));
 
     makeCacheableRouteValidator()->validate($routes);
@@ -139,11 +139,11 @@ it('skips routes whose method is never cached', function (): void {
 
 it('disables the check when no auth middleware patterns are configured', function (): void {
     $routes = makeValidatorRoutes(new RouteDefinition(
-        method: 'GET',
-        path: '/account',
-        controller: RouteValidatorFixtureController::class,
-        action: 'cached',
-        middleware: [AccountAuthMiddleware::class],
+        'GET',
+        '/account',
+        RouteValidatorFixtureController::class,
+        'cached',
+        [AccountAuthMiddleware::class],
     ));
 
     makeCacheableRouteValidator([])->validate($routes);

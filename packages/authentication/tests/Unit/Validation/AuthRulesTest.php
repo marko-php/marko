@@ -71,26 +71,26 @@ function authRules(
     $registry = new GuardDriverRegistry();
     $registry->extend(
         'fake',
-        fn (string $name): GuardInterface => $guards[$name] ?? new FakeGuard(name: $name),
+        fn (string $name): GuardInterface => $guards[$name] ?? new FakeGuard($name),
     );
     $session = new FakeSession();
     $session->start();
 
     $manager = new AuthManager(
-        config: $config,
-        session: $session,
-        providerResolver: BoundProviderResolver::for(new FakeUserProvider()),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: $registry,
+        $config,
+        $session,
+        BoundProviderResolver::for(new FakeUserProvider()),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        $registry,
     );
 
     return new AuthRules(
-        authManager: $manager,
-        passwordVerifier: new PasswordVerifier(new BcryptPasswordHasher(cost: 4)),
-        config: $config,
+        $manager,
+        new PasswordVerifier(new BcryptPasswordHasher(4)),
+        $config,
     );
 }
 
@@ -98,8 +98,8 @@ function guardWithPassword(
     string $name,
     string $password,
 ): FakeGuard {
-    $guard = new FakeGuard(name: $name);
-    $guard->setUser(new FakeAuthenticatable(password: new BcryptPasswordHasher(cost: 4)->hash($password)));
+    $guard = new FakeGuard($name);
+    $guard->setUser(new FakeAuthenticatable(password: new BcryptPasswordHasher(4)->hash($password)));
 
     return $guard;
 }
@@ -140,7 +140,7 @@ describe('password', function (): void {
 
     it('reads every password config key', function (string $key, mixed $value, string $failing): void {
         $defaults = authRules()->password();
-        $configured = authRules(overrides: [$key => $value])->password();
+        $configured = authRules([$key => $value])->password();
 
         expect($defaults->passes('password', $failing, []))->toBeTrue()
             ->and($configured->passes('password', $failing, []))->toBeFalse();
@@ -158,7 +158,7 @@ describe('password', function (): void {
     })->with(array_keys(passwordDefaults()));
 
     it('rejects a configured minimum below one', function (): void {
-        expect(fn () => authRules(overrides: ['authentication.password.min' => 0])->password())
+        expect(fn () => authRules(['authentication.password.min' => 0])->password())
             ->toThrow(AuthException::class, 'authentication.password.min must be a positive integer, got 0');
     });
 

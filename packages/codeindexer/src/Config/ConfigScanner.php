@@ -90,10 +90,10 @@ class ConfigScanner
     ): array {
         return array_map(
             fn (string $file): ConfigFileEntry => new ConfigFileEntry(
-                name: basename($file, '.php'),
-                module: $moduleName,
-                file: $file,
-                openPrefixes: $this->readFile($file, $moduleName)['openPrefixes'],
+                basename($file, '.php'),
+                $moduleName,
+                $file,
+                $this->readFile($file, $moduleName)['openPrefixes'],
             ),
             glob($configDir . '/*.php') ?: [],
         );
@@ -262,90 +262,90 @@ class ConfigScanner
 
             if ($valueNode instanceof String_) {
                 $entries[] = new ConfigKeyEntry(
-                    key: $fullKey,
-                    type: 'string',
-                    defaultValue: $valueNode->value,
-                    module: $moduleName,
-                    file: $file,
-                    line: $valueNode->getLine(),
+                    $fullKey,
+                    'string',
+                    $valueNode->value,
+                    $moduleName,
+                    $file,
+                    $valueNode->getLine(),
                 );
             } elseif ($valueNode instanceof Int_) {
                 $entries[] = new ConfigKeyEntry(
-                    key: $fullKey,
-                    type: 'int',
-                    defaultValue: $valueNode->value,
-                    module: $moduleName,
-                    file: $file,
-                    line: $valueNode->getLine(),
+                    $fullKey,
+                    'int',
+                    $valueNode->value,
+                    $moduleName,
+                    $file,
+                    $valueNode->getLine(),
                 );
             } elseif ($valueNode instanceof Float_) {
                 $entries[] = new ConfigKeyEntry(
-                    key: $fullKey,
-                    type: 'float',
-                    defaultValue: $valueNode->value,
-                    module: $moduleName,
-                    file: $file,
-                    line: $valueNode->getLine(),
+                    $fullKey,
+                    'float',
+                    $valueNode->value,
+                    $moduleName,
+                    $file,
+                    $valueNode->getLine(),
                 );
             } elseif ($valueNode instanceof ConstFetch) {
                 $name = strtolower($valueNode->name->toString());
                 if ($name === 'true') {
                     $entries[] = new ConfigKeyEntry(
-                        key: $fullKey,
-                        type: 'bool',
-                        defaultValue: true,
-                        module: $moduleName,
-                        file: $file,
-                        line: $valueNode->getLine(),
+                        $fullKey,
+                        'bool',
+                        true,
+                        $moduleName,
+                        $file,
+                        $valueNode->getLine(),
                     );
                 } elseif ($name === 'false') {
                     $entries[] = new ConfigKeyEntry(
-                        key: $fullKey,
-                        type: 'bool',
-                        defaultValue: false,
-                        module: $moduleName,
-                        file: $file,
-                        line: $valueNode->getLine(),
+                        $fullKey,
+                        'bool',
+                        false,
+                        $moduleName,
+                        $file,
+                        $valueNode->getLine(),
                     );
                 } elseif ($name === 'null') {
                     $entries[] = new ConfigKeyEntry(
-                        key: $fullKey,
-                        type: 'null',
-                        defaultValue: null,
-                        module: $moduleName,
-                        file: $file,
-                        line: $valueNode->getLine(),
+                        $fullKey,
+                        'null',
+                        null,
+                        $moduleName,
+                        $file,
+                        $valueNode->getLine(),
                     );
                 } else {
                     $entries[] = new ConfigKeyEntry(
-                        key: $fullKey,
-                        type: 'dynamic',
-                        defaultValue: null,
-                        module: $moduleName,
-                        file: $file,
-                        line: $valueNode->getLine(),
+                        $fullKey,
+                        'dynamic',
+                        null,
+                        $moduleName,
+                        $file,
+                        $valueNode->getLine(),
                     );
                 }
             } elseif ($valueNode instanceof Array_) {
                 // The value is not recorded, as for `dynamic`: readers print the default with
                 // var_export(), and an array would spread over several lines.
                 $entries[] = new ConfigKeyEntry(
-                    key: $fullKey,
-                    type: 'array',
-                    defaultValue: null,
-                    module: $moduleName,
-                    file: $file,
-                    line: $valueNode->getLine(),
+                    $fullKey,
+                    'array',
+                    null,
+                    $moduleName,
+                    $file,
+                    $valueNode->getLine(),
                 );
                 $entries = [...$entries, ...$this->flattenArray($valueNode, $fullKey, $file, $moduleName)];
             } else {
                 $entries[] = new ConfigKeyEntry(
-                    key: $fullKey,
-                    type: 'dynamic',
-                    defaultValue: null,
-                    module: $moduleName,
-                    file: $file,
-                    line: $valueNode->getLine(),
+                    $fullKey,
+                    'dynamic',
+                    null,
+                    $moduleName,
+                    $file,
+                    $valueNode->getLine(),
                 );
             }
         }

@@ -30,8 +30,8 @@ afterEach(function () use (&$tmpDir): void {
 
 it('writes an empty marker file per page into each tag directory when storing with tags', function (): void {
     $request = createTestRequest('GET', '/product/1');
-    $response = new Response(body: '<html>product</html>', statusCode: 200);
-    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: ['product-1', 'category-5']);
+    $response = new Response('<html>product</html>', 200);
+    $policy = new CachePolicy(Duration::fromSeconds(3600), ['product-1', 'category-5']);
 
     $this->driver->store($request, $response, $policy);
 
@@ -46,8 +46,8 @@ it('writes an empty marker file per page into each tag directory when storing wi
 
 it('keeps a single marker when the same page is stored twice under a tag', function (): void {
     $request = createTestRequest('GET', '/product/1');
-    $response = new Response(body: '<html>product</html>', statusCode: 200);
-    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: ['product-1']);
+    $response = new Response('<html>product</html>', 200);
+    $policy = new CachePolicy(Duration::fromSeconds(3600), ['product-1']);
 
     $this->driver->store($request, $response, $policy);
     $this->driver->store($request, $response, $policy);
@@ -56,8 +56,8 @@ it('keeps a single marker when the same page is stored twice under a tag', funct
 });
 
 it('does not read or rewrite a shared index when tagging pages', function (): void {
-    $response = new Response(body: 'body', statusCode: 200);
-    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: ['product']);
+    $response = new Response('body', 200);
+    $policy = new CachePolicy(Duration::fromSeconds(3600), ['product']);
 
     for ($i = 0; $i < 25; $i++) {
         $this->driver->store(createTestRequest('GET', "/product/$i"), $response, $policy);
@@ -74,12 +74,12 @@ it('deletes all pages tagged with a given tag when purgeTag is called', function
     $request1 = createTestRequest('GET', '/product/1');
     $request2 = createTestRequest('GET', '/product/2');
     $untagged = createTestRequest('GET', '/about');
-    $response = new Response(body: 'body', statusCode: 200);
-    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: ['product']);
+    $response = new Response('body', 200);
+    $policy = new CachePolicy(Duration::fromSeconds(3600), ['product']);
 
     $this->driver->store($request1, $response, $policy);
     $this->driver->store($request2, $response, $policy);
-    $this->driver->store($untagged, $response, new CachePolicy(ttl: Duration::fromSeconds(3600), tags: ['about']));
+    $this->driver->store($untagged, $response, new CachePolicy(Duration::fromSeconds(3600), ['about']));
 
     $pageFile1 = $this->tmpDir . '/pages/' . CacheKey::fromRequest($request1, [])->hash() . '.cache';
     $pageFile2 = $this->tmpDir . '/pages/' . CacheKey::fromRequest($request2, [])->hash() . '.cache';
@@ -97,8 +97,8 @@ it('deletes all pages tagged with a given tag when purgeTag is called', function
 
 it('deletes the tag directory after purgeTag completes', function (): void {
     $request = createTestRequest('GET', '/product/1');
-    $response = new Response(body: 'body', statusCode: 200);
-    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: ['product-tag']);
+    $response = new Response('body', 200);
+    $policy = new CachePolicy(Duration::fromSeconds(3600), ['product-tag']);
 
     $this->driver->store($request, $response, $policy);
 
@@ -117,8 +117,8 @@ it('returns true from purgeTag when no tag directory exists for that tag', funct
 
 it('tolerates missing page files referenced by a tag marker', function (): void {
     $request = createTestRequest('GET', '/product/1');
-    $response = new Response(body: 'body', statusCode: 200);
-    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: ['product']);
+    $response = new Response('body', 200);
+    $policy = new CachePolicy(Duration::fromSeconds(3600), ['product']);
 
     $this->driver->store($request, $response, $policy);
 
@@ -149,9 +149,9 @@ it('ignores marker files whose names are not page hashes when purging a tag', fu
 it('deletes all tag directories in addition to page files when clear is called', function (): void {
     $request1 = createTestRequest('GET', '/page1');
     $request2 = createTestRequest('GET', '/page2');
-    $response = new Response(body: 'body', statusCode: 200);
-    $policy1 = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: ['tag-a']);
-    $policy2 = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: ['tag-b']);
+    $response = new Response('body', 200);
+    $policy1 = new CachePolicy(Duration::fromSeconds(3600), ['tag-a']);
+    $policy2 = new CachePolicy(Duration::fromSeconds(3600), ['tag-b']);
 
     $this->driver->store($request1, $response, $policy1);
     $this->driver->store($request2, $response, $policy2);
@@ -170,8 +170,8 @@ it('purges pages listed in a legacy serialized tag index written by earlier vers
     $request = createTestRequest('GET', '/legacy');
     $this->driver->store(
         $request,
-        new Response(body: 'old', statusCode: 200),
-        new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []),
+        new Response('old', 200),
+        new CachePolicy(Duration::fromSeconds(3600), []),
     );
     $hash = CacheKey::fromRequest($request, [])->hash();
 
@@ -221,8 +221,8 @@ it('raises no PHP error when purgeTag cannot remove a tag marker or its director
     $request = createTestRequest('GET', '/product/1');
     $this->driver->store(
         $request,
-        new Response(body: 'product'),
-        new CachePolicy(ttl: Duration::fromSeconds(3600), tags: ['product-1']),
+        new Response('product'),
+        new CachePolicy(Duration::fromSeconds(3600), ['product-1']),
     );
     $tagDir = ($this->tagDir)('product-1');
     $errors = [];

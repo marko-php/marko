@@ -31,14 +31,14 @@ describe('Seeder Attribute', function (): void {
     });
 
     it('can be instantiated with name only', function (): void {
-        $seeder = new Seeder(name: 'users');
+        $seeder = new Seeder('users');
 
         expect($seeder->name)->toBe('users')
             ->and($seeder->order)->toBe(0);
     });
 
     it('can be instantiated with name and order', function (): void {
-        $seeder = new Seeder(name: 'posts', order: 10);
+        $seeder = new Seeder('posts', 10);
 
         expect($seeder->name)->toBe('posts')
             ->and($seeder->order)->toBe(10);

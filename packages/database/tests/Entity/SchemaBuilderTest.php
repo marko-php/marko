@@ -729,12 +729,12 @@ it(
     'throws when a column references value is not in table dot column format',
     function (string $references): void {
         $metadata = new EntityMetadata(
-            entityClass: Entity::class,
-            tableName: 'posts',
-            primaryKey: 'id',
+            Entity::class,
+            'posts',
+            'id',
             columns: [
-                new ColumnMetadata(name: 'id', type: 'int', primaryKey: true),
-                new ColumnMetadata(name: 'user_id', type: 'int', references: $references),
+                new ColumnMetadata('id', 'int', primaryKey: true),
+                new ColumnMetadata('user_id', 'int', references: $references),
             ],
         );
         $exception = null;
@@ -754,7 +754,7 @@ it(
 )->with(['users', 'users.', '.id', 'public.users.id']);
 
 it('throws when an extender column references value is not in table dot column format', function (): void {
-    $columns = [new ColumnMetadata(name: 'team_id', type: 'int', references: 'teams')];
+    $columns = [new ColumnMetadata('team_id', 'int', references: 'teams')];
     $exception = null;
 
     try {

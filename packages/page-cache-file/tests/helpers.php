@@ -39,7 +39,7 @@ function createTestRequest(
         $server['HTTPS'] = 'on';
     }
 
-    return new Request(server: $server, query: $query);
+    return new Request($server, $query);
 }
 
 function createPageCacheFileDriver(

@@ -32,9 +32,9 @@ readonly class WebhookDeliveryService
         int $attempt,
     ): void {
         $webhookAttempt = new WebhookAttempt(
-            webhookUrl: $payload->url,
-            event: $payload->event,
-            attemptNumber: $attempt,
+            $payload->url,
+            $payload->event,
+            $attempt,
         );
 
         $webhookAttempt->statusCode = $response->statusCode;
@@ -53,9 +53,9 @@ readonly class WebhookDeliveryService
         int $attempt,
     ): void {
         $webhookAttempt = new WebhookAttempt(
-            webhookUrl: $payload->url,
-            event: $payload->event,
-            attemptNumber: $attempt,
+            $payload->url,
+            $payload->event,
+            $attempt,
         );
 
         $webhookAttempt->statusCode = $response->statusCode;
@@ -72,9 +72,9 @@ readonly class WebhookDeliveryService
         int $attempt,
     ): void {
         $webhookAttempt = new WebhookAttempt(
-            webhookUrl: $payload->url,
-            event: $payload->event,
-            attemptNumber: $attempt,
+            $payload->url,
+            $payload->event,
+            $attempt,
         );
 
         $webhookAttempt->errorMessage = $error;

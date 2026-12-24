@@ -28,7 +28,7 @@ class RecordingLoginThrottle implements LoginThrottleInterface
         $this->calls[] = $user === null ? "check:$guard" : "check-user:$guard";
 
         if ($this->lockedOut) {
-            throw TooManyLoginAttemptsException::lockedOut($guard, Duration::fromSeconds(30));
+            throw TooManyLoginAttemptsException::lockedOut(guard: $guard, retryAfter: Duration::fromSeconds(30));
         }
     }
 
@@ -57,9 +57,9 @@ function createThrottledGuard(
     $session->start();
 
     return new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
         loginThrottle: $throttle,
     );
 }
@@ -67,7 +67,7 @@ function createThrottledGuard(
 function createPasswordProvider(): FakeUserProvider
 {
     return new FakeUserProvider(
-        [42 => new FakeAuthenticatable(id: 42)],
+        [42 => new FakeAuthenticatable(42)],
         fn ($user, array $credentials): bool => ($credentials['password'] ?? null) === 'secret',
     );
 }
@@ -105,10 +105,10 @@ describe('SessionGuard login throttling', function (): void {
     });
 
     it('rejects a locked-out attempt before looking the user up, even with the right password', function (): void {
-        $throttle = new RecordingLoginThrottle(lockedOut: true);
+        $throttle = new RecordingLoginThrottle(true);
         $lookups = 0;
         $provider = new FakeUserProvider(
-            [42 => new FakeAuthenticatable(id: 42)],
+            [42 => new FakeAuthenticatable(42)],
             function () use (&$lookups): bool {
                 $lookups++;
 

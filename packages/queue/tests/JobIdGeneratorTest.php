@@ -22,7 +22,7 @@ describe('JobIdGenerator', function (): void {
     });
 
     it('takes job ids from the injected UUID generator', function (): void {
-        $uuidGenerator = new FakeUuidGenerator(uuids: ['11111111-1111-4111-8111-111111111111']);
+        $uuidGenerator = new FakeUuidGenerator(['11111111-1111-4111-8111-111111111111']);
 
         expect(new JobIdGenerator($uuidGenerator)->generate())->toBe('11111111-1111-4111-8111-111111111111');
     });
@@ -31,7 +31,7 @@ describe('JobIdGenerator', function (): void {
         $container = new Container();
         $container->instance(
             UuidGeneratorInterface::class,
-            new FakeUuidGenerator(uuids: ['22222222-2222-4222-8222-222222222222']),
+            new FakeUuidGenerator(['22222222-2222-4222-8222-222222222222']),
         );
 
         expect($container->get(JobIdGenerator::class)->generate())->toBe('22222222-2222-4222-8222-222222222222');

@@ -117,7 +117,7 @@ describe('TwoFactorChallenge', function (): void {
         $harness->enableTwoFactor();
         $harness->authManager()->attempt(['email' => 'ada@example.com']);
 
-        $harness->challenge()->verify($harness->currentCode(), remember: true);
+        $harness->challenge()->verify($harness->currentCode(), true);
 
         expect($harness->events->dispatched(LoginEvent::class)[0]->remember)->toBeTrue();
     });
@@ -125,7 +125,7 @@ describe('TwoFactorChallenge', function (): void {
     it('keeps the remember flag given to attempt() when verify() is called without one', function (): void {
         $harness = new TwoFactorHarness();
         $harness->enableTwoFactor();
-        $harness->authManager()->attempt(['email' => 'ada@example.com'], remember: true);
+        $harness->authManager()->attempt(['email' => 'ada@example.com'], true);
 
         $harness->challenge()->verify($harness->currentCode());
 
@@ -138,9 +138,9 @@ describe('TwoFactorChallenge', function (): void {
     it('lets verify(remember: false) override the remember flag given to attempt()', function (): void {
         $harness = new TwoFactorHarness();
         $harness->enableTwoFactor();
-        $harness->authManager()->attempt(['email' => 'ada@example.com'], remember: true);
+        $harness->authManager()->attempt(['email' => 'ada@example.com'], true);
 
-        $harness->challenge()->verify($harness->currentCode(), remember: false);
+        $harness->challenge()->verify($harness->currentCode(), false);
 
         expect($harness->events->dispatched(LoginEvent::class)[0]->remember)->toBeFalse();
     });
@@ -521,13 +521,13 @@ describe('TwoFactorChallenge lockout lengths', function (): void {
         $rateLimiter = $this->createStub(RateLimiterInterface::class);
         $rateLimiter->method('attempt')->willReturn(new RateLimitResult(false, 0, $limiterRetryAfter));
         $challenge = new TwoFactorChallenge(
-            authManager: $harness->authManager(),
-            twoFactorManager: $harness->manager(),
-            twoFactorConfig: $harness->twoFactorConfig(),
-            rateLimiter: $rateLimiter,
-            eventDispatcher: $harness->events,
-            cache: $harness->recordCache(),
-            clock: $harness->clock,
+            $harness->authManager(),
+            $harness->manager(),
+            $harness->twoFactorConfig(),
+            $rateLimiter,
+            $harness->events,
+            $harness->recordCache(),
+            $harness->clock,
         );
         $harness->authManager()->attempt(['email' => 'ada@example.com']);
 

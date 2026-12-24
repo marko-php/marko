@@ -15,8 +15,8 @@ describe('roadrunner module.php', function (): void {
         $container = new Container();
 
         (new BindingRegistry($container))->registerModule(new ModuleManifest(
-            name: 'marko/roadrunner',
-            version: 'dev',
+            'marko/roadrunner',
+            'dev',
             bindings: $moduleConfig['bindings'],
             singletons: $moduleConfig['singletons'],
         ));

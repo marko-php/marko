@@ -58,9 +58,9 @@ function createDevDownCommand(
     $pidFile ??= new PidFile($dir);
 
     $command = new DevDownCommand(
-        config: $fakeConfig,
-        dockerDetector: $dockerDetector,
-        pidFile: $pidFile,
+        $fakeConfig,
+        $dockerDetector,
+        $pidFile,
     );
 
     return ['command' => $command, 'pidFile' => $pidFile, 'tmpDir' => $dir];
@@ -208,8 +208,8 @@ it('runs docker compose down using detector when compose file exists', function 
     file_put_contents($tmpDir . '/compose.yaml', "version: '3'\nservices:\n  app:\n    image: nginx\n");
 
     ['command' => $command, 'pidFile' => $pidFile] = createDevDownCommand(
-        config: ['dev.docker' => true],
-        tmpDir: $tmpDir,
+        ['dev.docker' => true],
+        $tmpDir,
     );
     $pidFile->write([
         new ProcessEntry('docker', 0, 'docker compose -f compose.yaml up -d', 0, date('c')),
@@ -229,7 +229,7 @@ it('runs docker compose down using detector when compose file exists', function 
 
 it('does not execute a command string stored in the dev file', function (): void {
     ['command' => $command, 'pidFile' => $pidFile, 'tmpDir' => $tmpDir] = createDevDownCommand(
-        config: ['dev.docker' => true],
+        ['dev.docker' => true],
     );
     $marker = $tmpDir . '/executed-' . bin2hex(random_bytes(6));
     // No compose file in tmpDir: the detector returns null, so only the stored command is left
@@ -246,7 +246,7 @@ it('does not execute a command string stored in the dev file', function (): void
 
 it('tells the user to stop docker themselves when no down command can be derived', function (): void {
     ['command' => $command, 'pidFile' => $pidFile, 'tmpDir' => $tmpDir] = createDevDownCommand(
-        config: ['dev.docker' => true],
+        ['dev.docker' => true],
     );
     $pidFile->write([
         new ProcessEntry('docker', 0, "docker compose -f \e[31mcompose.yaml up -d", 0, date('c')),
@@ -267,7 +267,7 @@ it('tells the user to stop docker themselves when no down command can be derived
 
 it('uses config string to derive docker down command', function (): void {
     ['command' => $command, 'pidFile' => $pidFile, 'tmpDir' => $tmpDir] = createDevDownCommand(
-        config: ['dev.docker' => 'docker compose -f docker-compose.dev.yaml up'],
+        ['dev.docker' => 'docker compose -f docker-compose.dev.yaml up'],
     );
     $pidFile->write([
         new ProcessEntry('docker', 0, 'docker compose -f docker-compose.dev.yaml up -d', 0, date('c')),
@@ -290,8 +290,8 @@ it('stops docker via config detection even without PID file', function (): void 
     file_put_contents($tmpDir . '/compose.yaml', "version: '3'\nservices:\n  app:\n    image: nginx\n");
 
     ['command' => $command] = createDevDownCommand(
-        config: ['dev.docker' => true],
-        tmpDir: $tmpDir,
+        ['dev.docker' => true],
+        $tmpDir,
     );
     // No PID file written — simulates foreground mode or lost state
 
@@ -313,8 +313,8 @@ it('stops docker via config even when PID file has no docker entry', function ()
     file_put_contents($tmpDir . '/compose.yaml', "version: '3'\nservices:\n  app:\n    image: nginx\n");
 
     ['command' => $command, 'pidFile' => $pidFile] = createDevDownCommand(
-        config: ['dev.docker' => true],
-        tmpDir: $tmpDir,
+        ['dev.docker' => true],
+        $tmpDir,
     );
     // PID file has only PHP, not docker
     $pidFile->write([
@@ -378,7 +378,7 @@ it('kills entire process group when stopping a process', function (): void {
 
 it('does not stop docker when config is false', function (): void {
     ['command' => $command, 'pidFile' => $pidFile, 'tmpDir' => $tmpDir] = createDevDownCommand(
-        config: ['dev.docker' => false],
+        ['dev.docker' => false],
     );
     $pidFile->write([
         new ProcessEntry('php', devserverDeadPid(), 'php -S localhost:8000 -t public/', 8000, date('c')),
@@ -398,7 +398,7 @@ it('does not stop docker when config is false', function (): void {
 
 it('does not signal a stored pid of one or less', function (int $storedPid): void {
     $tmpDir = devDownTmpDir();
-    $recorder = new RecordingPidFile($tmpDir, processAlive: true, groupLeader: $storedPid, groupAlive: true);
+    $recorder = new RecordingPidFile($tmpDir, true, $storedPid, true);
 
     $recorder->killProcessGroup($storedPid);
 
@@ -414,7 +414,7 @@ it('does not signal a stored pid of one or less', function (int $storedPid): voi
 
 it('reports a stored pid of one or less as invalid', function (): void {
     $tmpDir = devDownTmpDir();
-    $recorder = new RecordingPidFile($tmpDir, processAlive: true, groupLeader: 1, groupAlive: true);
+    $recorder = new RecordingPidFile($tmpDir, true, 1, true);
     ['command' => $command] = createDevDownCommand(tmpDir: $tmpDir, pidFile: $recorder);
     $recorder->write([new ProcessEntry('php', 1, 'php -S localhost:8000', 8000, date('c'))]);
 
@@ -429,7 +429,7 @@ it('reports a stored pid of one or less as invalid', function (): void {
 
 it('does not signal a running pid that is not its own process group leader', function (): void {
     $tmpDir = devDownTmpDir();
-    $recorder = new RecordingPidFile($tmpDir, processAlive: true, groupLeader: 4000, groupAlive: true);
+    $recorder = new RecordingPidFile($tmpDir, true, 4000, true);
 
     $recorder->killProcessGroup(4242);
 
@@ -444,7 +444,7 @@ it('does not signal a running pid that is not its own process group leader', fun
 
 it('reports and removes a stale entry instead of signalling it', function (): void {
     $tmpDir = devDownTmpDir();
-    $recorder = new RecordingPidFile($tmpDir, processAlive: true, groupLeader: 4000, groupAlive: true);
+    $recorder = new RecordingPidFile($tmpDir, true, 4000, true);
     ['command' => $command] = createDevDownCommand(tmpDir: $tmpDir, pidFile: $recorder);
     $recorder->write([new ProcessEntry('php', 4242, 'php -S localhost:8000', 8000, date('c'))]);
 

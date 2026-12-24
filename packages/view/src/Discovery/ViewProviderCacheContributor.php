@@ -81,7 +81,10 @@ readonly class ViewProviderCacheContributor implements DiscoveryCacheContributor
             || !array_is_list($classes)
             || !array_all($classes, is_string(?))
         ) {
-            throw DiscoveryCacheException::malformedSection(self::KEY, "$field must be a list of class names");
+            throw DiscoveryCacheException::malformedSection(
+                key: self::KEY,
+                reason: "$field must be a list of class names",
+            );
         }
 
         /** @var list<string> $classes */

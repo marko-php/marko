@@ -48,11 +48,11 @@ class IntegrationDatabase
         }
 
         return SharedConnectionContainer::config(
-            host: $host,
-            port: (int) self::value($env, 'MARKO_TEST_MYSQL_PORT', '3306'),
-            database: self::value($env, 'MARKO_TEST_MYSQL_DATABASE', 'marko_test'),
-            username: self::value($env, 'MARKO_TEST_MYSQL_USERNAME', 'root'),
-            password: $env['MARKO_TEST_MYSQL_PASSWORD'] ?? '',
+            $host,
+            (int) self::value($env, 'MARKO_TEST_MYSQL_PORT', '3306'),
+            self::value($env, 'MARKO_TEST_MYSQL_DATABASE', 'marko_test'),
+            self::value($env, 'MARKO_TEST_MYSQL_USERNAME', 'root'),
+            $env['MARKO_TEST_MYSQL_PASSWORD'] ?? '',
         );
     }
 

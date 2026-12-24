@@ -134,13 +134,17 @@ class AmphpSseServer
             ),
             [],
             ['GET', 'HEAD', 'OPTIONS'],
-            new DefaultHttpDriverFactory($psrLogger, streamTimeout: Durations::toSeconds($this->streamTimeout())),
+            new DefaultHttpDriverFactory($psrLogger, Durations::toSeconds($this->streamTimeout())),
         );
 
         try {
             $httpServer->expose($address);
         } catch (SocketException $e) {
-            throw AmphpBroadcastException::serverStartFailed($address, $e->getMessage(), $e);
+            throw AmphpBroadcastException::serverStartFailed(
+                address: $address,
+                reason: $e->getMessage(),
+                previous: $e,
+            );
         }
 
         $channelHub = $this->channelHub;
@@ -160,7 +164,11 @@ class AmphpSseServer
                 new DefaultErrorHandler(),
             );
         } catch (Throwable $e) {
-            throw AmphpBroadcastException::serverStartFailed($address, $e->getMessage(), $e);
+            throw AmphpBroadcastException::serverStartFailed(
+                address: $address,
+                reason: $e->getMessage(),
+                previous: $e,
+            );
         }
 
         $this->httpServer = $httpServer;

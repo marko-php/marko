@@ -9,7 +9,7 @@ use Marko\Testing\Fake\FakeUserProvider;
 return [
     'bindings' => [
         UserProviderInterface::class => static fn (): UserProviderInterface => new FakeUserProvider(
-            users: [1 => new FakeAuthenticatable(id: 1)],
+            [1 => new FakeAuthenticatable(1)],
         ),
     ],
 ];

@@ -6,11 +6,11 @@ use Marko\Authentication\Event\LogoutEvent;
 use Marko\Testing\Fake\FakeAuthenticatable;
 
 it('creates LogoutEvent with user and guard name', function () {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
 
     $event = new LogoutEvent(
-        user: $user,
-        guard: 'web',
+        $user,
+        'web',
     );
 
     expect($event->user)->toBe($user)

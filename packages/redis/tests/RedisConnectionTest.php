@@ -47,7 +47,7 @@ function createScriptedRedisConnection(
         public function __construct(
             #[SensitiveParameter] ?string $password,
         ) {
-            parent::__construct(host: '127.0.0.1', port: 6379, password: $password, database: 3, scheme: 'tcp');
+            parent::__construct('127.0.0.1', 6379, $password, 3, 'tcp');
         }
 
         protected function createClient(): ClientInterface
@@ -83,7 +83,7 @@ function createTestableRedisConnection(
         public function __construct(
             private readonly ClientInterface $mockClient,
         ) {
-            parent::__construct(host: '127.0.0.1', port: 6379, password: null, database: 0, scheme: 'tcp');
+            parent::__construct('127.0.0.1', 6379, null, 0, 'tcp');
         }
 
         protected function createClient(): ClientInterface
@@ -106,11 +106,11 @@ describe('RedisConnection', function (): void {
                 public function __construct()
                 {
                     parent::__construct(
-                        host: 'redis.internal',
-                        port: 6390,
-                        password: null,
-                        database: 0,
-                        scheme: 'tcp',
+                        'redis.internal',
+                        6390,
+                        null,
+                        0,
+                        'tcp',
                     );
                 }
 
@@ -152,11 +152,11 @@ describe('RedisConnection', function (): void {
 
     it('throws RedisConnectionException when nothing listens on the port', function (): void {
         $connection = new RedisConnection(
-            host: '127.0.0.1',
-            port: 1,
-            password: 'hunter2-secret',
-            database: 0,
-            scheme: 'tcp',
+            '127.0.0.1',
+            1,
+            'hunter2-secret',
+            0,
+            'tcp',
         );
         $failure = null;
 
@@ -215,11 +215,11 @@ describe('RedisConnection', function (): void {
 
     it('exposes the host, port, password, database and scheme it was created with', function (): void {
         $connection = new RedisConnection(
-            host: 'redis.example.com',
-            port: 6380,
-            password: 'secret',
-            database: 2,
-            scheme: 'tcp',
+            'redis.example.com',
+            6380,
+            'secret',
+            2,
+            'tcp',
         );
 
         expect($connection->host)->toBe('redis.example.com')
@@ -230,7 +230,7 @@ describe('RedisConnection', function (): void {
     });
 
     it('builds plain tcp parameters without TLS context options', function (): void {
-        $connection = new RedisConnection(host: '127.0.0.1', port: 6379, password: null, database: 1, scheme: 'tcp');
+        $connection = new RedisConnection('127.0.0.1', 6379, null, 1, 'tcp');
 
         expect($connection->connectionParameters())->toBe([
             'scheme' => 'tcp',
@@ -241,18 +241,18 @@ describe('RedisConnection', function (): void {
     });
 
     it('omits the password from the parameters when it is null', function (): void {
-        $connection = new RedisConnection(host: '127.0.0.1', port: 6379, password: null, database: 0, scheme: 'tcp');
+        $connection = new RedisConnection('127.0.0.1', 6379, null, 0, 'tcp');
 
         expect($connection->connectionParameters())->not->toHaveKey('password');
     });
 
     it('builds TLS connection parameters that verify the server certificate and host name', function (): void {
         $connection = new RedisConnection(
-            host: 'cache.example.com',
-            port: 6380,
-            password: 'secret',
-            database: 0,
-            scheme: 'tls',
+            'cache.example.com',
+            6380,
+            'secret',
+            0,
+            'tls',
         );
 
         expect($connection->connectionParameters())->toBe([
@@ -271,11 +271,11 @@ describe('RedisConnection', function (): void {
 
     it('throws RedisConnectionException for an unknown scheme', function (): void {
         expect(fn () => new RedisConnection(
-            host: '127.0.0.1',
-            port: 6379,
-            password: null,
-            database: 0,
-            scheme: 'rediss',
+            '127.0.0.1',
+            6379,
+            null,
+            0,
+            'rediss',
         ))->toThrow(RedisConnectionException::class, "Invalid Redis connection scheme 'rediss'");
     });
 

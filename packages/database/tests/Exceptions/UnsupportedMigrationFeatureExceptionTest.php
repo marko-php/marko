@@ -12,21 +12,33 @@ function migrationCapabilityCases(): array
 {
     return [
         'partialIndexNotSupported' => [
-            fn (): MigrationException => MigrationException::partialIndexNotSupported('idx_active', 'MySQL'),
+            fn (): MigrationException => MigrationException::partialIndexNotSupported(
+                indexName: 'idx_active',
+                driver: 'MySQL',
+            ),
             "Index 'idx_active' declares a WHERE predicate, but MySQL does not support partial indexes",
             "While generating SQL for index 'idx_active'",
             "Remove 'where' from the #[Index] attribute",
             'MySQL',
         ],
         'columnChangeNotSupported' => [
-            fn (): MigrationException => MigrationException::columnChangeNotSupported('posts', 'id', 'SQLite', 'type'),
+            fn (): MigrationException => MigrationException::columnChangeNotSupported(
+                table: 'posts',
+                column: 'id',
+                driver: 'SQLite',
+                change: 'type',
+            ),
             "Cannot change the type of column 'posts.id' in place on SQLite",
             "While generating SQL to modify column 'posts.id'",
             'Write this change by hand in a migration',
             'SQLite',
         ],
         'unsupportedIndexType' => [
-            fn (): MigrationException => MigrationException::unsupportedIndexType('idx_body', 'fulltext', 'SQLite'),
+            fn (): MigrationException => MigrationException::unsupportedIndexType(
+                indexName: 'idx_body',
+                type: 'fulltext',
+                driver: 'SQLite',
+            ),
             "Index 'idx_body' is a fulltext index, which SQLite does not support",
             "While generating SQL for index 'idx_body'",
             'Remove the fulltext index from the entity',
@@ -34,10 +46,10 @@ function migrationCapabilityCases(): array
         ],
         'unsupportedDefaultExpression' => [
             fn (): MigrationException => MigrationException::unsupportedDefaultExpression(
-                'posts',
-                'uid',
-                'uuid()',
-                'SQLite',
+                table: 'posts',
+                column: 'uid',
+                expression: 'uuid()',
+                driver: 'SQLite',
             ),
             "Column 'posts.uid' has the default expression 'uuid()', which SQLite does not support",
             "While generating the default for column 'posts.uid'",
@@ -46,9 +58,9 @@ function migrationCapabilityCases(): array
         ],
         'foreignKeyChangeRequiresRebuild' => [
             fn (): MigrationException => MigrationException::foreignKeyChangeRequiresRebuild(
-                'posts',
-                'fk_user',
-                'SQLite',
+                table: 'posts',
+                foreignKey: 'fk_user',
+                driver: 'SQLite',
             ),
             "SQLite cannot add or drop foreign key 'fk_user' on existing table 'posts' in place; the change needs a table rebuild",
             "While generating SQL for foreign key 'fk_user' on 'posts'",
@@ -57,11 +69,11 @@ function migrationCapabilityCases(): array
         ],
         'nonUtcCurrentTimeDefault' => [
             fn (): MigrationException => MigrationException::nonUtcCurrentTimeDefault(
-                'posts',
-                'created_at',
-                'CURRENT_TIMESTAMP',
-                'Europe/Paris',
-                'SQLite',
+                table: 'posts',
+                column: 'created_at',
+                expression: 'CURRENT_TIMESTAMP',
+                timezone: 'Europe/Paris',
+                driver: 'SQLite',
             ),
             "Column 'posts.created_at' defaults to CURRENT_TIMESTAMP, which SQLite always evaluates in UTC, but database.timezone is 'Europe/Paris'",
             "While generating the default for column 'posts.created_at'",

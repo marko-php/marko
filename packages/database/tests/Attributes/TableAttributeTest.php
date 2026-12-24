@@ -23,7 +23,7 @@ it('creates #[Table] attribute with table name parameter', function (): void {
 
 describe('Table', function (): void {
     it('constructs with name only (no extends)', function (): void {
-        $table = new Table(name: 'users');
+        $table = new Table('users');
 
         expect($table->name)->toBe('users')
             ->and($table->extends)->toBeNull();
@@ -37,7 +37,7 @@ describe('Table', function (): void {
     });
 
     it('constructs with both name and extends set', function (): void {
-        $table = new Table(name: 'users', extends: 'App\Entity\BaseUser');
+        $table = new Table('users', 'App\Entity\BaseUser');
 
         expect($table->name)->toBe('users')
             ->and($table->extends)->toBe('App\Entity\BaseUser');
@@ -52,14 +52,14 @@ describe('Table', function (): void {
 
     it('exposes extends as nullable class-string property', function (): void {
         $withExtends = new Table(extends: 'App\Entity\BaseUser');
-        $withoutExtends = new Table(name: 'users');
+        $withoutExtends = new Table('users');
 
         expect($withExtends->extends)->toBe('App\Entity\BaseUser')
             ->and($withoutExtends->extends)->toBeNull();
     });
 
     it('exposes name as nullable string property', function (): void {
-        $withName = new Table(name: 'orders');
+        $withName = new Table('orders');
         $withoutName = new Table(extends: 'App\Entity\BaseOrder');
 
         expect($withName->name)->toBe('orders')

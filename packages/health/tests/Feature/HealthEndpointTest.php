@@ -220,9 +220,9 @@ it('runs a check registered in a boot callback', function (): void {
 
 it('runs the built-in checks listed in config', function (): void {
     $project = $this->projects[] = healthProject(
-        extraPackages: ['cache', 'cache-array', 'filesystem', 'filesystem-local', 'database', 'database-sqlite'],
-        checks: [DatabaseHealthCheck::class, CacheHealthCheck::class, FilesystemHealthCheck::class],
-        modules: [],
+        ['cache', 'cache-array', 'filesystem', 'filesystem-local', 'database', 'database-sqlite'],
+        [DatabaseHealthCheck::class, CacheHealthCheck::class, FilesystemHealthCheck::class],
+        [],
     );
 
     $response = TestClient::boot($project['base'])->get('/health');
@@ -265,8 +265,8 @@ it('still shares the registry when an app module binds it to itself', function (
 
 it('runs the configured checks before the registered ones', function (): void {
     $project = $this->projects[] = healthProject(
-        extraPackages: ['cache', 'cache-array', 'filesystem', 'filesystem-local', 'database', 'database-sqlite'],
-        checks: [DatabaseHealthCheck::class, CacheHealthCheck::class],
+        ['cache', 'cache-array', 'filesystem', 'filesystem-local', 'database', 'database-sqlite'],
+        [DatabaseHealthCheck::class, CacheHealthCheck::class],
     );
 
     $response = TestClient::boot($project['base'])->get('/health');
@@ -276,9 +276,9 @@ it('runs the configured checks before the registered ones', function (): void {
 
 it('answers 503 when a configured check fails', function (): void {
     $project = $this->projects[] = healthProject(
-        extraPackages: ['database', 'database-sqlite'],
-        checks: [DatabaseHealthCheck::class],
-        modules: [],
+        ['database', 'database-sqlite'],
+        [DatabaseHealthCheck::class],
+        [],
         missingDatabase: true,
     );
 
@@ -292,8 +292,8 @@ it('answers 503 when a configured check fails', function (): void {
 
 it('does not build the configured checks until the endpoint is requested', function (): void {
     $project = $this->projects[] = healthProject(
-        extraPackages: ['database', 'database-sqlite'],
-        checks: [DatabaseHealthCheck::class],
+        ['database', 'database-sqlite'],
+        [DatabaseHealthCheck::class],
     );
     $client = TestClient::boot($project['base']);
     $container = $client->application()->container;
@@ -307,8 +307,8 @@ it('does not build the configured checks until the endpoint is requested', funct
 
 it('runs no check when the request lacks the configured secret', function (): void {
     $project = $this->projects[] = healthProject(
-        extraPackages: ['cache', 'cache-array', 'filesystem', 'filesystem-local', 'database', 'database-sqlite'],
-        checks: [DatabaseHealthCheck::class, CacheHealthCheck::class, FilesystemHealthCheck::class],
+        ['cache', 'cache-array', 'filesystem', 'filesystem-local', 'database', 'database-sqlite'],
+        [DatabaseHealthCheck::class, CacheHealthCheck::class, FilesystemHealthCheck::class],
         secret: 's3cret',
     );
     $marker = $project['base'] . '/app/ping/ran';

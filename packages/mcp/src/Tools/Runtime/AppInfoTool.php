@@ -19,10 +19,10 @@ readonly class AppInfoTool implements ToolHandlerInterface
         InstalledMarko $installedMarko,
     ): ToolDefinition {
         return new ToolDefinition(
-            name: 'app_info',
-            description: 'Return PHP version, Marko version, DB engine, and installed marko/* package versions',
-            inputSchema: ['type' => 'object', 'properties' => []],
-            handler: new self($installedMarko),
+            'app_info',
+            'Return PHP version, Marko version, DB engine, and installed marko/* package versions',
+            ['type' => 'object', 'properties' => []],
+            new self($installedMarko),
         );
     }
 

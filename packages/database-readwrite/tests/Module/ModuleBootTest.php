@@ -264,8 +264,8 @@ describe('module boot callback', function (): void {
     it('uses the Preference of WeightedReplicaSelector with the configured weights', function (): void {
         $project = readWriteBootProject(
             readWriteBootConfig(
-                readStrategy: 'weighted',
-                reads: [readWriteBootNode() + ['weight' => 3], readWriteBootNode()],
+                'weighted',
+                [readWriteBootNode() + ['weight' => 3], readWriteBootNode()],
             ),
             [
                 'CustomWeightedSelector' => <<<'PHP'
@@ -402,8 +402,8 @@ describe('module boot callback', function (): void {
 
     it('uses WeightedReplicaSelector when read_strategy is weighted', function (): void {
         $project = readWriteBootProject(readWriteBootConfig(
-            readStrategy: 'weighted',
-            reads: [readWriteBootNode() + ['weight' => 1], readWriteBootNode() + ['weight' => 2]],
+            'weighted',
+            [readWriteBootNode() + ['weight' => 1], readWriteBootNode() + ['weight' => 2]],
         ));
         $this->base = $project['base'];
         $this->app = Application::boot($this->base);

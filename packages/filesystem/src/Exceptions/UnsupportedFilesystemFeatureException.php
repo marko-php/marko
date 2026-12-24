@@ -31,11 +31,11 @@ class UnsupportedFilesystemFeatureException extends FilesystemException implemen
         string $driver,
     ): self {
         return new self(new UnsupportedFeature(
-            feature: $capability,
-            driver: $driver,
-            suggestion: "Use a disk whose driver supports $capability, or check the driver of disk '$disk' in config/filesystem.php",
-            context: "While asking disk '$disk' (driver '$driver') for $capability",
-            message: "Disk '$disk' does not support $capability: the $driver driver does not have this capability",
+            $capability,
+            $driver,
+            "Use a disk whose driver supports $capability, or check the driver of disk '$disk' in config/filesystem.php",
+            "While asking disk '$disk' (driver '$driver') for $capability",
+            "Disk '$disk' does not support $capability: the $driver driver does not have this capability",
         ));
     }
 

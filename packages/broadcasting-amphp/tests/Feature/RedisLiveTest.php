@@ -76,12 +76,12 @@ it('delivers events through pubsub-redis', function (): void {
     }
 
     $connection = new RedisPubSubConnection(
-        host: (string) ($_ENV['REDIS_HOST'] ?? getenv('REDIS_HOST')),
-        port: (int) ($_ENV['REDIS_PORT'] ?? getenv('REDIS_PORT') ?: 6379),
+        (string) ($_ENV['REDIS_HOST'] ?? getenv('REDIS_HOST')),
+        (int) ($_ENV['REDIS_PORT'] ?? getenv('REDIS_PORT') ?: 6379),
     );
     $prefix = 'marko-test-' . bin2hex(random_bytes(4)) . ':';
-    $pubSubConfig = new PubSubConfig(prefix: $prefix);
-    $config = new AmphpBroadcastingConfig(host: '127.0.0.1', port: 0, logInterval: Duration::fromSeconds(0));
+    $pubSubConfig = new PubSubConfig($prefix);
+    $config = new AmphpBroadcastingConfig('127.0.0.1', 0, logInterval: Duration::fromSeconds(0));
     $server = new AmphpSseServer(
         $config,
         new RedisSubscriber($connection, $pubSubConfig),

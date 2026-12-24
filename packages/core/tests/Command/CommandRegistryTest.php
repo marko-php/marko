@@ -9,9 +9,9 @@ use Marko\Core\Exceptions\CommandException;
 it('registers a CommandDefinition', function (): void {
     $registry = new CommandRegistry();
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'test:command',
-        description: 'A test command',
+        'App\Command\TestCommand',
+        'test:command',
+        'A test command',
     );
 
     $registry->register($definition);
@@ -22,14 +22,14 @@ it('registers a CommandDefinition', function (): void {
 it('retrieves command by name', function (): void {
     $registry = new CommandRegistry();
     $definition1 = new CommandDefinition(
-        commandClass: 'App\Command\FirstCommand',
-        name: 'first:command',
-        description: 'First command',
+        'App\Command\FirstCommand',
+        'first:command',
+        'First command',
     );
     $definition2 = new CommandDefinition(
-        commandClass: 'App\Command\SecondCommand',
-        name: 'second:command',
-        description: 'Second command',
+        'App\Command\SecondCommand',
+        'second:command',
+        'Second command',
     );
 
     $registry->register($definition1);
@@ -48,14 +48,14 @@ it('returns null for unknown command name', function (): void {
 it('returns all registered commands', function (): void {
     $registry = new CommandRegistry();
     $definition1 = new CommandDefinition(
-        commandClass: 'App\Command\FirstCommand',
-        name: 'first:command',
-        description: 'First command',
+        'App\Command\FirstCommand',
+        'first:command',
+        'First command',
     );
     $definition2 = new CommandDefinition(
-        commandClass: 'App\Command\SecondCommand',
-        name: 'second:command',
-        description: 'Second command',
+        'App\Command\SecondCommand',
+        'second:command',
+        'Second command',
     );
 
     $registry->register($definition1);
@@ -71,9 +71,9 @@ it('returns all registered commands', function (): void {
 it('checks if command exists by name', function (): void {
     $registry = new CommandRegistry();
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'test:command',
-        description: 'A test command',
+        'App\Command\TestCommand',
+        'test:command',
+        'A test command',
     );
 
     $registry->register($definition);
@@ -85,14 +85,14 @@ it('checks if command exists by name', function (): void {
 it('throws CommandException on duplicate command name registration', function (): void {
     $registry = new CommandRegistry();
     $definition1 = new CommandDefinition(
-        commandClass: 'App\Command\FirstCommand',
-        name: 'test:command',
-        description: 'First command',
+        'App\Command\FirstCommand',
+        'test:command',
+        'First command',
     );
     $definition2 = new CommandDefinition(
-        commandClass: 'App\Command\SecondCommand',
-        name: 'test:command',
-        description: 'Second command with same name',
+        'App\Command\SecondCommand',
+        'test:command',
+        'Second command with same name',
     );
 
     $registry->register($definition1);
@@ -106,10 +106,10 @@ it('throws CommandException on duplicate command name registration', function ()
 it('resolves command by alias', function (): void {
     $registry = new CommandRegistry();
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'test:command',
-        description: 'A test command',
-        aliases: ['tc', 'test'],
+        'App\Command\TestCommand',
+        'test:command',
+        'A test command',
+        ['tc', 'test'],
     );
 
     $registry->register($definition);
@@ -121,10 +121,10 @@ it('resolves command by alias', function (): void {
 it('reports alias exists via has method', function (): void {
     $registry = new CommandRegistry();
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'test:command',
-        description: 'A test command',
-        aliases: ['tc'],
+        'App\Command\TestCommand',
+        'test:command',
+        'A test command',
+        ['tc'],
     );
 
     $registry->register($definition);
@@ -136,15 +136,15 @@ it('reports alias exists via has method', function (): void {
 it('throws CommandException when alias conflicts with existing command name', function (): void {
     $registry = new CommandRegistry();
     $existing = new CommandDefinition(
-        commandClass: 'App\Command\ExistingCommand',
-        name: 'test:command',
-        description: 'Existing command',
+        'App\Command\ExistingCommand',
+        'test:command',
+        'Existing command',
     );
     $conflicting = new CommandDefinition(
-        commandClass: 'App\Command\ConflictingCommand',
-        name: 'other:command',
-        description: 'Command with conflicting alias',
-        aliases: ['test:command'],
+        'App\Command\ConflictingCommand',
+        'other:command',
+        'Command with conflicting alias',
+        ['test:command'],
     );
 
     $registry->register($existing);
@@ -158,16 +158,16 @@ it('throws CommandException when alias conflicts with existing command name', fu
 it('throws CommandException when alias conflicts with another alias', function (): void {
     $registry = new CommandRegistry();
     $first = new CommandDefinition(
-        commandClass: 'App\Command\FirstCommand',
-        name: 'first:command',
-        description: 'First command',
-        aliases: ['shared-alias'],
+        'App\Command\FirstCommand',
+        'first:command',
+        'First command',
+        ['shared-alias'],
     );
     $second = new CommandDefinition(
-        commandClass: 'App\Command\SecondCommand',
-        name: 'second:command',
-        description: 'Second command with conflicting alias',
-        aliases: ['shared-alias'],
+        'App\Command\SecondCommand',
+        'second:command',
+        'Second command with conflicting alias',
+        ['shared-alias'],
     );
 
     $registry->register($first);
@@ -181,10 +181,10 @@ it('throws CommandException when alias conflicts with another alias', function (
 it('does not duplicate aliased commands in all method', function (): void {
     $registry = new CommandRegistry();
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'test:command',
-        description: 'A test command',
-        aliases: ['tc', 'test'],
+        'App\Command\TestCommand',
+        'test:command',
+        'A test command',
+        ['tc', 'test'],
     );
 
     $registry->register($definition);
@@ -198,10 +198,10 @@ it('does not duplicate aliased commands in all method', function (): void {
 it('registers command with multiple aliases', function (): void {
     $registry = new CommandRegistry();
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'test:command',
-        description: 'A test command',
-        aliases: ['tc', 'test', 't:cmd'],
+        'App\Command\TestCommand',
+        'test:command',
+        'A test command',
+        ['tc', 'test', 't:cmd'],
     );
 
     $registry->register($definition);
@@ -215,19 +215,19 @@ it('registers command with multiple aliases', function (): void {
 it('returns commands sorted alphabetically by name', function (): void {
     $registry = new CommandRegistry();
     $zebra = new CommandDefinition(
-        commandClass: 'App\Command\ZebraCommand',
-        name: 'zebra:command',
-        description: 'Zebra command',
+        'App\Command\ZebraCommand',
+        'zebra:command',
+        'Zebra command',
     );
     $apple = new CommandDefinition(
-        commandClass: 'App\Command\AppleCommand',
-        name: 'apple:command',
-        description: 'Apple command',
+        'App\Command\AppleCommand',
+        'apple:command',
+        'Apple command',
     );
     $mango = new CommandDefinition(
-        commandClass: 'App\Command\MangoCommand',
-        name: 'mango:command',
-        description: 'Mango command',
+        'App\Command\MangoCommand',
+        'mango:command',
+        'Mango command',
     );
 
     // Register in non-alphabetical order

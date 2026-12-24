@@ -91,15 +91,15 @@ readonly class LbuchsWebAuthnVerifier implements PasskeyVerifierInterface
 
         if (!hash_equals($response->credentialId, $credentialId)) {
             throw PasskeyVerificationException::because(
-                PasskeyFailureReason::MalformedResponse,
-                'the attested credential id does not match the response\'s rawId',
+                reason: PasskeyFailureReason::MalformedResponse,
+                detail: 'the attested credential id does not match the response\'s rawId',
             );
         }
 
         return new VerifiedAttestation(
-            credentialId: $credentialId,
-            publicKey: (string) $data->credentialPublicKey,
-            signCount: $webAuthn->getSignatureCounter() ?? 0,
+            $credentialId,
+            (string) $data->credentialPublicKey,
+            $webAuthn->getSignatureCounter() ?? 0,
         );
     }
 
@@ -139,7 +139,7 @@ readonly class LbuchsWebAuthnVerifier implements PasskeyVerifierInterface
         }
 
         return new VerifiedAssertion(
-            signCount: $webAuthn->getSignatureCounter() ?? 0,
+            $webAuthn->getSignatureCounter() ?? 0,
         );
     }
 
@@ -186,6 +186,10 @@ readonly class LbuchsWebAuthnVerifier implements PasskeyVerifierInterface
             default => PasskeyFailureReason::MalformedResponse,
         };
 
-        return PasskeyVerificationException::because($reason, $exception->getMessage(), $exception);
+        return PasskeyVerificationException::because(
+            reason: $reason,
+            detail: $exception->getMessage(),
+            previous: $exception,
+        );
     }
 }

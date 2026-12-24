@@ -42,7 +42,7 @@ afterEach(function (): void {
 });
 
 describe('Exists and Unique on MySQL', function (): void {
-    RecordLookupCases::register(caseSensitiveByDefault: false);
+    RecordLookupCases::register(false);
 
     it('fails exists for integer zero against a string column on MySQL', function (): void {
         $rule = $this->rules->exists(LookupChannel::class, 'slug');

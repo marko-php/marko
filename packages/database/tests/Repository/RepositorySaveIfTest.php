@@ -712,7 +712,7 @@ describe('Repository::saveIf()', function (): void {
         $pausedCounters = saveIfCounterFixture();
         $paused = $pausedCounters->findOrFail(1);
         $paused->label = 'b';
-        $runningCounters = saveIfCounterFixture(paused: 0);
+        $runningCounters = saveIfCounterFixture(0);
         $running = $runningCounters->findOrFail(1);
         $running->label = 'c';
 

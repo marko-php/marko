@@ -19,5 +19,5 @@ it('detects nothing when amphp.channels is empty', function (): void {
 });
 
 it('detects nothing when no pub/sub driver is bound', function (): void {
-    expect(devserverPubSubDetector(subscriber: false)->detect())->toBeNull();
+    expect(devserverPubSubDetector(false)->detect())->toBeNull();
 });

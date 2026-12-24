@@ -64,14 +64,14 @@ class UpdateCommand implements CommandInterface
 
         $skipLspDeps = $input->hasOption('skip-lsp-deps')
             || $this->globalLspInstallConsent->declines(
-                selectedAgents: $config['agents'],
-                assumeYes: $input->hasOption('yes'),
-                output: $output,
+                $config['agents'],
+                $input->hasOption('yes'),
+                $output,
             );
 
         $context = new InstallationContext(
-            selectedAgents: $config['agents'],
-            force: true,
+            $config['agents'],
+            true,
             skipLspDeps: $skipLspDeps,
         );
 

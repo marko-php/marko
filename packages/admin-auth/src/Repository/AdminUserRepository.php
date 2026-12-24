@@ -79,11 +79,11 @@ class AdminUserRepository extends Repository implements AdminUserRepositoryInter
         array $roleIds,
     ): void {
         new PivotSync($this->connection)->replace(
-            table: 'admin_user_roles',
-            ownerColumn: 'user_id',
-            ownerId: $userId,
-            relatedColumn: 'role_id',
-            relatedIds: $roleIds,
+            'admin_user_roles',
+            'user_id',
+            $userId,
+            'role_id',
+            $roleIds,
         );
     }
 
@@ -140,7 +140,7 @@ class AdminUserRepository extends Repository implements AdminUserRepositoryInter
             return false;
         }
 
-        $this->dispatchSaveEvent($entity, isNew: false);
+        $this->dispatchSaveEvent($entity, false);
 
         return true;
     }
@@ -173,13 +173,13 @@ class AdminUserRepository extends Repository implements AdminUserRepositoryInter
 
         if ($isNew) {
             $this->eventDispatcher->dispatch(new AdminUserCreated(
-                user: $user,
-                timestamp: $this->now(),
+                $user,
+                $this->now(),
             ));
         } else {
             $this->eventDispatcher->dispatch(new AdminUserUpdated(
-                user: $user,
-                timestamp: $this->now(),
+                $user,
+                $this->now(),
             ));
         }
     }

@@ -11,13 +11,13 @@ it('stores message correctly', function () {
 });
 
 it('stores context correctly', function () {
-    $exception = new FilesystemException('Test error', 'test context');
+    $exception = new FilesystemException(message: 'Test error', context: 'test context');
 
     expect($exception->getContext())->toBe('test context');
 });
 
 it('stores suggestion correctly', function () {
-    $exception = new FilesystemException('Test error', 'context', 'try this');
+    $exception = new FilesystemException(message: 'Test error', context: 'context', suggestion: 'try this');
 
     expect($exception->getSuggestion())->toBe('try this');
 });

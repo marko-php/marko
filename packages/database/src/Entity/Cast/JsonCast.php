@@ -22,9 +22,9 @@ class JsonCast implements CastInterface
         PropertyMetadata $meta,
     ): array {
         try {
-            return json_decode((string) $value, associative: true, flags: JSON_THROW_ON_ERROR);
+            return json_decode((string) $value, true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
-            throw EntityException::invalidJsonFromDatabase($value, $e->getMessage());
+            throw EntityException::invalidJsonFromDatabase(value: $value, error: $e->getMessage());
         }
     }
 
@@ -36,7 +36,7 @@ class JsonCast implements CastInterface
         PropertyMetadata $meta,
     ): string {
         try {
-            return json_encode($value, flags: JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+            return json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         } catch (JsonException $e) {
             throw EntityException::invalidJsonEncode($e->getMessage());
         }

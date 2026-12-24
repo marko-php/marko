@@ -18,7 +18,7 @@ return [
     'storage' => [
         'enabled' => Env::bool('DEBUGBAR_STORAGE_ENABLED', true),
         'path' => Env::string('DEBUGBAR_STORAGE_PATH', 'storage/debugbar'),
-        'max_files' => Env::int('DEBUGBAR_STORAGE_MAX_FILES', 100, min: 0),
+        'max_files' => Env::int('DEBUGBAR_STORAGE_MAX_FILES', 100, 0),
     ],
     'collectors' => [
         'messages' => Env::bool('DEBUGBAR_COLLECTORS_MESSAGES', true),
@@ -54,7 +54,7 @@ return [
         ],
         'database' => [
             'with_bindings' => Env::bool('DEBUGBAR_OPTIONS_DATABASE_WITH_BINDINGS', false),
-            'slow_threshold_ms' => Env::int('DEBUGBAR_OPTIONS_DATABASE_SLOW_THRESHOLD_MS', 100, min: 0),
+            'slow_threshold_ms' => Env::int('DEBUGBAR_OPTIONS_DATABASE_SLOW_THRESHOLD_MS', 100, 0),
         ],
         'response' => [
             'preview' => Env::bool('DEBUGBAR_OPTIONS_RESPONSE_PREVIEW', false),

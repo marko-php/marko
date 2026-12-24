@@ -32,7 +32,7 @@ describe('Forwarded header', function (): void {
         $header = 'for=9.9.9.9;proto=https;host=evil.example';
 
         expect(forwardedHeaderOrigin($header, peer: '5.5.5.5'))->toBeNull()
-            ->and(forwardedHeaderOrigin($header, proxies: []))->toBeNull();
+            ->and(forwardedHeaderOrigin($header, []))->toBeNull();
     });
 
     it('ignores the X-Forwarded headers when the family is forwarded', function (): void {
@@ -42,13 +42,13 @@ describe('Forwarded header', function (): void {
             'HTTP_X_FORWARDED_HOST' => 'evil.example',
         ]);
 
-        expect($origin)->toEqual(new ForwardedOrigin(ip: '203.0.113.9'));
+        expect($origin)->toEqual(new ForwardedOrigin('203.0.113.9'));
     });
 
     it('takes the right-most untrusted element, not one the visitor put in front', function (): void {
         $origin = forwardedHeaderOrigin('for=9.9.9.9, for=203.0.113.9, for=10.0.0.2, for=10.0.0.1');
 
-        expect($origin)->toEqual(new ForwardedOrigin(ip: '203.0.113.9'));
+        expect($origin)->toEqual(new ForwardedOrigin('203.0.113.9'));
     });
 
     it('takes scheme and host from the same element as the address', function (): void {
@@ -56,22 +56,22 @@ describe('Forwarded header', function (): void {
             'for=192.0.2.10;proto=https;host=shop.example, for=10.0.0.2;proto=http;host=internal',
         );
 
-        expect($origin)->toEqual(new ForwardedOrigin(ip: '192.0.2.10', scheme: 'https', host: 'shop.example'));
+        expect($origin)->toEqual(new ForwardedOrigin('192.0.2.10', 'https', 'shop.example'));
     });
 
     it('reads quoted IPv6 addresses, ports, spaces and parameter names in any case', function (): void {
-        $ipv6 = new ForwardedOrigin(ip: '2001:db8::1');
+        $ipv6 = new ForwardedOrigin('2001:db8::1');
 
         expect(forwardedHeaderOrigin('for="[2001:db8::1]:4711"'))->toEqual($ipv6)
             ->and(forwardedHeaderOrigin('FOR="[2001:db8::1]"'))->toEqual($ipv6)
             ->and(forwardedHeaderOrigin('for="2001:db8::1"'))->toEqual($ipv6)
-            ->and(forwardedHeaderOrigin('for=192.0.2.10:4711'))->toEqual(new ForwardedOrigin(ip: '192.0.2.10'))
+            ->and(forwardedHeaderOrigin('for=192.0.2.10:4711'))->toEqual(new ForwardedOrigin('192.0.2.10'))
             ->and(
                 forwardedHeaderOrigin(
                     '  For="192.0.2.10:4711" ;' . "\t" . 'Proto=HTTPS ;  HOST="Shop.example:8443"  ',
                 ),
             )
-            ->toEqual(new ForwardedOrigin(ip: '192.0.2.10', scheme: 'https', host: 'Shop.example:8443'))
+            ->toEqual(new ForwardedOrigin('192.0.2.10', 'https', 'Shop.example:8443'))
             ->and(forwardedHeaderOrigin('for=192.0.2.10 ,  for="[2001:db8::1]:4711" , for=10.0.0.2'))->toEqual($ipv6);
     });
 
@@ -114,9 +114,9 @@ describe('Forwarded header', function (): void {
         $proxy = 'for=203.0.113.9';
         $proxyWithQuotes = 'for="203.0.113.9";proto=https;host="shop.example"';
 
-        expect(forwardedHeaderOrigin("$visitor, $proxy"))->toEqual(new ForwardedOrigin(ip: '203.0.113.9'))
+        expect(forwardedHeaderOrigin("$visitor, $proxy"))->toEqual(new ForwardedOrigin('203.0.113.9'))
             ->and(forwardedHeaderOrigin("$visitor,$proxyWithQuotes"))
-            ->toEqual(new ForwardedOrigin(ip: '203.0.113.9', scheme: 'https', host: 'shop.example'))
+            ->toEqual(new ForwardedOrigin('203.0.113.9', 'https', 'shop.example'))
             ->and(forwardedHeaderOrigin("$visitor, for=10.0.0.2;proto=https"))->toEqual(new ForwardedOrigin());
     })->with([
         'an open quote' => 'for="',
@@ -136,15 +136,15 @@ describe('Forwarded header', function (): void {
     )->with([
         'a comma in the host' => [
             'for=203.0.113.9;host="x,for=127.0.0.1"',
-            new ForwardedOrigin(ip: '203.0.113.9'),
+            new ForwardedOrigin('203.0.113.9'),
         ],
         'a semicolon in the host' => [
             'for=203.0.113.9;host="x;for=127.0.0.1"',
-            new ForwardedOrigin(ip: '203.0.113.9'),
+            new ForwardedOrigin('203.0.113.9'),
         ],
         'a comma and a semicolon in the host, then a parameter' => [
             'for=203.0.113.9;host="x,;for=127.0.0.1;proto=http";proto=https',
-            new ForwardedOrigin(ip: '203.0.113.9', scheme: 'https'),
+            new ForwardedOrigin('203.0.113.9', 'https'),
         ],
         'a semicolon in the address' => [
             'for="1.1.1.1;proto=https"',
@@ -156,7 +156,7 @@ describe('Forwarded header', function (): void {
         ],
         'a quoted host after a proxy element' => [
             'for=203.0.113.9, for=10.0.0.2;host="a,b"',
-            new ForwardedOrigin(ip: '203.0.113.9'),
+            new ForwardedOrigin('203.0.113.9'),
         ],
     ]);
 
@@ -168,23 +168,23 @@ describe('Forwarded header', function (): void {
     )->with([
         'an escaped quote, then a semicolon' => [
             'for=203.0.113.9;host="a\\";proto=http;x=\\""',
-            new ForwardedOrigin(ip: '203.0.113.9'),
+            new ForwardedOrigin('203.0.113.9'),
         ],
         'an escaped quote, then a comma' => [
             'for=9.9.9.9, for=10.0.0.2;host="a\\",for=127.0.0.1"',
-            new ForwardedOrigin(ip: '9.9.9.9'),
+            new ForwardedOrigin('9.9.9.9'),
         ],
         'an escaped backslash before the closing quote' => [
             'for=203.0.113.9;host="a\\\\";proto=https',
-            new ForwardedOrigin(ip: '203.0.113.9', scheme: 'https'),
+            new ForwardedOrigin('203.0.113.9', 'https'),
         ],
         'an escaped backslash before an escaped quote' => [
             'for=203.0.113.9;host="a\\\\\\";proto=http"',
-            new ForwardedOrigin(ip: '203.0.113.9'),
+            new ForwardedOrigin('203.0.113.9'),
         ],
         'escaped characters in the address' => [
             'for="203\\.0\\.113\\.9"',
-            new ForwardedOrigin(ip: '203.0.113.9'),
+            new ForwardedOrigin('203.0.113.9'),
         ],
     ]);
 
@@ -225,7 +225,7 @@ describe('Forwarded header', function (): void {
 
     it('ignores an empty parameter', function (string $header): void {
         expect(forwardedHeaderOrigin($header))
-            ->toEqual(new ForwardedOrigin(ip: '203.0.113.9', scheme: 'https'));
+            ->toEqual(new ForwardedOrigin('203.0.113.9', 'https'));
     })->with([
         'a trailing semicolon' => 'for=203.0.113.9;proto=https;',
         'a leading semicolon' => ';for=203.0.113.9;proto=https',
@@ -238,7 +238,7 @@ describe('Forwarded header', function (): void {
         'ignores a scheme other than http and https and a host that is more than a host and a port',
         function (string $parameters): void {
             expect(forwardedHeaderOrigin("for=203.0.113.9;$parameters"))->toEqual(
-                new ForwardedOrigin(ip: '203.0.113.9'),
+                new ForwardedOrigin('203.0.113.9'),
             );
         },
     )->with([
@@ -259,13 +259,13 @@ describe('Forwarded header', function (): void {
     it('takes the right-most element with a wildcard', function (): void {
         $header = 'for=1.1.1.1;proto=https, for=2.2.2.2;proto=http;host=shop.example';
 
-        expect(forwardedHeaderOrigin($header, proxies: ['*']))
-            ->toEqual(new ForwardedOrigin(ip: '2.2.2.2', scheme: 'http', host: 'shop.example'))
-            ->and(forwardedHeaderOrigin("$header, for=10.0.0.2;proto=https", proxies: ['*', '10.0.0.2']))
-            ->toEqual(new ForwardedOrigin(ip: '2.2.2.2', scheme: 'http', host: 'shop.example'))
-            ->and(forwardedHeaderOrigin($header, proxies: ['*'], peer: '5.5.5.5'))
-            ->toEqual(new ForwardedOrigin(ip: '2.2.2.2', scheme: 'http', host: 'shop.example'))
-            ->and(forwardedHeaderOrigin($header, proxies: ['*'], peer: ''))->toBeNull();
+        expect(forwardedHeaderOrigin($header, ['*']))
+            ->toEqual(new ForwardedOrigin('2.2.2.2', 'http', 'shop.example'))
+            ->and(forwardedHeaderOrigin("$header, for=10.0.0.2;proto=https", ['*', '10.0.0.2']))
+            ->toEqual(new ForwardedOrigin('2.2.2.2', 'http', 'shop.example'))
+            ->and(forwardedHeaderOrigin($header, ['*'], '5.5.5.5'))
+            ->toEqual(new ForwardedOrigin('2.2.2.2', 'http', 'shop.example'))
+            ->and(forwardedHeaderOrigin($header, ['*'], ''))->toBeNull();
     });
 
     it('gives nothing usable for an empty or broken header and does not throw', function (mixed $header): void {
@@ -317,15 +317,15 @@ describe('Forwarded header', function (): void {
         'an open quote after many commas' => [str_repeat(',', 200_000) . '"', new ForwardedOrigin()],
         'escaped quotes in the proxy\'s value' => [
             'for=203.0.113.9;host="' . str_repeat('\\"', 100_000) . '"',
-            new ForwardedOrigin(ip: '203.0.113.9'),
+            new ForwardedOrigin('203.0.113.9'),
         ],
         'a long run of backslashes in the proxy\'s value' => [
             'for=203.0.113.9;host="' . str_repeat('\\\\', 100_000) . '"',
-            new ForwardedOrigin(ip: '203.0.113.9'),
+            new ForwardedOrigin('203.0.113.9'),
         ],
         'an unclosed quote in front of the proxy' => [
             'for="' . str_repeat('\\"', 100_000) . ', for=203.0.113.9',
-            new ForwardedOrigin(ip: '203.0.113.9'),
+            new ForwardedOrigin('203.0.113.9'),
         ],
         'a broken element behind trusted hops' => [
             'for=1.1.1.1;host="' . str_repeat('\\"', 50_000) . str_repeat(', for=10.0.0.2', 5_000),
@@ -333,11 +333,11 @@ describe('Forwarded header', function (): void {
         ],
         'many trusted hops' => [
             'for=203.0.113.9' . str_repeat(', for=10.0.0.2', 15_000),
-            new ForwardedOrigin(ip: '203.0.113.9'),
+            new ForwardedOrigin('203.0.113.9'),
         ],
         'many empty parameters' => [
             'for=203.0.113.9' . str_repeat(';', 200_000),
-            new ForwardedOrigin(ip: '203.0.113.9'),
+            new ForwardedOrigin('203.0.113.9'),
         ],
         'many repeated parameters' => [str_repeat('a=b;', 50_000), new ForwardedOrigin()],
         'many equals signs' => ['for=' . str_repeat('=', 200_000), new ForwardedOrigin()],
@@ -348,6 +348,6 @@ describe('Forwarded header', function (): void {
             'for=9.9.9.9;proto=http;host=evil.example, for=192.0.2.10, for=10.0.0.2;proto=https;host=internal',
         );
 
-        expect($origin)->toEqual(new ForwardedOrigin(ip: '192.0.2.10'));
+        expect($origin)->toEqual(new ForwardedOrigin('192.0.2.10'));
     });
 });

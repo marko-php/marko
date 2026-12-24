@@ -23,13 +23,16 @@ return [
             $type = $config->getString(key: 'queue-rabbitmq.exchange.type');
 
             return new ExchangeConfig(
-                name: $config->getString(key: 'queue-rabbitmq.exchange.name'),
-                type: ExchangeType::tryFrom($type) ?? throw RabbitmqException::invalidExchangeType(
-                    $type,
-                    array_map(static fn (ExchangeType $case): string => $case->value, ExchangeType::cases()),
+                $config->getString(key: 'queue-rabbitmq.exchange.name'),
+                ExchangeType::tryFrom($type) ?? throw RabbitmqException::invalidExchangeType(
+                    type: $type,
+                    validTypes: array_map(
+                        static fn (ExchangeType $case): string => $case->value,
+                        ExchangeType::cases(),
+                    ),
                 ),
-                durable: $config->getBool(key: 'queue-rabbitmq.exchange.durable'),
-                autoDelete: $config->getBool(key: 'queue-rabbitmq.exchange.auto_delete'),
+                $config->getBool(key: 'queue-rabbitmq.exchange.durable'),
+                $config->getBool(key: 'queue-rabbitmq.exchange.auto_delete'),
             );
         },
     ],

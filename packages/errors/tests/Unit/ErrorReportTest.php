@@ -141,7 +141,7 @@ describe('ErrorReport', function (): void {
     });
 
     it('carries the request context it was created with', function (): void {
-        $request = new RequestContext(method: 'POST', path: '/orders', route: 'OrderController::store');
+        $request = new RequestContext('POST', '/orders', 'OrderController::store');
 
         $report = ErrorReport::fromThrowable(
             new Exception('Test error'),

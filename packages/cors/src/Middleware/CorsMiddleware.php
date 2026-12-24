@@ -105,9 +105,9 @@ readonly class CorsMiddleware implements MiddlewareInterface
         }
 
         return new Response(
-            body: '',
-            statusCode: 204,
-            headers: $headers,
+            '',
+            204,
+            $headers,
         );
     }
 

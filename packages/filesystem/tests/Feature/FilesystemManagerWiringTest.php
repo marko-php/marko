@@ -45,7 +45,7 @@ describe('the filesystem manager wiring', function (): void {
         );
 
         $this->app = Application::boot($this->base);
-        $this->fake = new FakeFilesystem(clock: new FakeClock(), public: false);
+        $this->fake = new FakeFilesystem(new FakeClock(), false);
     });
 
     afterEach(function (): void {

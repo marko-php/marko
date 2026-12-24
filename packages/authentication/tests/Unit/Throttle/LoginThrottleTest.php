@@ -49,9 +49,9 @@ function createDefaultLoginThrottle(
     FakeClock $clock,
 ): LoginThrottle {
     return new LoginThrottle(
-        cache: new FakeCache($clock),
-        clock: $clock,
-        currentRequest: currentRequestFrom('203.0.113.7'),
+        new FakeCache($clock),
+        $clock,
+        currentRequestFrom('203.0.113.7'),
     );
 }
 
@@ -70,7 +70,7 @@ function currentRequestFrom(
     string $ip,
 ): CurrentRequest {
     $currentRequest = new CurrentRequest();
-    $currentRequest->set(new Request(server: ['REMOTE_ADDR' => $ip]));
+    $currentRequest->set(new Request(['REMOTE_ADDR' => $ip]));
 
     return $currentRequest;
 }
@@ -185,7 +185,7 @@ describe('LoginThrottle', function (): void {
         $throttle = createLoginThrottle($this->clock, $currentRequest);
         failLogins($throttle, 3);
 
-        $currentRequest->set(new Request(server: ['REMOTE_ADDR' => '198.51.100.9']));
+        $currentRequest->set(new Request(['REMOTE_ADDR' => '198.51.100.9']));
 
         expect(lockoutRetryAfter($throttle))->toBeNull();
     });
@@ -204,7 +204,7 @@ describe('LoginThrottle', function (): void {
         failLogins($throttle, 3);
 
         // Another address in the same /64 shares the lockout
-        $currentRequest->set(new Request(server: ['REMOTE_ADDR' => '2001:db8::ffff']));
+        $currentRequest->set(new Request(['REMOTE_ADDR' => '2001:db8::ffff']));
 
         expect(lockoutRetryAfter($throttle))->toBe(30);
     });
@@ -216,14 +216,14 @@ describe('LoginThrottle', function (): void {
                 ? ['rateLimitKeyResolver' => new ClientIpKeyResolver(
                     new ClientIpResolver(),
                     new RateLimiterConfig(
-                        defaultMaxAttempts: 60,
-                        defaultDecay: Duration::fromSeconds(60),
-                        ipv6Prefix: 64,
+                        60,
+                        Duration::fromSeconds(60),
+                        64,
                     ),
                 )]
                 : [];
-            $viaProxy = fn (string $visitor): Request => new Request(server: ['REMOTE_ADDR' => '10.0.0.1'])
-                ->withForwardedOrigin(new ForwardedOrigin(ip: $visitor));
+            $viaProxy = fn (string $visitor): Request => new Request(['REMOTE_ADDR' => '10.0.0.1'])
+                ->withForwardedOrigin(new ForwardedOrigin($visitor));
             $currentRequest = new CurrentRequest();
             $currentRequest->set($viaProxy('203.0.113.7'));
             $throttle = createLoginThrottle($this->clock, $currentRequest, $overrides);
@@ -250,7 +250,7 @@ describe('LoginThrottle', function (): void {
     });
 
     it('throws a helpful error when enabled without a cache driver', function (): void {
-        $throttle = new LoginThrottle(cache: null, clock: $this->clock, currentRequest: new CurrentRequest());
+        $throttle = new LoginThrottle(null, $this->clock, new CurrentRequest());
 
         expect(fn () => $throttle->ensureNotLockedOut('web', THROTTLE_CREDENTIALS))
             ->toThrow(AuthException::class, 'no cache driver is installed');
@@ -394,7 +394,7 @@ describe('NullLoginThrottle', function (): void {
 
 describe('TooManyLoginAttemptsException', function (): void {
     it('renders as 429 Too Many Requests with Retry-After', function (): void {
-        $exception = TooManyLoginAttemptsException::lockedOut('web', Duration::fromSeconds(42));
+        $exception = TooManyLoginAttemptsException::lockedOut(guard: 'web', retryAfter: Duration::fromSeconds(42));
 
         expect($exception)->toBeInstanceOf(HttpExceptionInterface::class)
             ->and($exception)->toBeInstanceOf(AuthException::class)
@@ -411,7 +411,7 @@ describe('TooManyLoginAttemptsException', function (): void {
         Duration $retryAfter,
         int $seconds,
     ): void {
-        $exception = TooManyLoginAttemptsException::lockedOut('web', $retryAfter);
+        $exception = TooManyLoginAttemptsException::lockedOut(guard: 'web', retryAfter: $retryAfter);
 
         expect($exception->getRetryAfter())->toEqual(Duration::fromSeconds($seconds))
             ->and($exception->getHeaders())->toBe(['Retry-After' => (string) $seconds])

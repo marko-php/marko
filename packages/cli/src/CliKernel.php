@@ -32,9 +32,9 @@ readonly class CliKernel
         ?Output $output = null,
     ) {
         $this->applicationFactory = $applicationFactory ?? fn (string $projectRoot): Application => new Application(
-            vendorPath: $projectRoot . '/vendor',
-            modulesPath: $projectRoot . '/modules',
-            appPath: $projectRoot . '/app',
+            $projectRoot . '/vendor',
+            $projectRoot . '/modules',
+            $projectRoot . '/app',
         );
         $this->output = $output ?? new Output();
     }

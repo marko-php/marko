@@ -7,9 +7,9 @@ use Marko\Search\Value\SearchFilter;
 
 it('defines SearchFilter value object with field, operator, and value', function (): void {
     $filter = new SearchFilter(
-        field: 'status',
-        operator: FilterOperator::Equals,
-        value: 'active',
+        'status',
+        FilterOperator::Equals,
+        'active',
     );
 
     expect($filter->field)->toBe('status')
@@ -27,9 +27,9 @@ it('defines FilterOperator enum with all expected cases', function (): void {
 });
 
 it('supports mixed value types in SearchFilter', function (): void {
-    $stringFilter = new SearchFilter(field: 'name', operator: FilterOperator::Like, value: 'foo%');
-    $intFilter = new SearchFilter(field: 'age', operator: FilterOperator::GreaterThan, value: 18);
-    $arrayFilter = new SearchFilter(field: 'status', operator: FilterOperator::In, value: ['active', 'pending']);
+    $stringFilter = new SearchFilter('name', FilterOperator::Like, 'foo%');
+    $intFilter = new SearchFilter('age', FilterOperator::GreaterThan, 18);
+    $arrayFilter = new SearchFilter('status', FilterOperator::In, ['active', 'pending']);
 
     expect($stringFilter->value)->toBe('foo%')
         ->and($intFilter->value)->toBe(18)

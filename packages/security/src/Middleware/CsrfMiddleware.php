@@ -72,7 +72,7 @@ class CsrfMiddleware implements MiddlewareInterface
         Request $request,
     ): void {
         if (!$this->session->isAvailable()) {
-            throw CsrfSessionUnavailableException::forRequest($request->method(), $request->path());
+            throw CsrfSessionUnavailableException::forRequest(method: $request->method(), path: $request->path());
         }
 
         $token = $this->extractToken($request);
@@ -125,8 +125,8 @@ class CsrfMiddleware implements MiddlewareInterface
         }
 
         return $response->withCookie(new Cookie(
-            name: self::COOKIE_NAME,
-            value: $token,
+            self::COOKIE_NAME,
+            $token,
             path: $this->sessionConfig->cookiePath,
             domain: $this->sessionConfig->cookieDomain,
             secure: $this->sessionConfig->cookieSecure,

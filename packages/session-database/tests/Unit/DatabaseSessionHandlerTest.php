@@ -244,7 +244,7 @@ class PrimaryRoutingConnection extends MockConnection implements PrimaryReadInte
 
 function createDatabaseSessionConfig(): SessionConfig
 {
-    return SessionConfigFactory::create(lifetimeMinutes: 60);
+    return SessionConfigFactory::create(60);
 }
 
 beforeEach(function (): void {
@@ -501,7 +501,7 @@ describe('strict session ids', function (): void {
         $shipped = require dirname(__DIR__, 3) . '/session/config/session.php';
         $handler = new DatabaseSessionHandler(
             $this->connection,
-            SessionConfigFactory::create(lifetimeMinutes: $shipped['lifetime']),
+            SessionConfigFactory::create($shipped['lifetime']),
             $this->clock,
             new SessionIdGenerator(),
         );

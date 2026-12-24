@@ -130,10 +130,10 @@ readonly class MySqlIntrospector implements IntrospectorInterface, ExpressionDef
         $foreignKeys = $this->getForeignKeys($name);
 
         return new Table(
-            name: $name,
-            columns: $columns,
-            indexes: $indexes,
-            foreignKeys: $foreignKeys,
+            $name,
+            $columns,
+            $indexes,
+            $foreignKeys,
         );
     }
 
@@ -207,14 +207,14 @@ readonly class MySqlIntrospector implements IntrospectorInterface, ExpressionDef
                 : $this->parseDefault($row['COLUMN_DEFAULT'], $row['EXTRA']);
 
             $columns[] = new Column(
-                name: $columnName,
-                type: $type,
-                length: $length,
-                nullable: $row['IS_NULLABLE'] === 'YES',
-                default: $this->castDefault($default, $type),
-                unique: $isUnique,
-                primaryKey: $isPrimaryKey,
-                autoIncrement: str_contains($row['EXTRA'], 'auto_increment'),
+                $columnName,
+                $type,
+                $length,
+                $row['IS_NULLABLE'] === 'YES',
+                $this->castDefault($default, $type),
+                $isUnique,
+                $isPrimaryKey,
+                str_contains($row['EXTRA'], 'auto_increment'),
                 nativeType: $row['COLUMN_TYPE'],
                 collation: $row['COLLATION_NAME'],
                 onUpdateExpression: $this->onUpdateExpression($row['EXTRA']),
@@ -295,10 +295,10 @@ readonly class MySqlIntrospector implements IntrospectorInterface, ExpressionDef
                 $this->connection->execute($createProbe);
             } catch (QueryException $e) {
                 throw ExpressionDefaultProbeException::rejected(
-                    $table,
-                    $column,
-                    $expression->sql,
-                    $e->getMessage(),
+                    table: $table,
+                    column: $column,
+                    expression: $expression->sql,
+                    reason: $e->getMessage(),
                 );
             }
 
@@ -581,9 +581,9 @@ readonly class MySqlIntrospector implements IntrospectorInterface, ExpressionDef
 
             $type = $this->mapIndexType($data['type'], (string) $data['non_unique']);
             $indexes[] = new Index(
-                name: $name,
-                columns: $data['columns'],
-                type: $type,
+                $name,
+                $data['columns'],
+                $type,
             );
         }
 
@@ -659,12 +659,12 @@ readonly class MySqlIntrospector implements IntrospectorInterface, ExpressionDef
         foreach ($fkData as $name => $data) {
             $constraint = $constraints[$name] ?? [];
             $foreignKeys[] = new ForeignKey(
-                name: $name,
-                columns: $data['columns'],
-                referencedTable: $data['referencedTable'],
-                referencedColumns: $data['referencedColumns'],
-                onDelete: $constraint['onDelete'] ?? null,
-                onUpdate: $constraint['onUpdate'] ?? null,
+                $name,
+                $data['columns'],
+                $data['referencedTable'],
+                $data['referencedColumns'],
+                $constraint['onDelete'] ?? null,
+                $constraint['onUpdate'] ?? null,
             );
         }
 

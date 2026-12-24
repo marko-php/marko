@@ -140,7 +140,7 @@ function onceBootApp(
         $tables[$table->name] = $table;
     }
 
-    foreach ($generator->generateUp(new SchemaDiff(tablesToCreate: $tables)) as $sql) {
+    foreach ($generator->generateUp(new SchemaDiff($tables)) as $sql) {
         $connection->execute($sql);
     }
 

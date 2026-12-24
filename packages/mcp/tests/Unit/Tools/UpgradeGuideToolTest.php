@@ -48,7 +48,7 @@ class UpgradeToolRemoteFile extends RemoteFile
         }
 
         $page = $this->pages[str_replace('-', '.', basename($url, '.md'))]
-            ?? throw UpgradeException::unexpectedStatus($url, '404');
+            ?? throw UpgradeException::unexpectedStatus(url: $url, status: '404');
 
         return $page instanceof UpgradeException ? throw $page : $page;
     }
@@ -169,11 +169,11 @@ it('returns the full text of one release page by page', function (): void {
     $pages = upgradeToolLongPages();
     $overview = upgradeToolCall($this->installedJsonPath, upgradeToolRemoteFile($pages));
     preg_match('/^- 0\.18, 3 pages: (\{.*\})$/m', $overview, $matches);
-    $arguments = json_decode($matches[1], associative: true, flags: JSON_THROW_ON_ERROR);
+    $arguments = json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR);
 
     // The printed arguments must not depend on what is installed or published by then
     upgradeToolInstall($this->installedJsonPath, 'v0.18.0');
-    $remoteFile = upgradeToolRemoteFile($pages, versions: ['0.19.0', '0.18.0', '0.17.1', '0.17.0']);
+    $remoteFile = upgradeToolRemoteFile($pages, ['0.19.0', '0.18.0', '0.17.1', '0.17.0']);
     $first = upgradeToolCall($this->installedJsonPath, $remoteFile, $arguments);
     $default = upgradeToolCall($this->installedJsonPath, $remoteFile, array_diff_key($arguments, ['page' => 0]));
     $joined = '';
@@ -310,12 +310,12 @@ it('returns an error with a suggestion when the notes cannot be downloaded', fun
         public function get(
             string $url,
         ): string {
-            throw UpgradeException::downloadFailed($url, 'Connection refused');
+            throw UpgradeException::downloadFailed(url: $url, reason: 'Connection refused');
         }
     };
     $failingPage = upgradeToolRemoteFile([
         ...UPGRADE_TOOL_PAGES,
-        '0.17' => UpgradeException::unexpectedStatus('https://example.com/0-17.md', '500'),
+        '0.17' => UpgradeException::unexpectedStatus(url: 'https://example.com/0-17.md', status: '500'),
     ]);
     // Packagist has nothing newer than 0.18, so 0.19 is not "nothing to do"
     $unpublished = upgradeToolRemoteFile();
@@ -334,7 +334,7 @@ it('refuses an upgrade that passes a release without a page', function (): void 
     // 0.18 has no page: it is not skipped
     $gap = upgradeToolRemoteFile(
         [...array_diff_key(UPGRADE_TOOL_PAGES, ['0.18' => '']), '0.19' => "Intro of 0.19.\n"],
-        versions: ['0.19.0', '0.18.0', '0.17.0', '0.16.0', '0.15.0', '0.14.0'],
+        ['0.19.0', '0.18.0', '0.17.0', '0.16.0', '0.15.0', '0.14.0'],
     );
     $call = fn (array $arguments): string => upgradeToolCall($this->installedJsonPath, $gap, $arguments);
 

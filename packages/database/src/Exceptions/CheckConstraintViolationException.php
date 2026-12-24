@@ -24,14 +24,14 @@ class CheckConstraintViolationException extends ConstraintViolationException
         ?string $column = null,
     ): self {
         return new self(
-            message: self::describe('Check', $constraintName, $table),
+            message: self::describe(kind: 'Check', constraintName: $constraintName, table: $table),
             sql: $sql,
             bindings: $bindings,
             sqlState: self::sqlStateOf($previous),
             constraintName: $constraintName,
             table: $table,
             column: $column,
-            context: self::contextFor($sql, $bindings),
+            context: self::contextFor(sql: $sql, bindings: $bindings),
             suggestion: 'Validate the values against the CHECK constraint before saving, or adjust the constraint '
                 . 'in the schema',
             previous: $previous,

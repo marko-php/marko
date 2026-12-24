@@ -61,8 +61,8 @@ it('runs plugins on an object a building attribute returned', function (): void 
     $registry = new PluginRegistry();
     $container->setPluginInterceptor(new PluginInterceptor($container, $registry, new InterceptorClassGenerator()));
     $registry->register(new PluginDefinition(
-        pluginClass: AttributeBuiltPlugin::class,
-        targetClass: AttributeBuilt::class,
+        AttributeBuiltPlugin::class,
+        AttributeBuilt::class,
         afterMethods: ['getLabel' => ['pluginMethod' => 'afterGetLabel']],
     ));
 

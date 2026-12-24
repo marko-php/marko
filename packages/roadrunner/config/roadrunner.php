@@ -34,5 +34,5 @@ return [
     | `max_request_size: <MB>` under `http:` by hand.
     |
     */
-    'max_request_size' => Env::int('ROADRUNNER_MAX_REQUEST_SIZE', 16, min: 1),
+    'max_request_size' => Env::int('ROADRUNNER_MAX_REQUEST_SIZE', 16, 1),
 ];

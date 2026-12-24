@@ -82,7 +82,7 @@ describe('RedisConnectionFactory', function (): void {
     it('returns a separate instance per name with its own settings', function (): void {
         $factory = new RedisConnectionFactory(redisConfig([
             'default' => redisConnectionSettings(database: 0),
-            'cache' => redisConnectionSettings(host: 'cache.internal', database: 2),
+            'cache' => redisConnectionSettings('cache.internal', database: 2),
         ]), new Container());
 
         /** @var RedisConnection $default */

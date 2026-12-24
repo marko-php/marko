@@ -62,10 +62,10 @@ function makeIntelephenseRunner(
 // ---------------------------------------------------------------------------
 
 it('returns alreadyInstalled when intelephense is on PATH', function (): void {
-    $runner = makeIntelephenseRunner(intelephenseOnPath: true);
+    $runner = makeIntelephenseRunner(true);
     $ensurer = new IntelephenseEnsurer($runner);
 
-    $result = $ensurer->ensure(skip: false);
+    $result = $ensurer->ensure(false);
 
     expect($result->isAlreadyInstalled())->toBeTrue()
         ->and($result->isInstalled())->toBeFalse()
@@ -73,10 +73,10 @@ it('returns alreadyInstalled when intelephense is on PATH', function (): void {
 });
 
 it('npm installs the pinned intelephense globally when it is missing', function (): void {
-    $runner = makeIntelephenseRunner(intelephenseOnPath: false, npmOnPath: true);
+    $runner = makeIntelephenseRunner(false, true);
     $ensurer = new IntelephenseEnsurer($runner);
 
-    $ensurer->ensure(skip: false);
+    $ensurer->ensure(false);
 
     $npmCalls = array_filter($runner->calls, fn ($call) => $call[0] === 'npm');
     expect(array_values($npmCalls))->not->toBeEmpty()
@@ -85,10 +85,10 @@ it('npm installs the pinned intelephense globally when it is missing', function 
 });
 
 it('returns installed result on successful npm install', function (): void {
-    $runner = makeIntelephenseRunner(intelephenseOnPath: false, npmOnPath: true, npmInstallExitCode: 0);
+    $runner = makeIntelephenseRunner(false, true, 0);
     $ensurer = new IntelephenseEnsurer($runner);
 
-    $result = $ensurer->ensure(skip: false);
+    $result = $ensurer->ensure(false);
 
     expect($result->isInstalled())->toBeTrue()
         ->and($result->isAlreadyInstalled())->toBeFalse()
@@ -96,23 +96,23 @@ it('returns installed result on successful npm install', function (): void {
 });
 
 it('throws DevAiInstallException when npm is missing', function (): void {
-    $runner = makeIntelephenseRunner(intelephenseOnPath: false, npmOnPath: false);
+    $runner = makeIntelephenseRunner(false, false);
     $ensurer = new IntelephenseEnsurer($runner);
 
-    expect(fn () => $ensurer->ensure(skip: false))
+    expect(fn () => $ensurer->ensure(false))
         ->toThrow(DevAiInstallException::class);
 });
 
 it('throws DevAiInstallException when npm install exits non-zero', function (): void {
     $runner = makeIntelephenseRunner(
-        intelephenseOnPath: false,
-        npmOnPath: true,
-        npmInstallExitCode: 1,
-        npmInstallStderr: 'npm ERR! permission denied',
+        false,
+        true,
+        1,
+        'npm ERR! permission denied',
     );
     $ensurer = new IntelephenseEnsurer($runner);
 
-    expect(fn () => $ensurer->ensure(skip: false))
+    expect(fn () => $ensurer->ensure(false))
         ->toThrow(DevAiInstallException::class);
 });
 
@@ -136,10 +136,10 @@ it('puts the npm stderr into the context of the install exception', function ():
 
 it('returns skipped without checking PATH when skip flag is true', function (): void {
     // Pass impossible values to confirm PATH is never checked
-    $runner = makeIntelephenseRunner(intelephenseOnPath: false, npmOnPath: false);
+    $runner = makeIntelephenseRunner(false, false);
     $ensurer = new IntelephenseEnsurer($runner);
 
-    $result = $ensurer->ensure(skip: true);
+    $result = $ensurer->ensure(true);
 
     expect($result->isSkipped())->toBeTrue()
         ->and($result->isInstalled())->toBeFalse()
@@ -147,10 +147,10 @@ it('returns skipped without checking PATH when skip flag is true', function (): 
 });
 
 it('does not invoke npm install when skip flag is true', function (): void {
-    $runner = makeIntelephenseRunner(intelephenseOnPath: false, npmOnPath: true);
+    $runner = makeIntelephenseRunner(false, true);
     $ensurer = new IntelephenseEnsurer($runner);
 
-    $ensurer->ensure(skip: true);
+    $ensurer->ensure(true);
 
     $npmCalls = array_filter($runner->calls, fn ($call) => $call[0] === 'npm');
     expect(array_values($npmCalls))->toBeEmpty();

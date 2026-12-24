@@ -195,8 +195,8 @@ readonly class AdminUserProvider implements UserProviderInterface
         );
 
         $user->setRoles(
-            roles: $roles,
-            permissionKeys: $permissionKeys,
+            $roles,
+            $permissionKeys,
         );
     }
 }

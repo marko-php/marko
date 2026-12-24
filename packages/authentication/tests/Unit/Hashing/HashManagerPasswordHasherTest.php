@@ -26,8 +26,8 @@ function hashManagerPasswordHasher(
     ]));
 
     $container = new Container();
-    $container->instance(BcryptHasher::class, new BcryptHasher(cost: $bcryptCost));
-    $container->instance(Argon2Hasher::class, new Argon2Hasher(memory: 1024, time: 1, threads: 1));
+    $container->instance(BcryptHasher::class, new BcryptHasher($bcryptCost));
+    $container->instance(Argon2Hasher::class, new Argon2Hasher(1024, 1, 1));
 
     return new HashManagerPasswordHasher(new HashManager($config, new HasherFactory($container)));
 }
@@ -37,7 +37,7 @@ it('implements PasswordHasherInterface', function (): void {
 });
 
 it('hashes and verifies with the configured driver', function (string $driver, string $prefix): void {
-    $hasher = hashManagerPasswordHasher(driver: $driver);
+    $hasher = hashManagerPasswordHasher($driver);
 
     $hash = $hasher->hash('secret');
 
@@ -58,7 +58,7 @@ it('reports a hash made at an older bcrypt cost as needing a rehash', function (
 
 it('verifies a bcrypt hash under the argon2id driver and reports it as needing a rehash', function (): void {
     $bcryptHash = password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]);
-    $hasher = hashManagerPasswordHasher(driver: 'argon2id');
+    $hasher = hashManagerPasswordHasher('argon2id');
 
     expect($hasher->verify('secret', $bcryptHash))->toBeTrue()
         ->and($hasher->needsRehash($bcryptHash))->toBeTrue();
@@ -67,7 +67,7 @@ it('verifies a bcrypt hash under the argon2id driver and reports it as needing a
 it('rejects a password bcrypt would truncate against a bcrypt hash under any driver', function (string $driver): void {
     $password = str_repeat('a', 72);
     $bcryptHash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 4]);
-    $hasher = hashManagerPasswordHasher(driver: $driver);
+    $hasher = hashManagerPasswordHasher($driver);
 
     expect($hasher->verify($password . 'anything', $bcryptHash))->toBeFalse()
         ->and($hasher->verify("a\0b", password_hash('a', PASSWORD_BCRYPT, ['cost' => 4])))->toBeFalse()
@@ -84,7 +84,7 @@ it('rejects a NUL byte at hash time under the bcrypt driver', function (): void 
 
 it('hashes passwords over 72 bytes under the argon2id driver', function (): void {
     $password = str_repeat('a', 100);
-    $hasher = hashManagerPasswordHasher(driver: 'argon2id');
+    $hasher = hashManagerPasswordHasher('argon2id');
 
     $hash = $hasher->hash($password);
 
@@ -93,7 +93,7 @@ it('hashes passwords over 72 bytes under the argon2id driver', function (): void
 });
 
 it('runs dummy verifications against a hash from the configured driver', function (string $driver): void {
-    $hasher = hashManagerPasswordHasher(driver: $driver);
+    $hasher = hashManagerPasswordHasher($driver);
 
     $hasher->verifyDummy('first');
     $hasher->verifyDummy('second');

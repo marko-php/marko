@@ -200,7 +200,11 @@ readonly class DiscoveryCompiler
                 $key = $contributor->key();
 
                 if (isset($owners[$key])) {
-                    throw DiscoveryCacheException::duplicateContributorKey($key, $owners[$key], $className);
+                    throw DiscoveryCacheException::duplicateContributorKey(
+                        key: $key,
+                        firstClass: $owners[$key],
+                        secondClass: $className,
+                    );
                 }
 
                 $data = $contributor->compile($modules);
@@ -226,17 +230,17 @@ readonly class DiscoveryCompiler
             || !class_exists($className)
         ) {
             throw DiscoveryCacheException::invalidContributor(
-                $module->name,
-                is_string($className) ? $className : get_debug_type($className),
-                'the class does not exist',
+                moduleName: $module->name,
+                className: is_string($className) ? $className : get_debug_type($className),
+                reason: 'the class does not exist',
             );
         }
 
         if (!is_a($className, DiscoveryCacheContributorInterface::class, true)) {
             throw DiscoveryCacheException::invalidContributor(
-                $module->name,
-                $className,
-                'it does not implement ' . DiscoveryCacheContributorInterface::class,
+                moduleName: $module->name,
+                className: $className,
+                reason: 'it does not implement ' . DiscoveryCacheContributorInterface::class,
             );
         }
 
@@ -271,9 +275,9 @@ readonly class DiscoveryCompiler
         }
 
         throw DiscoveryCacheException::unexportableSection(
-            $key,
-            $className,
-            "$location is a " . get_debug_type($value),
+            key: $key,
+            className: $className,
+            reason: "$location is a " . get_debug_type($value),
         );
     }
 }

@@ -65,10 +65,10 @@ class AttributeParser
                     $event = $this->getArgValueAsString($attr->args, 'event', 0) ?? '';
                     $sortOrder = $this->getArgValueAsInt($attr->args, 'priority', 1) ?? 0;
                     $entries[] = new ObserverEntry(
-                        class: $className,
-                        event: $event,
-                        method: 'handle',
-                        sortOrder: $sortOrder,
+                        $className,
+                        $event,
+                        'handle',
+                        $sortOrder,
                     );
                 }
             }
@@ -119,10 +119,10 @@ class AttributeParser
                         if ($type !== null) {
                             $targetMethod = $this->getArgValueAsString($attr->args, 'method', 0);
                             $entries[] = new PluginEntry(
-                                class: $className,
-                                target: $pluginTarget,
-                                method: $targetMethod ?? $method->name->toString(),
-                                type: $type,
+                                $className,
+                                $pluginTarget,
+                                $targetMethod ?? $method->name->toString(),
+                                $type,
                             );
                         }
                     }
@@ -156,9 +156,9 @@ class AttributeParser
                     }
                     $replaces = $this->getArgValueAsString($attr->args, 'replaces', 0) ?? '';
                     $entries[] = new PreferenceEntry(
-                        interface: $replaces,
-                        implementation: $className,
-                        module: $module->name,
+                        $replaces,
+                        $className,
+                        $module->name,
                     );
                 }
             }
@@ -191,9 +191,9 @@ class AttributeParser
                     $name = $this->getArgValueAsString($attr->args, 'name', 0) ?? '';
                     $description = $this->getArgValueAsString($attr->args, 'description', 1) ?? '';
                     $entries[] = new CommandEntry(
-                        name: $name,
-                        class: $className,
-                        description: $description,
+                        $name,
+                        $className,
+                        $description,
                     );
                 }
             }
@@ -243,10 +243,10 @@ class AttributeParser
 
                     if ($isDisabled) {
                         $entries[] = new RouteEntry(
-                            method: 'DISABLED',
-                            path: '',
-                            class: $className,
-                            action: $methodName,
+                            'DISABLED',
+                            '',
+                            $className,
+                            $methodName,
                         );
                         continue;
                     }
@@ -258,10 +258,10 @@ class AttributeParser
                             }
                             $path = $this->getArgValueAsString($attr->args, 'path', 0) ?? '';
                             $entries[] = new RouteEntry(
-                                method: $httpVerb,
-                                path: $path,
-                                class: $className,
-                                action: $methodName,
+                                $httpVerb,
+                                $path,
+                                $className,
+                                $methodName,
                             );
                         }
                     }
@@ -306,7 +306,7 @@ class AttributeParser
                         && !$type->isAbstract()
                         && $this->classIsInNamespace($type, $module)
                     ) {
-                        $candidates[] = new MiddlewareEntry(class: $name, module: $module->name);
+                        $candidates[] = new MiddlewareEntry($name, $module->name);
                     }
                 }
             }

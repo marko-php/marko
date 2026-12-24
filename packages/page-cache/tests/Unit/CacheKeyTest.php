@@ -20,7 +20,7 @@ function cacheKeyResolvedRequest(
         'routing.trusted_proxies' => ['10.0.0.1'],
         'routing.trusted_proxy_headers' => 'x-forwarded',
     ]);
-    $request = new Request(server: $server);
+    $request = new Request($server);
     $origin = new TrustedProxies(new RoutingConfig($config))->resolve($server);
 
     return $origin === null ? $request : $request->withForwardedOrigin($origin);
@@ -28,8 +28,8 @@ function cacheKeyResolvedRequest(
 
 it('builds a cache key from method, path, and allowlisted query parameters', function (): void {
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products?color=red'],
-        query: ['color' => 'red'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products?color=red'],
+        ['color' => 'red'],
     );
 
     $key = CacheKey::fromRequest($request, ['color']);
@@ -40,7 +40,7 @@ it('builds a cache key from method, path, and allowlisted query parameters', fun
 });
 
 it('includes the scheme and host in the cache key', function (): void {
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/products',
         'HTTP_HOST' => 'Shop.Example.com',
@@ -54,15 +54,15 @@ it('includes the scheme and host in the cache key', function (): void {
 });
 
 it('returns different hashes for the same path on different hosts', function (): void {
-    $a = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/p', 'HTTP_HOST' => 'a.example.com']);
-    $b = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/p', 'HTTP_HOST' => 'b.example.com']);
+    $a = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/p', 'HTTP_HOST' => 'a.example.com']);
+    $b = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/p', 'HTTP_HOST' => 'b.example.com']);
 
     expect(CacheKey::fromRequest($a, [])->hash())->not->toBe(CacheKey::fromRequest($b, [])->hash());
 });
 
 it('returns different hashes for the same path over http and https', function (): void {
-    $http = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/p', 'HTTP_HOST' => 'example.com']);
-    $https = new Request(server: [
+    $http = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/p', 'HTTP_HOST' => 'example.com']);
+    $https = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/p',
         'HTTP_HOST' => 'example.com',
@@ -76,7 +76,7 @@ it('derives the scheme from server variables and ignores forwarded headers', fun
     array $server,
     string $scheme,
 ): void {
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', ...$server]);
+    $request = new Request(['REQUEST_METHOD' => 'GET', ...$server]);
 
     expect(CacheKey::fromRequest($request, [])->scheme)->toBe($scheme);
 })->with([
@@ -130,17 +130,17 @@ it('drops only the default port for the scheme when normalizing the host', funct
 });
 
 it('falls back to SERVER_NAME when the request has no Host header', function (): void {
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'SERVER_NAME' => 'example.com']);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'SERVER_NAME' => 'example.com']);
 
     expect(CacheKey::fromRequest($request, [])->host)->toBe('example.com')
-        ->and(CacheKey::hostnameFromRequest(new Request(server: ['HTTP_HOST' => 'Example.com:8080'])))
+        ->and(CacheKey::hostnameFromRequest(new Request(['HTTP_HOST' => 'Example.com:8080'])))
         ->toBe('example.com');
 });
 
 it('normalizes query string to sorted key-value pairs', function (): void {
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products?b=2&a=1'],
-        query: ['b' => '2', 'a' => '1'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products?b=2&a=1'],
+        ['b' => '2', 'a' => '1'],
     );
 
     $key = CacheKey::fromRequest($request, ['a', 'b']);
@@ -150,8 +150,8 @@ it('normalizes query string to sorted key-value pairs', function (): void {
 
 it('produces an empty query for requests without query parameters', function (): void {
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products'],
-        query: [],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products'],
+        [],
     );
 
     $key = CacheKey::fromRequest($request, []);
@@ -161,13 +161,13 @@ it('produces an empty query for requests without query parameters', function ():
 
 it('returns different hashes for different methods on the same path', function (): void {
     $getRequest = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products'],
-        query: [],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products'],
+        [],
     );
 
     $postRequest = new Request(
-        server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/products'],
-        query: [],
+        ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/products'],
+        [],
     );
 
     $getKey = CacheKey::fromRequest($getRequest, []);
@@ -194,13 +194,13 @@ it('normalizes both plus-encoded and percent-encoded spaces to RFC3986 percent-e
 
 it('returns the same hash for two equivalent keys with different query orderings', function (): void {
     $request1 = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products?b=2&a=1'],
-        query: ['b' => '2', 'a' => '1'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products?b=2&a=1'],
+        ['b' => '2', 'a' => '1'],
     );
 
     $request2 = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products?a=1&b=2'],
-        query: ['a' => '1', 'b' => '2'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/products?a=1&b=2'],
+        ['a' => '1', 'b' => '2'],
     );
 
     $key1 = CacheKey::fromRequest($request1, ['a', 'b']);
@@ -213,13 +213,13 @@ it(
     'produces the same cache key hash for a URL with a space whether stored from a request or normalized for purge',
     function (): void {
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/search?q=hello+world'],
-            query: ['q' => 'hello world'],
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/search?q=hello+world'],
+            ['q' => 'hello world'],
         );
 
         $storedKey = CacheKey::fromRequest($request, ['q']);
         $purgeQuery = CacheKey::normalizeQuery('q=hello+world');
-        $purgeKey = new CacheKey(method: 'GET', scheme: 'http', host: '', path: '/search', query: $purgeQuery);
+        $purgeKey = new CacheKey('GET', 'http', '', '/search', $purgeQuery);
 
         expect($storedKey->hash())->toBe($purgeKey->hash());
     },
@@ -229,13 +229,13 @@ it(
     'produces the same cache key hash for a URL with a literal plus whether stored or normalized for purge',
     function (): void {
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/search?q=a%2Bb'],
-            query: ['q' => 'a+b'],
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/search?q=a%2Bb'],
+            ['q' => 'a+b'],
         );
 
         $storedKey = CacheKey::fromRequest($request, ['q']);
         $purgeQuery = CacheKey::normalizeQuery('q=a%2Bb');
-        $purgeKey = new CacheKey(method: 'GET', scheme: 'http', host: '', path: '/search', query: $purgeQuery);
+        $purgeKey = new CacheKey('GET', 'http', '', '/search', $purgeQuery);
 
         expect($storedKey->hash())->toBe($purgeKey->hash());
     },
@@ -243,8 +243,8 @@ it(
 
 it('normalizes an empty query to an empty string in both store and purge paths', function (): void {
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/page'],
-        query: [],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/page'],
+        [],
     );
 
     $storedKey = CacheKey::fromRequest($request, []);
@@ -256,26 +256,26 @@ it('normalizes an empty query to an empty string in both store and purge paths',
 
 it('produces matching hashes for a multi-parameter query across store and purge', function (): void {
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/search?z=3&a=hello+world&m=foo%20bar'],
-        query: ['z' => '3', 'a' => 'hello world', 'm' => 'foo bar'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/search?z=3&a=hello+world&m=foo%20bar'],
+        ['z' => '3', 'a' => 'hello world', 'm' => 'foo bar'],
     );
 
     $storedKey = CacheKey::fromRequest($request, ['z', 'a', 'm']);
     $purgeQuery = CacheKey::normalizeQuery('z=3&a=hello+world&m=foo%20bar');
-    $purgeKey = new CacheKey(method: 'GET', scheme: 'http', host: '', path: '/search', query: $purgeQuery);
+    $purgeKey = new CacheKey('GET', 'http', '', '/search', $purgeQuery);
 
     expect($storedKey->hash())->toBe($purgeKey->hash());
 });
 
 it('sorts query parameters so key ordering does not affect the hash', function (): void {
     $request1 = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/page?z=3&a=1&m=2'],
-        query: ['z' => '3', 'a' => '1', 'm' => '2'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/page?z=3&a=1&m=2'],
+        ['z' => '3', 'a' => '1', 'm' => '2'],
     );
 
     $request2 = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/page?m=2&z=3&a=1'],
-        query: ['m' => '2', 'z' => '3', 'a' => '1'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/page?m=2&z=3&a=1'],
+        ['m' => '2', 'z' => '3', 'a' => '1'],
     );
 
     $normalizedForward = CacheKey::normalizeQuery('z=3&a=1&m=2');
@@ -290,8 +290,8 @@ it('sorts query parameters so key ordering does not affect the hash', function (
 
 it('ignores query parameters that are not in the allowlist', function (): void {
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?page=2&x=1&utm_source=mail'],
-        query: ['page' => '2', 'x' => '1', 'utm_source' => 'mail'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog?page=2&x=1&utm_source=mail'],
+        ['page' => '2', 'x' => '1', 'utm_source' => 'mail'],
     );
 
     expect(CacheKey::fromRequest($request, ['page'])->query)->toBe('page=2')
@@ -299,8 +299,8 @@ it('ignores query parameters that are not in the allowlist', function (): void {
 });
 
 it('returns the same hash for requests that differ only in unlisted query parameters', function (): void {
-    $a = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog'], query: ['x' => '1']);
-    $b = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog'], query: ['x' => '1000000']);
+    $a = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog'], ['x' => '1']);
+    $b = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/blog'], ['x' => '1000000']);
 
     expect(CacheKey::fromRequest($a, [])->hash())->toBe(CacheKey::fromRequest($b, [])->hash());
 });

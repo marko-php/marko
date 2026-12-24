@@ -103,13 +103,13 @@ beforeEach(function () {
     $this->protocol = new LspProtocol($this->in, $this->out);
     $index = makeNullIndexCache();
     $this->server = new LspServer(
-        protocol: $this->protocol,
-        documents: new DocumentStore(),
-        attributes: new AttributeFeature($index),
-        codeLens: new CodeLensFeature($index),
-        configKeys: new ConfigKeyFeature($index),
-        templates: new TemplateFeature($index),
-        translations: new TranslationFeature($index),
+        $this->protocol,
+        new DocumentStore(),
+        new AttributeFeature($index),
+        new CodeLensFeature($index),
+        new ConfigKeyFeature($index),
+        new TemplateFeature($index),
+        new TranslationFeature($index),
     );
 });
 

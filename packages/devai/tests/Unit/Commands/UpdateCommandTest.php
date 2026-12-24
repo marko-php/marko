@@ -101,11 +101,11 @@ function makeUpdateTestOrchestrator(): UpdateCommandTestStubOrchestrator
     $runner = new UpdateCommandTestNullRunner();
 
     return new UpdateCommandTestStubOrchestrator(
-        registry: new AgentRegistry($runner),
-        agentsRenderer: new AgentsMdRenderer(),
-        guidelinesAggregator: new GuidelinesAggregator($walker, '/dev/null'),
-        skillsDistributor: new SkillsDistributor($walker, '/dev/null'),
-        runner: $runner,
+        new AgentRegistry($runner),
+        new AgentsMdRenderer(),
+        new GuidelinesAggregator($walker, '/dev/null'),
+        new SkillsDistributor($walker, '/dev/null'),
+        $runner,
     );
 }
 
@@ -232,9 +232,9 @@ it('detects and reports newly contributed guidelines from new packages', functio
         public function walk(): array
         {
             return [new ModuleInfo(
-                name: 'marko/authentication',
-                path: $this->authPath,
-                namespace: '',
+                'marko/authentication',
+                $this->authPath,
+                '',
             )];
         }
     };
@@ -301,7 +301,7 @@ it('does not run the global npm install during a non-interactive update without 
 it('skips the global npm install when the user declines during update', function (): void {
     writeUpdateTestMarker($this->tempRoot);
     $orchestrator = makeUpdateTestOrchestrator();
-    $prompter = new FakeConfirmationPrompter(answers: [false]);
+    $prompter = new FakeConfirmationPrompter([false]);
     $command = makeUpdateTestCommand($orchestrator, prompter: $prompter, onPath: ['npm']);
     ['input' => $input, 'output' => $output, 'stream' => $stream] = makeUpdateTestInputOutput();
 
@@ -321,7 +321,7 @@ it('installs the LSP dependency during update when the user confirms or passes -
     $orchestrator = makeUpdateTestOrchestrator();
     $command = makeUpdateTestCommand(
         $orchestrator,
-        prompter: new FakeConfirmationPrompter(answers: $answers, interactive: $interactive),
+        prompter: new FakeConfirmationPrompter($answers, $interactive),
         onPath: ['npm'],
     );
     ['input' => $input, 'output' => $output] = makeUpdateTestInputOutput($flags);
@@ -364,17 +364,17 @@ function makeRealUpdateTestOrchestrator(
     $walker = devaiWalker(
         $modulePath === null
             ? []
-            : [new ModuleInfo(name: 'acme/web', path: $modulePath, namespace: '')],
+            : [new ModuleInfo('acme/web', $modulePath, '')],
     );
     $runner = devaiRunner();
     $devaiRoot = $root . '/no-devai-root';
 
     return new InstallationOrchestrator(
-        registry: new AgentRegistry($runner),
-        agentsRenderer: new AgentsMdRenderer(),
-        guidelinesAggregator: new GuidelinesAggregator($walker, $devaiRoot),
-        skillsDistributor: new SkillsDistributor($walker, $devaiRoot),
-        runner: $runner,
+        new AgentRegistry($runner),
+        new AgentsMdRenderer(),
+        new GuidelinesAggregator($walker, $devaiRoot),
+        new SkillsDistributor($walker, $devaiRoot),
+        $runner,
     );
 }
 
@@ -405,7 +405,7 @@ function writeUpdateTestSkill(
 it('removes a skill that a package added after the first install and later dropped', function (): void {
     $modulePath = $this->tempRoot . '/packages/web';
     makeRealUpdateTestOrchestrator($this->tempRoot)->install(
-        new InstallationContext(selectedAgents: ['codex']),
+        new InstallationContext(['codex']),
         $this->tempRoot,
     );
 
@@ -452,11 +452,11 @@ function makeRealUpdateTestCommand(): UpdateCommand
 
     return new UpdateCommand(
         new InstallationOrchestrator(
-            registry: new AgentRegistry($runner),
-            agentsRenderer: new AgentsMdRenderer(),
-            guidelinesAggregator: new GuidelinesAggregator($walker, '/dev/null'),
-            skillsDistributor: new SkillsDistributor($walker, '/dev/null'),
-            runner: $runner,
+            new AgentRegistry($runner),
+            new AgentsMdRenderer(),
+            new GuidelinesAggregator($walker, '/dev/null'),
+            new SkillsDistributor($walker, '/dev/null'),
+            $runner,
         ),
         makeUpdateTestAggregator(),
         new GlobalLspInstallConsent(new FakeConfirmationPrompter(interactive: false), $runner),

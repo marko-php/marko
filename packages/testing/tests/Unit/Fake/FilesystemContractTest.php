@@ -75,12 +75,12 @@ function filesystemContractRemove(
 }
 
 dataset('filesystems', [
-    'fake' => fn (): FilesystemInterface => new FakeFilesystem(clock: new FakeClock(), public: false),
+    'fake' => fn (): FilesystemInterface => new FakeFilesystem(new FakeClock(), false),
     'local' => fn (): FilesystemInterface => filesystemContractLocal(false),
 ]);
 
 dataset('public filesystems', [
-    'fake' => fn (): FilesystemInterface => new FakeFilesystem(clock: new FakeClock(), public: true),
+    'fake' => fn (): FilesystemInterface => new FakeFilesystem(new FakeClock(), true),
     'local' => fn (): FilesystemInterface => filesystemContractLocal(true),
 ]);
 

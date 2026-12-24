@@ -51,8 +51,8 @@ describe('View Integration', function (): void {
         // Setup module repository
         $moduleRepository = new ModuleRepository([
             new ModuleManifest(
-                name: 'vendor/blog',
-                version: '1.0.0',
+                'vendor/blog',
+                '1.0.0',
                 path: $tempDir,
                 source: 'vendor',
             ),
@@ -118,8 +118,8 @@ describe('View Integration', function (): void {
 
         $moduleRepository = new ModuleRepository([
             new ModuleManifest(
-                name: 'vendor/app',
-                version: '1.0.0',
+                'vendor/app',
+                '1.0.0',
                 path: $tempDir,
                 source: 'vendor',
             ),
@@ -191,14 +191,14 @@ describe('View Integration', function (): void {
         // Setup module repository with multiple modules to show all searched paths
         $moduleRepository = new ModuleRepository([
             new ModuleManifest(
-                name: 'app/blog',
-                version: '1.0.0',
+                'app/blog',
+                '1.0.0',
                 path: $tempDir . '/app',
                 source: 'app',
             ),
             new ModuleManifest(
-                name: 'vendor/blog',
-                version: '1.0.0',
+                'vendor/blog',
+                '1.0.0',
                 path: $tempDir,
                 source: 'vendor',
             ),

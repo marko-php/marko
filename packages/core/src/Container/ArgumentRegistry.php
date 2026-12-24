@@ -40,9 +40,9 @@ class ArgumentRegistry
                     && $priority === $existing['priority']
                 ) {
                     throw ArgumentConflictException::multipleModules(
-                        $class,
-                        $parameter,
-                        [$existing['module'], $module->name],
+                        class: $class,
+                        parameter: $parameter,
+                        modules: [$existing['module'], $module->name],
                     );
                 }
 

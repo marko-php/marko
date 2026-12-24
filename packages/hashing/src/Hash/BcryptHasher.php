@@ -46,7 +46,11 @@ readonly class BcryptHasher implements HasherInterface
         #[SensitiveParameter] string $value,
     ): string {
         if (strlen($value) > self::MAX_VALUE_BYTES) {
-            throw InvalidValueException::tooLong($this->algorithm(), self::MAX_VALUE_BYTES, strlen($value));
+            throw InvalidValueException::tooLong(
+                algorithm: $this->algorithm(),
+                maxBytes: self::MAX_VALUE_BYTES,
+                actualBytes: strlen($value),
+            );
         }
 
         if (str_contains($value, "\0")) {

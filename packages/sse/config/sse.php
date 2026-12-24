@@ -10,5 +10,5 @@ return [
     // Requires a shared cache driver (marko/cache-redis or marko/cache-file).
     'max_connections' => Env::nullableInt('SSE_MAX_CONNECTIONS', min: 1),
     // Seconds a client rejected by the guard should wait before reconnecting.
-    'retry_after' => Env::int('SSE_RETRY_AFTER', 5, min: 0),
+    'retry_after' => Env::int('SSE_RETRY_AFTER', 5, 0),
 ];

@@ -102,7 +102,7 @@ it('stores nothing when a later chunk of a batch fails', function (): void {
         try {
             $channel->sendMany(
                 databaseChannelBatchRecipients(),
-                new DatabaseChannelBatchNotification(failingRecipientId: DATABASE_CHANNEL_BATCH_SIZE),
+                new DatabaseChannelBatchNotification(DATABASE_CHANNEL_BATCH_SIZE),
             );
         } catch (ChannelException $e) {
             $failure = $e;
@@ -119,7 +119,7 @@ it('stores every recipient once when the failed batch is sent again', function (
         try {
             $channel->sendMany(
                 databaseChannelBatchRecipients(),
-                new DatabaseChannelBatchNotification(failingRecipientId: DATABASE_CHANNEL_BATCH_SIZE),
+                new DatabaseChannelBatchNotification(DATABASE_CHANNEL_BATCH_SIZE),
             );
         } catch (ChannelException) {
             // The retry of the job sends the same batch again.

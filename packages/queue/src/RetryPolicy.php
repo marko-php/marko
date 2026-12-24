@@ -84,7 +84,7 @@ class RetryPolicy
         try {
             return Durations::ofSeconds($seconds, 'release delay of job ' . $job::class);
         } catch (InvalidDurationException $e) {
-            throw QueueException::invalidStoredReleaseDelay($job::class, $e->getMessage());
+            throw QueueException::invalidStoredReleaseDelay(jobClass: $job::class, reason: $e->getMessage());
         }
     }
 
@@ -98,7 +98,12 @@ class RetryPolicy
             $now = $this->clock->now();
 
             if ($now >= $job->retryDeadline) {
-                return JobRetryDeadlinePassedException::passed($job::class, $job->id, $job->retryDeadline, $now);
+                return JobRetryDeadlinePassedException::passed(
+                    jobClass: $job::class,
+                    jobId: $job->id,
+                    deadline: $job->retryDeadline,
+                    now: $now,
+                );
             }
         }
 
@@ -107,10 +112,10 @@ class RetryPolicy
             && $job->exceptions >= $job->maxExceptions
         ) {
             return JobExceptionsExhaustedException::exhausted(
-                $job::class,
-                $job->id,
-                $job->exceptions,
-                $job->maxExceptions,
+                jobClass: $job::class,
+                jobId: $job->id,
+                exceptions: $job->exceptions,
+                maxExceptions: $job->maxExceptions,
             );
         }
 
@@ -118,7 +123,12 @@ class RetryPolicy
             $maxAttempts = $this->maxAttemptsFor($job);
 
             if ($job->attempts >= $maxAttempts) {
-                return JobAttemptsExhaustedException::exhausted($job::class, $job->id, $job->attempts, $maxAttempts);
+                return JobAttemptsExhaustedException::exhausted(
+                    jobClass: $job::class,
+                    jobId: $job->id,
+                    attempts: $job->attempts,
+                    maxAttempts: $maxAttempts,
+                );
             }
         }
 
@@ -139,9 +149,9 @@ class RetryPolicy
 
         if ($failure instanceof JobAttemptsExhaustedException) {
             return JobAttemptsExhaustedException::afterCrashedReservations(
-                (string) $job->id,
-                $job->attempts,
-                $this->maxAttemptsFor($job),
+                jobId: (string) $job->id,
+                attempts: $job->attempts,
+                maxAttempts: $this->maxAttemptsFor($job),
             );
         }
 
@@ -188,7 +198,7 @@ class RetryPolicy
         try {
             return Durations::ofSeconds($seconds, $source);
         } catch (InvalidDurationException $e) {
-            throw QueueException::invalidBackoff($source, $e->getMessage());
+            throw QueueException::invalidBackoff(source: $source, reason: $e->getMessage());
         }
     }
 }

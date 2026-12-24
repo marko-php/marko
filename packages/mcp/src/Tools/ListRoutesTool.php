@@ -15,13 +15,13 @@ readonly class ListRoutesTool implements ToolHandlerInterface
         IndexCache $index,
     ): ToolDefinition {
         return new ToolDefinition(
-            name: 'list_routes',
-            description: 'List all Marko routes discovered in the project',
-            inputSchema: [
+            'list_routes',
+            'List all Marko routes discovered in the project',
+            [
                 'type' => 'object',
                 'properties' => ['filter' => ['type' => 'string', 'description' => 'Optional substring filter on path, class, or action']],
             ],
-            handler: new self($index),
+            new self($index),
         );
     }
 

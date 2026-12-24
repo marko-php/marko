@@ -80,7 +80,7 @@ readonly class QueueConfig
         $queues = $this->config->get('queue.queues');
 
         if (!is_array($queues)) {
-            throw QueueException::invalidQueueSettings('queue.queues', get_debug_type($queues));
+            throw QueueException::invalidQueueSettings(key: 'queue.queues', type: get_debug_type($queues));
         }
 
         $retryAfters = [];
@@ -89,7 +89,7 @@ readonly class QueueConfig
             $name = (string) $name;
 
             if (!is_array($settings)) {
-                throw QueueException::invalidQueueSettings("queue.queues.$name", get_debug_type($settings));
+                throw QueueException::invalidQueueSettings(key: "queue.queues.$name", type: get_debug_type($settings));
             }
 
             if (!array_key_exists('retry_after', $settings)) {
@@ -102,7 +102,7 @@ readonly class QueueConfig
                 !is_int($retryAfter)
                 || $retryAfter < 1
             ) {
-                throw QueueException::invalidQueueRetryAfter($name, $retryAfter);
+                throw QueueException::invalidQueueRetryAfter(queue: $name, value: $retryAfter);
             }
 
             $retryAfters[$name] = Durations::ofSeconds($retryAfter, "queue.queues.$name.retry_after");

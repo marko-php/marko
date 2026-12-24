@@ -152,7 +152,10 @@ readonly class RelationshipLoader
             $relationship->type === RelationshipType::BelongsToMany
             && $relationship->pivotClass === null
         ) {
-            throw EntityException::missingPivotClass($parentMetadata->entityClass, $relationship->propertyName);
+            throw EntityException::missingPivotClass(
+                entityClass: $parentMetadata->entityClass,
+                property: $relationship->propertyName,
+            );
         }
 
         match ($relationship->type) {

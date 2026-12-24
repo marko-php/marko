@@ -29,7 +29,7 @@ function templateListingModule(
         file_put_contents($absolute, 'x');
     }
 
-    return new ModuleManifest(name: $name, version: '1.0.0', path: $path, extra: $extra);
+    return new ModuleManifest($name, '1.0.0', path: $path, extra: $extra);
 }
 
 function templateListingResolver(
@@ -86,8 +86,8 @@ describe('ModuleTemplateResolver::all()', function (): void {
 
     it('returns an empty list when no module has views', function (): void {
         $module = new ModuleManifest(
-            name: 'vendor/empty',
-            version: '1.0.0',
+            'vendor/empty',
+            '1.0.0',
             path: sys_get_temp_dir() . '/marko-template-none-' . bin2hex(random_bytes(4)),
         );
 

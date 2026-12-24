@@ -32,25 +32,25 @@ function managerWithDrivers(
     $session->start();
 
     return new AuthManager(
-        config: new AuthConfig(new FakeConfigRepository([
+        new AuthConfig(new FakeConfigRepository([
             'authentication.remember.cookie.prefix' => 'remember_',
             'authentication.default.guard' => array_key_first($guards),
             'authentication.guards' => $guards,
         ])),
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider ?? new FakeUserProvider()),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: $guardDriverRegistry,
+        $session,
+        BoundProviderResolver::for($provider ?? new FakeUserProvider()),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        $guardDriverRegistry,
     );
 }
 
 describe('GuardDriverRegistry', function (): void {
     it('builds guards for a custom driver registered with extend', function (): void {
         $registry = new GuardDriverRegistry();
-        $registry->extend('custom', fn (string $name): GuardInterface => new FakeGuard(name: $name));
+        $registry->extend('custom', fn (string $name): GuardInterface => new FakeGuard($name));
 
         $guard = managerWithDrivers($registry, ['partner' => ['driver' => 'custom']])->guard('partner');
 
@@ -69,7 +69,7 @@ describe('GuardDriverRegistry', function (): void {
             function (string $name, array $config, UserProviderInterface $provider) use (&$received): GuardInterface {
                 $received = [$name, $config, $provider];
 
-                return new FakeGuard(name: $name);
+                return new FakeGuard($name);
             },
         );
 
@@ -86,7 +86,7 @@ describe('GuardDriverRegistry', function (): void {
 
     it('lets a registered driver replace the built-in session driver', function (): void {
         $registry = new GuardDriverRegistry();
-        $registry->extend('session', fn (string $name): GuardInterface => new FakeGuard(name: $name));
+        $registry->extend('session', fn (string $name): GuardInterface => new FakeGuard($name));
 
         $guard = managerWithDrivers($registry, ['web' => ['driver' => 'session']])->guard('web');
 
@@ -114,7 +114,7 @@ describe('GuardDriverRegistry', function (): void {
 
     it('lists registered drivers when the guard driver is unknown', function (): void {
         $registry = new GuardDriverRegistry();
-        $registry->extend('custom', fn (string $name): GuardInterface => new FakeGuard(name: $name));
+        $registry->extend('custom', fn (string $name): GuardInterface => new FakeGuard($name));
         $manager = managerWithDrivers($registry, ['odd' => ['driver' => 'unknown_driver']]);
 
         try {
@@ -129,7 +129,7 @@ describe('GuardDriverRegistry', function (): void {
 
     it('throws when a driver factory returns a guard for another name', function (): void {
         $registry = new GuardDriverRegistry();
-        $registry->extend('custom', fn (): GuardInterface => new FakeGuard(name: 'other'));
+        $registry->extend('custom', fn (): GuardInterface => new FakeGuard('other'));
 
         expect(fn () => managerWithDrivers($registry, ['partner' => ['driver' => 'custom']])->guard('partner'))
             ->toThrow(AuthException::class, "returned a guard named 'other'");

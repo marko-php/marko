@@ -77,18 +77,21 @@ class ImageFormatSniffer
         string $path,
     ): void {
         if ($path === '') {
-            throw ImageFormatException::unsafePath($path, 'path is empty');
+            throw ImageFormatException::unsafePath(path: $path, reason: 'path is empty');
         }
 
         if (str_contains($path, "\0")) {
-            throw ImageFormatException::unsafePath($path, 'path contains a NUL byte');
+            throw ImageFormatException::unsafePath(path: $path, reason: 'path contains a NUL byte');
         }
 
         if (
             preg_match('/^[a-z0-9+.\-]+:/i', $path) === 1
             && !$this->isWindowsDrivePath($path)
         ) {
-            throw ImageFormatException::unsafePath($path, 'path starts with a coder prefix or stream wrapper');
+            throw ImageFormatException::unsafePath(
+                path: $path,
+                reason: 'path starts with a coder prefix or stream wrapper',
+            );
         }
     }
 

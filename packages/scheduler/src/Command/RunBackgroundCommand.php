@@ -61,7 +61,10 @@ readonly class RunBackgroundCommand implements CommandInterface
             $mutexName === null
             || $mutexName === 'true'
         ) {
-            throw SchedulerException::backgroundMutexOptionMissing(self::NAME, self::MUTEX_OPTION);
+            throw SchedulerException::backgroundMutexOptionMissing(
+                commandName: self::NAME,
+                option: self::MUTEX_OPTION,
+            );
         }
 
         $expiresAfter = $this->expiresAfter($input);
@@ -98,7 +101,11 @@ readonly class RunBackgroundCommand implements CommandInterface
             !ctype_digit($value)
             || (int) $value < 1
         ) {
-            throw SchedulerException::invalidMutexExpiry(self::NAME, self::EXPIRY_OPTION, $value);
+            throw SchedulerException::invalidMutexExpiry(
+                commandName: self::NAME,
+                option: self::EXPIRY_OPTION,
+                given: $value,
+            );
         }
 
         return Durations::ofSeconds((int) $value, '--' . self::EXPIRY_OPTION);

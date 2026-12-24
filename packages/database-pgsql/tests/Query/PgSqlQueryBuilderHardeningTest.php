@@ -97,7 +97,7 @@ describe('PgSqlQueryBuilder hardening', function (): void {
 
     it('rejects an insert column key that is not a valid identifier', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['id' => 1]],
+            [['id' => 1]],
         );
         $builder = (new PgSqlQueryBuilder($connection))->table('users');
 
@@ -117,7 +117,7 @@ describe('PgSqlQueryBuilder hardening', function (): void {
         'still compiles a JSON-path where column (data->name) without rejecting it as an invalid identifier',
         function (): void {
             $connection = new MockConnection(
-                queryReturn: [['id' => 1]],
+                [['id' => 1]],
             );
             $builder = new PgSqlQueryBuilder($connection);
 
@@ -132,7 +132,7 @@ describe('PgSqlQueryBuilder hardening', function (): void {
 
     it('still allows count() with no column (COUNT(*))', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['aggregate' => 5]],
+            [['aggregate' => 5]],
         );
         $builder = new PgSqlQueryBuilder($connection);
 
@@ -144,7 +144,7 @@ describe('PgSqlQueryBuilder hardening', function (): void {
 
     it('still builds a valid SELECT with a qualified identifier and an allowlisted operator', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['id' => 1, 'name' => 'Alice']],
+            [['id' => 1, 'name' => 'Alice']],
         );
         $builder = new PgSqlQueryBuilder($connection);
 

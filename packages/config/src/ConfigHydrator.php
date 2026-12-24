@@ -201,7 +201,11 @@ readonly class ConfigHydrator
         $defaultKey = $this->defaultLevelKey($key);
 
         if ($this->configRepository->has($defaultKey)) {
-            return ConfigSectionException::scopedKey($key, $defaultKey, $parameter->getDeclaringClass()->getName());
+            return ConfigSectionException::scopedKey(
+                key: $key,
+                defaultKey: $defaultKey,
+                class: $parameter->getDeclaringClass()->getName(),
+            );
         }
 
         return new ConfigNotFoundException(

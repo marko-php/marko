@@ -29,7 +29,7 @@ class MissingRowRepositoryFailure extends AdminUserRepository
     public function save(
         Entity $entity,
     ): void {
-        throw new RepositoryException(message: 'Simulated repository failure');
+        throw new RepositoryException('Simulated repository failure');
     }
 }
 
@@ -117,11 +117,11 @@ describe('AdminUserProvider when the admin row is gone', function (): void {
         $session = new FakeSession();
         $session->start();
         $guard = new SessionGuard(
-            session: $session,
-            provider: $provider,
-            name: 'admin',
-            cookieJar: new FakeCookieJar(),
-            tokenManager: new RememberTokenManager(new FakeClock()),
+            $session,
+            $provider,
+            'admin',
+            new FakeCookieJar(),
+            new RememberTokenManager(new FakeClock()),
         );
         $guard->login(missingRowAdmin($provider));
         $connection->execute('DELETE FROM admin_users WHERE id = 1');

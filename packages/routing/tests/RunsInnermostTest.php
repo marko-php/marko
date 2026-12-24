@@ -123,11 +123,11 @@ function createInnermostRouter(
 
     $collection = new RouteCollection();
     $collection->add(new RouteDefinition(
-        method: 'GET',
-        path: '/page',
-        controller: InnermostTestController::class,
-        action: 'index',
-        middleware: $routeMiddleware,
+        'GET',
+        '/page',
+        InnermostTestController::class,
+        'index',
+        $routeMiddleware,
         withoutMiddleware: $withoutMiddleware,
     ));
 
@@ -139,7 +139,7 @@ function createInnermostRouter(
 
 function innermostRequest(): Request
 {
-    return new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/page']);
+    return new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/page']);
 }
 
 describe('#[RunsInnermost]', function (): void {

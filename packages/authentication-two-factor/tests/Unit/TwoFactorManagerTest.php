@@ -298,7 +298,7 @@ describe('concurrent TOTP redemption', function (): void {
 
     it('accepts the same TOTP code for the same user id under a different user provider', function (): void {
         $harness = new TwoFactorHarness();
-        configureAdminGuard($harness, provider: 'admins');
+        configureAdminGuard($harness, 'admins');
         $harness->container->instance(AdminUserPersister::class, new AdminUserPersister());
         $harness->enableTwoFactor();
         $adminCopy = clone $harness->user;
@@ -314,7 +314,7 @@ describe('concurrent TOTP redemption', function (): void {
     it('accepts the same TOTP code for a different user with the same secret and step', function (): void {
         $harness = new TwoFactorHarness();
         $harness->enableTwoFactor();
-        $other = new TwoFactorUser(id: 8);
+        $other = new TwoFactorUser(8);
         $other->setTwoFactorSecret($harness->user->getTwoFactorSecret());
         $other->setTwoFactorConfirmedAt($harness->user->getTwoFactorConfirmedAt());
         $other->setTwoFactorLastUsedStep($harness->user->getTwoFactorLastUsedStep());

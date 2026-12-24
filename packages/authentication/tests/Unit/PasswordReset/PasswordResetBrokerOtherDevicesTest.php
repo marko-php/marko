@@ -108,7 +108,7 @@ class ResetSessionsWorld
         $this->rememberTokens = new InMemoryRememberTokenStorage($this->clock);
         $this->persister = new FakeUserPersister();
         $this->events = new FakeEventDispatcher();
-        $this->user = new VersionedResettableUser(id: 7, email: 'ada@example.com');
+        $this->user = new VersionedResettableUser(7, 'ada@example.com');
         $this->provider = new ResetSessionsProvider($this->user);
         $this->container = new Container();
         $this->container->instance(UserProviderInterface::class, $this->provider);
@@ -124,14 +124,14 @@ class ResetSessionsWorld
         $session = new FakeSession();
         $session->start();
         $this->authManager = new AuthManager(
-            config: $this->authConfig,
-            session: $session,
-            providerResolver: new UserProviderResolver($this->authConfig, $this->container),
-            eventDispatcher: $this->events,
-            cookieJar: new FakeCookieJar(),
-            rememberTokenManager: new RememberTokenManager($this->clock),
-            objectFactory: $this->container,
-            guardDriverRegistry: $guardDriverRegistry,
+            $this->authConfig,
+            $session,
+            new UserProviderResolver($this->authConfig, $this->container),
+            $this->events,
+            new FakeCookieJar(),
+            new RememberTokenManager($this->clock),
+            $this->container,
+            $guardDriverRegistry,
             rememberTokenStorage: $this->rememberTokens,
             userPersisterResolver: new UserPersisterResolver($this->authConfig, $this->container),
         );
@@ -157,12 +157,12 @@ class ResetSessionsWorld
         array $browser,
     ): SessionGuard {
         return new SessionGuard(
-            session: $browser['session'],
-            provider: $this->provider,
-            name: 'web',
-            cookieJar: $browser['cookies'],
-            tokenManager: new RememberTokenManager($this->clock),
-            eventDispatcher: $this->events,
+            $browser['session'],
+            $this->provider,
+            'web',
+            $browser['cookies'],
+            new RememberTokenManager($this->clock),
+            $this->events,
             rememberTokenStorage: $this->rememberTokens,
             userPersisterResolver: new UserPersisterResolver($this->authConfig, $this->container),
             providerName: 'users',
@@ -174,16 +174,16 @@ class ResetSessionsWorld
         $cache = new FakeCache($this->clock);
 
         return new PasswordResetBroker(
-            authConfig: $this->authConfig,
-            userProviderResolver: new UserProviderResolver($this->authConfig, $this->container),
-            userPersisterResolver: new UserPersisterResolver($this->authConfig, $this->container),
-            passwordResetTokenRepository: $this->tokens,
-            resetLinkNotifier: $this->notifier,
-            passwordHasher: new BcryptPasswordHasher(cost: 4),
-            rateLimiter: new RateLimiter($cache, $this->clock),
-            eventDispatcher: $this->events,
-            clock: $this->clock,
-            authManager: $this->authManager,
+            $this->authConfig,
+            new UserProviderResolver($this->authConfig, $this->container),
+            new UserPersisterResolver($this->authConfig, $this->container),
+            $this->tokens,
+            $this->notifier,
+            new BcryptPasswordHasher(4),
+            new RateLimiter($cache, $this->clock),
+            $this->events,
+            $this->clock,
+            $this->authManager,
         );
     }
 
@@ -215,7 +215,7 @@ it('invalidates an existing session of the user after a password reset', functio
 it("revokes the user's remember tokens after a password reset", function (): void {
     $world = new ResetSessionsWorld();
     $phone = $world->browser();
-    $world->guardFor($phone)->login($world->user, remember: true);
+    $world->guardFor($phone)->login($world->user, true);
     $broker = $world->broker();
     $token = $world->requestToken($broker);
 
@@ -232,8 +232,8 @@ it('does not touch guards that use a different provider', function (): void {
         'staff' => ['driver' => 'session', 'provider' => 'users'],
         'admin' => ['driver' => 'session', 'provider' => 'admins'],
     ]);
-    $staffGuard = new RecordingOtherDeviceGuard(name: 'staff');
-    $adminGuard = new RecordingOtherDeviceGuard(name: 'admin');
+    $staffGuard = new RecordingOtherDeviceGuard('staff');
+    $adminGuard = new RecordingOtherDeviceGuard('admin');
     $world->authManager->useGuard('staff', $staffGuard);
     $world->authManager->useGuard('admin', $adminGuard);
     $broker = $world->broker();
@@ -277,7 +277,7 @@ it('does not end sessions when the reset fails', function (): void {
 
 it('skips guards that do not support other device logout', function (): void {
     $registry = new GuardDriverRegistry();
-    $registry->extend('plain', fn (string $name): GuardInterface => new FakeGuard(name: $name));
+    $registry->extend('plain', fn (string $name): GuardInterface => new FakeGuard($name));
     $world = new ResetSessionsWorld(
         [
             'web' => ['driver' => 'session', 'provider' => 'users'],

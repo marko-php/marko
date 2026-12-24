@@ -31,7 +31,7 @@ class JobMethods
         $problem = self::publicMethodProblem($job, 'handle');
 
         if ($problem !== null) {
-            throw QueueException::missingHandleMethod($job::class, $problem);
+            throw QueueException::missingHandleMethod(jobClass: $job::class, reason: $problem);
         }
 
         return new ReflectionMethod($job, 'handle')->getClosure($job);
@@ -46,14 +46,14 @@ class JobMethods
         $problem = self::publicMethodProblem($job, 'failed');
 
         if ($problem !== null) {
-            throw QueueException::invalidFailedMethod($job::class, $problem);
+            throw QueueException::invalidFailedMethod(jobClass: $job::class, reason: $problem);
         }
 
         $method = new ReflectionMethod($job, 'failed');
         $problem = self::firstParameterProblem($method);
 
         if ($problem !== null) {
-            throw QueueException::invalidFailedMethod($job::class, $problem);
+            throw QueueException::invalidFailedMethod(jobClass: $job::class, reason: $problem);
         }
 
         return $method->getClosure($job);

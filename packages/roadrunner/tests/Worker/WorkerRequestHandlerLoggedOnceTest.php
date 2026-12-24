@@ -17,7 +17,7 @@ describe('WorkerRequestHandler logging once', function (): void {
     it('does not log an exception that is already logged', function (): void {
         $loggedExceptions = new LoggedExceptions();
         $exception = new RuntimeException('already in the app log');
-        $matcher = new FakeRouteMatcher(onMatch: function () use ($loggedExceptions, $exception): never {
+        $matcher = new FakeRouteMatcher(function () use ($loggedExceptions, $exception): never {
             $loggedExceptions->add($exception);
 
             throw $exception;
@@ -27,12 +27,12 @@ describe('WorkerRequestHandler logging once', function (): void {
         ]);
         $psrLogger = new RecordingPsrLogger();
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: new Router($matcher, new NullContainer()),
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger($psrLogger),
-            container: new NullContainer(),
+            $psr7Worker,
+            new Router($matcher, new NullContainer()),
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger($psrLogger),
+            new NullContainer(),
             loggedExceptions: $loggedExceptions,
         );
 
@@ -44,7 +44,7 @@ describe('WorkerRequestHandler logging once', function (): void {
     });
 
     it('logs an exception that nothing has logged', function (): void {
-        $matcher = new FakeRouteMatcher(onMatch: function (): never {
+        $matcher = new FakeRouteMatcher(function (): never {
             throw new RuntimeException('nobody logged this');
         });
         $psr7Worker = new FakePsr7Worker([
@@ -52,12 +52,12 @@ describe('WorkerRequestHandler logging once', function (): void {
         ]);
         $psrLogger = new RecordingPsrLogger();
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: new Router($matcher, new NullContainer()),
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger($psrLogger),
-            container: new NullContainer(),
+            $psr7Worker,
+            new Router($matcher, new NullContainer()),
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger($psrLogger),
+            new NullContainer(),
         );
 
         $handler->run();

@@ -18,15 +18,15 @@ function uniqueDatabaseQueue(
     SqliteConnection $connection,
 ): QueueInterface {
     return $stack->wrap(new DatabaseQueue(
-        connection: $connection,
-        jobEnvelope: $stack->jobEnvelope,
-        failedJobHandler: $stack->failedJobHandler(
+        $connection,
+        $stack->jobEnvelope,
+        $stack->failedJobHandler(
             new DatabaseFailedJobRepository($connection, DatabaseTimezoneConfig::fromName('UTC')),
         ),
-        queryBuilderFactory: new PgSqlQueryBuilderFactory($connection, new Container()),
-        clock: $stack->clock,
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName('UTC'),
-        retryPolicy: TestRetryPolicy::create(3, $stack->clock),
+        new PgSqlQueryBuilderFactory($connection, new Container()),
+        $stack->clock,
+        DatabaseTimezoneConfig::fromName('UTC'),
+        TestRetryPolicy::create(3, $stack->clock),
     ));
 }
 

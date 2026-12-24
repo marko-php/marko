@@ -121,7 +121,7 @@ describe('pubsub-pgsql module bindings', function (): void {
     );
 
     it('passes null when the user, password or database is null', function (string $key, string $property): void {
-        $connection = createPubSubPgSqlContainer(overrides: [$key => null])
+        $connection = createPubSubPgSqlContainer([$key => null])
             ->get(PgSqlPubSubConnection::class);
 
         expect($connection->$property)->toBeNull();
@@ -132,7 +132,7 @@ describe('pubsub-pgsql module bindings', function (): void {
     ]);
 
     it('treats an empty user, password or database as null', function (string $key, string $property): void {
-        $connection = createPubSubPgSqlContainer(overrides: [$key => ''])
+        $connection = createPubSubPgSqlContainer([$key => ''])
             ->get(PgSqlPubSubConnection::class);
 
         expect($connection->$property)->toBeNull();
@@ -143,7 +143,7 @@ describe('pubsub-pgsql module bindings', function (): void {
     ]);
 
     it('passes configured credentials through unchanged', function (): void {
-        $connection = createPubSubPgSqlContainer(overrides: ['pubsub-pgsql.password' => '0'])
+        $connection = createPubSubPgSqlContainer(['pubsub-pgsql.password' => '0'])
             ->get(PgSqlPubSubConnection::class);
 
         expect($connection->user)->toBe('app')
@@ -165,9 +165,9 @@ describe('pubsub-pgsql module bindings', function (): void {
     });
 
     it('treats a null or empty pubsub-pgsql.sslmode as the libpq default', function (): void {
-        $null = createPubSubPgSqlContainer(overrides: ['pubsub-pgsql.sslmode' => null])
+        $null = createPubSubPgSqlContainer(['pubsub-pgsql.sslmode' => null])
             ->get(PgSqlPubSubConnection::class);
-        $empty = createPubSubPgSqlContainer(overrides: ['pubsub-pgsql.sslmode' => ''])
+        $empty = createPubSubPgSqlContainer(['pubsub-pgsql.sslmode' => ''])
             ->get(PgSqlPubSubConnection::class);
 
         expect($null->sslMode)->toBeNull()
@@ -182,7 +182,7 @@ describe('pubsub-pgsql module bindings', function (): void {
     });
 
     it('fails loudly on an unknown pubsub-pgsql.sslmode', function (): void {
-        $container = createPubSubPgSqlContainer(overrides: ['pubsub-pgsql.sslmode' => 'on']);
+        $container = createPubSubPgSqlContainer(['pubsub-pgsql.sslmode' => 'on']);
 
         expect(fn () => $container->get(PgSqlPubSubConnection::class))
             ->toThrow(PubSubException::class, 'pubsub-pgsql.sslmode');

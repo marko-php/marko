@@ -156,7 +156,7 @@ function cookieRenewalRequest(
     callable $controller,
 ): Response {
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
         cookies: $sessionId === null ? [] : ['marko_session' => $sessionId],
     );
 

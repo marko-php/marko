@@ -159,7 +159,7 @@ class RabbitmqQueue implements QueueInterface
         $this->declare($queue);
 
         $queueName = $queue ?? $this->defaultQueue;
-        [, $messageCount] = $this->connection->channel()->queue_declare($queueName, passive: true);
+        [, $messageCount] = $this->connection->channel()->queue_declare($queueName, true);
 
         return $messageCount;
     }
@@ -252,7 +252,7 @@ class RabbitmqQueue implements QueueInterface
             $channel->basic_nack($deliveryTag, requeue: true);
             $this->forget($jobId);
 
-            throw RabbitmqException::republishNotConfirmed($jobId, $queueName);
+            throw RabbitmqException::republishNotConfirmed(jobId: $jobId, queue: $queueName);
         }
 
         $channel->basic_ack($deliveryTag);
@@ -275,7 +275,10 @@ class RabbitmqQueue implements QueueInterface
         $headers = $message->has('application_headers') ? $message->get('application_headers') : null;
 
         if (!$headers instanceof AMQPTable) {
-            throw RabbitmqException::malformedMessage($queueName, 'it has no application_headers table');
+            throw RabbitmqException::malformedMessage(
+                queue: $queueName,
+                reason: 'it has no application_headers table',
+            );
         }
 
         $jobId = $headers->getNativeData()['job_id'] ?? null;
@@ -285,8 +288,8 @@ class RabbitmqQueue implements QueueInterface
             || $jobId === ''
         ) {
             throw RabbitmqException::malformedMessage(
-                $queueName,
-                'its job_id header is missing or not a non-empty string',
+                queue: $queueName,
+                reason: 'its job_id header is missing or not a non-empty string',
             );
         }
 
@@ -294,8 +297,8 @@ class RabbitmqQueue implements QueueInterface
 
         if (!$job instanceof JobInterface) {
             throw RabbitmqException::malformedMessage(
-                $queueName,
-                'its payload is not a serialized ' . JobInterface::class,
+                queue: $queueName,
+                reason: 'its payload is not a serialized ' . JobInterface::class,
             );
         }
 

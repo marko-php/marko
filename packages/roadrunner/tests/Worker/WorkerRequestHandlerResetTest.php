@@ -36,12 +36,12 @@ describe('WorkerRequestHandler reset lifecycle', function (): void {
             inProcessHarnessPsr7Request('GET', '/session/write', inProcessHarnessSessionId()),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $app->router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: $app->container,
+            $psr7Worker,
+            $app->router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            $app->container,
         );
 
         $handler->run();
@@ -71,12 +71,12 @@ describe('WorkerRequestHandler reset lifecycle', function (): void {
             inProcessHarnessPsr7Request('GET', '/session/write', inProcessHarnessSessionId()),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $app->router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: $app->container,
+            $psr7Worker,
+            $app->router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            $app->container,
         );
 
         $handler->run();
@@ -99,12 +99,12 @@ describe('WorkerRequestHandler reset lifecycle', function (): void {
             inProcessHarnessPsr7Request('GET', '/session/write', inProcessHarnessSessionId()),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $app->router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: $app->container,
+            $psr7Worker,
+            $app->router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            $app->container,
         );
 
         $handler->run();
@@ -128,12 +128,12 @@ describe('WorkerRequestHandler reset lifecycle', function (): void {
             new ServerRequest('GET', 'https://example.test/two'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: $container,
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            $container,
         );
 
         $handler->run();
@@ -148,12 +148,12 @@ describe('WorkerRequestHandler reset lifecycle', function (): void {
             new ServerRequest('GET', 'https://example.test/one'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: $container,
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            $container,
         );
 
         $handler->run();
@@ -170,12 +170,12 @@ describe('WorkerRequestHandler reset lifecycle', function (): void {
             new ServerRequest('GET', 'https://example.test/one'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: $container,
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            $container,
         );
 
         $handler->run();
@@ -186,13 +186,13 @@ describe('WorkerRequestHandler reset lifecycle', function (): void {
     it('resets before the request rather than after', function (): void {
         /** @var list<string> $log */
         $log = [];
-        $matcher = new FakeRouteMatcher(onMatch: function () use (&$log): null {
+        $matcher = new FakeRouteMatcher(function () use (&$log): null {
             $log[] = 'route';
 
             return null;
         });
         $router = new Router($matcher, new NullContainer());
-        $resettable = new RecordingResettable(onReset: function () use (&$log): void {
+        $resettable = new RecordingResettable(function () use (&$log): void {
             $log[] = 'reset';
         });
         $container = new StubResettableContainer(['service' => $resettable]);
@@ -200,12 +200,12 @@ describe('WorkerRequestHandler reset lifecycle', function (): void {
             new ServerRequest('GET', 'https://example.test/one'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: $container,
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            $container,
         );
 
         $handler->run();
@@ -214,7 +214,7 @@ describe('WorkerRequestHandler reset lifecycle', function (): void {
     });
 
     it('still resets after a request throws', function (): void {
-        $matcher = new FakeRouteMatcher(onMatch: function (string $method, string $path): ?MatchedRoute {
+        $matcher = new FakeRouteMatcher(function (string $method, string $path): ?MatchedRoute {
             if ($path === '/boom') {
                 throw new RuntimeException('request one exploded');
             }
@@ -229,12 +229,12 @@ describe('WorkerRequestHandler reset lifecycle', function (): void {
             new ServerRequest('GET', 'https://example.test/two'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: $container,
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            $container,
         );
 
         $handler->run();
@@ -249,13 +249,13 @@ describe('WorkerRequestHandler reset lifecycle', function (): void {
             new ServerRequest('GET', 'https://example.test/one'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: $container,
-            development: true,
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            $container,
+            true,
         );
 
         $handler->run();
@@ -271,13 +271,13 @@ describe('WorkerRequestHandler reset lifecycle', function (): void {
         /** @var list<string> $log */
         $log = [];
         $container = new StubResettableContainer([
-            'zeta' => new RecordingResettable(onReset: function () use (&$log): void {
+            'zeta' => new RecordingResettable(function () use (&$log): void {
                 $log[] = 'zeta';
             }),
-            'alpha' => new RecordingResettable(onReset: function () use (&$log): void {
+            'alpha' => new RecordingResettable(function () use (&$log): void {
                 $log[] = 'alpha';
             }),
-            'mid' => new RecordingResettable(onReset: function () use (&$log): void {
+            'mid' => new RecordingResettable(function () use (&$log): void {
                 $log[] = 'mid';
             }),
         ]);
@@ -287,12 +287,12 @@ describe('WorkerRequestHandler reset lifecycle', function (): void {
             new ServerRequest('GET', 'https://example.test/two'),
         ]);
         $handler = new WorkerRequestHandler(
-            psr7Worker: $psr7Worker,
-            router: $router,
-            requestBridge: new Psr7RequestBridge(),
-            responseBridge: new Psr7ResponseBridge(),
-            logger: new WorkerLogger(),
-            container: $container,
+            $psr7Worker,
+            $router,
+            new Psr7RequestBridge(),
+            new Psr7ResponseBridge(),
+            new WorkerLogger(),
+            $container,
         );
 
         $handler->run();

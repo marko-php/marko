@@ -71,10 +71,10 @@ function sharedConnectionFixture(): array
 {
     $prefix = 'marko-shared-' . bin2hex(random_bytes(4)) . ':';
     $connection = new RedisPubSubConnection(
-        host: (string) getenv('REDIS_HOST'),
-        port: (int) (getenv('REDIS_PORT') ?: 6379),
+        (string) getenv('REDIS_HOST'),
+        (int) (getenv('REDIS_PORT') ?: 6379),
     );
-    $config = new PubSubConfig(prefix: $prefix);
+    $config = new PubSubConfig($prefix);
 
     return [
         'connection' => $connection,

@@ -93,7 +93,7 @@ readonly class RoutingConfig
         /** @var array<string, string> $prefixMap */
         $prefixMap = $this->config->getArray('routing.file_offload.prefix_map');
 
-        return new FileOffload(header: $header, prefixMap: $prefixMap);
+        return new FileOffload($header, $prefixMap);
     }
 
     /**

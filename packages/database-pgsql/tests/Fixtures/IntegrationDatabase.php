@@ -47,11 +47,11 @@ class IntegrationDatabase
         }
 
         return SharedConnectionContainer::config(
-            host: $host,
-            port: (int) self::value($env, 'MARKO_TEST_PGSQL_PORT', '5432'),
-            database: self::value($env, 'MARKO_TEST_PGSQL_DATABASE', 'marko_test'),
-            username: self::value($env, 'MARKO_TEST_PGSQL_USERNAME', 'postgres'),
-            password: $env['MARKO_TEST_PGSQL_PASSWORD'] ?? '',
+            $host,
+            (int) self::value($env, 'MARKO_TEST_PGSQL_PORT', '5432'),
+            self::value($env, 'MARKO_TEST_PGSQL_DATABASE', 'marko_test'),
+            self::value($env, 'MARKO_TEST_PGSQL_USERNAME', 'postgres'),
+            $env['MARKO_TEST_PGSQL_PASSWORD'] ?? '',
         );
     }
 

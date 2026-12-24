@@ -71,11 +71,11 @@ test('SmtpTransport handles STARTTLS', function (): void {
 
 test('SmtpTransport throws on TLS failure', function (): void {
     $socket = createMockSocket(
-        responses: [
+        [
             '220 smtp.example.com ESMTP ready',
             '220 Ready to start TLS',
         ],
-        tlsSuccess: false,
+        false,
     );
 
     $transport = new SmtpTransport($socket);
@@ -420,7 +420,7 @@ function createFailingSocket(): SocketInterface
             ?string $encryption = null,
             ?Duration $timeout = null,
         ): void {
-            throw TransportException::connectionFailed($host, $port);
+            throw TransportException::connectionFailed(host: $host, port: $port);
         }
 
         public function read(): string
@@ -452,7 +452,7 @@ function createTimeoutSocket(): SocketInterface
             ?Duration $timeout = null,
         ): void {
             // Simulate timeout by throwing connection failed exception
-            throw TransportException::connectionFailed($host, $port);
+            throw TransportException::connectionFailed(host: $host, port: $port);
         }
 
         public function read(): string

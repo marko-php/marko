@@ -143,8 +143,8 @@ function adminModuleContainer(
     $container->instance(ModuleRepositoryInterface::class, new ModuleRepository($modules));
 
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/admin',
-        version: '1.0.0',
+        'marko/admin',
+        '1.0.0',
         bindings: $module['bindings'],
         singletons: $module['singletons'] ?? [],
     ));
@@ -164,8 +164,8 @@ function adminWiringAppModule(
     file_put_contents("$path/src/$fileName", $code);
 
     return new ModuleManifest(
-        name: 'app/backoffice',
-        version: '1.0.0',
+        'app/backoffice',
+        '1.0.0',
         path: $path,
     );
 }
@@ -259,8 +259,8 @@ it('resolves sections through the container so they can inject dependencies', fu
 it('registers sections from a warm discovery cache without scanning', function (): void {
     // The only module points at a path that does not exist: a scan would find nothing.
     $missing = new ModuleManifest(
-        name: 'app/missing',
-        version: '1.0.0',
+        'app/missing',
+        '1.0.0',
         path: sys_get_temp_dir() . '/marko-admin-wiring-missing',
     );
     $container = adminModuleContainer(new CachedDiscovery([

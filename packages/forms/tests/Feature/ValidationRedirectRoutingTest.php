@@ -69,17 +69,17 @@ function formsRouter(
     ]));
 
     $router = new RoutingBootstrapper(
-        modules: [new ModuleManifest(name: 'marko/forms', version: '1.0.0', path: dirname(__DIR__, 2))],
-        container: $container,
-        preferenceRegistry: $preferenceRegistry,
-        classFileParser: new ClassFileParser(),
+        [new ModuleManifest('marko/forms', '1.0.0', path: dirname(__DIR__, 2))],
+        $container,
+        $preferenceRegistry,
+        new ClassFileParser(),
     )->boot([StampsResponseMiddleware::class]);
 
     $container->get(RouteCollection::class)->add(new RouteDefinition(
-        method: 'POST',
-        path: '/register',
-        controller: RegisterController::class,
-        action: 'store',
+        'POST',
+        '/register',
+        RegisterController::class,
+        'store',
     ));
 
     return $router;
@@ -92,7 +92,7 @@ function registerPost(
     array $headers = [],
 ): Request {
     return new Request(
-        server: [
+        [
             'REQUEST_METHOD' => 'POST',
             'REQUEST_URI' => '/register',
             'HTTP_HOST' => 'example.com',

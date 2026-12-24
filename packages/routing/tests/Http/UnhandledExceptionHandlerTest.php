@@ -223,7 +223,7 @@ function unhandledReportFailure(
 
 function unhandledRequest(): Request
 {
-    return new Request(server: [
+    return new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/boom',
     ]);
@@ -231,7 +231,7 @@ function unhandledRequest(): Request
 
 describe('UnhandledExceptionHandler', function (): void {
     it('does not call a reporter that declines the report', function (): void {
-        $declining = new FirstStubReporter(accepts: false);
+        $declining = new FirstStubReporter(false);
         $accepting = new SecondStubReporter();
         $container = new Container();
         $container->instance(FirstStubReporter::class, $declining);

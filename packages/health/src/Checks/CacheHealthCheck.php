@@ -42,22 +42,22 @@ readonly class CacheHealthCheck implements HealthCheckInterface
             $duration = microtime(true) - $start;
 
             return new HealthResult(
-                name: $this->getName(),
-                status: HealthStatus::Healthy,
-                message: 'Cache read/write successful',
-                metadata: [],
-                duration: $duration,
+                $this->getName(),
+                HealthStatus::Healthy,
+                'Cache read/write successful',
+                [],
+                $duration,
             );
         } catch (Throwable $e) {
             $duration = microtime(true) - $start;
 
             return new HealthResult(
-                name: $this->getName(),
-                status: HealthStatus::Unhealthy,
-                message: 'Cache read/write failed',
-                metadata: [],
-                duration: $duration,
-                exception: $e,
+                $this->getName(),
+                HealthStatus::Unhealthy,
+                'Cache read/write failed',
+                [],
+                $duration,
+                $e,
             );
         }
     }

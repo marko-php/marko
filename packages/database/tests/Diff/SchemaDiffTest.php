@@ -21,22 +21,22 @@ describe('SchemaDiff', function (): void {
 
     it('stores tables to create, drop, and alter', function (): void {
         $tableToCreate = new Table(
-            name: 'new_table',
-            columns: [new Column(name: 'id', type: 'INT')],
+            'new_table',
+            [new Column('id', 'INT')],
         );
         $tableToDrop = new Table(
-            name: 'old_table',
-            columns: [new Column(name: 'id', type: 'INT')],
+            'old_table',
+            [new Column('id', 'INT')],
         );
         $tableToAlter = new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: [new Column(name: 'slug', type: 'VARCHAR')],
+            'posts',
+            [new Column('slug', 'VARCHAR')],
         );
 
         $diff = new SchemaDiff(
-            tablesToCreate: [$tableToCreate],
-            tablesToDrop: [$tableToDrop],
-            tablesToAlter: ['posts' => $tableToAlter],
+            [$tableToCreate],
+            [$tableToDrop],
+            ['posts' => $tableToAlter],
         );
 
         expect($diff->tablesToCreate)
@@ -53,17 +53,17 @@ describe('SchemaDiff', function (): void {
         expect($emptyDiff->isEmpty())->toBeTrue();
 
         $diffWithCreate = new SchemaDiff(
-            tablesToCreate: [new Table(name: 'new', columns: [])],
+            [new Table('new', [])],
         );
         expect($diffWithCreate->isEmpty())->toBeFalse();
 
         $diffWithDrop = new SchemaDiff(
-            tablesToDrop: [new Table(name: 'old', columns: [])],
+            tablesToDrop: [new Table('old', [])],
         );
         expect($diffWithDrop->isEmpty())->toBeFalse();
 
         $diffWithAlter = new SchemaDiff(
-            tablesToAlter: ['posts' => new TableDiff(tableName: 'posts')],
+            tablesToAlter: ['posts' => new TableDiff('posts')],
         );
         expect($diffWithAlter->isEmpty())->toBeFalse();
     });
@@ -73,20 +73,20 @@ describe('SchemaDiff', function (): void {
         expect($emptyDiff->hasDestructiveChanges())->toBeFalse();
 
         $diffWithCreate = new SchemaDiff(
-            tablesToCreate: [new Table(name: 'new', columns: [])],
+            [new Table('new', [])],
         );
         expect($diffWithCreate->hasDestructiveChanges())->toBeFalse();
 
         $diffWithDrop = new SchemaDiff(
-            tablesToDrop: [new Table(name: 'old', columns: [])],
+            tablesToDrop: [new Table('old', [])],
         );
         expect($diffWithDrop->hasDestructiveChanges())->toBeTrue();
 
         $diffWithDestructiveAlter = new SchemaDiff(
             tablesToAlter: [
                 'posts' => new TableDiff(
-                    tableName: 'posts',
-                    columnsToDrop: [new Column(name: 'old_col', type: 'VARCHAR')],
+                    'posts',
+                    columnsToDrop: [new Column('old_col', 'VARCHAR')],
                 ),
             ],
         );
@@ -95,18 +95,18 @@ describe('SchemaDiff', function (): void {
 
     it('keeps only the destructive changes in destructiveOnly()', function (): void {
         $diff = new SchemaDiff(
-            tablesToCreate: [new Table(name: 'new', columns: [])],
-            tablesToDrop: [new Table(name: 'old', columns: [])],
-            tablesToAlter: [
+            [new Table('new', [])],
+            [new Table('old', [])],
+            [
                 'posts' => new TableDiff(
-                    tableName: 'posts',
-                    columnsToAdd: [new Column(name: 'slug', type: 'VARCHAR')],
-                    columnsToDrop: [new Column(name: 'old_col', type: 'VARCHAR')],
-                    indexesToDrop: [new Index(name: 'posts_old_idx', columns: ['old_col'])],
+                    'posts',
+                    [new Column('slug', 'VARCHAR')],
+                    [new Column('old_col', 'VARCHAR')],
+                    indexesToDrop: [new Index('posts_old_idx', ['old_col'])],
                 ),
                 'tags' => new TableDiff(
-                    tableName: 'tags',
-                    columnsToAdd: [new Column(name: 'name', type: 'VARCHAR')],
+                    'tags',
+                    [new Column('name', 'VARCHAR')],
                 ),
             ],
         );

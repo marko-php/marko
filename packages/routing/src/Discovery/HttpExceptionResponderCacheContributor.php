@@ -63,7 +63,10 @@ readonly class HttpExceptionResponderCacheContributor implements DiscoveryCacheC
 
         foreach ($section as $index => $record) {
             if (!is_array($record)) {
-                throw DiscoveryCacheException::malformedSection(self::KEY, "responder $index must be an array");
+                throw DiscoveryCacheException::malformedSection(
+                    key: self::KEY,
+                    reason: "responder $index must be an array",
+                );
             }
 
             $className = $record['className'] ?? null;
@@ -71,25 +74,25 @@ readonly class HttpExceptionResponderCacheContributor implements DiscoveryCacheC
 
             if (!is_string($className)) {
                 throw DiscoveryCacheException::malformedSection(
-                    self::KEY,
-                    "responder $index.className must be a string",
+                    key: self::KEY,
+                    reason: "responder $index.className must be a string",
                 );
             }
 
             if (!is_int($priority)) {
                 throw DiscoveryCacheException::malformedSection(
-                    self::KEY,
-                    "responder $index.priority must be an int",
+                    key: self::KEY,
+                    reason: "responder $index.priority must be an int",
                 );
             }
 
             /** @var class-string<HttpExceptionResponderInterface> $className */
             $definitions[] = new HttpExceptionResponderDefinition(
-                className: $className,
-                priority: $priority,
-                exceptions: $this->stringListField($record, $index, 'exceptions'),
-                methods: $this->stringListField($record, $index, 'methods'),
-                paths: $this->stringListField($record, $index, 'paths'),
+                $className,
+                $priority,
+                $this->stringListField($record, $index, 'exceptions'),
+                $this->stringListField($record, $index, 'methods'),
+                $this->stringListField($record, $index, 'paths'),
             );
         }
 
@@ -114,8 +117,8 @@ readonly class HttpExceptionResponderCacheContributor implements DiscoveryCacheC
             || !array_all($record[$field], is_string(?))
         ) {
             throw DiscoveryCacheException::malformedSection(
-                self::KEY,
-                "responder $index.$field must be a list of strings",
+                key: self::KEY,
+                reason: "responder $index.$field must be a list of strings",
             );
         }
 

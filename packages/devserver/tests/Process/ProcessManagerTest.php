@@ -170,14 +170,14 @@ it('leaves shell syntax it cannot resolve to the runtime probe', function (): vo
 
 it('names the reason a process failed to start in the exception', function (): void {
     $exception = DevServerException::processFailedToStart(
-        'vite',
-        'npx vite',
-        "Executable 'npx' was not found in PATH",
+        name: 'vite',
+        command: 'npx vite',
+        reason: "Executable 'npx' was not found in PATH",
     );
 
     expect($exception->getMessage())
         ->toBe("Failed to start process 'vite' with command: npx vite (Executable 'npx' was not found in PATH)")
-        ->and(DevServerException::processFailedToStart('vite', 'npx vite')->getMessage())
+        ->and(DevServerException::processFailedToStart(name: 'vite', command: 'npx vite')->getMessage())
         ->toBe("Failed to start process 'vite' with command: npx vite");
 });
 
@@ -382,7 +382,7 @@ it('stops child processes that share the process group', function (): void {
 
 it('escalates to SIGKILL when a process ignores SIGTERM', function (): void {
     $output = new Output(fopen('php://memory', 'r+'));
-    $manager = new ProcessManager($output, stopTimeoutSeconds: 0.5);
+    $manager = new ProcessManager($output, 0.5);
     $marker = devserverMarkerPath();
 
     // Ignore SIGTERM (inherited by the sleep child), then signal readiness via a marker file
@@ -398,7 +398,7 @@ it('escalates to SIGKILL when a process ignores SIGTERM', function (): void {
 
 it('returns within the stop timeout when a process ignores SIGTERM', function (): void {
     $output = new Output(fopen('php://memory', 'r+'));
-    $manager = new ProcessManager($output, stopTimeoutSeconds: 0.5);
+    $manager = new ProcessManager($output, 0.5);
     $marker = devserverMarkerPath();
 
     $manager->start('stubborn', "trap '' TERM; touch $marker; sleep 60");
@@ -416,7 +416,7 @@ it('returns within the stop timeout when a process ignores SIGTERM', function ()
 
 it('stops a process that has already exited without waiting', function (): void {
     $output = new Output(fopen('php://memory', 'r+'));
-    $manager = new ProcessManager($output, stopTimeoutSeconds: 60.0);
+    $manager = new ProcessManager($output, 60.0);
 
     $manager->start('echo', 'echo hello');
     expect(devserverWaitUntil(fn (): bool => !$manager->isRunning('echo')))->toBeTrue();
@@ -430,7 +430,7 @@ it('stops a process that has already exited without waiting', function (): void 
 
 it('overlaps the stop grace periods of all processes in stopAll', function (): void {
     $output = new Output(fopen('php://memory', 'r+'));
-    $manager = new ProcessManager($output, stopTimeoutSeconds: 30.0, startProbeSeconds: 0.15);
+    $manager = new ProcessManager($output, 30.0, 0.15);
     $ready = [];
     $termed = [];
     $done = [];
@@ -467,7 +467,7 @@ it('overlaps the stop grace periods of all processes in stopAll', function (): v
 });
 
 it('creates a loud exception when a process cannot be stopped', function (): void {
-    $exception = DevServerException::processFailedToStop('php', 12345);
+    $exception = DevServerException::processFailedToStop(name: 'php', pid: 12345);
 
     expect($exception->getMessage())->toContain("'php'")
         ->and($exception->getMessage())->toContain('12345')
@@ -759,8 +759,8 @@ it('stops detached and attached processes together with stopAll', function (): v
 it('escalates to SIGKILL for a detached process group that ignores SIGTERM', function (): void {
     $manager = new ProcessManager(
         new Output(fopen('php://memory', 'r+')),
-        stopTimeoutSeconds: 0.5,
-        startProbeSeconds: 0.2,
+        0.5,
+        0.2,
     );
     $marker = devserverMarkerPath();
 

@@ -204,7 +204,7 @@ describe('DatabaseTestHelper', function (): void {
 
     it('seeds table with test data', function (): void {
         $executedSql = [];
-        $connection = createTrackingConnectionStub($executedSql, trackBindings: true);
+        $connection = createTrackingConnectionStub($executedSql, true);
 
         $helper = new DatabaseTestHelper($connection);
         $helper->seedTable('users', [
@@ -221,7 +221,7 @@ describe('DatabaseTestHelper', function (): void {
 
     it('quotes the table and columns in seedTable', function (): void {
         $executedSql = [];
-        $connection = createTrackingConnectionStub($executedSql, trackBindings: true);
+        $connection = createTrackingConnectionStub($executedSql, true);
 
         new DatabaseTestHelper($connection)->seedTable('settings', [['key' => 'a', 'group' => 'g']]);
 

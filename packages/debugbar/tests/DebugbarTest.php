@@ -228,12 +228,12 @@ test('debugbar records custom measures', function (): void {
 test('debugbar records database queries', function (): void {
     $debugbar = startDebugbarCapture(makeDebugbar());
     $debugbar->recordQuery(
-        type: 'query',
-        sql: 'select * from users where id = ?',
-        bindings: [42],
-        start: microtime(true),
-        durationMs: 3.25,
-        rows: 1,
+        'query',
+        'select * from users where id = ?',
+        [42],
+        microtime(true),
+        3.25,
+        1,
     );
 
     $dataset = $debugbar->collect();
@@ -249,12 +249,12 @@ test('debugbar masks secret-looking query bindings in the toolbar and the stored
     $storage = null;
     $debugbar = startDebugbarCapture(makeDebugbar([], $storage));
     $debugbar->recordQuery(
-        type: 'query',
-        sql: 'SELECT payload FROM sessions WHERE id = ?',
-        bindings: [$sessionId],
-        start: microtime(true),
-        durationMs: 1.0,
-        rows: 1,
+        'query',
+        'SELECT payload FROM sessions WHERE id = ?',
+        [$sessionId],
+        microtime(true),
+        1.0,
+        1,
     );
 
     $injected = $debugbar->inject('<html><body>Page</body></html>');
@@ -277,12 +277,12 @@ test('debugbar omits query bindings from collected data when with_bindings is no
         new Debugbar($config, access: new AccessGate($config, new AppEnvironment(['APP_ENV' => 'local']))),
     );
     $debugbar->recordQuery(
-        type: 'query',
-        sql: 'select * from users where name = ?',
-        bindings: ['abc'],
-        start: microtime(true),
-        durationMs: 1.0,
-        rows: 1,
+        'query',
+        'select * from users where name = ?',
+        ['abc'],
+        microtime(true),
+        1.0,
+        1,
     );
 
     expect($debugbar->collect()['collectors']['database']['queries'][0]['bindings'])->toBeEmpty();

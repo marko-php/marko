@@ -20,7 +20,11 @@ describe('QueryException', function (): void {
     it('carries the sql, bindings and previous PDOException', function (): void {
         $pdoException = queryExceptionPdoError('42P01', 7, 'ERROR:  relation "missing" does not exist');
 
-        $exception = QueryException::fromDriverError($pdoException, 'SELECT * FROM missing WHERE id = ?', [5]);
+        $exception = QueryException::fromDriverError(
+            previous: $pdoException,
+            sql: 'SELECT * FROM missing WHERE id = ?',
+            bindings: [5],
+        );
 
         expect($exception)->toBeInstanceOf(DatabaseException::class)
             ->and($exception->sql())->toBe('SELECT * FROM missing WHERE id = ?')
@@ -36,7 +40,11 @@ describe('QueryException', function (): void {
         $pdoException = new PDOException('SQLSTATE[HY000]: General error');
         (new ReflectionProperty(Exception::class, 'code'))->setValue($pdoException, 'HY000');
 
-        expect(QueryException::fromDriverError($pdoException, 'SELECT 1', [])->sqlState())->toBe('HY000');
+        expect(
+            QueryException::fromDriverError(previous: $pdoException, sql: 'SELECT 1', bindings: [])->sqlState(),
+        )->toBe(
+            'HY000',
+        );
     });
 
     it('redacts string bindings from the fallback message', function (): void {
@@ -46,9 +54,9 @@ describe('QueryException', function (): void {
         $pdoException->errorInfo = ['22P02', 7, 'ERROR:  invalid input syntax for type integer: "s3cret-token"'];
 
         $exception = QueryException::fromDriverError(
-            $pdoException,
-            'SELECT * FROM users WHERE id = ? AND meta = ?',
-            ['s3cret-token', ['card' => '4111111111111111']],
+            previous: $pdoException,
+            sql: 'SELECT * FROM users WHERE id = ? AND meta = ?',
+            bindings: ['s3cret-token', ['card' => '4111111111111111']],
         );
 
         expect($exception->getMessage())->not->toContain('s3cret-token')
@@ -61,10 +69,14 @@ describe('QueryException', function (): void {
     it('does not corrupt the message when a short or numeric string binding appears in it', function (): void {
         $pdoException = queryExceptionPdoError('42P01', 7, 'ERROR:  relation "missing" does not exist');
 
-        $exception = QueryException::fromDriverError($pdoException, 'SELECT * FROM missing WHERE a = ? AND b = ?', [
-            '1',
-            'a',
-        ]);
+        $exception = QueryException::fromDriverError(
+            previous: $pdoException,
+            sql: 'SELECT * FROM missing WHERE a = ? AND b = ?',
+            bindings: [
+                '1',
+                'a',
+            ],
+        );
 
         expect($exception->getMessage())->toContain('SQLSTATE[42P01]')
             ->and($exception->getMessage())->toContain('relation "missing" does not exist');
@@ -77,7 +89,11 @@ describe('QueryException', function (): void {
             'ERROR:  invalid input syntax for type integer: "ab"',
         );
 
-        $exception = QueryException::fromDriverError($pdoException, 'SELECT * FROM t WHERE id = ?', ['ab']);
+        $exception = QueryException::fromDriverError(
+            previous: $pdoException,
+            sql: 'SELECT * FROM t WHERE id = ?',
+            bindings: ['ab'],
+        );
 
         expect($exception->getMessage())->toContain('"[redacted]"')
             ->and($exception->getMessage())->not->toContain('"ab"');
@@ -89,7 +105,11 @@ describe('QueryException', function (): void {
             . 'DETAIL:  Failing row contains (1, private@example.com).',
         );
 
-        $exception = QueryException::fromDriverError($pdoException, 'UPDATE users SET email = ?', [42]);
+        $exception = QueryException::fromDriverError(
+            previous: $pdoException,
+            sql: 'UPDATE users SET email = ?',
+            bindings: [42],
+        );
 
         expect($exception->getMessage())->toContain('something failed')
             ->and($exception->getMessage())->not->toContain('private@example.com')

@@ -8,7 +8,11 @@ use Marko\Layout\Exceptions\LayoutException;
 it(
     'has an AmbiguousSortOrderException with a static factory method providing message, context, and suggestion',
     function (): void {
-        $exception = AmbiguousSortOrderException::forComponents('header', 10, ['ComponentA', 'ComponentB']);
+        $exception = AmbiguousSortOrderException::forComponents(
+            slot: 'header',
+            sortOrder: 10,
+            components: ['ComponentA', 'ComponentB'],
+        );
 
         expect($exception)->toBeInstanceOf(LayoutException::class)
             ->and($exception->getMessage())->toContain('header')

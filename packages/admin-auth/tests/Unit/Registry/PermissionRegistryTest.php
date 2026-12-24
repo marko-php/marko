@@ -13,9 +13,9 @@ it('registers permissions with key, label, and group', function (): void {
     $registry = new PermissionRegistry();
 
     $registry->register(
-        key: 'blog.posts.create',
-        label: 'Create Posts',
-        group: 'blog',
+        'blog.posts.create',
+        'Create Posts',
+        'blog',
     );
 
     expect($registry)->toBeInstanceOf(PermissionRegistryInterface::class);
@@ -31,21 +31,21 @@ it('retrieves all registered permissions', function (): void {
     $registry = new PermissionRegistry();
 
     $registry->register(
-        key: 'blog.posts.create',
-        label: 'Create Posts',
-        group: 'blog',
+        'blog.posts.create',
+        'Create Posts',
+        'blog',
     );
 
     $registry->register(
-        key: 'blog.posts.edit',
-        label: 'Edit Posts',
-        group: 'blog',
+        'blog.posts.edit',
+        'Edit Posts',
+        'blog',
     );
 
     $registry->register(
-        key: 'analytics.reports.view',
-        label: 'View Reports',
-        group: 'analytics',
+        'analytics.reports.view',
+        'View Reports',
+        'analytics',
     );
 
     $permissions = $registry->all();
@@ -59,21 +59,21 @@ it('retrieves permissions filtered by group', function (): void {
     $registry = new PermissionRegistry();
 
     $registry->register(
-        key: 'blog.posts.create',
-        label: 'Create Posts',
-        group: 'blog',
+        'blog.posts.create',
+        'Create Posts',
+        'blog',
     );
 
     $registry->register(
-        key: 'blog.posts.edit',
-        label: 'Edit Posts',
-        group: 'blog',
+        'blog.posts.edit',
+        'Edit Posts',
+        'blog',
     );
 
     $registry->register(
-        key: 'analytics.reports.view',
-        label: 'View Reports',
-        group: 'analytics',
+        'analytics.reports.view',
+        'View Reports',
+        'analytics',
     );
 
     $blogPermissions = $registry->getByGroup('blog');
@@ -90,15 +90,15 @@ it('throws AdminAuthException when registering duplicate permission key', functi
     $registry = new PermissionRegistry();
 
     $registry->register(
-        key: 'blog.posts.create',
-        label: 'Create Posts',
-        group: 'blog',
+        'blog.posts.create',
+        'Create Posts',
+        'blog',
     );
 
     $registry->register(
-        key: 'blog.posts.create',
-        label: 'Create Posts Duplicate',
-        group: 'blog',
+        'blog.posts.create',
+        'Create Posts Duplicate',
+        'blog',
     );
 })->throws(AdminAuthException::class, "Permission with key 'blog.posts.create' is already registered");
 
@@ -106,9 +106,9 @@ it('throws invalidPermissionKey when registering a key with uppercase letters', 
     $registry = new PermissionRegistry();
 
     $registry->register(
-        key: 'Blog.Posts.Edit',
-        label: 'Edit Posts',
-        group: 'blog',
+        'Blog.Posts.Edit',
+        'Edit Posts',
+        'blog',
     );
 })->throws(AdminAuthException::class, "Permission key 'Blog.Posts.Edit' is not a valid permission key");
 
@@ -116,7 +116,7 @@ it('registers nothing when the key is invalid', function (): void {
     $registry = new PermissionRegistry();
 
     try {
-        $registry->register(key: 'blog.posts edit', label: 'Edit Posts', group: 'blog');
+        $registry->register('blog.posts edit', 'Edit Posts', 'blog');
     } catch (AdminAuthException) {
         // Expected
     }
@@ -126,9 +126,9 @@ it('registers nothing when the key is invalid', function (): void {
 
 it('rejects a case variant of a registered key instead of registering a second permission', function (): void {
     $registry = new PermissionRegistry();
-    $registry->register(key: 'posts.edit', label: 'Edit Posts', group: 'posts');
+    $registry->register('posts.edit', 'Edit Posts', 'posts');
 
-    expect(fn () => $registry->register(key: 'Posts.edit', label: 'Edit Posts', group: 'posts'))
+    expect(fn () => $registry->register('Posts.edit', 'Edit Posts', 'posts'))
         ->toThrow(AdminAuthException::class, "Permission key 'Posts.edit' is not a valid permission key")
         ->and($registry->all())->toHaveCount(1);
 });

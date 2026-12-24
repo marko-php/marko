@@ -61,21 +61,26 @@ class FailedJobHandler implements FailedJobHandlerInterface
         Throwable $reason,
     ): void {
         $failedJob = new FailedJob(
-            id: $jobId,
-            queue: $queue,
-            payload: $this->jobEnvelope->wrap(serialize([
+            $jobId,
+            $queue,
+            $this->jobEnvelope->wrap(serialize([
                 'undecodable_payload' => $payload,
                 'reason' => $reason->getMessage(),
             ])),
-            exception: $reason->getMessage() . "\n" . $this->contextOf($reason)
+            $reason->getMessage() . "\n" . $this->contextOf($reason)
                 . "\n\nThe payload could not be verified or decoded and was never unserialized.",
-            failedAt: $this->clock->now(),
+            $this->clock->now(),
         );
 
         try {
             $this->failedJobRepository->store($failedJob);
         } catch (Throwable $storageError) {
-            throw FailedJobNotStoredException::undecodablePayloadNotStored($jobId, $queue, $reason, $storageError);
+            throw FailedJobNotStoredException::undecodablePayloadNotStored(
+                jobId: $jobId,
+                queue: $queue,
+                reason: $reason,
+                storageError: $storageError,
+            );
         }
 
         $this->logger->error(sprintf(
@@ -125,17 +130,23 @@ class FailedJobHandler implements FailedJobHandlerInterface
         }
 
         $failedJob = new FailedJob(
-            id: $job->id,
-            queue: $queue,
-            payload: $this->jobEnvelope->wrap($serialized),
-            exception: $exception,
-            failedAt: $this->clock->now(),
+            $job->id,
+            $queue,
+            $this->jobEnvelope->wrap($serialized),
+            $exception,
+            $this->clock->now(),
         );
 
         try {
             $this->failedJobRepository->store($failedJob);
         } catch (Throwable $storageError) {
-            throw FailedJobNotStoredException::failedJobNotStored($job::class, $job->id, $queue, $e, $storageError);
+            throw FailedJobNotStoredException::failedJobNotStored(
+                jobClass: $job::class,
+                jobId: $job->id,
+                queue: $queue,
+                jobException: $e,
+                storageError: $storageError,
+            );
         }
     }
 

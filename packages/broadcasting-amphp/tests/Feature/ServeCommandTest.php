@@ -75,8 +75,8 @@ function serveCommandServer(
     string $class = AmphpSseServer::class,
 ): AmphpSseServer {
     $config = new AmphpBroadcastingConfig(
-        host: '0.0.0.0',
-        port: 1,
+        '0.0.0.0',
+        1,
         heartbeat: Duration::fromSeconds(30),
         logInterval: Duration::fromSeconds(0),
     );
@@ -104,7 +104,7 @@ function serveCommandOutput(): array
 
 function serveAmphpConfig(): AmphpConfig
 {
-    return new AmphpConfig(shutdownTimeout: 2, channels: []);
+    return new AmphpConfig(2, []);
 }
 
 describe('ServeCommand', function (): void {

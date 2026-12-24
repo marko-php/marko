@@ -439,10 +439,10 @@ function makeRepository(
     };
 
     return new ProductRepository(
-        connection: $connection,
-        metadataFactory: new EntityMetadataFactory(),
-        hydrator: new EntityHydrator(),
-        queryBuilderFactory: $factory,
+        $connection,
+        new EntityMetadataFactory(),
+        new EntityHydrator(),
+        $factory,
     );
 }
 
@@ -603,9 +603,9 @@ describe('Repository matching()', function (): void {
         };
 
         $repo = new ProductRepository(
-            connection: $connection,
-            metadataFactory: new EntityMetadataFactory(),
-            hydrator: new EntityHydrator(),
+            $connection,
+            new EntityMetadataFactory(),
+            new EntityHydrator(),
         );
 
         $spec = new class () implements QuerySpecification

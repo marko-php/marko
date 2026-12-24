@@ -84,9 +84,9 @@ readonly class TwoFactorManager implements TwoFactorManagerInterface
         $this->persist($user, $guard);
 
         return new TwoFactorSetup(
-            secret: $secret,
-            provisioningUri: $this->totp->provisioningUri($secret, $label, $issuer),
-            recoveryCodes: $recoveryCodes,
+            $secret,
+            $this->totp->provisioningUri($secret, $label, $issuer),
+            $recoveryCodes,
         );
     }
 

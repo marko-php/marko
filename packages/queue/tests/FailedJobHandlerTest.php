@@ -77,7 +77,7 @@ function failedJobTraceThrowMasked(
 function createFailedJobHandlerEnvelope(): JobEnvelope
 {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: 'failed-handler-key'),
+        EncryptionConfigs::create('failed-handler-key'),
     );
 }
 
@@ -671,7 +671,7 @@ describe('FailedJobHandler', function (): void {
         $service->log = $log;
         $container = new Container();
         $container->instance(HandlerCleanupService::class, $service);
-        ['handler' => $handler] = createLoggingFailedJobHandler($log, container: $container);
+        ['handler' => $handler] = createLoggingFailedJobHandler($log, $container);
         $job = new HandlerServiceFailableJob();
         $job->setId('with-service');
         $exception = new RuntimeException('boom');

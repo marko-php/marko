@@ -73,10 +73,10 @@ function validatorRoutes(
 ): RouteCollection {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: "/$action",
-        controller: ValidatorController::class,
-        action: $action,
+        'GET',
+        "/$action",
+        ValidatorController::class,
+        $action,
     ));
 
     return $routes;
@@ -115,7 +115,7 @@ it('builds nothing when no route uses Can', function (): void {
 });
 
 it('builds the authorization guard when a route uses Can', function (): void {
-    $authManager = new ValidatorAuthManager(fn (?string $name): GuardInterface => new FakeGuard(name: $name ?? 'web'));
+    $authManager = new ValidatorAuthManager(fn (?string $name): GuardInterface => new FakeGuard($name ?? 'web'));
 
     canValidator(validatorContainer($authManager))->validate(validatorRoutes('edit'));
 
@@ -124,14 +124,14 @@ it('builds the authorization guard when a route uses Can', function (): void {
 
 it('never resolves the GateInterface singleton', function (): void {
     // validatorContainer() binds GateInterface to a factory that throws.
-    $authManager = new ValidatorAuthManager(fn (?string $name): GuardInterface => new FakeGuard(name: $name ?? 'web'));
+    $authManager = new ValidatorAuthManager(fn (?string $name): GuardInterface => new FakeGuard($name ?? 'web'));
 
     expect(canValidator(validatorContainer($authManager))->validate(validatorRoutes('edit')))
         ->toBe([ValidatorController::class . '::edit']);
 });
 
 it('builds the guard named by authorization.default_guard', function (): void {
-    $authManager = new ValidatorAuthManager(fn (?string $name): GuardInterface => new FakeGuard(name: $name ?? 'web'));
+    $authManager = new ValidatorAuthManager(fn (?string $name): GuardInterface => new FakeGuard($name ?? 'web'));
     $container = validatorContainer($authManager, [
         'authorization.default_guard' => 'api',
         'authentication.default.guard' => 'web',
@@ -143,7 +143,7 @@ it('builds the guard named by authorization.default_guard', function (): void {
 });
 
 it('returns the Can route keys', function (): void {
-    $authManager = new ValidatorAuthManager(fn (?string $name): GuardInterface => new FakeGuard(name: $name ?? 'web'));
+    $authManager = new ValidatorAuthManager(fn (?string $name): GuardInterface => new FakeGuard($name ?? 'web'));
 
     expect(canValidator(validatorContainer($authManager))->validate(validatorRoutes('edit')))
         ->toBe([ValidatorController::class . '::edit']);
@@ -175,7 +175,7 @@ it('names the default authentication guard when its name cannot be read', functi
 });
 
 it('throws when the policy registry cannot be built', function (): void {
-    $authManager = new ValidatorAuthManager(fn (?string $name): GuardInterface => new FakeGuard(name: $name ?? 'web'));
+    $authManager = new ValidatorAuthManager(fn (?string $name): GuardInterface => new FakeGuard($name ?? 'web'));
     $container = validatorContainer($authManager);
     $container->bind(PolicyRegistry::class, fn (): PolicyRegistry => throw new RuntimeException('Registry broken'));
 
@@ -205,13 +205,13 @@ function validatorContainerWithRealAuthManager(
     $container->instance(AuthorizationConfig::class, new AuthorizationConfig($configRepository));
     $container->instance(UserProviderInterface::class, new FakeUserProvider());
     $container->instance(AuthManager::class, new AuthManager(
-        config: $authConfig,
-        session: new FakeSession(),
-        providerResolver: new UserProviderResolver($authConfig, $container),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: $container,
+        $authConfig,
+        new FakeSession(),
+        new UserProviderResolver($authConfig, $container),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        $container,
     ));
 
     return $container;

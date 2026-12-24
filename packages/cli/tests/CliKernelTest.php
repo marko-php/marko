@@ -107,8 +107,8 @@ it('finds project root using ProjectFinder', function () {
         $projectFinder->findResult = $projectRoot;
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(),
+            $projectFinder,
+            createMockApplicationFactory(),
         );
 
         $kernel->run(['marko', 'list']);
@@ -128,7 +128,7 @@ it('throws ProjectNotFoundException when not in project', function () {
     $output = new Output($outputStream);
 
     $kernel = new CliKernel(
-        projectFinder: $projectFinder,
+        $projectFinder,
         output: $output,
     );
 
@@ -158,8 +158,8 @@ it('loads project autoloader from vendor/autoload.php', function () {
         $projectFinder->findResult = $projectRoot;
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(),
+            $projectFinder,
+            createMockApplicationFactory(),
         );
 
         // Reset the flag
@@ -189,8 +189,8 @@ it('boots project Application', function () {
         };
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(onBoot: $onBoot),
+            $projectFinder,
+            createMockApplicationFactory($onBoot),
         );
 
         $kernel->run(['marko', 'list']);
@@ -211,9 +211,9 @@ it('runs discovery:cache and discovery:clear with the cache bypassed in the CLI'
 
         $useCache = [];
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(
-                onBoot: function (bool $useDiscoveryCache) use (&$useCache): void {
+            $projectFinder,
+            createMockApplicationFactory(
+                function (bool $useDiscoveryCache) use (&$useCache): void {
                     $useCache[] = $useDiscoveryCache;
                 },
             ),
@@ -271,8 +271,8 @@ it('delegates command execution to Application commandRunner', function () {
         };
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: $applicationFactory,
+            $projectFinder,
+            $applicationFactory,
         );
 
         $kernel->run(['marko', 'cache:clear']);
@@ -305,8 +305,8 @@ it('returns exit code from command execution', function () {
         };
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(commandRunner: $mockCommandRunner),
+            $projectFinder,
+            createMockApplicationFactory(commandRunner: $mockCommandRunner),
         );
 
         $exitCode = $kernel->run(['marko', 'test']);
@@ -347,8 +347,8 @@ it('shows list command output when no command specified', function () {
         };
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(commandRunner: $mockCommandRunner),
+            $projectFinder,
+            createMockApplicationFactory(commandRunner: $mockCommandRunner),
         );
 
         // Run with just 'marko' (no command)
@@ -385,9 +385,9 @@ it('catches and displays exceptions with helpful messages', function () {
         };
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(commandRunner: $mockCommandRunner),
-            output: $output,
+            $projectFinder,
+            createMockApplicationFactory(commandRunner: $mockCommandRunner),
+            $output,
         );
 
         $exitCode = $kernel->run(['marko', 'test']);
@@ -431,9 +431,9 @@ it('shows the context and suggestion of a MarkoException thrown by a command', f
         };
 
         $kernel = new CliKernel(
-            projectFinder: $projectFinder,
-            applicationFactory: createMockApplicationFactory(commandRunner: $mockCommandRunner),
-            output: new Output($outputStream),
+            $projectFinder,
+            createMockApplicationFactory(commandRunner: $mockCommandRunner),
+            new Output($outputStream),
         );
 
         $exitCode = $kernel->run(['marko', 'test', '--bogus']);

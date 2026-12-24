@@ -7,7 +7,7 @@ use Marko\Mail\Exceptions\TransportException;
 use Time\Duration;
 
 test('TransportException has connectionFailed factory method', function () {
-    $exception = TransportException::connectionFailed('smtp.example.com', 587);
+    $exception = TransportException::connectionFailed(host: 'smtp.example.com', port: 587);
 
     expect($exception)
         ->toBeInstanceOf(TransportException::class)
@@ -38,7 +38,7 @@ test('TransportException has authenticationFailed factory method', function () {
 });
 
 test('TransportException has unexpectedResponse factory method', function () {
-    $exception = TransportException::unexpectedResponse(550, '5.1.1 Mailbox not found');
+    $exception = TransportException::unexpectedResponse(code: 550, response: '5.1.1 Mailbox not found');
 
     expect($exception)
         ->toBeInstanceOf(TransportException::class)
@@ -48,7 +48,11 @@ test('TransportException has unexpectedResponse factory method', function () {
 });
 
 test('TransportException connectionFailed appends the reason to the context', function () {
-    $exception = TransportException::connectionFailed('smtp.example.com', 587, 'Connection refused');
+    $exception = TransportException::connectionFailed(
+        host: 'smtp.example.com',
+        port: 587,
+        reason: 'Connection refused',
+    );
 
     expect($exception->getContext())
         ->toBe('Could not establish connection to smtp.example.com:587 (Connection refused)');
@@ -65,14 +69,14 @@ test('TransportException has unknownAuthMode factory method', function () {
 });
 
 test('TransportException tlsFailed appends the reason to the context', function () {
-    $exception = TransportException::tlsFailed('smtp.example.com', 'SSL routines::wrong version number');
+    $exception = TransportException::tlsFailed(host: 'smtp.example.com', reason: 'SSL routines::wrong version number');
 
     expect($exception->getContext())
         ->toBe('Could not establish secure connection to smtp.example.com (SSL routines::wrong version number)');
 });
 
 test('TransportException replyTooLong names the host and the limit', function () {
-    $exception = TransportException::replyTooLong('smtp.example.com', 1000);
+    $exception = TransportException::replyTooLong(host: 'smtp.example.com', limit: 1000);
 
     expect($exception)
         ->toBeInstanceOf(TransportException::class)
@@ -82,7 +86,7 @@ test('TransportException replyTooLong names the host and the limit', function ()
 });
 
 test('TransportException tooManyReplyLines names the host and the limit', function () {
-    $exception = TransportException::tooManyReplyLines('smtp.example.com', 100);
+    $exception = TransportException::tooManyReplyLines(host: 'smtp.example.com', limit: 100);
 
     expect($exception)
         ->toBeInstanceOf(TransportException::class)
@@ -92,7 +96,7 @@ test('TransportException tooManyReplyLines names the host and the limit', functi
 });
 
 it('names the timeout in seconds when a read times out', function () {
-    $exception = TransportException::readTimedOut('smtp.example.com', Duration::fromSeconds(5));
+    $exception = TransportException::readTimedOut(host: 'smtp.example.com', timeout: Duration::fromSeconds(5));
 
     expect($exception)
         ->toBeInstanceOf(TransportException::class)

@@ -109,7 +109,7 @@ it('injects Request object when type-hinted', function (): void {
             return ['method' => $request->method()];
         }
     };
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET']);
+    $request = new Request(['REQUEST_METHOD' => 'GET']);
 
     $result = $resolver->resolve($component, [], $request);
 

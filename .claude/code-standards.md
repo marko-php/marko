@@ -5,6 +5,7 @@
 The following are handled automatically by the pre-commit toolchain (Rector, php-cs-fixer, PHPCS, fix-multiline-params). Do NOT spend time checking or fixing these — focus on the rules below that require judgment:
 
 - Constructor property promotion (Rector)
+- Positional arguments, and named arguments on Marko exception calls (rule 18, Rector `PositionalArgumentsRector`; `composer rector:check` in CI)
 - Import organization, unused imports, alphabetization (php-cs-fixer)
 - Multiline method signatures with trailing commas (PHPCS + fix-multiline-params)
 - String interpolation curly brace removal (php-cs-fixer)
@@ -390,6 +391,28 @@ return ['discount' => 10.0];        // or only the changed ones, by name
 return [$price, 10.0, $currency];
 ```
 
+### 18. Arguments Are Passed by Position
+Pass arguments by position. A name stays in exactly three places:
+
+- **Attributes:** `#[Plugin(target: PriceCalculator::class)]`
+- **After a skipped optional parameter,** where PHP requires it: `new Column('email', 'varchar', unique: true)`
+- **A Marko exception call with two or more arguments:** constructing one, or calling its static factory. Every argument is named, because `message`, `context` and `suggestion` are same-typed strings and nothing else catches a swap. A Marko exception is a class that implements `DetailedExceptionInterface`, or a throwable with both `getContext()` and `getSuggestion()`.
+
+```php
+// CORRECT
+$manifest = $parser->parse($path, $source);
+throw BindingConflictException::multipleBindings(interface: $interface, modules: $modules);
+
+// WRONG - named with nothing skipped
+$manifest = $parser->parse(path: $path, source: $source);
+```
+
+Never pass arguments by name to an ordinary method: PHP matches the name against the method that actually runs, and a Preference, subclass or third-party driver may have renamed the parameter.
+
+You don't apply this by hand. `PositionalArgumentsRector` (`tools/rector/src`) rewrites calls in the pre-commit hook, and `composer rector:check` fails the CI `Lint` job when a call is in the wrong form. A call the rule cannot resolve safely is left as written.
+
+Parameter names are still part of the public API, because callers outside Marko may pass by name. Don't rename a parameter of a public or protected method outside a breaking release.
+
 ## Attribute Standards
 
 Attributes on classes, methods and properties go on their own line above the target. Stack multiple attributes vertically:
@@ -440,7 +463,7 @@ class BindingConflictException extends MarkoException
 | `context`    | Where it happened (help locate the issue) |
 | `suggestion` | How to fix it (guide toward the solution) |
 
-Use static factory methods for common cases. Include variable values in messages. Always use named parameters.
+Use static factory methods for common cases. Include variable values in messages. A call that constructs a Marko exception, or calls its static factory, with two or more arguments names every argument (rule 18); with one argument it is positional.
 
 An exception that must extend another class (for example `JsonException`) implements `Marko\Core\Exceptions\DetailedExceptionInterface` with `getContext()` and `getSuggestion()`, so the error page, error reports and logs still show both texts.
 

@@ -50,7 +50,7 @@ describe('ProductionGuard', function (): void {
     });
 
     it('boots in production when allow_production is true', function (): void {
-        $guard = MailLogFactory::guard('production', allowProduction: true);
+        $guard = MailLogFactory::guard('production', true);
 
         expect(fn () => $guard->check())->not->toThrow(MailLogException::class);
     });

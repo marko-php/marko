@@ -86,12 +86,12 @@ it('implements CommandInterface', function (): void {
 it('blocks execution in production environment', function (): void {
     /** @var Migrator&object{rolledBack: array<string>, rollbackCallCount: int} $migrator */
     $migrator = createStubMigrator(
-        lastBatchMigrations: ['2024_01_01_000000_test'],
+        ['2024_01_01_000000_test'],
     );
 
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('production'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('production'),
     );
 
     ['output' => $output] = Helpers::createOutputStream();
@@ -105,12 +105,12 @@ it('blocks execution in production environment', function (): void {
 
 it('shows error message when blocked in production', function (): void {
     $migrator = createStubMigrator(
-        lastBatchMigrations: ['2024_01_01_000000_test'],
+        ['2024_01_01_000000_test'],
     );
 
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('production'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('production'),
     );
 
     ['stream' => $stream, 'output' => $output] = Helpers::createOutputStream();
@@ -126,12 +126,12 @@ it('shows error message when blocked in production', function (): void {
 
 it('refuses production even with --force', function (): void {
     $migrator = createStubMigrator(
-        lastBatchMigrations: ['2024_01_01_000000_test'],
+        ['2024_01_01_000000_test'],
     );
 
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('production'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('production'),
     );
 
     ['stream' => $stream, 'output' => $output] = Helpers::createOutputStream();
@@ -151,15 +151,15 @@ it('refuses production even with --force', function (): void {
 it('rolls back last batch of migrations in development', function (): void {
     /** @var Migrator&object{rolledBack: array<string>, rollbackCallCount: int} $migrator */
     $migrator = createStubMigrator(
-        lastBatchMigrations: [
+        [
             '2024_01_02_000000_second',
             '2024_01_01_000000_first',
         ],
     );
 
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('local'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('local'),
     );
 
     ['output' => $output] = Helpers::createOutputStream();
@@ -180,7 +180,7 @@ it('executes down() in reverse order within batch', function (): void {
     // This test verifies the command uses the migrator correctly
     /** @var Migrator&object{rolledBack: array<string>, rollbackCallCount: int} $migrator */
     $migrator = createStubMigrator(
-        lastBatchMigrations: [
+        [
             '2024_01_03_000000_third',  // rolled back first
             '2024_01_02_000000_second', // rolled back second
             '2024_01_01_000000_first',  // rolled back third
@@ -188,8 +188,8 @@ it('executes down() in reverse order within batch', function (): void {
     );
 
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('local'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('local'),
     );
 
     ['output' => $output] = Helpers::createOutputStream();
@@ -207,15 +207,15 @@ it('executes down() in reverse order within batch', function (): void {
 
 it('shows each migration being rolled back', function (): void {
     $migrator = createStubMigrator(
-        lastBatchMigrations: [
+        [
             '2024_01_02_000000_create_posts_table',
             '2024_01_01_000000_create_users_table',
         ],
     );
 
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('local'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('local'),
     );
 
     ['stream' => $stream, 'output' => $output] = Helpers::createOutputStream();
@@ -234,12 +234,12 @@ it('removes migration records from tracking table', function (): void {
     // The command test verifies rollback() is called
     /** @var Migrator&object{rolledBack: array<string>, rollbackCallCount: int} $migrator */
     $migrator = createStubMigrator(
-        lastBatchMigrations: ['2024_01_01_000000_test'],
+        ['2024_01_01_000000_test'],
     );
 
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('local'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('local'),
     );
 
     ['output' => $output] = Helpers::createOutputStream();
@@ -261,8 +261,8 @@ it('supports --step option to rollback multiple batches', function (): void {
     );
 
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('local'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('local'),
     );
 
     ['output' => $output] = Helpers::createOutputStream();
@@ -288,8 +288,8 @@ it('accepts --step 2 as well as --step=2 for db:rollback', function (): void {
     );
 
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('local'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('local'),
     );
 
     ['output' => $output] = Helpers::createOutputStream();
@@ -302,12 +302,12 @@ it('accepts --step 2 as well as --step=2 for db:rollback', function (): void {
 
 it('offers to delete uncommitted migration files', function (): void {
     $migrator = createStubMigrator(
-        lastBatchMigrations: ['2024_01_01_000000_test'],
+        ['2024_01_01_000000_test'],
     );
 
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('local'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('local'),
     );
 
     ['stream' => $stream, 'output' => $output] = Helpers::createOutputStream();
@@ -325,8 +325,8 @@ it('shows "Nothing to rollback" when no applied migrations', function (): void {
     $migrator = createStubMigrator();
 
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('local'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('local'),
     );
 
     ['stream' => $stream, 'output' => $output] = Helpers::createOutputStream();
@@ -341,12 +341,12 @@ it('shows "Nothing to rollback" when no applied migrations', function (): void {
 
 it('warns about entity sync after rollback', function (): void {
     $migrator = createStubMigrator(
-        lastBatchMigrations: ['2024_01_01_000000_test'],
+        ['2024_01_01_000000_test'],
     );
 
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('local'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('local'),
     );
 
     ['stream' => $stream, 'output' => $output] = Helpers::createOutputStream();
@@ -363,12 +363,12 @@ it('warns about entity sync after rollback', function (): void {
 it('returns 0 on success, 1 on failure', function (): void {
     // Success case
     $migrator = createStubMigrator(
-        lastBatchMigrations: ['2024_01_01_000000_test'],
+        ['2024_01_01_000000_test'],
     );
 
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('local'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('local'),
     );
 
     ['output' => $output] = Helpers::createOutputStream();
@@ -380,14 +380,14 @@ it('returns 0 on success, 1 on failure', function (): void {
 
     // Failure case
     $failingMigrator = createStubMigrator(
-        lastBatchMigrations: ['2024_01_01_000000_test'],
+        ['2024_01_01_000000_test'],
         shouldFail: true,
         failMessage: 'Rollback failed',
     );
 
     $failingCommand = new RollbackCommand(
-        migrator: $failingMigrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('local'),
+        $failingMigrator,
+        Helpers::createDestructiveCommandGuard('local'),
     );
 
     ['output' => $output2] = Helpers::createOutputStream();
@@ -405,10 +405,10 @@ it('declares force as a value-less flag', function (): void {
 });
 
 it('runs in development and testing', function (string $environment): void {
-    $migrator = createStubMigrator(lastBatchMigrations: ['2024_01_01_000000_test']);
+    $migrator = createStubMigrator(['2024_01_01_000000_test']);
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard($environment),
+        $migrator,
+        Helpers::createDestructiveCommandGuard($environment),
     );
     ['output' => $output] = Helpers::createOutputStream();
 
@@ -421,10 +421,10 @@ it('runs in development and testing', function (string $environment): void {
 it(
     'refuses staging and an unknown environment without --force, naming the environment and the flag',
     function (string $environment): void {
-        $migrator = createStubMigrator(lastBatchMigrations: ['2024_01_01_000000_test']);
+        $migrator = createStubMigrator(['2024_01_01_000000_test']);
         $command = new RollbackCommand(
-            migrator: $migrator,
-            destructiveCommandGuard: Helpers::createDestructiveCommandGuard($environment),
+            $migrator,
+            Helpers::createDestructiveCommandGuard($environment),
         );
         ['stream' => $stream, 'output' => $output] = Helpers::createOutputStream();
 
@@ -438,10 +438,10 @@ it(
 )->with(['staging', 'uat']);
 
 it('runs in staging with --force when nobody can answer', function (): void {
-    $migrator = createStubMigrator(lastBatchMigrations: ['2024_01_01_000000_test']);
+    $migrator = createStubMigrator(['2024_01_01_000000_test']);
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('staging'),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('staging'),
     );
     ['output' => $output] = Helpers::createOutputStream();
 
@@ -452,11 +452,11 @@ it('runs in staging with --force when nobody can answer', function (): void {
 });
 
 it('asks for confirmation with --force when interactive', function (bool $answer): void {
-    $migrator = createStubMigrator(lastBatchMigrations: ['2024_01_01_000000_test']);
-    $prompter = new FakeConfirmationPrompter(answers: [$answer]);
+    $migrator = createStubMigrator(['2024_01_01_000000_test']);
+    $prompter = new FakeConfirmationPrompter([$answer]);
     $command = new RollbackCommand(
-        migrator: $migrator,
-        destructiveCommandGuard: Helpers::createDestructiveCommandGuard('staging', $prompter),
+        $migrator,
+        Helpers::createDestructiveCommandGuard('staging', $prompter),
     );
     ['output' => $output] = Helpers::createOutputStream();
 

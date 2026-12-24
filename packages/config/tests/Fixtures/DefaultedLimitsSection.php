@@ -11,6 +11,6 @@ readonly class DefaultedLimitsSection
 {
     public function __construct(
         public string $driver,
-        public LimitsSection $limits = new LimitsSection(maxWidth: 640, maxHeight: 480),
+        public LimitsSection $limits = new LimitsSection(640, 480),
     ) {}
 }

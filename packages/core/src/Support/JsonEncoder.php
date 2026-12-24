@@ -109,7 +109,7 @@ class JsonEncoder
         $this->ancestors[$id] = true;
         $result = $value instanceof JsonSerializable
             ? $this->walkSerializable($value, $changed)
-            : $this->walkObject($value, $changed, replace: false);
+            : $this->walkObject($value, $changed, false);
         unset($this->ancestors[$id]);
 
         return $result;
@@ -167,7 +167,7 @@ class JsonEncoder
         $serialized = $object->jsonSerialize();
 
         if ($serialized === $object) {
-            return $this->walkObject($object, $changed, replace: true);
+            return $this->walkObject($object, $changed, true);
         }
 
         $ignored = false;

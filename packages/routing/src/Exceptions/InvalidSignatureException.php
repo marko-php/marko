@@ -21,7 +21,7 @@ class InvalidSignatureException extends HttpException
 
     public static function invalid(): self
     {
-        return new self(message: 'This link is invalid.');
+        return new self('This link is invalid.');
     }
 
     public static function bodyShadowsSignedParameter(

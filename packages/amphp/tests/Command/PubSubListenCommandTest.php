@@ -169,7 +169,7 @@ it('starts the event loop via EventLoopRunner when executed', function (): void 
     ['output' => $output] = makeOutput();
     $input = makeInput();
 
-    $amphpConfig = new AmphpConfig(shutdownTimeout: 30, channels: ['test-channel']);
+    $amphpConfig = new AmphpConfig(30, ['test-channel']);
     $subscriber = new FakeSubscriber();
     $handler = new FakeMessageHandler();
 
@@ -188,7 +188,7 @@ it('outputs startup message to Output', function (): void {
     ['stream' => $stream, 'output' => $output] = makeOutput();
     $input = makeInput();
 
-    $amphpConfig = new AmphpConfig(shutdownTimeout: 30, channels: ['test-channel']);
+    $amphpConfig = new AmphpConfig(30, ['test-channel']);
     $subscriber = new FakeSubscriber();
     $handler = new FakeMessageHandler();
 
@@ -210,7 +210,7 @@ it('returns 0 on successful completion', function (): void {
     ['output' => $output] = makeOutput();
     $input = makeInput();
 
-    $amphpConfig = new AmphpConfig(shutdownTimeout: 30, channels: ['test-channel']);
+    $amphpConfig = new AmphpConfig(30, ['test-channel']);
     $subscriber = new FakeSubscriber();
     $handler = new FakeMessageHandler();
 
@@ -222,7 +222,7 @@ it('returns 0 on successful completion', function (): void {
 
 it('subscribes to the configured pub/sub channels', function (): void {
     $runner = makeRunner();
-    $amphpConfig = new AmphpConfig(shutdownTimeout: 30, channels: ['orders', 'notifications']);
+    $amphpConfig = new AmphpConfig(30, ['orders', 'notifications']);
     $subscriber = new FakeSubscriber();
     $handler = new FakeMessageHandler();
 
@@ -238,7 +238,7 @@ it('subscribes to the configured pub/sub channels', function (): void {
 
 it('dispatches a received message to the configured handler', function (): void {
     $runner = makeRunner();
-    $amphpConfig = new AmphpConfig(shutdownTimeout: 30, channels: ['orders']);
+    $amphpConfig = new AmphpConfig(30, ['orders']);
     $subscriber = new FakeSubscriber();
     $handler = new FakeMessageHandler();
 
@@ -258,7 +258,7 @@ it('dispatches a received message to the configured handler', function (): void 
 
 it('throws AmphpException when no channels are configured', function (): void {
     $runner = makeRunner();
-    $amphpConfig = new AmphpConfig(shutdownTimeout: 30, channels: []);
+    $amphpConfig = new AmphpConfig(30, []);
     $subscriber = new FakeSubscriber();
     $handler = new FakeMessageHandler();
 
@@ -286,7 +286,7 @@ it('stops the listener on shutdown signal', function (): void {
         }
     };
 
-    $amphpConfig = new AmphpConfig(shutdownTimeout: 30, channels: ['orders']);
+    $amphpConfig = new AmphpConfig(30, ['orders']);
     $subscriber = new FakeSubscriber();
     $subscription = new FakeSubscription([]);
     $subscriber->setNextSubscription($subscription);
@@ -333,7 +333,7 @@ it('bounds graceful shutdown by the configured shutdown_timeout', function (): v
         }
     };
 
-    $amphpConfig = new AmphpConfig(shutdownTimeout: $shutdownTimeout, channels: ['orders']);
+    $amphpConfig = new AmphpConfig($shutdownTimeout, ['orders']);
     $subscriber = new FakeSubscriber();
     $subscription = new FakeSubscription([]);
     $subscriber->setNextSubscription($subscription);
@@ -481,7 +481,7 @@ function runPubSubListenOnRealLoop(
     ['stream' => $stream, 'output' => $output] = makeOutput();
     $command = new PubSubListenCommand(
         new EventLoopRunner(),
-        new AmphpConfig(shutdownTimeout: $shutdownTimeout, channels: ['orders']),
+        new AmphpConfig($shutdownTimeout, ['orders']),
         $subscriber,
         $handler,
     );
@@ -592,7 +592,7 @@ it('does not handle another message after the signal', function (): void {
     $lateHandler = new PubSubListenLoopHandler(0.6);
 
     $late = runPubSubListenOnRealLoop(
-        new PubSubListenQueueSubscription($emptyQueue, pushOnCancel: 'late'),
+        new PubSubListenQueueSubscription($emptyQueue, 'late'),
         $lateHandler,
         30,
         [[0.2, SIGINT]],

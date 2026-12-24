@@ -82,8 +82,8 @@ it('handles empty listing', function () {
 
 it('encodes a directory listing as a json list of its entries', function () {
     $listing = new DirectoryListing([
-        4 => new DirectoryEntry(path: 'docs/a.txt', isDirectory: false, size: 3, lastModified: 100),
-        9 => new DirectoryEntry(path: 'docs/sub', isDirectory: true, size: 0, lastModified: 200),
+        4 => new DirectoryEntry('docs/a.txt', false, 3, 100),
+        9 => new DirectoryEntry('docs/sub', true, 0, 200),
     ]);
     $expected = '[{"path":"docs\/a.txt","isDirectory":false,"size":3,"lastModified":100},{"path":"docs\/sub","isDirectory":true,"size":0,"lastModified":200}]';
 

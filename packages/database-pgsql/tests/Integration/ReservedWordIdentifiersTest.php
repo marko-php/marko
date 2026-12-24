@@ -161,7 +161,7 @@ beforeEach(function (): void {
 
     foreach ([PgSqlReservedWordSetting::class, PgSqlDelimiterNamedRow::class] as $entityClass) {
         $table = new SchemaBuilder()->build($metadataFactory->parse($entityClass));
-        ($this->run)($this->generator->generateUp(new SchemaDiff(tablesToCreate: [$table->name => $table])));
+        ($this->run)($this->generator->generateUp(new SchemaDiff([$table->name => $table])));
     }
 
     $this->settingsTable = new SchemaBuilder()->build($metadataFactory->parse(PgSqlReservedWordSetting::class));
@@ -294,11 +294,11 @@ describe('PostgreSQL reserved-word identifiers', function (): void {
 
     it('widens an auto-increment key whose table name contains $$ in one DO block', function (): void {
         $serialTable = static fn (string $type): SchemaTable => new SchemaTable(
-            name: 'ident$$serial',
-            columns: [new SchemaColumn(name: 'id', type: $type, primaryKey: true, autoIncrement: true)],
+            'ident$$serial',
+            [new SchemaColumn('id', $type, primaryKey: true, autoIncrement: true)],
         );
         ($this->run)($this->generator->generateUp(
-            new SchemaDiff(tablesToCreate: ['ident$$serial' => $serialTable('integer')]),
+            new SchemaDiff(['ident$$serial' => $serialTable('integer')]),
         ));
 
         $introspector = new PgSqlIntrospector($this->connection);

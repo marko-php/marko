@@ -33,13 +33,13 @@ class RouterPostController
     #[Can('edit')]
     public function edit(): Response
     {
-        return new Response(body: 'edited');
+        return new Response('edited');
     }
 
     /** @noinspection PhpUnused - Invoked via the router */
     public function index(): Response
     {
-        return new Response(body: 'index');
+        return new Response('index');
     }
 }
 
@@ -49,14 +49,14 @@ class RouterAdminController
     /** @noinspection PhpUnused - Invoked via the router */
     public function dashboard(): Response
     {
-        return new Response(body: 'dashboard');
+        return new Response('dashboard');
     }
 
     /** @noinspection PhpUnused - Invoked via the router */
     #[Can('admin.reports')]
     public function reports(): Response
     {
-        return new Response(body: 'reports');
+        return new Response('reports');
     }
 }
 
@@ -75,7 +75,7 @@ readonly class RouterGateController
     {
         $this->gate->authorize('publish-secret-report', RouterSecretReport::class);
 
-        return new Response(body: 'published');
+        return new Response('published');
     }
 }
 
@@ -140,9 +140,9 @@ function createAuthorizedRouter(
     bool $authenticated = true,
 ): Router {
     return new Router(
-        matcher: new RouteMatcher(createRouterRoutes()),
-        container: createAuthorizedContainer($abilities, $authenticated),
-        globalMiddleware: [AuthorizationMiddleware::class],
+        new RouteMatcher(createRouterRoutes()),
+        createAuthorizedContainer($abilities, $authenticated),
+        [AuthorizationMiddleware::class],
     );
 }
 
@@ -153,17 +153,17 @@ function createAuthorizedContainer(
     array $abilities,
     bool $authenticated,
 ): Container {
-    $guard = new FakeGuard(name: 'web', attemptResult: false);
+    $guard = new FakeGuard('web', false);
 
     if ($authenticated) {
         $guard->setUser(new RouterStubUser());
     }
 
     $gate = new Gate(
-        guard: fn (): GuardInterface => $guard,
-        policyRegistry: new PolicyRegistry(),
-        gateHookRegistry: GateHooks::registry(),
-        eventDispatcher: new FakeEventDispatcher(),
+        fn (): GuardInterface => $guard,
+        new PolicyRegistry(),
+        GateHooks::registry(),
+        new FakeEventDispatcher(),
     );
 
     foreach ($abilities as $ability => $allowed) {
@@ -176,8 +176,8 @@ function createAuthorizedContainer(
     $container->bind(
         AuthorizationMiddleware::class,
         fn (): AuthorizationMiddleware => new AuthorizationMiddleware(
-            gate: fn (): GateInterface => $gate,
-            guard: fn (): GuardInterface => $guard,
+            fn (): GateInterface => $gate,
+            fn (): GuardInterface => $guard,
         ),
     );
 
@@ -188,34 +188,34 @@ function createRouterRoutes(): RouteCollection
 {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/posts/edit',
-        controller: RouterPostController::class,
-        action: 'edit',
+        'GET',
+        '/posts/edit',
+        RouterPostController::class,
+        'edit',
     ));
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: RouterPostController::class,
-        action: 'index',
+        'GET',
+        '/posts',
+        RouterPostController::class,
+        'index',
     ));
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/posts/publish',
-        controller: RouterGateController::class,
-        action: 'publish',
+        'GET',
+        '/posts/publish',
+        RouterGateController::class,
+        'publish',
     ));
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/admin',
-        controller: RouterAdminController::class,
-        action: 'dashboard',
+        'GET',
+        '/admin',
+        RouterAdminController::class,
+        'dashboard',
     ));
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/admin/reports',
-        controller: RouterAdminController::class,
-        action: 'reports',
+        'GET',
+        '/admin/reports',
+        RouterAdminController::class,
+        'reports',
     ));
 
     return $routes;
@@ -232,17 +232,17 @@ function createUnconfiguredRouter(): Router
     $container = new Container();
 
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/authorization',
-        version: '1.0.0',
+        'marko/authorization',
+        '1.0.0',
         bindings: $module['bindings'],
         singletons: $module['singletons'],
         arguments: $module['arguments'] ?? [],
     ));
 
     return new Router(
-        matcher: new RouteMatcher(createRouterRoutes()),
-        container: $container,
-        globalMiddleware: [AuthorizationMiddleware::class],
+        new RouteMatcher(createRouterRoutes()),
+        $container,
+        [AuthorizationMiddleware::class],
     );
 }
 
@@ -253,7 +253,7 @@ function createRouterRequest(
     string $path,
     array $headers = [],
 ): Request {
-    return new Request(server: [
+    return new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => $path,
         ...$headers,
@@ -261,7 +261,7 @@ function createRouterRequest(
 }
 
 it('returns 403 through the router when the gate denies a Can ability', function (): void {
-    $router = createAuthorizedRouter(abilities: ['edit' => false]);
+    $router = createAuthorizedRouter(['edit' => false]);
 
     $response = $router->handle(createRouterRequest('/posts/edit'));
 
@@ -272,7 +272,7 @@ it('returns 403 through the router when the gate denies a Can ability', function
 });
 
 it('returns 200 through the router when the gate allows a Can ability', function (): void {
-    $router = createAuthorizedRouter(abilities: ['edit' => true]);
+    $router = createAuthorizedRouter(['edit' => true]);
 
     $response = $router->handle(createRouterRequest('/posts/edit'));
 
@@ -281,7 +281,7 @@ it('returns 200 through the router when the gate allows a Can ability', function
 });
 
 it('returns an HTML 401 through the renderer for a guest without a JSON Accept header', function (): void {
-    $router = createAuthorizedRouter(abilities: ['edit' => true], authenticated: false);
+    $router = createAuthorizedRouter(['edit' => true], false);
 
     $response = $router->handle(createRouterRequest('/posts/edit', ['HTTP_ACCEPT' => 'text/html']));
 
@@ -292,7 +292,7 @@ it('returns an HTML 401 through the renderer for a guest without a JSON Accept h
 });
 
 it('returns a JSON 401 through the renderer for a guest asking for application/vnd.api+json', function (): void {
-    $router = createAuthorizedRouter(abilities: ['edit' => true], authenticated: false);
+    $router = createAuthorizedRouter(['edit' => true], false);
 
     $response = $router->handle(createRouterRequest('/posts/edit', ['HTTP_ACCEPT' => 'application/vnd.api+json']));
 
@@ -302,7 +302,7 @@ it('returns a JSON 401 through the renderer for a guest asking for application/v
 });
 
 it('passes routes without Can through the global middleware untouched', function (): void {
-    $router = createAuthorizedRouter(abilities: [], authenticated: false);
+    $router = createAuthorizedRouter([], false);
 
     $response = $router->handle(createRouterRequest('/posts'));
 
@@ -311,15 +311,15 @@ it('passes routes without Can through the global middleware untouched', function
 });
 
 it('applies a class-level Can to every action', function (): void {
-    $denied = createAuthorizedRouter(abilities: ['admin.access' => false]);
-    $allowed = createAuthorizedRouter(abilities: ['admin.access' => true]);
+    $denied = createAuthorizedRouter(['admin.access' => false]);
+    $allowed = createAuthorizedRouter(['admin.access' => true]);
 
     expect($denied->handle(createRouterRequest('/admin'))->statusCode())->toBe(403)
         ->and($allowed->handle(createRouterRequest('/admin'))->body())->toBe('dashboard');
 });
 
 it('lets a method-level Can override the class-level Can', function (): void {
-    $router = createAuthorizedRouter(abilities: ['admin.access' => false, 'admin.reports' => true]);
+    $router = createAuthorizedRouter(['admin.access' => false, 'admin.reports' => true]);
 
     $response = $router->handle(createRouterRequest('/admin/reports'));
 
@@ -328,7 +328,7 @@ it('lets a method-level Can override the class-level Can', function (): void {
 });
 
 it('returns 403, not 500, when a controller calls Gate::authorize() for a denied ability', function (): void {
-    $router = createAuthorizedRouter(abilities: ['publish-secret-report' => false]);
+    $router = createAuthorizedRouter(['publish-secret-report' => false]);
 
     $response = $router->handle(createRouterRequest('/posts/publish', ['HTTP_ACCEPT' => 'application/json']));
 
@@ -337,7 +337,7 @@ it('returns 403, not 500, when a controller calls Gate::authorize() for a denied
 });
 
 it('never includes the ability or resource name in the 403 body', function (): void {
-    $router = createAuthorizedRouter(abilities: ['publish-secret-report' => false]);
+    $router = createAuthorizedRouter(['publish-secret-report' => false]);
 
     $json = $router->handle(createRouterRequest('/posts/publish', ['HTTP_ACCEPT' => 'application/json']));
     $html = $router->handle(createRouterRequest('/posts/publish', ['HTTP_ACCEPT' => 'text/html']));
@@ -351,7 +351,7 @@ it('never includes the ability or resource name in the 403 body', function (): v
 });
 
 it('lets the controller run when Gate::authorize() allows the ability', function (): void {
-    $router = createAuthorizedRouter(abilities: ['publish-secret-report' => true]);
+    $router = createAuthorizedRouter(['publish-secret-report' => true]);
 
     $response = $router->handle(createRouterRequest('/posts/publish'));
 

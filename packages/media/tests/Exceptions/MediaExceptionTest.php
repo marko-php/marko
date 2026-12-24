@@ -23,7 +23,10 @@ it('throws MediaException with context and suggestion for media operation failur
         ->and($exception->getSuggestion())->toBe('Check disk configuration');
 
     // UploadException extends MediaException and has static factory
-    $uploadException = UploadException::invalidMimeType('application/exe', ['image/jpeg', 'image/png']);
+    $uploadException = UploadException::invalidMimeType(
+        mimeType: 'application/exe',
+        allowed: ['image/jpeg', 'image/png'],
+    );
     expect($uploadException)->toBeInstanceOf(MediaException::class)
         ->toBeInstanceOf(MarkoException::class)
         ->and($uploadException->getMessage())->toContain('application/exe')
@@ -31,7 +34,7 @@ it('throws MediaException with context and suggestion for media operation failur
         ->and($uploadException->getSuggestion())->not->toBeEmpty();
 
     // FileNotFoundException extends MediaException and has static factory
-    $fileException = FileNotFoundException::forPath('/storage/images/photo.jpg', 'local');
+    $fileException = FileNotFoundException::forPath(path: '/storage/images/photo.jpg', disk: 'local');
     expect($fileException)->toBeInstanceOf(MediaException::class)
         ->toBeInstanceOf(MarkoException::class)
         ->and($fileException->getMessage())->toContain('/storage/images/photo.jpg')

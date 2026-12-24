@@ -66,7 +66,11 @@ readonly class DatabaseSearchDriver implements SearchInterface
 
         // Compared without multiplying, so a huge page cannot overflow into a float
         if ($criteria->page - 1 > intdiv($maxOffset, $perPage)) {
-            throw SearchException::pageBeyondMaxOffset($criteria->page, $perPage, $maxOffset);
+            throw SearchException::pageBeyondMaxOffset(
+                page: $criteria->page,
+                perPage: $perPage,
+                maxOffset: $maxOffset,
+            );
         }
 
         $table = $this->quote($this->tableName, 'table');
@@ -97,7 +101,7 @@ readonly class DatabaseSearchDriver implements SearchInterface
 
         foreach ($criteria->filters as $filter) {
             if (!in_array($filter->field, $filterableFields, true)) {
-                throw SearchException::fieldNotFilterable($filter->field, $filterableFields);
+                throw SearchException::fieldNotFilterable(field: $filter->field, allowed: $filterableFields);
             }
 
             [$clause, $filterBindings] = $this->buildFilterClause($filter);
@@ -118,7 +122,7 @@ readonly class DatabaseSearchDriver implements SearchInterface
                 : $searchableFields;
 
             if (!in_array($criteria->sortBy, $sortableFields, true)) {
-                throw SearchException::fieldNotSortable($criteria->sortBy, $sortableFields);
+                throw SearchException::fieldNotSortable(field: $criteria->sortBy, allowed: $sortableFields);
             }
 
             $sortColumn = $this->quote($criteria->sortBy, 'sort column');
@@ -138,11 +142,11 @@ readonly class DatabaseSearchDriver implements SearchInterface
         $rows = $this->connection->query($sql, $bindings);
 
         return new SearchResult(
-            items: $rows,
-            total: $total,
-            query: $query,
-            page: $criteria->page,
-            perPage: $perPage,
+            $rows,
+            $total,
+            $query,
+            $criteria->page,
+            $perPage,
         );
     }
 
@@ -236,7 +240,7 @@ readonly class DatabaseSearchDriver implements SearchInterface
         string $type,
     ): void {
         if (!preg_match(self::IDENTIFIER_PATTERN, $identifier)) {
-            throw SearchException::invalidIdentifier($identifier, $type);
+            throw SearchException::invalidIdentifier(identifier: $identifier, type: $type);
         }
     }
 }

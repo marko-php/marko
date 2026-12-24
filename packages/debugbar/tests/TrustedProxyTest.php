@@ -115,8 +115,8 @@ describe('the debugbar gate behind a trusted proxy', function (): void {
 
     it('checks the visitor\'s address behind a proxy from routing.trusted_proxies', function (): void {
         $this->base = debugbarProxyProject(
-            routing: ['trusted_proxies' => ['10.0.0.2']],
-            debugbar: ['enabled' => true],
+            ['trusted_proxies' => ['10.0.0.2']],
+            ['enabled' => true],
         )['base'];
         $this->app = Application::boot($this->base);
         $gate = $this->app->container->get(AccessGate::class);
@@ -145,9 +145,9 @@ describe('the debugbar gate behind a trusted proxy', function (): void {
         )['base'];
         $handler = new BootstrapErrorHandler();
         $app = new Application(
-            vendorPath: $this->base . '/vendor',
-            modulesPath: $this->base . '/modules',
-            appPath: $this->base . '/app',
+            $this->base . '/vendor',
+            $this->base . '/modules',
+            $this->base . '/app',
             bootstrapErrorHandler: $handler,
         );
 

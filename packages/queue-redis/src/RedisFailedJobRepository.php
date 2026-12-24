@@ -128,11 +128,11 @@ class RedisFailedJobRepository implements FailedJobRepositoryInterface
         $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
 
         return new FailedJob(
-            id: $data['id'],
-            queue: $data['queue'],
-            payload: $data['payload'],
-            exception: $data['exception'],
-            failedAt: new DateTimeImmutable($data['failedAt']),
+            $data['id'],
+            $data['queue'],
+            $data['payload'],
+            $data['exception'],
+            new DateTimeImmutable($data['failedAt']),
         );
     }
 

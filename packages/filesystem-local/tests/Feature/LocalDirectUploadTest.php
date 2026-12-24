@@ -130,7 +130,7 @@ describe('local direct uploads', function (): void {
     });
 
     it('stores a file that was uploaded in parts through signed URLs', function (): void {
-        $this->base = temporaryUrlProject(disks: uploadDisks())['base'];
+        $this->base = temporaryUrlProject(uploadDisks())['base'];
         $client = TestClient::boot($this->base);
         $manager = $client->application()->container->get(FilesystemManagerInterface::class);
         $uploads = $manager->capability(DirectUploadInterface::class, 'private');
@@ -157,7 +157,7 @@ describe('local direct uploads', function (): void {
     });
 
     it('leaves nothing behind when an upload is aborted', function (): void {
-        $this->base = temporaryUrlProject(disks: uploadDisks())['base'];
+        $this->base = temporaryUrlProject(uploadDisks())['base'];
         $client = TestClient::boot($this->base);
         $manager = $client->application()->container->get(FilesystemManagerInterface::class);
         $uploads = $manager->capability(DirectUploadInterface::class, 'private');
@@ -174,7 +174,7 @@ describe('local direct uploads', function (): void {
     });
 
     it('answers 404 for a signed part number the upload does not have', function (string $part): void {
-        $this->base = temporaryUrlProject(disks: uploadDisks())['base'];
+        $this->base = temporaryUrlProject(uploadDisks())['base'];
         $client = TestClient::boot($this->base);
         $container = $client->application()->container;
         $uploads = $container->get(FilesystemManagerInterface::class)->capability(
@@ -208,7 +208,7 @@ describe('local direct uploads', function (): void {
     it(
         'refuses a part with the wrong length or a body type PHP would parse',
         function (array $headers, string $body, int $status): void {
-            $this->base = temporaryUrlProject(disks: uploadDisks())['base'];
+            $this->base = temporaryUrlProject(uploadDisks())['base'];
             $client = TestClient::boot($this->base);
             $uploads = $client->application()->container->get(FilesystemManagerInterface::class)
                 ->capability(DirectUploadInterface::class, 'private');
@@ -249,7 +249,7 @@ describe('local direct uploads', function (): void {
     ]);
 
     it('answers 409 for a part that is being written', function (string $busyFile): void {
-        $this->base = temporaryUrlProject(disks: uploadDisks())['base'];
+        $this->base = temporaryUrlProject(uploadDisks())['base'];
         $client = TestClient::boot($this->base);
         $uploads = $client->application()->container->get(FilesystemManagerInterface::class)
             ->capability(DirectUploadInterface::class, 'private');
@@ -272,7 +272,7 @@ describe('local direct uploads', function (): void {
         'accepts a part without a CSRF token when marko/security is installed, and boots without it',
         function (): void {
             $guarded = temporaryUrlProject(
-                disks: uploadDisks(),
+                uploadDisks(),
                 classes: [
                     'ProbeController' => <<<'PHP'
                     use Marko\Routing\Attributes\Put;
@@ -299,7 +299,7 @@ describe('local direct uploads', function (): void {
             $probe = $client->call('PUT', 'https://localhost/probe');
             $part = $client->call('PUT', $uploads->partUrl($session, 1, Duration::fromMinutes(5)), body: '0123456789');
 
-            $plain = temporaryUrlProject(disks: uploadDisks());
+            $plain = temporaryUrlProject(uploadDisks());
             $this->otherBase = $plain['base'];
             $plainClient = TestClient::boot($this->otherBase);
             $plainUploads = $plainClient->application()->container->get(FilesystemManagerInterface::class)
@@ -319,7 +319,7 @@ describe('local direct uploads', function (): void {
 
     it('refuses an upload path outside the disk or inside the uploads directory', function (string $path): void {
         // The root of the disk, storage, contains the uploads directory storage/uploads.
-        $this->base = temporaryUrlProject(disks: uploadDisks(['path' => 'storage']))['base'];
+        $this->base = temporaryUrlProject(uploadDisks(['path' => 'storage']))['base'];
         $client = TestClient::boot($this->base);
         $container = $client->application()->container;
         $manager = $container->get(FilesystemManagerInterface::class);
@@ -345,7 +345,7 @@ describe('local direct uploads', function (): void {
     ]);
 
     it('refuses an upload path that ends in a slash', function (string $path): void {
-        $this->base = temporaryUrlProject(disks: uploadDisks())['base'];
+        $this->base = temporaryUrlProject(uploadDisks())['base'];
         $uploads = TestClient::boot($this->base)->application()->container->get(FilesystemManagerInterface::class)
             ->capability(DirectUploadInterface::class, 'private');
 
@@ -365,7 +365,7 @@ describe('local direct uploads', function (): void {
     ]);
 
     it('serves no file of the uploads directory', function (): void {
-        $this->base = temporaryUrlProject(disks: uploadDisks(['path' => 'storage']))['base'];
+        $this->base = temporaryUrlProject(uploadDisks(['path' => 'storage']))['base'];
         $client = TestClient::boot($this->base);
         $container = $client->application()->container;
         $manager = $container->get(FilesystemManagerInterface::class);
@@ -395,7 +395,7 @@ describe('local direct uploads', function (): void {
     it(
         'refuses a path that reaches the uploads directory through a symlink',
         function (string $use, string $target, string $infix): void {
-            $this->base = temporaryUrlProject(disks: uploadDisks(['path' => 'storage']))['base'];
+            $this->base = temporaryUrlProject(uploadDisks(['path' => 'storage']))['base'];
             $client = TestClient::boot($this->base);
             $container = $client->application()->container;
             $manager = $container->get(FilesystemManagerInterface::class);
@@ -436,7 +436,7 @@ describe('local direct uploads', function (): void {
     ]);
 
     it('refuses a path that names the uploads directory in another letter case', function (string $path): void {
-        $this->base = temporaryUrlProject(disks: uploadDisks(['path' => 'storage']))['base'];
+        $this->base = temporaryUrlProject(uploadDisks(['path' => 'storage']))['base'];
         $client = TestClient::boot($this->base);
         $manager = $client->application()->container->get(FilesystemManagerInterface::class);
         $uploads = $manager->capability(DirectUploadInterface::class, 'private');
@@ -462,13 +462,13 @@ describe('local direct uploads', function (): void {
     it(
         'refuses a part URL for a session that does not match, a part the upload does not have or a bad expiration',
         function (): void {
-            $this->base = temporaryUrlProject(disks: uploadDisks())['base'];
+            $this->base = temporaryUrlProject(uploadDisks())['base'];
             $client = TestClient::boot($this->base);
             $uploads = $client->application()->container->get(FilesystemManagerInterface::class)
                 ->capability(DirectUploadInterface::class, 'private');
             $session = $uploads->beginUpload('docs/big.bin', 20, 10);
-            $changed = new UploadSession(path: 'docs/other.bin', id: $session->id, size: 20, partSize: 10);
-            $unknown = new UploadSession(path: 'docs/big.bin', id: str_repeat('a', 32), size: 20, partSize: 10);
+            $changed = new UploadSession('docs/other.bin', $session->id, 20, 10);
+            $unknown = new UploadSession('docs/big.bin', str_repeat('a', 32), 20, 10);
 
             expect(fn () => $uploads->partUrl($changed, 1, Duration::fromMinutes(5)))->toThrow(
                 UploadStateException::class,
@@ -497,7 +497,7 @@ describe('local direct uploads', function (): void {
     );
 
     it('keeps an upload alive while part URLs are asked for', function (): void {
-        $this->base = temporaryUrlProject(disks: uploadDisks())['base'];
+        $this->base = temporaryUrlProject(uploadDisks())['base'];
         $client = TestClient::boot($this->base);
         $container = $client->application()->container;
         $clock = new FakeClock('now');
@@ -521,7 +521,7 @@ describe('local direct uploads', function (): void {
     });
 
     it('keeps the upload when the disk does not store the file', function (): void {
-        $project = temporaryUrlProject(disks: uploadDisks(), classes: [
+        $project = temporaryUrlProject(uploadDisks(), classes: [
             'RefusingFilesystem' => <<<'PHP'
                 use Marko\Core\Attributes\Preference;
                 use Marko\Filesystem\Local\Filesystem\LocalFilesystem;
@@ -555,7 +555,7 @@ describe('local direct uploads', function (): void {
     });
 
     it('tells a stored upload apart when its information cannot be read', function (): void {
-        $project = temporaryUrlProject(disks: uploadDisks(), classes: [
+        $project = temporaryUrlProject(uploadDisks(), classes: [
             'BlindFilesystem' => <<<'PHP'
                 use Marko\Core\Attributes\Preference;
                 use Marko\Filesystem\Exceptions\FileNotFoundException;
@@ -586,7 +586,7 @@ describe('local direct uploads', function (): void {
     });
 
     it('answers a store failure by its type', function (string $throws, ?int $status): void {
-        $project = temporaryUrlProject(disks: uploadDisks(), classes: [
+        $project = temporaryUrlProject(uploadDisks(), classes: [
             'FailingUploadStore' => <<<PHP
                 use Marko\\Core\\Attributes\\Preference;
                 use Marko\\Filesystem\\Exceptions\\FilesystemException;
@@ -629,7 +629,7 @@ describe('local direct uploads', function (): void {
     ]);
 
     it('checks the body type before the signature and the signature before the upload', function (): void {
-        $this->base = temporaryUrlProject(disks: uploadDisks())['base'];
+        $this->base = temporaryUrlProject(uploadDisks())['base'];
         $client = TestClient::boot($this->base);
         $uploads = $client->application()->container->get(FilesystemManagerInterface::class)
             ->capability(DirectUploadInterface::class, 'private');
@@ -648,7 +648,7 @@ describe('local direct uploads', function (): void {
     });
 
     it('refuses a part URL that was changed', function (string $case, int $status): void {
-        $this->base = temporaryUrlProject(disks: uploadDisks() + ['archive' => [
+        $this->base = temporaryUrlProject(uploadDisks() + ['archive' => [
             'driver' => 'local',
             'path' => 'storage/archive',
             'signed_urls' => true,

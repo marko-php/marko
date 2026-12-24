@@ -334,7 +334,7 @@ describe('Repository save with a changed key or a missing row', function (): voi
     });
 
     it('names the missing row of an entity whose key has a cast', function (): void {
-        $connection = new MissingRowConnection(affected: 0);
+        $connection = new MissingRowConnection(0);
         $hydrator = new EntityHydrator();
         $repository = missingRowRepository(MissingRowKeyedRepository::class, $connection, $hydrator);
 
@@ -448,7 +448,7 @@ describe('Repository save with a changed key or a missing row', function (): voi
     });
 
     it('does not throw when the update reports no affected row but the row exists', function (): void {
-        $connection = new MissingRowConnection(affected: 0, rows: [['1' => 1]]);
+        $connection = new MissingRowConnection(0, [['1' => 1]]);
         $hydrator = new EntityHydrator();
         $repository = missingRowRepository(MissingRowItemRepository::class, $connection, $hydrator);
 
@@ -471,7 +471,7 @@ describe('Repository save with a changed key or a missing row', function (): voi
     it(
         'throws an EntityRowMissingException with the entity class and key when the row does not exist',
         function (): void {
-            $connection = new MissingRowConnection(affected: 0);
+            $connection = new MissingRowConnection(0);
             $hydrator = new EntityHydrator();
             $repository = missingRowRepository(MissingRowItemRepository::class, $connection, $hydrator);
 
@@ -498,7 +498,7 @@ describe('Repository save with a changed key or a missing row', function (): voi
     );
 
     it('does not dispatch EntityUpdated when the row does not exist', function (): void {
-        $connection = new MissingRowConnection(affected: 0);
+        $connection = new MissingRowConnection(0);
         $dispatcher = new MissingRowDispatcher();
         $hydrator = new EntityHydrator();
         $repository = missingRowRepository(MissingRowItemRepository::class, $connection, $hydrator, $dispatcher);
@@ -521,7 +521,7 @@ describe('Repository save with a changed key or a missing row', function (): voi
     });
 
     it('keeps the changes dirty when the row does not exist', function (): void {
-        $connection = new MissingRowConnection(affected: 0);
+        $connection = new MissingRowConnection(0);
         $hydrator = new EntityHydrator();
         $repository = missingRowRepository(MissingRowItemRepository::class, $connection, $hydrator);
 
@@ -544,7 +544,7 @@ describe('Repository save with a changed key or a missing row', function (): voi
     });
 
     it('checks for the row on the primary of a connection with replicas', function (): void {
-        $connection = new MissingRowReplicaConnection(affected: 0);
+        $connection = new MissingRowReplicaConnection(0);
         $hydrator = new EntityHydrator();
         $repository = missingRowRepository(MissingRowItemRepository::class, $connection, $hydrator);
 
@@ -568,7 +568,7 @@ describe('Repository save with a changed key or a missing row', function (): voi
 
     it('locks the row it checks on the mysql driver only', function (): void {
         $checkSql = function (string $driver, bool $nothingToWrite): string {
-            $connection = new MissingRowConnection(affected: 0);
+            $connection = new MissingRowConnection(0);
             $connection->driver = $driver;
             $hydrator = new EntityHydrator();
 
@@ -602,7 +602,7 @@ describe('Repository save with a changed key or a missing row', function (): voi
     });
 
     it('does not render the missing row as an HTTP error', function (): void {
-        $exception = RepositoryException::rowMissing(MissingRowItem::class, 5);
+        $exception = RepositoryException::rowMissing(entityClass: MissingRowItem::class, id: 5);
 
         expect($exception)->toBeInstanceOf(RepositoryException::class)
             ->not->toBeInstanceOf(HttpExceptionInterface::class);

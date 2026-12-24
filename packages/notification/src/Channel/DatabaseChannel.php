@@ -63,7 +63,7 @@ class DatabaseChannel implements ChannelInterface, BatchChannelInterface
                 ],
             );
         } catch (Throwable $e) {
-            throw ChannelException::deliveryFailed('database', $e->getMessage());
+            throw ChannelException::deliveryFailed(channel: 'database', error: $e->getMessage());
         }
     }
 
@@ -117,7 +117,7 @@ class DatabaseChannel implements ChannelInterface, BatchChannelInterface
         } catch (ChannelException $e) {
             throw $e;
         } catch (Throwable $e) {
-            throw ChannelException::deliveryFailed('database', $e->getMessage());
+            throw ChannelException::deliveryFailed(channel: 'database', error: $e->getMessage());
         }
     }
 

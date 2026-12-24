@@ -40,9 +40,9 @@ readonly class RunConsoleCommandTool implements ToolHandlerInterface
         $allowed = $allowedCommands !== [] ? implode(', ', $allowedCommands) : '(none)';
 
         return new ToolDefinition(
-            name: 'run_console_command',
-            description: "Run a Marko console command and return its output. Allowed commands: $allowed",
-            inputSchema: [
+            'run_console_command',
+            "Run a Marko console command and return its output. Allowed commands: $allowed",
+            [
                 'type' => 'object',
                 'required' => ['command'],
                 'properties' => [
@@ -50,7 +50,7 @@ readonly class RunConsoleCommandTool implements ToolHandlerInterface
                     'args' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Optional arguments'],
                 ],
             ],
-            handler: new self($dispatcher, $allowedCommands, $allowDestructive),
+            new self($dispatcher, $allowedCommands, $allowDestructive),
         );
     }
 

@@ -30,10 +30,10 @@ class ResponseTooLargeException extends HttpException
         $declared = $contentLength === null ? '' : " The response declared a Content-Length of $contentLength bytes.";
 
         return new self(
-            message: "The response$status is larger than the maximum of $maxBytes bytes.$declared"
+            "The response$status is larger than the maximum of $maxBytes bytes.$declared"
                 . " Raise the 'max_response_bytes' option if the response is legitimate.",
-            maxBytes: $maxBytes,
-            statusCode: $statusCode,
+            $maxBytes,
+            $statusCode,
         );
     }
 }

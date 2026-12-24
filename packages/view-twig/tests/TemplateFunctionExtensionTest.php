@@ -36,10 +36,10 @@ function twigRouteExtension(): TemplateFunctionExtension
 {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/shows/{id:\d+}',
-        controller: 'C',
-        action: 'show',
+        'GET',
+        '/shows/{id:\d+}',
+        'C',
+        'show',
         name: 'shows.show',
     ));
     $container = ViewProviders::container([RouteFunctionProvider::class]);
@@ -113,13 +113,13 @@ describe('TemplateFunctionExtension', function (): void {
     it('is registered on the environment by TwigEngineFactory', function (): void {
         $cacheDir = sys_get_temp_dir() . '/twig-functions-' . bin2hex(random_bytes(4));
         $config = new TwigViewConfig(
-            cacheDirectory: $cacheDir,
-            extension: '.twig',
-            autoRefresh: true,
-            strictVariables: true,
-            autoescape: 'html',
-            debug: false,
-            charset: 'UTF-8',
+            $cacheDir,
+            '.twig',
+            true,
+            true,
+            'html',
+            false,
+            'UTF-8',
         );
 
         $environment = new TwigEngineFactory(

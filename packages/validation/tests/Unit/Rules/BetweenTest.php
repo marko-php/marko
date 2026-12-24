@@ -108,7 +108,7 @@ it('returns correct message for number', function () {
 it(
     'compares numerically for the between rule on a numeric string in numeric mode and keeps length mode for non-numeric strings',
     function () {
-        $numericRule = new Between(18, 65, numeric: true);
+        $numericRule = new Between(18, 65, true);
 
         expect($numericRule->passes('age', '25', []))->toBeTrue()
             ->and($numericRule->passes('age', '17', []))->toBeFalse()

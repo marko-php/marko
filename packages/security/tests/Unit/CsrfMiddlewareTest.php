@@ -43,7 +43,7 @@ describe('CsrfMiddleware', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager('my-token'));
 
         $request = new Request(
-            server: [
+            [
                 'REQUEST_METHOD' => 'POST',
                 'HTTP_X_XSRF_TOKEN' => 'my-token',
             ],
@@ -59,7 +59,7 @@ describe('CsrfMiddleware', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager(''));
 
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'POST'],
+            ['REQUEST_METHOD' => 'POST'],
             post: ['_token' => ''],
         );
 
@@ -70,7 +70,7 @@ describe('CsrfMiddleware', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager('session-token'));
 
         $response = $middleware->handle(
-            new Request(server: ['REQUEST_METHOD' => 'GET'], cookies: Helpers::resumedSessionCookies()),
+            new Request(['REQUEST_METHOD' => 'GET'], cookies: Helpers::resumedSessionCookies()),
             fn (Request $r) => new Response('OK', 200),
         );
 
@@ -90,7 +90,7 @@ describe('CsrfMiddleware', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager('session-token'), $session);
 
         $response = $middleware->handle(
-            new Request(server: ['REQUEST_METHOD' => 'GET']),
+            new Request(['REQUEST_METHOD' => 'GET']),
             function (Request $r) use ($session): Response {
                 $session->set('cart', ['sku-1']);
 
@@ -108,7 +108,7 @@ describe('CsrfMiddleware', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager('session-token'), $session);
 
         $response = $middleware->handle(
-            new Request(server: ['REQUEST_METHOD' => 'GET'], cookies: Helpers::resumedSessionCookies()),
+            new Request(['REQUEST_METHOD' => 'GET'], cookies: Helpers::resumedSessionCookies()),
             fn (Request $r) => new Response('OK', 200),
         );
 
@@ -123,7 +123,7 @@ describe('CsrfMiddleware', function (): void {
         );
 
         $response = $middleware->handle(
-            new Request(server: ['REQUEST_METHOD' => 'GET'], cookies: Helpers::resumedSessionCookies()),
+            new Request(['REQUEST_METHOD' => 'GET'], cookies: Helpers::resumedSessionCookies()),
             fn (Request $r) => new Response('OK', 200),
         );
 
@@ -135,7 +135,7 @@ describe('CsrfMiddleware', function (): void {
 
         $response = $middleware->handle(
             new Request(
-                server: ['REQUEST_METHOD' => 'GET'],
+                ['REQUEST_METHOD' => 'GET'],
                 cookies: [...Helpers::resumedSessionCookies(), 'XSRF-TOKEN' => 'session-token'],
             ),
             fn (Request $r) => new Response('OK', 200),
@@ -151,7 +151,7 @@ describe('CsrfMiddleware', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager('session-token'), $session);
 
         $response = $middleware->handle(
-            new Request(server: ['REQUEST_METHOD' => 'GET']),
+            new Request(['REQUEST_METHOD' => 'GET']),
             fn (Request $r) => new Response('OK', 200),
         );
 
@@ -163,7 +163,7 @@ describe('CsrfMiddleware', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager(), new FakeSession());
 
         $middleware->handle(
-            new Request(server: ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/webhooks/stripe']),
+            new Request(['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/webhooks/stripe']),
             fn (Request $r) => new Response('OK', 200),
         );
     })->throws(CsrfSessionUnavailableException::class, 'CSRF protection cannot verify POST /webhooks/stripe');
@@ -177,7 +177,7 @@ describe('CsrfMiddleware', function (): void {
     it('passes GET requests through without validation', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager());
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'GET']);
+        $request = new Request(['REQUEST_METHOD' => 'GET']);
         $next = fn (Request $r) => new Response('OK', 200);
 
         $response = $middleware->handle($request, $next);
@@ -189,8 +189,8 @@ describe('CsrfMiddleware', function (): void {
     it('passes HEAD and OPTIONS requests through without validation', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager());
 
-        $headRequest = new Request(server: ['REQUEST_METHOD' => 'HEAD']);
-        $optionsRequest = new Request(server: ['REQUEST_METHOD' => 'OPTIONS']);
+        $headRequest = new Request(['REQUEST_METHOD' => 'HEAD']);
+        $optionsRequest = new Request(['REQUEST_METHOD' => 'OPTIONS']);
         $next = fn (Request $r) => new Response('OK', 200);
 
         $headResponse = $middleware->handle($headRequest, $next);
@@ -204,7 +204,7 @@ describe('CsrfMiddleware', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager('my-token'));
 
         $request = new Request(
-            server: ['REQUEST_METHOD' => 'POST'],
+            ['REQUEST_METHOD' => 'POST'],
             post: ['_token' => 'my-token'],
         );
         $next = fn (Request $r) => new Response('OK', 200);
@@ -219,7 +219,7 @@ describe('CsrfMiddleware', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager('my-token'));
 
         $request = new Request(
-            server: [
+            [
                 'REQUEST_METHOD' => 'POST',
                 'HTTP_X_CSRF_TOKEN' => 'my-token',
             ],
@@ -235,7 +235,7 @@ describe('CsrfMiddleware', function (): void {
     it('throws CsrfTokenMismatchException when token is missing on POST', function (): void {
         $middleware = Helpers::createCsrfMiddleware(createStubTokenManager());
 
-        $request = new Request(server: ['REQUEST_METHOD' => 'POST']);
+        $request = new Request(['REQUEST_METHOD' => 'POST']);
         $next = fn (Request $r) => new Response('OK', 200);
 
         $middleware->handle($request, $next);
@@ -248,7 +248,7 @@ describe('CsrfMiddleware', function (): void {
 
         // Test PUT
         $putRequest = new Request(
-            server: ['REQUEST_METHOD' => 'PUT'],
+            ['REQUEST_METHOD' => 'PUT'],
             post: ['_token' => 'wrong-token'],
         );
 
@@ -264,7 +264,7 @@ describe('CsrfMiddleware', function (): void {
 
         // Test PATCH
         $patchRequest = new Request(
-            server: ['REQUEST_METHOD' => 'PATCH'],
+            ['REQUEST_METHOD' => 'PATCH'],
             post: ['_token' => 'wrong-token'],
         );
 
@@ -280,7 +280,7 @@ describe('CsrfMiddleware', function (): void {
 
         // Test DELETE
         $deleteRequest = new Request(
-            server: ['REQUEST_METHOD' => 'DELETE'],
+            ['REQUEST_METHOD' => 'DELETE'],
             post: ['_token' => 'wrong-token'],
         );
 

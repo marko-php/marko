@@ -29,14 +29,14 @@ readonly class RateLimit
             $maxAttempts !== null
             && $maxAttempts < 1
         ) {
-            throw RateLimitException::nonPositiveLimit('maxAttempts', $maxAttempts);
+            throw RateLimitException::nonPositiveLimit(parameter: 'maxAttempts', value: $maxAttempts);
         }
 
         if (
             $decaySeconds !== null
             && $decaySeconds < 1
         ) {
-            throw RateLimitException::nonPositiveLimit('decaySeconds', $decaySeconds);
+            throw RateLimitException::nonPositiveLimit(parameter: 'decaySeconds', value: $decaySeconds);
         }
 
         if ($name === '') {

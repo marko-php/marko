@@ -56,14 +56,14 @@ class QueryException extends DatabaseException
         array $bindings,
     ): self {
         $sqlState = self::sqlStateOf($previous);
-        $driverMessage = self::redact(self::firstLine($previous->getMessage()), $bindings);
+        $driverMessage = self::redact(text: self::firstLine($previous->getMessage()), bindings: $bindings);
 
         return new self(
             message: "Query failed: $driverMessage",
             sql: $sql,
             bindings: $bindings,
             sqlState: $sqlState,
-            context: self::contextFor($sql, $bindings),
+            context: self::contextFor(sql: $sql, bindings: $bindings),
             suggestion: 'Check the SQL statement and its bindings; the original PDOException is available '
                 . 'via getPrevious()',
             previous: $previous,

@@ -42,7 +42,7 @@ function signedWebhookRequest(
     $timestamp = webhookReceiverNow();
 
     return new Request(
-        server: [
+        [
             'HTTP_X_WEBHOOK_ID' => $webhookId,
             'HTTP_X_WEBHOOK_SIGNATURE' => WebhookSignature::sign($body, $secret, $timestamp, $webhookId),
             'HTTP_X_WEBHOOK_TIMESTAMP' => (string) $timestamp,
@@ -81,7 +81,7 @@ describe('WebhookReceiver', function (): void {
         $receiver = makeWebhookReceiver();
         $timestamp = (string) webhookReceiverNow();
         $request = new Request(
-            server: [
+            [
                 'HTTP_X_WEBHOOK_ID' => 'delivery-1',
                 'HTTP_X_WEBHOOK_SIGNATURE' => 'sha256=invalidsignature',
                 'HTTP_X_WEBHOOK_TIMESTAMP' => $timestamp,
@@ -104,7 +104,7 @@ describe('WebhookReceiver', function (): void {
         $body = '{"event":"order.created"}';
         $timestamp = webhookReceiverNow();
         $request = new Request(
-            server: [
+            [
                 'HTTP_X_WEBHOOK_SIGNATURE' => WebhookSignature::sign($body, 'my-signing-secret', $timestamp, ''),
                 'HTTP_X_WEBHOOK_TIMESTAMP' => (string) $timestamp,
             ],
@@ -119,7 +119,7 @@ describe('WebhookReceiver', function (): void {
         $body = '{"event":"order.created"}';
         $timestamp = webhookReceiverNow();
         $request = new Request(
-            server: [
+            [
                 'HTTP_X_WEBHOOK_ID' => 'delivery-2',
                 'HTTP_X_WEBHOOK_SIGNATURE' => WebhookSignature::sign(
                     $body,
@@ -165,7 +165,7 @@ describe('WebhookReceiver', function (): void {
     it('rejects a body over webhook.max_body_bytes before verifying its signature', function (): void {
         $body = str_repeat('a', 101);
         $request = new Request(
-            server: [
+            [
                 'HTTP_X_WEBHOOK_ID' => 'delivery-1',
                 'HTTP_X_WEBHOOK_SIGNATURE' => 'sha256=not-checked',
                 'HTTP_X_WEBHOOK_TIMESTAMP' => (string) webhookReceiverNow(),
@@ -173,7 +173,7 @@ describe('WebhookReceiver', function (): void {
             body: $body,
         );
 
-        expect(fn () => makeWebhookReceiver(maxBodyBytes: 100)->receive($request, 'my-signing-secret'))
+        expect(fn () => makeWebhookReceiver(100)->receive($request, 'my-signing-secret'))
             ->toThrow(
                 WebhookPayloadTooLargeException::class,
                 'Webhook request body is 101 bytes, over the 100-byte limit.',
@@ -183,7 +183,7 @@ describe('WebhookReceiver', function (): void {
     it('accepts a body exactly at webhook.max_body_bytes', function (): void {
         $body = '{"event":"order.created"}';
 
-        $result = makeWebhookReceiver(maxBodyBytes: strlen($body))
+        $result = makeWebhookReceiver(strlen($body))
             ->receive(signedWebhookRequest($body), 'my-signing-secret');
 
         expect($result)->toBe(['event' => 'order.created']);

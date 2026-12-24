@@ -34,7 +34,7 @@ describe('DatabaseSession entity', function (): void {
     });
 
     it('generates the documented sessions DDL on MySQL and PostgreSQL', function (): void {
-        $diff = new SchemaDiff(tablesToCreate: ['sessions' => sessionEntityTable()]);
+        $diff = new SchemaDiff(['sessions' => sessionEntityTable()]);
 
         expect(new MySqlGenerator()->generateUp($diff))->toBe([
             'CREATE TABLE `sessions` (`id` VARCHAR(128) NOT NULL, `payload` TEXT NOT NULL, '

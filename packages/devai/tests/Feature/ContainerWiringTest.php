@@ -108,7 +108,7 @@ it('installs a module\'s skill for every skill-capable agent', function (array $
         $container = bootDevAiContainer($root, devaiRunner());
         $orchestrator = $container->get(InstallationOrchestrator::class);
 
-        $result = $orchestrator->install(new InstallationContext(selectedAgents: $agents, skipLspDeps: true), $root);
+        $result = $orchestrator->install(new InstallationContext($agents, skipLspDeps: true), $root);
 
         foreach ($folders as $folder) {
             expect(is_file("$root/$folder/web-skill/SKILL.md"))->toBeTrue("$folder has web-skill")
@@ -140,7 +140,7 @@ it('installs Junie through InstallationOrchestrator into .junie', function (): v
         $container = bootDevAiContainer($root, devaiRunner());
 
         $container->get(InstallationOrchestrator::class)->install(
-            new InstallationContext(selectedAgents: ['junie'], skipLspDeps: true),
+            new InstallationContext(['junie'], skipLspDeps: true),
             $root,
         );
 
@@ -175,7 +175,7 @@ it('keeps a developer\'s own .junie/skills folder when upgrading from junie/', f
         $container = bootDevAiContainer($root, devaiRunner());
 
         $result = $container->get(InstallationOrchestrator::class)->install(
-            new InstallationContext(selectedAgents: ['junie'], force: true, skipLspDeps: true),
+            new InstallationContext(['junie'], true, skipLspDeps: true),
             $root,
         );
 
@@ -206,7 +206,7 @@ it(
             $container = bootDevAiContainer($root, devaiRunner());
 
             $result = $container->get(InstallationOrchestrator::class)->install(
-                new InstallationContext(selectedAgents: [$agent], force: true, skipLspDeps: true),
+                new InstallationContext([$agent], true, skipLspDeps: true),
                 $root,
             );
 
@@ -254,8 +254,8 @@ function runDevAiInstallThroughConsole(
     $attribute = new ReflectionClass(InstallCommand::class)->getAttributes(Command::class)[0]->newInstance();
     $registry = new CommandRegistry();
     $registry->register(new CommandDefinition(
-        commandClass: InstallCommand::class,
-        name: $attribute->name,
+        InstallCommand::class,
+        $attribute->name,
         flags: $attribute->flags,
         destructive: $attribute->destructive,
         options: $attribute->options,
@@ -324,7 +324,7 @@ it('does not change a config file it cannot read', function (string $agent, stri
         $container = bootDevAiContainer($root, $runner);
 
         $container->get(InstallationOrchestrator::class)->install(
-            new InstallationContext(selectedAgents: [$agent], skipLspDeps: true),
+            new InstallationContext([$agent], skipLspDeps: true),
             $root,
         );
 
@@ -365,7 +365,7 @@ it('installs the other agents when one mcp.json cannot be read', function (): vo
         $agents = ['cursor', 'copilot', 'gemini-cli'];
 
         $result = $container->get(InstallationOrchestrator::class)->install(
-            new InstallationContext(selectedAgents: $agents, skipLspDeps: true),
+            new InstallationContext($agents, skipLspDeps: true),
             $root,
         );
 

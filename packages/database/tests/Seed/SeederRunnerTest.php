@@ -54,18 +54,18 @@ describe('SeederRunner', function (): void {
         };
 
         $definitions = [
-            new SeederDefinition(seederClass: get_class($seeder1), name: 'third', order: 30),
-            new SeederDefinition(seederClass: get_class($seeder2), name: 'first', order: 10),
-            new SeederDefinition(seederClass: get_class($seeder3), name: 'second', order: 20),
+            new SeederDefinition(get_class($seeder1), 'third', 30),
+            new SeederDefinition(get_class($seeder2), 'first', 10),
+            new SeederDefinition(get_class($seeder3), 'second', 20),
         ];
 
         $runner = new SeederRunner(
-            seeders: [
+            [
                 get_class($seeder1) => $seeder1,
                 get_class($seeder2) => $seeder2,
                 get_class($seeder3) => $seeder3,
             ],
-            appEnvironment: new AppEnvironment(['APP_ENV' => 'local']),
+            new AppEnvironment(['APP_ENV' => 'local']),
         );
 
         $runner->runAll($definitions);
@@ -90,12 +90,12 @@ describe('SeederRunner', function (): void {
         };
 
         $definitions = [
-            new SeederDefinition(seederClass: get_class($seeder), name: 'test', order: 0),
+            new SeederDefinition(get_class($seeder), 'test', 0),
         ];
 
         $runner = new SeederRunner(
-            seeders: [get_class($seeder) => $seeder],
-            appEnvironment: new AppEnvironment(['APP_ENV' => 'local']),
+            [get_class($seeder) => $seeder],
+            new AppEnvironment(['APP_ENV' => 'local']),
         );
 
         $runner->runAll($definitions);
@@ -113,12 +113,12 @@ describe('SeederRunner', function (): void {
         };
 
         $definitions = [
-            new SeederDefinition(seederClass: get_class($seeder), name: 'test', order: 0),
+            new SeederDefinition(get_class($seeder), 'test', 0),
         ];
 
         $runner = new SeederRunner(
-            seeders: [get_class($seeder) => $seeder],
-            appEnvironment: new AppEnvironment(['APP_ENV' => 'production']),
+            [get_class($seeder) => $seeder],
+            new AppEnvironment(['APP_ENV' => 'production']),
         );
 
         expect(fn () => $runner->runAll($definitions))
@@ -156,16 +156,16 @@ describe('SeederRunner', function (): void {
         };
 
         $definitions = [
-            new SeederDefinition(seederClass: get_class($userSeeder), name: 'users', order: 0),
-            new SeederDefinition(seederClass: get_class($postSeeder), name: 'posts', order: 10),
+            new SeederDefinition(get_class($userSeeder), 'users', 0),
+            new SeederDefinition(get_class($postSeeder), 'posts', 10),
         ];
 
         $runner = new SeederRunner(
-            seeders: [
+            [
                 get_class($userSeeder) => $userSeeder,
                 get_class($postSeeder) => $postSeeder,
             ],
-            appEnvironment: new AppEnvironment(['APP_ENV' => 'local']),
+            new AppEnvironment(['APP_ENV' => 'local']),
         );
 
         $runner->runByName('users', $definitions);
@@ -178,8 +178,8 @@ describe('SeederRunner', function (): void {
         $definitions = [];
 
         $runner = new SeederRunner(
-            seeders: [],
-            appEnvironment: new AppEnvironment(['APP_ENV' => 'local']),
+            [],
+            new AppEnvironment(['APP_ENV' => 'local']),
         );
 
         expect(fn () => $runner->runByName('nonexistent', $definitions))
@@ -256,13 +256,13 @@ describe('SeederRunner', function (): void {
         };
 
         $definitions = [
-            new SeederDefinition(seederClass: get_class($seeder), name: 'test', order: 0),
+            new SeederDefinition(get_class($seeder), 'test', 0),
         ];
 
         $runner = new SeederRunner(
-            seeders: [get_class($seeder) => $seeder],
-            appEnvironment: new AppEnvironment(['APP_ENV' => 'local']),
-            transaction: $transaction,
+            [get_class($seeder) => $seeder],
+            new AppEnvironment(['APP_ENV' => 'local']),
+            $transaction,
         );
 
         $runner->runAll($definitions);
@@ -331,13 +331,13 @@ describe('SeederRunner', function (): void {
         };
 
         $definitions = [
-            new SeederDefinition(seederClass: get_class($seeder), name: 'test', order: 0),
+            new SeederDefinition(get_class($seeder), 'test', 0),
         ];
 
         $runner = new SeederRunner(
-            seeders: [get_class($seeder) => $seeder],
-            appEnvironment: new AppEnvironment(['APP_ENV' => 'local']),
-            transaction: $transaction,
+            [get_class($seeder) => $seeder],
+            new AppEnvironment(['APP_ENV' => 'local']),
+            $transaction,
         );
 
         expect(fn () => $runner->runAll($definitions))
@@ -371,10 +371,10 @@ function createPolicyRunner(
 
     return [
         'runner' => new SeederRunner(
-            seeders: [get_class($seeder) => $seeder],
-            appEnvironment: new AppEnvironment(['APP_ENV' => $environment]),
+            [get_class($seeder) => $seeder],
+            new AppEnvironment(['APP_ENV' => $environment]),
         ),
-        'definitions' => [new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 0)],
+        'definitions' => [new SeederDefinition(get_class($seeder), 'users', 0)],
         'ran' => $ran,
     ];
 }
@@ -400,8 +400,8 @@ describe('SeederRunner environment policy', function (): void {
     it('runs seeders in staging with force', function (): void {
         ['runner' => $runner, 'definitions' => $definitions, 'ran' => $ran] = createPolicyRunner('staging');
 
-        $runner->runAll($definitions, force: true);
-        $runner->runByName('users', $definitions, force: true);
+        $runner->runAll($definitions, true);
+        $runner->runByName('users', $definitions, true);
 
         expect($ran->count)->toBe(2);
     });
@@ -409,9 +409,9 @@ describe('SeederRunner environment policy', function (): void {
     it('throws blockedInProduction in production even with force', function (): void {
         ['runner' => $runner, 'definitions' => $definitions, 'ran' => $ran] = createPolicyRunner('production');
 
-        expect(fn () => $runner->runAll($definitions, force: true))
+        expect(fn () => $runner->runAll($definitions, true))
             ->toThrow(SeederException::class, 'cannot be run in production')
-            ->and(fn () => $runner->runByName('users', $definitions, force: true))
+            ->and(fn () => $runner->runByName('users', $definitions, true))
             ->toThrow(SeederException::class, 'cannot be run in production')
             ->and($ran->count)->toBe(0);
     });

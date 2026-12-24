@@ -30,13 +30,13 @@ afterAll(function (): void {
 
 describe('TestClient actingAs on a shared application', function (): void {
     it('forgets the actingAs user after the test', function (): void {
-        $client = TestClient::forApplication(sharedHttpApplication())->actingAs(new FakeAuthenticatable(id: 7));
+        $client = TestClient::forApplication(sharedHttpApplication())->actingAs(new FakeAuthenticatable(7));
 
         $client->get('/dashboard')->assertOk()->assertSee('Dashboard for user 7');
     });
 
     it('restores the default guard binding after actingAs', function (): void {
-        TestClient::forApplication(sharedHttpApplication())->actingAs(new FakeAuthenticatable(id: 7));
+        TestClient::forApplication(sharedHttpApplication())->actingAs(new FakeAuthenticatable(7));
 
         expect(sharedHttpApplication()->container->get(GuardInterface::class))->toBeInstanceOf(FakeGuard::class);
     });
@@ -50,7 +50,7 @@ describe('TestClient actingAs on a shared application', function (): void {
     });
 
     it('forgets a named guard installed by actingAs after the test', function (): void {
-        $client = TestClient::forApplication(sharedHttpApplication())->actingAs(new FakeAuthenticatable(id: 9), 'api');
+        $client = TestClient::forApplication(sharedHttpApplication())->actingAs(new FakeAuthenticatable(9), 'api');
 
         $client->get('/api/me')->assertOk()->assertExactJson(['id' => 9, 'guard' => 'api']);
     });

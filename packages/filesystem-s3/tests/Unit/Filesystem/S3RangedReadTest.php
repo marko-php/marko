@@ -16,8 +16,8 @@ use Marko\Filesystem\Tests\Support\RangedReadContract;
 use Time\Duration;
 
 RangedReadContract::register(
-    diskName: 'S3',
-    makeDisk: function (string $path, string $contents): RangedReadInterface {
+    'S3',
+    function (string $path, string $contents): RangedReadInterface {
         $client = MockS3Client::create([
             'getObject' => RangeAnsweringObject::handler('data/blocks.bin', $contents),
         ]);

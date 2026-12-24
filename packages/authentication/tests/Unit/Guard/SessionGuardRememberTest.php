@@ -30,19 +30,19 @@ function startedRememberSession(): FakeSession
 
 describe('SessionGuard remember-me', function (): void {
     it('throws AuthException when remember is requested without a cookie jar or token manager', function (): void {
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $guard = new SessionGuard(
-            session: startedRememberSession(),
-            provider: new FakeUserProvider([42 => $user]),
-            name: 'web',
+            startedRememberSession(),
+            new FakeUserProvider([42 => $user]),
+            'web',
         );
 
-        expect(fn () => $guard->login($user, remember: true))
+        expect(fn () => $guard->login($user, true))
             ->toThrow(AuthException::class, "Remember-me was requested on guard 'web'");
     });
 
     it('throws AuthException when the user provider does not store the remember token', function (): void {
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $provider = new readonly class () implements UserProviderInterface
         {
             public function retrieveById(
@@ -83,20 +83,20 @@ describe('SessionGuard remember-me', function (): void {
             ): void {}
         };
         $guard = new SessionGuard(
-            session: startedRememberSession(),
-            provider: $provider,
-            name: 'web',
-            cookieJar: new FakeCookieJar(),
-            tokenManager: new RememberTokenManager(new FakeClock()),
+            startedRememberSession(),
+            $provider,
+            'web',
+            new FakeCookieJar(),
+            new RememberTokenManager(new FakeClock()),
         );
 
-        expect(fn () => $guard->login($user, remember: true))
+        expect(fn () => $guard->login($user, true))
             ->toThrow(AuthException::class, 'did not store the remember token');
     });
 
     it('looks up remember users by the hashed token', function (): void {
         $tokenManager = new RememberTokenManager(new FakeClock());
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $user->setRememberToken($tokenManager->hash('plain-token'));
         $user->setRememberTokenExpiresAt($tokenManager->expiresAt());
         $cookieJar = new FakeCookieJar();
@@ -104,11 +104,11 @@ describe('SessionGuard remember-me', function (): void {
         $provider = new FakeUserProvider([42 => $user]);
 
         $guard = new SessionGuard(
-            session: startedRememberSession(),
-            provider: $provider,
-            name: 'web',
-            cookieJar: $cookieJar,
-            tokenManager: $tokenManager,
+            startedRememberSession(),
+            $provider,
+            'web',
+            $cookieJar,
+            $tokenManager,
         );
 
         expect($guard->user())->toBe($user)
@@ -116,26 +116,26 @@ describe('SessionGuard remember-me', function (): void {
     });
 
     it('authenticates via remember cookie set by a previous login with FakeUserProvider', function (): void {
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $provider = new FakeUserProvider([42 => $user]);
         $tokenManager = new RememberTokenManager(new FakeClock());
         $cookieJar = new FakeCookieJar();
 
         $first = new SessionGuard(
-            session: startedRememberSession(),
-            provider: $provider,
-            name: 'web',
-            cookieJar: $cookieJar,
-            tokenManager: $tokenManager,
+            startedRememberSession(),
+            $provider,
+            'web',
+            $cookieJar,
+            $tokenManager,
         );
-        $first->login($user, remember: true);
+        $first->login($user, true);
 
         $second = new SessionGuard(
-            session: startedRememberSession(),
-            provider: $provider,
-            name: 'web',
-            cookieJar: $cookieJar,
-            tokenManager: $tokenManager,
+            startedRememberSession(),
+            $provider,
+            'web',
+            $cookieJar,
+            $tokenManager,
         );
 
         expect($second->user())->toBe($user);
@@ -143,24 +143,24 @@ describe('SessionGuard remember-me', function (): void {
 
     it('rejects a remember cookie whose token does not match', function (): void {
         $tokenManager = new RememberTokenManager(new FakeClock());
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $user->setRememberToken($tokenManager->hash('real-token'));
         $cookieJar = new FakeCookieJar();
         $cookieJar->set('remember_web', '42|forged-token');
 
         $guard = new SessionGuard(
-            session: startedRememberSession(),
-            provider: new FakeUserProvider([42 => $user]),
-            name: 'web',
-            cookieJar: $cookieJar,
-            tokenManager: $tokenManager,
+            startedRememberSession(),
+            new FakeUserProvider([42 => $user]),
+            'web',
+            $cookieJar,
+            $tokenManager,
         );
 
         expect($guard->user())->toBeNull();
     });
 
     it('sets the remember cookie for the token manager lifetime', function (): void {
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $cookieJar = new class () implements CookieJarInterface
         {
             public ?Duration $lifetime = null;
@@ -183,30 +183,30 @@ describe('SessionGuard remember-me', function (): void {
         };
 
         $guard = new SessionGuard(
-            session: startedRememberSession(),
-            provider: new FakeUserProvider([42 => $user]),
-            name: 'web',
-            cookieJar: $cookieJar,
-            tokenManager: new RememberTokenManager(new FakeClock(), lifetime: Duration::fromMinutes(90)),
+            startedRememberSession(),
+            new FakeUserProvider([42 => $user]),
+            'web',
+            $cookieJar,
+            new RememberTokenManager(new FakeClock(), Duration::fromMinutes(90)),
         );
-        $guard->login($user, remember: true);
+        $guard->login($user, true);
 
         expect($cookieJar->lifetime)->toEqual(Duration::fromMinutes(90));
     });
 
     it('names the remember cookie with the configured prefix', function (): void {
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $cookieJar = new FakeCookieJar();
 
         $guard = new SessionGuard(
-            session: startedRememberSession(),
-            provider: new FakeUserProvider([42 => $user]),
-            name: 'web',
-            cookieJar: $cookieJar,
-            tokenManager: new RememberTokenManager(new FakeClock()),
+            startedRememberSession(),
+            new FakeUserProvider([42 => $user]),
+            'web',
+            $cookieJar,
+            new RememberTokenManager(new FakeClock()),
             rememberCookiePrefix: 'keep_',
         );
-        $guard->login($user, remember: true);
+        $guard->login($user, true);
 
         expect($cookieJar->cookies)->toHaveKey('keep_web')
             ->not->toHaveKey('remember_web');
@@ -222,8 +222,8 @@ function rememberedUser(
     bool $withExpiry = true,
 ): array {
     $clock = new FakeClock('2026-01-01 12:00:00');
-    $tokenManager = new RememberTokenManager($clock, lifetime: Duration::fromMinutes(60));
-    $user = new FakeAuthenticatable(id: 42);
+    $tokenManager = new RememberTokenManager($clock, Duration::fromMinutes(60));
+    $user = new FakeAuthenticatable(42);
     $user->setRememberToken($tokenManager->hash('plain-token'));
     $user->setRememberTokenExpiresAt($withExpiry ? $tokenManager->expiresAt() : null);
     $cookieJar = new FakeCookieJar();
@@ -233,12 +233,12 @@ function rememberedUser(
     $events = new FakeEventDispatcher();
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: $cookieJar,
-        tokenManager: $tokenManager,
-        eventDispatcher: $events,
+        $session,
+        $provider,
+        'web',
+        $cookieJar,
+        $tokenManager,
+        $events,
     );
 
     return [
@@ -256,17 +256,17 @@ function rememberedUser(
 describe('SessionGuard remember-me expiry', function (): void {
     it('stores an expiry one token lifetime from now when logging in with remember', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00');
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $provider = new FakeUserProvider([42 => $user]);
 
         $guard = new SessionGuard(
-            session: startedRememberSession(),
-            provider: $provider,
-            name: 'web',
-            cookieJar: new FakeCookieJar(),
-            tokenManager: new RememberTokenManager($clock, lifetime: Duration::fromMinutes(60)),
+            startedRememberSession(),
+            $provider,
+            'web',
+            new FakeCookieJar(),
+            new RememberTokenManager($clock, Duration::fromMinutes(60)),
         );
-        $guard->login($user, remember: true);
+        $guard->login($user, true);
 
         expect($provider->lastRememberTokenUpdate['expiresAt'] ?? null)
             ->toEqual(new DateTimeImmutable('2026-01-01 13:00:00'))
@@ -302,7 +302,7 @@ describe('SessionGuard remember-me expiry', function (): void {
     });
 
     it('rejects a remember token stored without an expiry', function (): void {
-        ['guard' => $guard] = rememberedUser(withExpiry: false);
+        ['guard' => $guard] = rememberedUser(false);
 
         expect($guard->user())->toBeNull();
     });
@@ -319,8 +319,8 @@ describe('SessionGuard remember-me expiry', function (): void {
 
     it('sets the rotated cookie for the time remaining until the original expiry', function (): void {
         $clock = new FakeClock('2026-01-01 12:30:00');
-        $tokenManager = new RememberTokenManager($clock, lifetime: Duration::fromMinutes(60));
-        $user = new FakeAuthenticatable(id: 42);
+        $tokenManager = new RememberTokenManager($clock, Duration::fromMinutes(60));
+        $user = new FakeAuthenticatable(42);
         $user->setRememberToken($tokenManager->hash('plain-token'));
         $user->setRememberTokenExpiresAt(new DateTimeImmutable('2026-01-01 13:00:00'));
         $cookieJar = new class () implements CookieJarInterface
@@ -345,11 +345,11 @@ describe('SessionGuard remember-me expiry', function (): void {
         };
 
         $guard = new SessionGuard(
-            session: startedRememberSession(),
-            provider: new FakeUserProvider([42 => $user]),
-            name: 'web',
-            cookieJar: $cookieJar,
-            tokenManager: $tokenManager,
+            startedRememberSession(),
+            new FakeUserProvider([42 => $user]),
+            'web',
+            $cookieJar,
+            $tokenManager,
         );
         $guard->user();
 
@@ -357,7 +357,7 @@ describe('SessionGuard remember-me expiry', function (): void {
     });
 
     it('throws AuthException when the user provider does not store the remember token expiry', function (): void {
-        $user = new FakeAuthenticatable(id: 42);
+        $user = new FakeAuthenticatable(42);
         $provider = new readonly class () implements UserProviderInterface
         {
             public function retrieveById(
@@ -401,14 +401,14 @@ describe('SessionGuard remember-me expiry', function (): void {
             }
         };
         $guard = new SessionGuard(
-            session: startedRememberSession(),
-            provider: $provider,
-            name: 'web',
-            cookieJar: new FakeCookieJar(),
-            tokenManager: new RememberTokenManager(new FakeClock()),
+            startedRememberSession(),
+            $provider,
+            'web',
+            new FakeCookieJar(),
+            new RememberTokenManager(new FakeClock()),
         );
 
-        expect(fn () => $guard->login($user, remember: true))
+        expect(fn () => $guard->login($user, true))
             ->toThrow(AuthException::class, 'did not store the remember token');
     });
 });
@@ -463,12 +463,12 @@ describe('SessionGuard remember-me cookie login', function (): void {
         // The next request carries the same session
         $events = new FakeEventDispatcher();
         $second = new SessionGuard(
-            session: $session,
-            provider: $provider,
-            name: 'web',
-            cookieJar: $cookieJar,
-            tokenManager: $tokenManager,
-            eventDispatcher: $events,
+            $session,
+            $provider,
+            'web',
+            $cookieJar,
+            $tokenManager,
+            $events,
         );
 
         expect($second->user())->toBe($user)

@@ -551,10 +551,10 @@ class RepositoryQueryBuilder implements EntityQueryBuilderInterface
 
             if ($this->metadata->getRelationship($topLevel) === null) {
                 throw RepositoryException::unknownRelationship(
-                    $this->entityClass,
-                    $topLevel,
-                    array_keys($this->metadata->getRelationships()),
-                    "with('$name')",
+                    entityClass: $this->entityClass,
+                    relationshipName: $topLevel,
+                    availableRelationships: array_keys($this->metadata->getRelationships()),
+                    call: "with('$name')",
                 );
             }
         }

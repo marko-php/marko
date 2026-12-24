@@ -27,7 +27,7 @@ function gateHookTestModule(
         file_put_contents("$path/src/$file", $source);
     }
 
-    return new ModuleManifest(name: $name, version: '1.0.0', path: $path);
+    return new ModuleManifest($name, '1.0.0', path: $path);
 }
 
 function removeGateHookTestModule(
@@ -77,7 +77,7 @@ describe('GateHook attribute', function (): void {
         $attribute = new ReflectionClass(GateHook::class)->getAttributes(Attribute::class)[0]->newInstance();
 
         expect(new GateHook()->priority)->toBe(0)
-            ->and(new GateHook(priority: 50)->priority)->toBe(50)
+            ->and(new GateHook(50)->priority)->toBe(50)
             ->and($attribute->flags)->toBe(Attribute::TARGET_CLASS);
     });
 });
@@ -112,8 +112,8 @@ describe('GateHookDiscovery', function (): void {
 
     it('returns nothing for a module without a src directory', function (): void {
         $module = new ModuleManifest(
-            name: 'test/empty',
-            version: '1.0.0',
+            'test/empty',
+            '1.0.0',
             path: sys_get_temp_dir() . '/marko-gate-hook-missing',
         );
 
@@ -122,7 +122,7 @@ describe('GateHookDiscovery', function (): void {
 
     it('throws when a #[GateHook] class does not implement GateHookInterface', function (): void {
         $module = gateHookTestModule('test/broken', [
-            'BrokenHook.php' => gateHookSource('GateHookDiscoveryBroken', 'BrokenHook', 0, implements: false),
+            'BrokenHook.php' => gateHookSource('GateHookDiscoveryBroken', 'BrokenHook', 0, false),
         ]);
 
         try {

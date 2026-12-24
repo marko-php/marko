@@ -79,11 +79,11 @@ function storeRedisFailedJob(
     string $queue = 'default',
 ): FailedJob {
     $failedJob = new FailedJob(
-        id: $id,
-        queue: $queue,
-        payload: "payload-$id",
-        exception: "exception-$id",
-        failedAt: new DateTimeImmutable($failedAt),
+        $id,
+        $queue,
+        "payload-$id",
+        "exception-$id",
+        new DateTimeImmutable($failedAt),
     );
     $harness->failedJobs()->store($failedJob);
 
@@ -117,7 +117,7 @@ describe('RedisQueue with the worker', function (): void {
 
     it('fails a job once its exceptions reach maxExceptions', function (): void {
         $harness = ($this->harness)();
-        $id = $harness->queue()->push(new AlwaysFailingJob(maxAttempts: 10, maxExceptions: 2))->id;
+        $id = $harness->queue()->push(new AlwaysFailingJob(10, 2))->id;
         $worker = $harness->container->get(WorkerInterface::class);
 
         foreach (range(1, 4) as $ignored) {

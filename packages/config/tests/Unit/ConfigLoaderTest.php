@@ -157,7 +157,7 @@ describe('exceptions thrown while a config file runs', function (): void {
         $_ENV['MARKO_CONFIG_LOADER_TEST_INT'] = '1h';
 
         $exception = captureConfigLoadException(__DIR__ . '/fixtures/env-invalid-int.php');
-        $original = captureConfigException(fn () => Env::int('MARKO_CONFIG_LOADER_TEST_INT', 3600, min: 0));
+        $original = captureConfigException(fn () => Env::int('MARKO_CONFIG_LOADER_TEST_INT', 3600, 0));
 
         expect($exception->getContext())->toBe('Got "1h"')
             ->and($exception->getContext())->toBe($original->getContext())

@@ -33,7 +33,7 @@ $driver = new FileCacheDriver(
         new ProjectPaths(),
     ),
     new FakeClock(),
-    new CacheValueSigner(EncryptionConfigs::create(key: $signingKey)),
+    new CacheValueSigner(EncryptionConfigs::create($signingKey)),
     new CacheOperations(),
 );
 

@@ -40,7 +40,7 @@ class FtsIndexBuilder
             } catch (StreamException $e) {
                 // Another process may have created the directory first.
                 if (!is_dir($dir)) {
-                    throw DocsException::indexNotWritable($dir, StreamContext::reason($e), $e);
+                    throw DocsException::indexNotWritable(path: $dir, reason: StreamContext::reason($e), previous: $e);
                 }
             }
         }

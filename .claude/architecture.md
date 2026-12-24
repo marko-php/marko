@@ -63,7 +63,7 @@ Before adding a second form of anything (a second syntax, a second return shape,
 
 A second form that is added anyway replaces the first: the old one is deprecated and removed at the next breaking release. Two forms never stay side by side for good.
 
-Examples of the rule in use: attributes are the only way to attach metadata to code, with no XML or config alternative. A before plugin changes arguments by returning the full list in order, with no keyed form.
+Examples of the rule in use: attributes are the only way to attach metadata to code, with no XML or config alternative. A before plugin changes arguments by returning the full list in order, with no keyed form. Arguments are passed by position, with names only in attributes, after a skipped optional parameter, and on Marko exception calls (code standards rule 18, enforced by Rector).
 
 ### Target Developer
 

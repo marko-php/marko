@@ -367,10 +367,10 @@ readonly class BindEntity implements ResolvesParameterInterface
         int|string $value,
     ): EntityNotFoundException {
         if ($this->by !== null) {
-            return RepositoryException::entityNotFoundBy($this->entityClass(), [$this->by]);
+            return RepositoryException::entityNotFoundBy(entityClass: $this->entityClass(), properties: [$this->by]);
         }
 
-        return RepositoryException::entityNotFound($this->entityClass(), $value);
+        return RepositoryException::entityNotFound(entityClass: $this->entityClass(), id: $value);
     }
 
     private function lookupProperty(): ?ReflectionProperty

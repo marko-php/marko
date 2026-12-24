@@ -68,6 +68,6 @@ readonly class LogRetention
             return false;
         }
 
-        throw LogWriteException::notDeleted($file, $reason, $previous);
+        throw LogWriteException::notDeleted(path: $file, reason: $reason, previous: $previous);
     }
 }

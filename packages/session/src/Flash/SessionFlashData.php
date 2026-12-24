@@ -135,7 +135,7 @@ readonly class SessionFlashData implements FlashDataInterface
             $value !== null
             && !is_scalar($value)
         ) {
-            throw InvalidFlashDataException::forValue($path, $value);
+            throw InvalidFlashDataException::forValue(path: $path, value: $value);
         }
     }
 }

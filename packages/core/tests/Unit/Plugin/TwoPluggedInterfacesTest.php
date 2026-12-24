@@ -133,8 +133,8 @@ function tpiRegistry(
             default => TPI_C::class,
         };
         $registry->register(new PluginDefinition(
-            pluginClass: $pluginClass,
-            targetClass: $target,
+            $pluginClass,
+            $target,
             afterMethods: array_fill_keys((array) $methods, ['pluginMethod' => 'run']),
         ));
     }

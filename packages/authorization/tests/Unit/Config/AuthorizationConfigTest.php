@@ -12,7 +12,7 @@ use Marko\Testing\Fake\FakeConfigRepository;
 function shippedAuthorizationConfig(): AuthorizationConfig
 {
     return new AuthorizationConfig(
-        config: new ConfigRepository([
+        new ConfigRepository([
             'authorization' => require dirname(__DIR__, 3) . '/config/authorization.php',
         ]),
     );
@@ -20,7 +20,7 @@ function shippedAuthorizationConfig(): AuthorizationConfig
 
 it('creates AuthorizationConfig with default guard accessor', function (): void {
     $config = new AuthorizationConfig(
-        config: new FakeConfigRepository([
+        new FakeConfigRepository([
             'authorization.default_guard' => 'web',
         ]),
     );
@@ -30,7 +30,7 @@ it('creates AuthorizationConfig with default guard accessor', function (): void 
 
 it('returns configured default guard', function (): void {
     $config = new AuthorizationConfig(
-        config: new FakeConfigRepository([
+        new FakeConfigRepository([
             'authorization.default_guard' => 'api',
         ]),
     );
@@ -44,7 +44,7 @@ it('returns null for the shipped config so the authentication default guard is u
 
 it('returns null when the default guard is an empty string', function (): void {
     $config = new AuthorizationConfig(
-        config: new ConfigRepository(['authorization' => ['default_guard' => '']]),
+        new ConfigRepository(['authorization' => ['default_guard' => '']]),
     );
 
     expect($config->defaultGuard())->toBeNull();
@@ -52,7 +52,7 @@ it('returns null when the default guard is an empty string', function (): void {
 
 it('throws a ConfigException when the default guard is not a string or null', function (): void {
     $config = new AuthorizationConfig(
-        config: new ConfigRepository(['authorization' => ['default_guard' => ['web']]]),
+        new ConfigRepository(['authorization' => ['default_guard' => ['web']]]),
     );
 
     expect(fn (): ?string => $config->defaultGuard())->toThrow(ConfigException::class);

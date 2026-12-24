@@ -19,17 +19,17 @@ class SessionConfigFactory
     public static function create(): SessionConfig
     {
         return new SessionConfig(
-            lifetime: Durations::ofMinutes(120, 'session.lifetime'),
-            expireOnClose: false,
-            path: 'storage/sessions',
-            cookieName: 'marko_session',
-            cookiePath: '/',
-            cookieDomain: '',
-            cookieSecure: true,
-            cookieHttpOnly: true,
-            cookieSameSite: 'lax',
-            gcProbability: 2,
-            gcDivisor: 100,
+            Durations::ofMinutes(120, 'session.lifetime'),
+            false,
+            'storage/sessions',
+            'marko_session',
+            '/',
+            '',
+            true,
+            true,
+            'lax',
+            2,
+            100,
         );
     }
 }

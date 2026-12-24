@@ -42,8 +42,8 @@ function lattePrecompileProject(
         }
 
         $manifests[] = new ModuleManifest(
-            name: "$source/blog",
-            version: '1.0.0',
+            "$source/blog",
+            '1.0.0',
             path: "$root/$source",
             source: $source,
         );
@@ -58,7 +58,7 @@ function lattePrecompileProject(
             'auto_refresh' => $autoRefresh,
         ],
     ]));
-    $latteViewConfig = new LatteViewConfig(strictTypes: true);
+    $latteViewConfig = new LatteViewConfig(true);
 
     $resolver = new ModuleTemplateResolver(new ModuleRepository($manifests), $viewConfig(false));
 

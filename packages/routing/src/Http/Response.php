@@ -148,9 +148,9 @@ class Response
         int $statusCode = 200,
     ): self {
         return new self(
-            body: JsonEncoder::encode($data),
-            statusCode: $statusCode,
-            headers: ['Content-Type' => 'application/json'],
+            JsonEncoder::encode($data),
+            $statusCode,
+            ['Content-Type' => 'application/json'],
         );
     }
 
@@ -159,9 +159,9 @@ class Response
         int $statusCode = 200,
     ): self {
         return new self(
-            body: $html,
-            statusCode: $statusCode,
-            headers: ['Content-Type' => 'text/html; charset=utf-8'],
+            $html,
+            $statusCode,
+            ['Content-Type' => 'text/html; charset=utf-8'],
         );
     }
 
@@ -170,9 +170,9 @@ class Response
         int $statusCode = 302,
     ): self {
         return new self(
-            body: '',
-            statusCode: $statusCode,
-            headers: ['Location' => $url],
+            '',
+            $statusCode,
+            ['Location' => $url],
         );
     }
 
@@ -230,11 +230,11 @@ class Response
         http_response_code($this->statusCode);
 
         foreach ($this->headers as $name => $value) {
-            $this->emitHeader("$name: $value", replace: true);
+            $this->emitHeader("$name: $value", true);
         }
 
         foreach ($this->cookies as $cookie) {
-            $this->emitHeader('Set-Cookie: ' . $cookie->toSetCookieString(), replace: false);
+            $this->emitHeader('Set-Cookie: ' . $cookie->toSetCookieString(), false);
         }
     }
 

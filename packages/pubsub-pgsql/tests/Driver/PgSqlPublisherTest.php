@@ -141,7 +141,7 @@ class PublisherStubPostgresResult implements PostgresResult, IteratorAggregate
 function createPgSqlPubSubConfig(
     string $prefix = 'marko_',
 ): PubSubConfig {
-    return new PubSubConfig(prefix: $prefix);
+    return new PubSubConfig($prefix);
 }
 
 function createPgSqlPublisherWithStub(
@@ -179,7 +179,7 @@ it('publishes message via NOTIFY with prefixed channel name', function (): void 
     $stub = new PublisherStubPostgresConnection();
     $publisher = createPgSqlPublisherWithStub($stub, 'marko_');
 
-    $message = new Message(channel: 'events', payload: '{"type":"user.created"}');
+    $message = new Message('events', '{"type":"user.created"}');
     $publisher->publish('events', $message);
 
     expect($stub->notifyCalls)->toHaveCount(1)

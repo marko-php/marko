@@ -58,7 +58,7 @@ class FakeUserPersister implements UserPersisterInterface
         AuthenticatableInterface $user,
     ): void {
         if (!$this->wasPersisted($user)) {
-            throw AssertionFailedException::expectedContains('persisted users', self::describe($user));
+            throw AssertionFailedException::expectedContains(type: 'persisted users', needle: self::describe($user));
         }
 
         AssertionCounter::passed();

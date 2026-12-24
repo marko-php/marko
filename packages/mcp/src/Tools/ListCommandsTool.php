@@ -15,13 +15,13 @@ readonly class ListCommandsTool implements ToolHandlerInterface
         IndexCache $index,
     ): ToolDefinition {
         return new ToolDefinition(
-            name: 'list_commands',
-            description: 'List all Marko console commands discovered in the project',
-            inputSchema: [
+            'list_commands',
+            'List all Marko console commands discovered in the project',
+            [
                 'type' => 'object',
                 'properties' => ['filter' => ['type' => 'string', 'description' => 'Optional substring filter on command name or class']],
             ],
-            handler: new self($index),
+            new self($index),
         );
     }
 

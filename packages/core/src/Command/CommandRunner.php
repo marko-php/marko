@@ -50,9 +50,9 @@ class CommandRunner
 
         if ($undeclaredOptions !== []) {
             throw CommandException::undeclaredOptions(
-                $definition->name,
-                $undeclaredOptions,
-                $definition->acceptedOptionUsages(),
+                name: $definition->name,
+                undeclaredOptions: $undeclaredOptions,
+                acceptedOptions: $definition->acceptedOptionUsages(),
             );
         }
 

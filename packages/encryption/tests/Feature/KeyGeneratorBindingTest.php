@@ -33,8 +33,8 @@ function keyGeneratorContainer(
     foreach ($packages as $package) {
         $module = require dirname(__DIR__, 3) . "/$package/module.php";
         $modules[] = new ModuleManifest(
-            name: "marko/$package",
-            version: '1.0.0',
+            "marko/$package",
+            '1.0.0',
             bindings: $module['bindings'] ?? [],
             source: 'vendor',
             fallbacks: $module['fallbacks'] ?? [],

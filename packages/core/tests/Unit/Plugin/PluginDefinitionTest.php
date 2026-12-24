@@ -6,9 +6,9 @@ use Marko\Core\Plugin\PluginDefinition;
 
 it('creates PluginDefinition with target-method-keyed before methods', function (): void {
     $definition = new PluginDefinition(
-        pluginClass: 'Acme\Blog\Plugin\UserServicePlugin',
-        targetClass: 'Acme\Blog\Services\UserService',
-        beforeMethods: ['save' => ['pluginMethod' => 'save']],
+        'Acme\Blog\Plugin\UserServicePlugin',
+        'Acme\Blog\Services\UserService',
+        ['save' => ['pluginMethod' => 'save']],
     );
 
     expect($definition->beforeMethods)
@@ -19,8 +19,8 @@ it('creates PluginDefinition with target-method-keyed before methods', function 
 
 it('creates PluginDefinition with target-method-keyed after methods', function (): void {
     $definition = new PluginDefinition(
-        pluginClass: 'Acme\Blog\Plugin\UserServicePlugin',
-        targetClass: 'Acme\Blog\Services\UserService',
+        'Acme\Blog\Plugin\UserServicePlugin',
+        'Acme\Blog\Services\UserService',
         afterMethods: ['save' => ['pluginMethod' => 'auditSave']],
     );
 
@@ -32,8 +32,8 @@ it('creates PluginDefinition with target-method-keyed after methods', function (
 
 it('creates PluginDefinition with empty method arrays by default', function (): void {
     $definition = new PluginDefinition(
-        pluginClass: 'Acme\Blog\Plugin\UserServicePlugin',
-        targetClass: 'Acme\Blog\Services\UserService',
+        'Acme\Blog\Plugin\UserServicePlugin',
+        'Acme\Blog\Services\UserService',
     );
 
     expect($definition->beforeMethods)
@@ -46,9 +46,9 @@ it('creates PluginDefinition with empty method arrays by default', function (): 
 
 it('stores plugin method name separately from target method name', function (): void {
     $definition = new PluginDefinition(
-        pluginClass: 'Acme\Blog\Plugin\UserServicePlugin',
-        targetClass: 'Acme\Blog\Services\UserService',
-        beforeMethods: ['save' => ['pluginMethod' => 'validateBeforeSave']],
+        'Acme\Blog\Plugin\UserServicePlugin',
+        'Acme\Blog\Services\UserService',
+        ['save' => ['pluginMethod' => 'validateBeforeSave']],
     );
 
     $targetMethod = array_key_first($definition->beforeMethods);

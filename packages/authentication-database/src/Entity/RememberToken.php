@@ -50,12 +50,12 @@ class RememberToken extends Entity
     public function toRecord(): RememberTokenRecord
     {
         return new RememberTokenRecord(
-            guard: $this->guard,
-            userId: $this->userId,
-            selector: $this->selector,
-            validatorHash: $this->validatorHash,
-            expiresAt: $this->expiresAt,
-            userAgent: $this->userAgent,
+            $this->guard,
+            $this->userId,
+            $this->selector,
+            $this->validatorHash,
+            $this->expiresAt,
+            $this->userAgent,
         );
     }
 }

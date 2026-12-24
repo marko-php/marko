@@ -45,7 +45,7 @@ describe('MySqlDatabaseCreator', function (): void {
     });
 
     it('does not create a MySQL database that exists', function (): void {
-        $factory = new RecordingConnectionFactory(new RecordingConnection(rows: [['1' => 1]]));
+        $factory = new RecordingConnectionFactory(new RecordingConnection([['1' => 1]]));
         $creator = new MySqlDatabaseCreator(
             new AppEnvironment(['APP_ENV' => 'testing']),
             $factory,

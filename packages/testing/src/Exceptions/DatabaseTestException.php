@@ -76,14 +76,14 @@ class DatabaseTestException extends MarkoException
     public static function noDatabaseCreator(): UnsupportedDatabaseTestFeatureException
     {
         return new UnsupportedDatabaseTestFeatureException(new UnsupportedFeature(
-            feature: 'per-worker test databases',
-            driver: 'installed',
-            suggestion: 'Use the marko/database-pgsql, marko/database-mysql or marko/database-sqlite driver, '
+            'per-worker test databases',
+            'installed',
+            'Use the marko/database-pgsql, marko/database-mysql or marko/database-sqlite driver, '
                 . 'or bind Marko\Database\Testing\DatabaseCreatorInterface in your driver package (extend AbstractDatabaseCreator).',
-            context: 'TEST_TOKEN is set, so TestDatabase needs a database of its own for this worker, and the installed driver '
+            'TEST_TOKEN is set, so TestDatabase needs a database of its own for this worker, and the installed driver '
                 . 'binds no Marko\Database\Testing\DatabaseCreatorInterface to create it. Using the configured database '
                 . 'instead would let parallel workers share one.',
-            message: 'The installed database driver has no database creator, so TestDatabase cannot give this test worker its own database.',
+            'The installed database driver has no database creator, so TestDatabase cannot give this test worker its own database.',
         ));
     }
 
@@ -94,12 +94,12 @@ class DatabaseTestException extends MarkoException
         $expectedName = $expected ?? '(none: the driver was not there when the worker database was set up)';
 
         return new UnsupportedDatabaseTestFeatureException(new UnsupportedFeature(
-            feature: 'per-worker test databases',
-            driver: 'booted',
-            suggestion: 'Register the database driver and DatabaseConfig in module bindings, not in a boot callback, '
+            'per-worker test databases',
+            'booted',
+            'Register the database driver and DatabaseConfig in module bindings, not in a boot callback, '
                 . 'or leave the DatabaseConfig that TestDatabase set up in place.',
-            context: "After boot the application's DatabaseConfig names '$actual', but this worker's database is $expectedName.",
-            message: "Booting left the configured database '$actual' in place, so TestDatabase would migrate a database that parallel workers share.",
+            "After boot the application's DatabaseConfig names '$actual', but this worker's database is $expectedName.",
+            "Booting left the configured database '$actual' in place, so TestDatabase would migrate a database that parallel workers share.",
         ));
     }
 
@@ -154,11 +154,11 @@ class DatabaseTestException extends MarkoException
         string $connectionClass,
     ): UnsupportedDatabaseTestFeatureException {
         return new UnsupportedDatabaseTestFeatureException(new UnsupportedFeature(
-            feature: 'pending after-commit callbacks',
-            driver: $connectionClass,
-            suggestion: 'Use the marko/database-pgsql, marko/database-mysql or marko/database-sqlite driver, or assert on after-commit work with TruncateDatabase and a real commit.',
-            context: 'RefreshDatabase::runAfterCommitCallbacks() needs a connection implementing Marko\Database\Connection\PendingAfterCommitInterface.',
-            message: "Connection '$connectionClass' cannot run pending after-commit callbacks.",
+            'pending after-commit callbacks',
+            $connectionClass,
+            'Use the marko/database-pgsql, marko/database-mysql or marko/database-sqlite driver, or assert on after-commit work with TruncateDatabase and a real commit.',
+            'RefreshDatabase::runAfterCommitCallbacks() needs a connection implementing Marko\Database\Connection\PendingAfterCommitInterface.',
+            "Connection '$connectionClass' cannot run pending after-commit callbacks.",
         ));
     }
 
@@ -176,11 +176,11 @@ class DatabaseTestException extends MarkoException
         string $driver,
     ): UnsupportedDatabaseTestFeatureException {
         return new UnsupportedDatabaseTestFeatureException(new UnsupportedFeature(
-            feature: 'TruncateDatabase',
-            driver: $driver,
-            suggestion: 'Use the pgsql, mysql or sqlite driver, or use RefreshDatabase, which works with any transactional driver.',
-            context: 'Building the TRUNCATE statements for the entity tables',
-            message: "TruncateDatabase does not support the '$driver' driver.",
+            'TruncateDatabase',
+            $driver,
+            'Use the pgsql, mysql or sqlite driver, or use RefreshDatabase, which works with any transactional driver.',
+            'Building the TRUNCATE statements for the entity tables',
+            "TruncateDatabase does not support the '$driver' driver.",
         ));
     }
 }

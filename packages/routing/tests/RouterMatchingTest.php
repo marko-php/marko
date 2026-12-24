@@ -162,9 +162,9 @@ function createMatchingRouter(
 
     return [
         'router' => new Router(
-            matcher: new RouteMatcher($collection),
-            container: $container,
-            globalMiddleware: $globalMiddleware,
+            new RouteMatcher($collection),
+            $container,
+            $globalMiddleware,
         ),
         'controller' => $controller,
         'middleware' => $middleware,
@@ -178,10 +178,10 @@ function matchingRoute(
     string $action,
 ): RouteDefinition {
     return new RouteDefinition(
-        method: $method,
-        path: $path,
-        controller: MatchingTestController::class,
-        action: $action,
+        $method,
+        $path,
+        MatchingTestController::class,
+        $action,
     );
 }
 
@@ -199,7 +199,7 @@ function matchingRequest(
         $server['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $value;
     }
 
-    return new Request(server: $server);
+    return new Request($server);
 }
 
 describe('unmatched requests', function (): void {
@@ -292,11 +292,11 @@ describe('unmatched requests', function (): void {
     it('does not run route middleware for unmatched requests', function (): void {
         ['router' => $router, 'middleware' => $middleware] = createMatchingRouter([
             new RouteDefinition(
-                method: 'GET',
-                path: '/posts',
-                controller: MatchingTestController::class,
-                action: 'show',
-                middleware: [StampingMiddleware::class],
+                'GET',
+                '/posts',
+                MatchingTestController::class,
+                'show',
+                [StampingMiddleware::class],
             ),
         ]);
 

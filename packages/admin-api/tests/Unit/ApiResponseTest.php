@@ -10,8 +10,8 @@ it('creates ApiResponse helper with success method returning data and meta', fun
     $meta = ['version' => '1.0'];
 
     $response = ApiResponse::success(
-        data: $data,
-        meta: $meta,
+        $data,
+        $meta,
     );
 
     expect($response)->toBeInstanceOf(Response::class)
@@ -29,8 +29,8 @@ it('creates ApiResponse helper with success method returning data and meta', fun
 
 it('creates ApiResponse helper with created method returning 201 with data and meta', function (): void {
     $response = ApiResponse::created(
-        data: ['id' => 5],
-        meta: ['version' => '1.0'],
+        ['id' => 5],
+        ['version' => '1.0'],
     );
 
     expect($response->statusCode())->toBe(201)
@@ -48,10 +48,10 @@ it('creates ApiResponse helper with paginated method including pagination meta',
     ];
 
     $response = ApiResponse::paginated(
-        data: $items,
-        page: 2,
-        perPage: 10,
-        total: 25,
+        $items,
+        2,
+        10,
+        25,
     );
 
     expect($response)->toBeInstanceOf(Response::class)

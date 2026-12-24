@@ -24,8 +24,8 @@ function widgetDiscoveryModule(
     }
 
     return new ModuleManifest(
-        name: 'test/widgets-' . basename($path),
-        version: '1.0.0',
+        'test/widgets-' . basename($path),
+        '1.0.0',
         path: $path,
     );
 }

@@ -126,9 +126,9 @@ class UploadedFile implements UploadedFileInterface
         $targetDirectory = dirname($targetPath);
         if (!is_dir($targetDirectory)) {
             throw UploadedFileException::moveFailed(
-                $this->clientFilename,
-                $targetPath,
-                "The target directory '$targetDirectory' does not exist.",
+                clientFilename: $this->clientFilename,
+                targetPath: $targetPath,
+                reason: "The target directory '$targetDirectory' does not exist.",
             );
         }
 
@@ -151,9 +151,9 @@ class UploadedFile implements UploadedFileInterface
 
             if (!$moved) {
                 throw UploadedFileException::moveFailed(
-                    $this->clientFilename,
-                    $targetPath,
-                    $reason ?? $fallbackReason,
+                    clientFilename: $this->clientFilename,
+                    targetPath: $targetPath,
+                    reason: $reason ?? $fallbackReason,
                 );
             }
 
@@ -163,14 +163,19 @@ class UploadedFile implements UploadedFileInterface
         try {
             $moved = rename($this->tempPath, $targetPath, StreamContext::throwing());
         } catch (StreamException $e) {
-            throw UploadedFileException::moveFailed($this->clientFilename, $targetPath, StreamContext::reason($e), $e);
+            throw UploadedFileException::moveFailed(
+                clientFilename: $this->clientFilename,
+                targetPath: $targetPath,
+                reason: StreamContext::reason($e),
+                previous: $e,
+            );
         }
 
         if (!$moved) {
             throw UploadedFileException::moveFailed(
-                $this->clientFilename,
-                $targetPath,
-                StreamContext::lastReason() ?? $fallbackReason,
+                clientFilename: $this->clientFilename,
+                targetPath: $targetPath,
+                reason: StreamContext::lastReason() ?? $fallbackReason,
             );
         }
     }
@@ -189,18 +194,18 @@ class UploadedFile implements UploadedFileInterface
             $stream = fopen($this->tempPath, 'rb', context: StreamContext::throwing());
         } catch (StreamException $e) {
             throw UploadedFileException::unreadable(
-                $this->clientFilename,
-                $this->tempPath,
-                StreamContext::reason($e),
-                $e,
+                clientFilename: $this->clientFilename,
+                tempPath: $this->tempPath,
+                reason: StreamContext::reason($e),
+                previous: $e,
             );
         }
 
         if ($stream === false) {
             throw UploadedFileException::unreadable(
-                $this->clientFilename,
-                $this->tempPath,
-                StreamContext::lastReason(),
+                clientFilename: $this->clientFilename,
+                tempPath: $this->tempPath,
+                reason: StreamContext::lastReason(),
             );
         }
 
@@ -218,18 +223,18 @@ class UploadedFile implements UploadedFileInterface
             $contents = file_get_contents($this->tempPath, context: StreamContext::throwing());
         } catch (StreamException $e) {
             throw UploadedFileException::unreadable(
-                $this->clientFilename,
-                $this->tempPath,
-                StreamContext::reason($e),
-                $e,
+                clientFilename: $this->clientFilename,
+                tempPath: $this->tempPath,
+                reason: StreamContext::reason($e),
+                previous: $e,
             );
         }
 
         if ($contents === false) {
             throw UploadedFileException::unreadable(
-                $this->clientFilename,
-                $this->tempPath,
-                StreamContext::lastReason(),
+                clientFilename: $this->clientFilename,
+                tempPath: $this->tempPath,
+                reason: StreamContext::lastReason(),
             );
         }
 
@@ -248,7 +253,7 @@ class UploadedFile implements UploadedFileInterface
         $mimeType = new finfo(FILEINFO_MIME_TYPE)->file($this->tempPath);
 
         if ($mimeType === false) {
-            throw UploadedFileException::unreadable($this->clientFilename, $this->tempPath);
+            throw UploadedFileException::unreadable(clientFilename: $this->clientFilename, tempPath: $this->tempPath);
         }
 
         return $mimeType;
@@ -289,7 +294,7 @@ class UploadedFile implements UploadedFileInterface
         }
 
         if ($this->error !== UPLOAD_ERR_OK) {
-            throw UploadedFileException::uploadFailed($this->clientFilename, $this->error);
+            throw UploadedFileException::uploadFailed(clientFilename: $this->clientFilename, error: $this->error);
         }
     }
 

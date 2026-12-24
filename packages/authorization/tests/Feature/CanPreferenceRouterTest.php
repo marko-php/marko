@@ -36,21 +36,21 @@ class CanPreferenceParentController
     #[Get('/can-preference/list')]
     public function list(): Response
     {
-        return new Response(body: 'list');
+        return new Response('list');
     }
 
     /** @noinspection PhpUnused - Invoked via the router */
     #[Get('/can-preference/show')]
     public function show(): Response
     {
-        return new Response(body: 'parent show');
+        return new Response('parent show');
     }
 
     /** @noinspection PhpUnused - Invoked via the router */
     #[Get('/can-preference/open')]
     public function open(): Response
     {
-        return new Response(body: 'parent open');
+        return new Response('parent open');
     }
 }
 
@@ -61,7 +61,7 @@ class CanPreferenceChildController extends CanPreferenceParentController
     #[InheritRoute]
     public function show(): Response
     {
-        return new Response(body: 'child show');
+        return new Response('child show');
     }
 
     /** @noinspection PhpUnused - Invoked via the router */
@@ -69,7 +69,7 @@ class CanPreferenceChildController extends CanPreferenceParentController
     #[WithoutMiddleware(AuthorizationMiddleware::class)]
     public function open(): Response
     {
-        return new Response(body: 'child open');
+        return new Response('child open');
     }
 }
 
@@ -125,17 +125,17 @@ function createCanPreferenceContainer(
     bool $allowed,
     bool $authenticated,
 ): Container {
-    $guard = new FakeGuard(name: 'web', attemptResult: false);
+    $guard = new FakeGuard('web', false);
 
     if ($authenticated) {
         $guard->setUser(new CanPreferenceStubUser());
     }
 
     $gate = new Gate(
-        guard: fn (): GuardInterface => $guard,
-        policyRegistry: new PolicyRegistry(),
-        gateHookRegistry: GateHooks::registry(),
-        eventDispatcher: new FakeEventDispatcher(),
+        fn (): GuardInterface => $guard,
+        new PolicyRegistry(),
+        GateHooks::registry(),
+        new FakeEventDispatcher(),
     );
     $gate->define('admin.access', fn (?AuthorizableInterface $user): bool => $allowed);
 
@@ -143,8 +143,8 @@ function createCanPreferenceContainer(
     $container->bind(
         AuthorizationMiddleware::class,
         fn (): AuthorizationMiddleware => new AuthorizationMiddleware(
-            gate: fn (): GateInterface => $gate,
-            guard: fn (): GuardInterface => $guard,
+            fn (): GateInterface => $gate,
+            fn (): GuardInterface => $guard,
         ),
     );
 
@@ -154,7 +154,7 @@ function createCanPreferenceContainer(
 function createCanPreferenceRequest(
     string $path,
 ): Request {
-    return new Request(server: [
+    return new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => $path,
     ]);
@@ -179,9 +179,9 @@ function createCanPreferenceRouter(
     }
 
     return new Router(
-        matcher: new RouteMatcher($routes),
-        container: createCanPreferenceContainer($allowed, $authenticated),
-        globalMiddleware: [AuthorizationMiddleware::class],
+        new RouteMatcher($routes),
+        createCanPreferenceContainer($allowed, $authenticated),
+        [AuthorizationMiddleware::class],
     );
 }
 
@@ -204,7 +204,7 @@ it('rejects a guest on an action a Preference subclass overrides with InheritRou
 });
 
 it('denies an authenticated user without the ability on a Preference subclass route', function (): void {
-    $router = createCanPreferenceRouter(allowed: false);
+    $router = createCanPreferenceRouter(false);
 
     $response = $router->handle(createCanPreferenceRequest('/can-preference/list'));
 

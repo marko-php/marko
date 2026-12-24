@@ -8,7 +8,10 @@ use Marko\Testing\Exceptions\UnsupportedDatabaseTestFeatureException;
 
 describe('DatabaseTestException', function (): void {
     it('describes the testing-only allowlist in the destructive environment exception', function (): void {
-        $exception = DatabaseTestException::destructiveInEnvironment('truncate the entity tables', 'staging');
+        $exception = DatabaseTestException::destructiveInEnvironment(
+            operation: 'truncate the entity tables',
+            environment: 'staging',
+        );
 
         expect($exception->getMessage())
             ->toBe("Refusing to truncate the entity tables in the 'staging' environment.")

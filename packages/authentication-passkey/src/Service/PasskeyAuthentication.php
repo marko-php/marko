@@ -192,8 +192,8 @@ readonly class PasskeyAuthentication
                 || $passkey->provider !== $this->passkeyGuard->providerName()
             ) {
                 throw PasskeyVerificationException::because(
-                    PasskeyFailureReason::UnknownCredential,
-                    'no passkey with this credential id is registered for the guard\'s user provider',
+                    reason: PasskeyFailureReason::UnknownCredential,
+                    detail: 'no passkey with this credential id is registered for the guard\'s user provider',
                 );
             }
 
@@ -202,8 +202,8 @@ readonly class PasskeyAuthentication
                 && !$this->passkeyGuard->owns($expectedUser, $passkey)
             ) {
                 throw PasskeyVerificationException::because(
-                    PasskeyFailureReason::UnknownCredential,
-                    'the passkey belongs to another user than the signed-in one',
+                    reason: PasskeyFailureReason::UnknownCredential,
+                    detail: 'the passkey belongs to another user than the signed-in one',
                 );
             }
 
@@ -214,8 +214,8 @@ readonly class PasskeyAuthentication
                 && !hash_equals($expectedHandle, $response->userHandle)
             ) {
                 throw PasskeyVerificationException::because(
-                    PasskeyFailureReason::UserHandleMismatch,
-                    'the response\'s user handle does not belong to the passkey\'s owner',
+                    reason: PasskeyFailureReason::UserHandleMismatch,
+                    detail: 'the response\'s user handle does not belong to the passkey\'s owner',
                 );
             }
 
@@ -230,8 +230,8 @@ readonly class PasskeyAuthentication
                 && $verified->signCount <= $passkey->signCount
             ) {
                 throw PasskeyVerificationException::because(
-                    PasskeyFailureReason::SignCountRegressed,
-                    "the signature counter went from $passkey->signCount to $verified->signCount; the authenticator may have been cloned",
+                    reason: PasskeyFailureReason::SignCountRegressed,
+                    detail: "the signature counter went from $passkey->signCount to $verified->signCount; the authenticator may have been cloned",
                 );
             }
 
@@ -239,8 +239,8 @@ readonly class PasskeyAuthentication
 
             if ($user === null) {
                 throw PasskeyVerificationException::because(
-                    PasskeyFailureReason::UnknownUser,
-                    "user '$passkey->userId' of provider '$passkey->provider' no longer exists",
+                    reason: PasskeyFailureReason::UnknownUser,
+                    detail: "user '$passkey->userId' of provider '$passkey->provider' no longer exists",
                 );
             }
 
@@ -250,16 +250,16 @@ readonly class PasskeyAuthentication
 
             if (!$this->passkeyCredentialRepository->recordUse($passkey, $previousSignCount)) {
                 throw PasskeyVerificationException::because(
-                    PasskeyFailureReason::SignCountRegressed,
-                    'the passkey was used by another sign-in at the same time; the authenticator may have been cloned',
+                    reason: PasskeyFailureReason::SignCountRegressed,
+                    detail: 'the passkey was used by another sign-in at the same time; the authenticator may have been cloned',
                 );
             }
         } catch (PasskeyVerificationException $exception) {
             $this->eventDispatcher->dispatch(new PasskeyLoginFailedEvent(
-                guard: $this->config->guard(),
-                reason: $exception->getReason(),
-                credentialId: $credentialId,
-                ipAddress: $this->currentRequest->get()?->ip(),
+                $this->config->guard(),
+                $exception->getReason(),
+                $credentialId,
+                $this->currentRequest->get()?->ip(),
             ));
 
             throw PasskeyAuthenticationFailedException::fromVerification($exception);

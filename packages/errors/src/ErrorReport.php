@@ -36,19 +36,19 @@ readonly class ErrorReport
         ?RequestContext $request = null,
     ): self {
         return new self(
-            id: bin2hex(random_bytes(16)),
-            message: $throwable->getMessage(),
-            code: $throwable->getCode(),
-            throwable: $throwable,
-            trace: $throwable->getTrace(),
-            file: $throwable->getFile(),
-            line: $throwable->getLine(),
-            severity: $severity,
-            timestamp: $timestamp,
-            context: $throwable instanceof DetailedExceptionInterface ? $throwable->getContext() : '',
-            suggestion: $throwable instanceof DetailedExceptionInterface ? $throwable->getSuggestion() : '',
-            previous: $throwable->getPrevious(),
-            request: $request,
+            bin2hex(random_bytes(16)),
+            $throwable->getMessage(),
+            $throwable->getCode(),
+            $throwable,
+            $throwable->getTrace(),
+            $throwable->getFile(),
+            $throwable->getLine(),
+            $severity,
+            $timestamp,
+            $throwable instanceof DetailedExceptionInterface ? $throwable->getContext() : '',
+            $throwable instanceof DetailedExceptionInterface ? $throwable->getSuggestion() : '',
+            $throwable->getPrevious(),
+            $request,
         );
     }
 }

@@ -33,12 +33,12 @@ function createUserThrottledGuard(
 ): array {
     $clock = new FakeClock('2026-01-01 12:00:00 UTC');
     $currentRequest = new CurrentRequest();
-    $currentRequest->set(new Request(server: ['REMOTE_ADDR' => $clientIp]));
+    $currentRequest->set(new Request(['REMOTE_ADDR' => $clientIp]));
     $throttle = new LoginThrottle(
-        cache: $cache ?? new FakeCache($clock),
-        clock: $clock,
-        currentRequest: $currentRequest,
-        maxAttempts: 3,
+        $cache ?? new FakeCache($clock),
+        $clock,
+        $currentRequest,
+        3,
     );
     $passwordChecks = new stdClass();
     $passwordChecks->count = 0;
@@ -47,16 +47,16 @@ function createUserThrottledGuard(
 
     return [
         'guard' => new SessionGuard(
-            session: $session,
-            provider: new FakeUserProvider(
-                $userExists ? [42 => new FakeAuthenticatable(id: 42)] : [],
+            $session,
+            new FakeUserProvider(
+                $userExists ? [42 => new FakeAuthenticatable(42)] : [],
                 function ($user, array $credentials) use ($passwordChecks): bool {
                     $passwordChecks->count++;
 
                     return $credentials['password'] === 'secret';
                 },
             ),
-            name: 'web',
+            'web',
             loginThrottle: $throttle,
         ),
         'passwordChecks' => $passwordChecks,

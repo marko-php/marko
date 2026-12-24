@@ -56,8 +56,8 @@ it('implements PasswordVerifierInterface', function (): void {
 });
 
 it('accepts the user\'s password and rejects any other', function (): void {
-    $hasher = new BcryptPasswordHasher(cost: 4);
-    $user = new FakeAuthenticatable(id: 1, password: $hasher->hash('secret'));
+    $hasher = new BcryptPasswordHasher(4);
+    $user = new FakeAuthenticatable(1, $hasher->hash('secret'));
     $verifier = new PasswordVerifier($hasher);
 
     expect($verifier->verify($user, 'secret'))->toBeTrue()
@@ -66,7 +66,7 @@ it('accepts the user\'s password and rejects any other', function (): void {
 
 it('only checks the hash, with no other side effects', function (): void {
     $hasher = passwordVerifierTestHasher();
-    $user = new FakeAuthenticatable(id: 1, password: 'hashed:secret');
+    $user = new FakeAuthenticatable(1, 'hashed:secret');
 
     $result = new PasswordVerifier($hasher)->verify($user, 'secret');
 

@@ -392,11 +392,7 @@ Use `describe()` blocks to group related tests. This improves readability and or
 ```php
 describe('Column', function (): void {
     it('creates readonly Column class with name, type, and constraints', function (): void {
-        $column = new Column(
-            name: 'email',
-            type: 'varchar',
-            length: 255,
-        );
+        $column = new Column('email', 'varchar', 255);
 
         expect($column->name)->toBe('email')
             ->and($column->type)->toBe('varchar');
@@ -980,10 +976,7 @@ it('resolves an observer from the container when its event is dispatched', funct
         ->willReturn(new FirstObserver());
 
     $registry = new ObserverRegistry();
-    $registry->register(new ObserverDefinition(
-        observerClass: FirstObserver::class,
-        eventClass: DispatcherTestEvent::class,
-    ));
+    $registry->register(new ObserverDefinition(FirstObserver::class, DispatcherTestEvent::class));
 
     $event = new DispatcherTestEvent();
     new EventDispatcher($container, $registry)->dispatch($event);

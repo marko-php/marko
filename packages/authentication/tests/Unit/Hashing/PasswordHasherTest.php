@@ -67,13 +67,13 @@ it('creates PasswordHasherInterface with needsRehash method', function () {
 });
 
 it('creates BcryptPasswordHasher implementing interface', function () {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
 
     expect($hasher)->toBeInstanceOf(PasswordHasherInterface::class);
 });
 
 it('hashes password with bcrypt algorithm', function () {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
 
     $hash = $hasher->hash('secret');
 
@@ -82,7 +82,7 @@ it('hashes password with bcrypt algorithm', function () {
 });
 
 it('verifies correct password returns true', function () {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
 
     $hash = $hasher->hash('secret');
 
@@ -90,7 +90,7 @@ it('verifies correct password returns true', function () {
 });
 
 it('verifies incorrect password returns false', function () {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
 
     $hash = $hasher->hash('secret');
 
@@ -98,8 +98,8 @@ it('verifies incorrect password returns false', function () {
 });
 
 it('detects when rehash is needed', function () {
-    $lowCostHasher = new BcryptPasswordHasher(cost: 4);
-    $highCostHasher = new BcryptPasswordHasher(cost: 6);
+    $lowCostHasher = new BcryptPasswordHasher(4);
+    $highCostHasher = new BcryptPasswordHasher(6);
 
     $hash = $lowCostHasher->hash('secret');
 
@@ -107,7 +107,7 @@ it('detects when rehash is needed', function () {
 });
 
 it('supports configurable cost parameter', function () {
-    $hasher = new BcryptPasswordHasher(cost: 5);
+    $hasher = new BcryptPasswordHasher(5);
 
     $hash = $hasher->hash('secret');
 
@@ -120,7 +120,7 @@ it('uses default cost of 12', function () {
 });
 
 it('hashes password to non-readable format', function () {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
     $password = 'my-secret-password';
 
     $hash = $hasher->hash($password);
@@ -131,7 +131,7 @@ it('hashes password to non-readable format', function () {
 });
 
 it('produces different hash for same password', function () {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
     $password = 'same-password';
 
     $hash1 = $hasher->hash($password);
@@ -143,8 +143,8 @@ it('produces different hash for same password', function () {
 });
 
 it('detects rehash needed for lower cost', function () {
-    $lowCostHasher = new BcryptPasswordHasher(cost: 4);
-    $higherCostHasher = new BcryptPasswordHasher(cost: 6);
+    $lowCostHasher = new BcryptPasswordHasher(4);
+    $higherCostHasher = new BcryptPasswordHasher(6);
 
     $hashWithLowCost = $lowCostHasher->hash('secret');
 
@@ -152,7 +152,7 @@ it('detects rehash needed for lower cost', function () {
 });
 
 it('detects no rehash needed for same cost', function () {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
 
     $hash = $hasher->hash('secret');
 
@@ -160,7 +160,7 @@ it('detects no rehash needed for same cost', function () {
 });
 
 it('uses custom cost when provided', function () {
-    $hasher = new BcryptPasswordHasher(cost: 5);
+    $hasher = new BcryptPasswordHasher(5);
 
     $hash = $hasher->hash('secret');
 
@@ -168,7 +168,7 @@ it('uses custom cost when provided', function () {
 });
 
 it('validates minimum cost requirement', function () {
-    $hasher = new BcryptPasswordHasher(cost: 3);
+    $hasher = new BcryptPasswordHasher(3);
 
     expect(fn () => $hasher->hash('secret'))
         ->toThrow(ValueError::class);
@@ -189,7 +189,7 @@ it('creates PasswordHasherInterface with verifyDummy method', function () {
 });
 
 it('verifies dummy passwords against a well-formed bcrypt hash of the configured cost', function () {
-    $hasher = new BcryptPasswordHasher(cost: 5);
+    $hasher = new BcryptPasswordHasher(5);
     $dummyHash = new ReflectionMethod($hasher, 'dummyHash')->invoke($hasher);
 
     $info = password_get_info($dummyHash);
@@ -208,14 +208,14 @@ it('uses the default cost for the dummy hash when none is configured', function 
 });
 
 it('rejects a password longer than 72 bytes instead of silently truncating it', function () {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
 
     expect(fn () => $hasher->hash(str_repeat('a', 73)))
         ->toThrow(InvalidPasswordException::class, 'Password is longer than 72 bytes');
 });
 
 it('counts bytes rather than characters when enforcing the 72-byte limit', function () {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
 
     // 37 two-byte characters = 74 bytes
     expect(fn () => $hasher->hash(str_repeat('é', 37)))
@@ -223,14 +223,14 @@ it('counts bytes rather than characters when enforcing the 72-byte limit', funct
 });
 
 it('rejects a password containing a NUL byte with a specific exception', function () {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
 
     expect(fn () => $hasher->hash("secret\0suffix"))
         ->toThrow(InvalidPasswordException::class, 'Password contains a NUL byte');
 });
 
 it('accepts a password of exactly 72 bytes', function () {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
     $password = str_repeat('a', 72);
 
     $hash = $hasher->hash($password);
@@ -239,7 +239,7 @@ it('accepts a password of exactly 72 bytes', function () {
 });
 
 it('returns false when verifying a password longer than 72 bytes', function () {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
     $hash = $hasher->hash(str_repeat('a', 72));
 
     // bcrypt would otherwise ignore the 73rd byte and report a match
@@ -247,14 +247,14 @@ it('returns false when verifying a password longer than 72 bytes', function () {
 });
 
 it('returns false when verifying a password containing a NUL byte', function () {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
     $hash = $hasher->hash('secret');
 
     expect($hasher->verify("secret\0", $hash))->toBeFalse();
 });
 
 it('does not throw when a dummy verification receives an unhashable password', function () {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
 
     $hasher->verifyDummy(str_repeat('a', 100));
     $hasher->verifyDummy("secret\0suffix");
@@ -263,7 +263,7 @@ it('does not throw when a dummy verification receives an unhashable password', f
 });
 
 it('runs the dummy verification when rejecting an oversize password', function () {
-    $hasher = new DummyCallRecordingPasswordHasher(cost: 4);
+    $hasher = new DummyCallRecordingPasswordHasher(4);
     $hash = $hasher->hash(str_repeat('a', 72));
     $oversize = str_repeat('a', 72) . 'Y';
 
@@ -274,8 +274,8 @@ it('runs the dummy verification when rejecting an oversize password', function (
 });
 
 it('spends the configured cost on the dummy verification', function () {
-    $cheapHasher = new BcryptPasswordHasher(cost: 4);
-    $costlyHasher = new BcryptPasswordHasher(cost: 10);
+    $cheapHasher = new BcryptPasswordHasher(4);
+    $costlyHasher = new BcryptPasswordHasher(10);
 
     // Cost 10 does 64x the rounds of cost 4. Each timing is the fastest of several runs: load only makes a
     // run slower, so the minimum stays close to the real cost where a single sample would not.
@@ -295,7 +295,7 @@ it('spends the configured cost on the dummy verification', function () {
 });
 
 it('does not run the dummy verification for a password it can check', function () {
-    $hasher = new DummyCallRecordingPasswordHasher(cost: 4);
+    $hasher = new DummyCallRecordingPasswordHasher(4);
     $hash = $hasher->hash('secret');
 
     expect($hasher->verify('secret', $hash))->toBeTrue()
@@ -304,7 +304,7 @@ it('does not run the dummy verification for a password it can check', function (
 });
 
 it('verifies a password over 72 bytes against an argon2 hash', function () {
-    $hasher = new DummyCallRecordingPasswordHasher(cost: 4);
+    $hasher = new DummyCallRecordingPasswordHasher(4);
     $password = str_repeat('a', 100);
     $hash = password_hash($password, PASSWORD_ARGON2ID, ['memory_cost' => 1024, 'time_cost' => 1, 'threads' => 1]);
 
@@ -314,7 +314,7 @@ it('verifies a password over 72 bytes against an argon2 hash', function () {
 })->skip(!defined('PASSWORD_ARGON2ID'), 'PHP has no Argon2');
 
 it('still refuses a password over 72 bytes against a bcrypt hash of any prefix', function (string $prefix) {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
     $password = str_repeat('a', 72);
     $hash = $prefix . substr($hasher->hash($password), 4);
 
@@ -324,7 +324,7 @@ it('still refuses a password over 72 bytes against a bcrypt hash of any prefix',
 })->with(['$2a$', '$2b$', '$2x$', '$2y$']);
 
 it('builds InvalidPasswordException with context and suggestion', function () {
-    $tooLong = InvalidPasswordException::tooLong(72, 80);
+    $tooLong = InvalidPasswordException::tooLong(maxBytes: 72, actualBytes: 80);
     $nulByte = InvalidPasswordException::containsNulByte();
 
     expect($tooLong)->toBeInstanceOf(AuthException::class)

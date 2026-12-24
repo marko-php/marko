@@ -61,13 +61,13 @@ describe('ManifestParser cached modules', function (): void {
         unlink($dir . '/composer.json');
 
         $manifest = (new ManifestParser())->parseCached(new CachedModule(
-            name: 'acme/blog',
-            version: '2.1.0',
-            path: $dir,
-            source: 'app',
-            require: ['marko/core' => '*'],
-            autoload: ['Acme\\Blog\\' => 'src/'],
-            extra: ['marko' => ['module' => true]],
+            'acme/blog',
+            '2.1.0',
+            $dir,
+            'app',
+            ['marko/core' => '*'],
+            ['Acme\\Blog\\' => 'src/'],
+            ['marko' => ['module' => true]],
         ));
         cachedManifestCleanup($dir);
 
@@ -87,10 +87,10 @@ describe('ManifestParser cached modules', function (): void {
         );
 
         $manifest = (new ManifestParser())->parseCached(new CachedModule(
-            name: 'acme/blog',
-            version: '2.1.0',
-            path: $dir,
-            source: 'vendor',
+            'acme/blog',
+            '2.1.0',
+            $dir,
+            'vendor',
         ));
         cachedManifestCleanup($dir);
 
@@ -105,10 +105,10 @@ describe('ManifestParser cached modules', function (): void {
         $dir = cachedManifestModule("<?php return ['fallbacks' => ['A' => 'B', 'C' => fn (): string => 'd']];");
 
         $manifest = (new ManifestParser())->parseCached(new CachedModule(
-            name: 'acme/blog',
-            version: '2.1.0',
-            path: $dir,
-            source: 'vendor',
+            'acme/blog',
+            '2.1.0',
+            $dir,
+            'vendor',
         ));
         cachedManifestCleanup($dir);
 
@@ -121,10 +121,10 @@ describe('ManifestParser cached modules', function (): void {
 
         try {
             (new ManifestParser())->parseCached(new CachedModule(
-                name: 'acme/blog',
-                version: '2.1.0',
-                path: $dir,
-                source: 'vendor',
+                'acme/blog',
+                '2.1.0',
+                $dir,
+                'vendor',
             ));
             $caught = null;
         } catch (ModuleException $e) {

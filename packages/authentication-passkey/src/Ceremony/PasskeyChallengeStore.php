@@ -77,8 +77,8 @@ readonly class PasskeyChallengeStore
             || ($pending['owner'] ?? null) !== $owner
         ) {
             throw PasskeyVerificationException::because(
-                PasskeyFailureReason::ChallengeMismatch,
-                "no $ceremony challenge is pending for this session (never issued, already used, or issued to another user)",
+                reason: PasskeyFailureReason::ChallengeMismatch,
+                detail: "no $ceremony challenge is pending for this session (never issued, already used, or issued to another user)",
             );
         }
 
@@ -89,8 +89,8 @@ readonly class PasskeyChallengeStore
             || $age > Durations::toSeconds($this->config->timeout())
         ) {
             throw PasskeyVerificationException::because(
-                PasskeyFailureReason::ChallengeMismatch,
-                "the $ceremony challenge expired $age seconds after it was issued",
+                reason: PasskeyFailureReason::ChallengeMismatch,
+                detail: "the $ceremony challenge expired $age seconds after it was issued",
             );
         }
 
@@ -98,8 +98,8 @@ readonly class PasskeyChallengeStore
 
         if ($challenge === null) {
             throw PasskeyVerificationException::because(
-                PasskeyFailureReason::ChallengeMismatch,
-                "the stored $ceremony challenge is not base64url",
+                reason: PasskeyFailureReason::ChallengeMismatch,
+                detail: "the stored $ceremony challenge is not base64url",
             );
         }
 

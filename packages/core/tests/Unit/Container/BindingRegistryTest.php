@@ -18,8 +18,8 @@ it('registers bindings from module manifest to container', function (): void {
     $registry = new BindingRegistry($container);
 
     $module = new ModuleManifest(
-        name: 'vendor/payment',
-        version: '1.0.0',
+        'vendor/payment',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => StripePayment::class,
         ],
@@ -37,8 +37,8 @@ it('allows app module to override vendor module binding', function (): void {
     $registry = new BindingRegistry($container);
 
     $vendorModule = new ModuleManifest(
-        name: 'vendor/payment',
-        version: '1.0.0',
+        'vendor/payment',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => StripePayment::class,
         ],
@@ -46,8 +46,8 @@ it('allows app module to override vendor module binding', function (): void {
     );
 
     $appModule = new ModuleManifest(
-        name: 'app/payment',
-        version: '1.0.0',
+        'app/payment',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => PayPalPayment::class,
         ],
@@ -66,8 +66,8 @@ it('allows modules directory to override vendor binding', function (): void {
     $registry = new BindingRegistry($container);
 
     $vendorModule = new ModuleManifest(
-        name: 'vendor/payment',
-        version: '1.0.0',
+        'vendor/payment',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => StripePayment::class,
         ],
@@ -75,8 +75,8 @@ it('allows modules directory to override vendor binding', function (): void {
     );
 
     $modulesModule = new ModuleManifest(
-        name: 'custom/payment',
-        version: '1.0.0',
+        'custom/payment',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => SquarePayment::class,
         ],
@@ -95,8 +95,8 @@ it('allows app to override modules directory binding', function (): void {
     $registry = new BindingRegistry($container);
 
     $modulesModule = new ModuleManifest(
-        name: 'custom/payment',
-        version: '1.0.0',
+        'custom/payment',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => SquarePayment::class,
         ],
@@ -104,8 +104,8 @@ it('allows app to override modules directory binding', function (): void {
     );
 
     $appModule = new ModuleManifest(
-        name: 'app/payment',
-        version: '1.0.0',
+        'app/payment',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => PayPalPayment::class,
         ],
@@ -124,8 +124,8 @@ it('throws BindingConflictException when same-priority modules bind same interfa
     $registry = new BindingRegistry($container);
 
     $vendorModule1 = new ModuleManifest(
-        name: 'vendor/stripe',
-        version: '1.0.0',
+        'vendor/stripe',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => StripePayment::class,
         ],
@@ -133,8 +133,8 @@ it('throws BindingConflictException when same-priority modules bind same interfa
     );
 
     $vendorModule2 = new ModuleManifest(
-        name: 'vendor/paypal',
-        version: '1.0.0',
+        'vendor/paypal',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => PayPalPayment::class,
         ],
@@ -152,8 +152,8 @@ it('includes both module names in BindingConflictException message', function ()
     $registry = new BindingRegistry($container);
 
     $vendorModule1 = new ModuleManifest(
-        name: 'vendor/stripe',
-        version: '1.0.0',
+        'vendor/stripe',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => StripePayment::class,
         ],
@@ -161,8 +161,8 @@ it('includes both module names in BindingConflictException message', function ()
     );
 
     $vendorModule2 = new ModuleManifest(
-        name: 'vendor/paypal',
-        version: '1.0.0',
+        'vendor/paypal',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => PayPalPayment::class,
         ],
@@ -189,8 +189,8 @@ it('includes resolution suggestions in BindingConflictException', function (): v
     $registry = new BindingRegistry($container);
 
     $vendorModule1 = new ModuleManifest(
-        name: 'vendor/stripe',
-        version: '1.0.0',
+        'vendor/stripe',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => StripePayment::class,
         ],
@@ -198,8 +198,8 @@ it('includes resolution suggestions in BindingConflictException', function (): v
     );
 
     $vendorModule2 = new ModuleManifest(
-        name: 'vendor/paypal',
-        version: '1.0.0',
+        'vendor/paypal',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => PayPalPayment::class,
         ],
@@ -225,8 +225,8 @@ it('resolves interface to bound implementation via container', function (): void
     $registry = new BindingRegistry($container);
 
     $module = new ModuleManifest(
-        name: 'vendor/payment',
-        version: '1.0.0',
+        'vendor/payment',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => StripePayment::class,
         ],
@@ -247,8 +247,8 @@ it('marks classes as singletons from list-style singletons without registering a
     $registry = new BindingRegistry($container);
 
     $module = new ModuleManifest(
-        name: 'vendor/auth',
-        version: '1.0.0',
+        'vendor/auth',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => StripePayment::class,
         ],
@@ -274,8 +274,8 @@ it('processes bindings in module load order', function (): void {
     // Simulate the order modules are loaded by the dependency resolver
     // Modules at different priority levels are loaded in the order they're passed
     $vendorModule = new ModuleManifest(
-        name: 'vendor/payment',
-        version: '1.0.0',
+        'vendor/payment',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => StripePayment::class,
         ],
@@ -283,8 +283,8 @@ it('processes bindings in module load order', function (): void {
     );
 
     $modulesModule = new ModuleManifest(
-        name: 'custom/payment',
-        version: '1.0.0',
+        'custom/payment',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => SquarePayment::class,
         ],
@@ -292,8 +292,8 @@ it('processes bindings in module load order', function (): void {
     );
 
     $appModule = new ModuleManifest(
-        name: 'app/payment',
-        version: '1.0.0',
+        'app/payment',
+        '1.0.0',
         bindings: [
             PaymentInterface::class => PayPalPayment::class,
         ],
@@ -315,8 +315,8 @@ it('uses a fallback when no module binds the interface', function (string|Closur
     $registry = new BindingRegistry($container);
 
     $registry->registerFallbacks(new ModuleManifest(
-        name: 'vendor/payment',
-        version: '1.0.0',
+        'vendor/payment',
+        '1.0.0',
         fallbacks: [PaymentInterface::class => $fallback],
         source: 'vendor',
     ));
@@ -337,14 +337,14 @@ it('uses a binding instead of a fallback', function (
     $registry = new BindingRegistry($container);
 
     $binder = new ModuleManifest(
-        name: 'binder',
-        version: '1.0.0',
+        'binder',
+        '1.0.0',
         bindings: [PaymentInterface::class => PayPalPayment::class],
         source: $bindingSource,
     );
     $fallbacker = new ModuleManifest(
-        name: 'fallbacker',
-        version: '1.0.0',
+        'fallbacker',
+        '1.0.0',
         fallbacks: [PaymentInterface::class => StripePayment::class],
         source: $fallbackSource,
     );
@@ -380,14 +380,14 @@ it('uses a map-style singletons entry instead of a fallback', function (): void 
     $registry = new BindingRegistry($container);
 
     $registry->registerModule(new ModuleManifest(
-        name: 'vendor/binder',
-        version: '1.0.0',
+        'vendor/binder',
+        '1.0.0',
         singletons: [PaymentInterface::class => PayPalPayment::class],
         source: 'vendor',
     ));
     $registry->registerFallbacks(new ModuleManifest(
-        name: 'app/fallbacker',
-        version: '1.0.0',
+        'app/fallbacker',
+        '1.0.0',
         fallbacks: [PaymentInterface::class => StripePayment::class],
         source: 'app',
     ));
@@ -401,14 +401,14 @@ it('uses the fallback of the higher tier', function (bool $higherLoadsFirst): vo
     $registry = new BindingRegistry($container);
 
     $higher = new ModuleManifest(
-        name: 'app/payment',
-        version: '1.0.0',
+        'app/payment',
+        '1.0.0',
         fallbacks: [PaymentInterface::class => PayPalPayment::class],
         source: 'app',
     );
     $lower = new ModuleManifest(
-        name: 'vendor/payment',
-        version: '1.0.0',
+        'vendor/payment',
+        '1.0.0',
         fallbacks: [PaymentInterface::class => StripePayment::class],
         source: 'vendor',
     );
@@ -427,8 +427,8 @@ it('throws when two modules of the same tier declare a fallback for the same int
     $registry = new BindingRegistry(new Container());
 
     $registry->registerFallbacks(new ModuleManifest(
-        name: 'vendor/stripe',
-        version: '1.0.0',
+        'vendor/stripe',
+        '1.0.0',
         fallbacks: [PaymentInterface::class => StripePayment::class],
         source: 'vendor',
     ));
@@ -437,8 +437,8 @@ it('throws when two modules of the same tier declare a fallback for the same int
 
     try {
         $registry->registerFallbacks(new ModuleManifest(
-            name: 'vendor/paypal',
-            version: '1.0.0',
+            'vendor/paypal',
+            '1.0.0',
             fallbacks: [PaymentInterface::class => PayPalPayment::class],
             source: 'vendor',
         ));

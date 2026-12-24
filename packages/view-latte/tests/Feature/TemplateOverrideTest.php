@@ -283,7 +283,7 @@ describe('Latte template overrides', function (): void {
                 'vendor/acme/blog' => ['name' => 'acme/blog', 'files' => ['post/show' => 'VENDOR-SHOW']],
                 'app/blog' => ['name' => 'app/blog'],
             ],
-            autoRefresh: false,
+            false,
         );
 
         TestConsole::boot($base)->run('view:cache')->assertSuccessful();

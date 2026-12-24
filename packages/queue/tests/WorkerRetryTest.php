@@ -171,20 +171,20 @@ function createWorkerRetryWorker(
     $failed = Helpers::createStubFailedJobRepository();
     $events = new FakeEventDispatcher();
     $envelope = new JobEnvelope(
-        EncryptionConfigs::create(key: 'retry-key'),
+        EncryptionConfigs::create('retry-key'),
     );
     $config = new QueueConfig(new FakeConfigRepository(['queue.queue' => 'default', 'queue.max_attempts' => 3]));
     $runner = new JobRunner(new Container(), new FakeEventDispatcher());
 
     $worker = new Worker(
         $queue,
-        new FailedJobHandler($failed, $envelope, $runner, $events, $clock, logger: new FakeLogger()),
+        new FailedJobHandler($failed, $envelope, $runner, $events, $clock, new FakeLogger()),
         $config,
         $runner,
         new RetryPolicy($config, $clock),
-        clock: new FakeClock(),
-        logger: new FakeLogger(),
-        requestStateResetter: new RequestStateResetter(new Container()),
+        new FakeClock(),
+        new FakeLogger(),
+        new RequestStateResetter(new Container()),
     );
 
     return ['worker' => $worker, 'failed' => $failed, 'events' => $events];
@@ -214,7 +214,7 @@ describe('Worker self-release', function (): void {
         'releases a job that asked for it after the delay it asked for, without counting an exception',
         function (): void {
             $clock = new FakeClock('2026-10-31 12:00:00');
-            $queue = new WorkerRetryPersistingQueue(new WorkerRetryPollingJob(maxAttempts: 5));
+            $queue = new WorkerRetryPersistingQueue(new WorkerRetryPollingJob(5));
             ['worker' => $worker] = createWorkerRetryWorker($queue, $clock);
 
             $worker->work(once: true);
@@ -266,7 +266,7 @@ describe('Worker retry deadline', function (): void {
         ['worker' => $worker, 'failed' => $failed, 'events' => $events] = createWorkerRetryWorker($queue, $clock);
 
         // Attempts run at 12:00:00, 12:01:00, ..., the sixth at 12:05:00, the deadline
-        runWorkerRetryAttempts($worker, $clock, 6, secondsBetween: 60);
+        runWorkerRetryAttempts($worker, $clock, 6, 60);
 
         expect($queue->deleted)->toBeTrue()
             ->and($failed->count())->toBe(1)

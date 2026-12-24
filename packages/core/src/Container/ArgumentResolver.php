@@ -47,14 +47,18 @@ class ArgumentResolver
             if (!isset($parameters[$name])) {
                 if ($inheritedFrom !== null) {
                     throw ArgumentException::unknownInheritedParameter(
-                        $class->getName(),
-                        (string) $name,
-                        $inheritedFrom,
-                        array_keys($parameters),
+                        replacement: $class->getName(),
+                        parameter: (string) $name,
+                        replacedClass: $inheritedFrom,
+                        availableParameters: array_keys($parameters),
                     );
                 }
 
-                throw ArgumentException::unknownParameter($class->getName(), (string) $name, array_keys($parameters));
+                throw ArgumentException::unknownParameter(
+                    class: $class->getName(),
+                    parameter: (string) $name,
+                    availableParameters: array_keys($parameters),
+                );
             }
 
             $this->validateValue($parameters[$name], $value, $class->getName(), $acceptObjects);
@@ -71,7 +75,7 @@ class ArgumentResolver
         bool $acceptObjects = false,
     ): void {
         if ($parameter->isVariadic()) {
-            throw ArgumentException::variadicParameter($class, $parameter->getName());
+            throw ArgumentException::variadicParameter(class: $class, parameter: $parameter->getName());
         }
 
         if ($value instanceof Closure) {
@@ -97,7 +101,11 @@ class ArgumentResolver
         $type = $parameter->getType();
 
         if (!$type instanceof ReflectionNamedType) {
-            throw ArgumentException::ambiguousType($class, $parameter->getName(), (string) $type);
+            throw ArgumentException::ambiguousType(
+                class: $class,
+                parameter: $parameter->getName(),
+                type: (string) $type,
+            );
         }
 
         if ($type->isBuiltin()) {
@@ -161,10 +169,10 @@ class ArgumentResolver
             && !$this->matchesType($type, $result, $parameter)
         ) {
             throw ArgumentException::typeMismatch(
-                $class,
-                $parameter->getName(),
-                (string) $type,
-                get_debug_type($result),
+                class: $class,
+                parameter: $parameter->getName(),
+                expectedType: (string) $type,
+                actualType: get_debug_type($result),
             );
         }
 
@@ -257,10 +265,10 @@ class ArgumentResolver
 
         if (is_object($value)) {
             throw ArgumentException::objectInstance(
-                $class,
-                $parameter->getName(),
-                $value::class,
-                $value instanceof UnitEnum ? $value->name : null,
+                class: $class,
+                parameter: $parameter->getName(),
+                instanceClass: $value::class,
+                enumCase: $value instanceof UnitEnum ? $value->name : null,
             );
         }
 
@@ -272,11 +280,21 @@ class ArgumentResolver
                 && !interface_exists($value)
             )
         ) {
-            throw ArgumentException::typeMismatch($class, $parameter->getName(), $type, get_debug_type($value));
+            throw ArgumentException::typeMismatch(
+                class: $class,
+                parameter: $parameter->getName(),
+                expectedType: $type,
+                actualType: get_debug_type($value),
+            );
         }
 
         if (!is_a($value, $type, true)) {
-            throw ArgumentException::classDoesNotSatisfyType($class, $parameter->getName(), $type, $value);
+            throw ArgumentException::classDoesNotSatisfyType(
+                class: $class,
+                parameter: $parameter->getName(),
+                expectedType: $type,
+                givenClass: $value,
+            );
         }
     }
 
@@ -296,11 +314,20 @@ class ArgumentResolver
                 || is_int($value),
             'bool' => is_bool($value),
             'array', 'iterable' => is_array($value),
-            default => throw ArgumentException::ambiguousType($class, $parameter->getName(), $type),
+            default => throw ArgumentException::ambiguousType(
+                class: $class,
+                parameter: $parameter->getName(),
+                type: $type,
+            ),
         };
 
         if (!$matches) {
-            throw ArgumentException::typeMismatch($class, $parameter->getName(), $type, get_debug_type($value));
+            throw ArgumentException::typeMismatch(
+                class: $class,
+                parameter: $parameter->getName(),
+                expectedType: $type,
+                actualType: get_debug_type($value),
+            );
         }
     }
 }

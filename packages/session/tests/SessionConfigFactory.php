@@ -30,17 +30,17 @@ class SessionConfigFactory
         int $gcDivisor = 100,
     ): SessionConfig {
         return new SessionConfig(
-            lifetime: Durations::ofMinutes($lifetimeMinutes, 'session.lifetime'),
-            expireOnClose: $expireOnClose,
-            path: $path,
-            cookieName: $cookieName,
-            cookiePath: $cookiePath,
-            cookieDomain: $cookieDomain,
-            cookieSecure: $cookieSecure,
-            cookieHttpOnly: $cookieHttpOnly,
-            cookieSameSite: $cookieSameSite,
-            gcProbability: $gcProbability,
-            gcDivisor: $gcDivisor,
+            Durations::ofMinutes($lifetimeMinutes, 'session.lifetime'),
+            $expireOnClose,
+            $path,
+            $cookieName,
+            $cookiePath,
+            $cookieDomain,
+            $cookieSecure,
+            $cookieHttpOnly,
+            $cookieSameSite,
+            $gcProbability,
+            $gcDivisor,
         );
     }
 }

@@ -118,7 +118,7 @@ readonly class PluginArrangement
     ): array {
         $arrayAt = fn (mixed $value, string $at): array => is_array($value)
             ? $value
-            : throw DiscoveryCacheException::malformed($path, "$at must be an array");
+            : throw DiscoveryCacheException::malformed(path: $path, reason: "$at must be an array");
         $result = [];
 
         foreach ($arrayAt($data, "pluginArrangement['$key']") as $targetClass => $methods) {
@@ -146,7 +146,7 @@ readonly class PluginArrangement
         string $path,
     ): array {
         if (!is_array($chain)) {
-            throw DiscoveryCacheException::malformed($path, "$at must be an array");
+            throw DiscoveryCacheException::malformed(path: $path, reason: "$at must be an array");
         }
 
         $entries = [];
@@ -167,7 +167,10 @@ readonly class PluginArrangement
                     || $entry['switchedBy'] === null
                 )
             ) {
-                throw DiscoveryCacheException::malformed($path, "$at has an entry that is not a chain entry");
+                throw DiscoveryCacheException::malformed(
+                    path: $path,
+                    reason: "$at has an entry that is not a chain entry",
+                );
             }
 
             $entries[] = new PluginChainEntry(...$entry);
@@ -186,7 +189,7 @@ readonly class PluginArrangement
     ): string {
         return is_string($module)
             ? $module
-            : throw DiscoveryCacheException::malformed($path, "$at must be a module name");
+            : throw DiscoveryCacheException::malformed(path: $path, reason: "$at must be a module name");
     }
 
     /**
@@ -207,7 +210,10 @@ readonly class PluginArrangement
             !is_array($lists)
             || !array_all($lists, fn (mixed $list): bool => $isList($list))
         ) {
-            throw DiscoveryCacheException::malformed($path, "$at must hold lists with a module and plugins");
+            throw DiscoveryCacheException::malformed(
+                path: $path,
+                reason: "$at must hold lists with a module and plugins",
+            );
         }
 
         return array_values($lists);
@@ -226,7 +232,7 @@ readonly class PluginArrangement
             !is_array($list)
             || !array_all($list, is_string(?))
         ) {
-            throw DiscoveryCacheException::malformed($path, "$at must be a list of plugin classes");
+            throw DiscoveryCacheException::malformed(path: $path, reason: "$at must be a list of plugin classes");
         }
 
         return array_values($list);

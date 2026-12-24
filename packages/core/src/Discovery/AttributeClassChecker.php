@@ -122,7 +122,12 @@ class AttributeClassChecker
             && $this->namespaceOf($name) === (new ClassFileParser($this))->declaredNamespace($file)
             && !class_exists($name)
         ) {
-            throw ModuleException::missingAttributeUseLine($name, $label, $file, $marko);
+            throw ModuleException::missingAttributeUseLine(
+                attributeClass: $name,
+                subject: $label,
+                filePath: $file,
+                markoAttributeClass: $marko,
+            );
         }
     }
 
@@ -253,14 +258,24 @@ class AttributeClassChecker
 
             throw MarkoException::extractMissingClass($e) === null
                 ? $e
-                : ModuleException::missingAttributeParent($name, $subject, $file, $e);
+                : ModuleException::missingAttributeParent(
+                    attributeClass: $name,
+                    subject: $subject,
+                    filePath: $file,
+                    previous: $e,
+                );
         }
 
         if ($marko !== null) {
-            throw ModuleException::missingAttributeUseLine($name, $subject, $file, $marko);
+            throw ModuleException::missingAttributeUseLine(
+                attributeClass: $name,
+                subject: $subject,
+                filePath: $file,
+                markoAttributeClass: $marko,
+            );
         }
 
-        throw ModuleException::missingAttributeClass($name, $subject, $file);
+        throw ModuleException::missingAttributeClass(attributeClass: $name, subject: $subject, filePath: $file);
     }
 
     /**

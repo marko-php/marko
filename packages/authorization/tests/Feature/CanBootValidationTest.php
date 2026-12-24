@@ -251,7 +251,7 @@ function canBootCleanup(
 function canBootApplication(
     string $base,
 ): Application {
-    return new Application(vendorPath: "$base/vendor", modulesPath: "$base/modules", appPath: "$base/app");
+    return new Application("$base/vendor", "$base/modules", "$base/app");
 }
 
 /**
@@ -279,7 +279,7 @@ function canBootDiscoveryCache(
 function canBootRequest(
     string $uri,
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri]);
+    return new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri]);
 }
 
 describe('#[Can] boot validation', function (): void {
@@ -447,7 +447,7 @@ describe('#[Can] boot validation', function (): void {
         $app->initialize();
 
         // What the HTTP test client's actingAs() does: replace the guard after boot.
-        $guard = new FakeGuard(name: 'session');
+        $guard = new FakeGuard('session');
         $guard->setUser(new CanBootUser());
         $app->container->get(AuthManager::class)->useGuard('session', $guard);
         $app->container->get(GateInterface::class)->define(
@@ -469,7 +469,7 @@ describe('#[Can] boot validation', function (): void {
 
         $middleware = $app->container->get(AuthorizationMiddleware::class);
 
-        $guard = new FakeGuard(name: 'session');
+        $guard = new FakeGuard('session');
         $guard->setUser(new CanBootUser());
         $app->container->get(AuthManager::class)->useGuard('session', $guard);
         $app->container->get(GateInterface::class)->define(

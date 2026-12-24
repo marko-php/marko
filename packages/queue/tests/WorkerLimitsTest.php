@@ -254,7 +254,7 @@ function createLimitsWorker(
     $logger = new FakeLogger();
 
     $envelope = new JobEnvelope(
-        EncryptionConfigs::create(key: 'worker-limits-key'),
+        EncryptionConfigs::create('worker-limits-key'),
     );
     $worker = new LimitsTestWorker(
         $queue,
@@ -301,7 +301,7 @@ describe('Worker job timeout', function (): void {
         $queue = new LimitsRecordingQueue([limitsJob('job-1')]);
         ['worker' => $worker] = createLimitsWorker($queue, $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(30)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(30)));
 
         expect($process->calls)->toBe(['listen', 'startTimer:30', 'cancelTimer', 'stopListening'])
             ->and($queue->log)->toContain('delete:job-1');
@@ -312,7 +312,7 @@ describe('Worker job timeout', function (): void {
         $queue = new LimitsRecordingQueue([limitsJob('job-1')]);
         ['worker' => $worker] = createLimitsWorker($queue, $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromMilliseconds(1500)));
+        $worker->work(options: new WorkerOptions(Duration::fromMilliseconds(1500)));
 
         expect($process->timers)->toEqual([Duration::fromMilliseconds(1500)]);
     });
@@ -324,7 +324,7 @@ describe('Worker job timeout', function (): void {
             $queue = new LimitsRecordingQueue([limitsJob('job-1', timeout: 7)]);
             ['worker' => $worker] = createLimitsWorker($queue, $process);
 
-            $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(30)));
+            $worker->work(options: new WorkerOptions(Duration::fromSeconds(30)));
 
             expect($process->timers)->toEqual([Duration::fromSeconds(7)]);
         },
@@ -334,7 +334,7 @@ describe('Worker job timeout', function (): void {
         $process = new FakeProcessControl();
         ['worker' => $worker] = createLimitsWorker(new LimitsRecordingQueue([limitsJob('job-1')]), $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(0)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(0)));
 
         expect($process->timers)->toBeEmpty()
             ->and($process->calls)->toBe(['listen', 'stopListening']);
@@ -344,7 +344,7 @@ describe('Worker job timeout', function (): void {
         $process = new FakeProcessControl();
         ['worker' => $worker] = createLimitsWorker(new LimitsRecordingQueue([limitsJob('job-1')]), $process);
 
-        $worker->work(options: new WorkerOptions(timeout: null));
+        $worker->work(options: new WorkerOptions(null));
 
         expect($process->timers)->toBeEmpty()
             ->and($process->calls)->toBe(['listen', 'stopListening']);
@@ -354,7 +354,7 @@ describe('Worker job timeout', function (): void {
         $process = new FakeProcessControl();
         ['worker' => $worker] = createLimitsWorker(new LimitsRecordingQueue([limitsJob('job-1')]), $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(0)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(0)));
 
         expect($process->calls)->toBe(['listen', 'stopListening']);
     });
@@ -367,7 +367,7 @@ describe('Worker job timeout', function (): void {
         ]);
         ['worker' => $worker, 'failed' => $failed, 'logger' => $logger] = createLimitsWorker($queue, $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(5)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(5)));
         $logged = limitsLogged($logger);
 
         expect($failed->find('slow'))->not->toBeNull()
@@ -382,10 +382,10 @@ describe('Worker job timeout', function (): void {
 
     it('releases a timed-out job with its backoff when it has attempts left', function (): void {
         $process = new FakeProcessControl();
-        $queue = new LimitsRecordingQueue([limitsJob('slow', fn () => $process->fireTimer(), maxAttempts: 3)]);
+        $queue = new LimitsRecordingQueue([limitsJob('slow', fn () => $process->fireTimer(), 3)]);
         ['worker' => $worker, 'failed' => $failed] = createLimitsWorker($queue, $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(5)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(5)));
 
         expect($queue->log)->toBe(['pop:slow', 'release:slow:15'])
             ->and($failed->count())->toBe(0)
@@ -394,11 +394,11 @@ describe('Worker job timeout', function (): void {
 
     it('counts a timed-out attempt as an exception toward maxExceptions', function (): void {
         $process = new FakeProcessControl();
-        $job = limitsJob('slow', fn () => $process->fireTimer(), maxAttempts: 3);
+        $job = limitsJob('slow', fn () => $process->fireTimer(), 3);
         $queue = new LimitsRecordingQueue([$job]);
         ['worker' => $worker] = createLimitsWorker($queue, $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(5)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(5)));
 
         expect($job->exceptions)->toBe(1);
     });
@@ -409,7 +409,7 @@ describe('Worker job timeout', function (): void {
         $queue = new LimitsRecordingQueue([$job]);
         ['worker' => $worker] = createLimitsWorker($queue, $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(5)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(5)));
 
         expect($job->failedWith)->toHaveCount(1)
             ->and($job->failedWith[0])->toBeInstanceOf(JobTimedOutException::class)
@@ -426,7 +426,7 @@ describe('Worker job timeout', function (): void {
         $job->setId('slow');
         ['worker' => $worker] = createLimitsWorker(new LimitsRecordingQueue([$job]), $process, container: $container);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(5)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(5)));
 
         expect($recorder->failedWith)->toHaveCount(1)
             ->and($recorder->failedWith[0])->toBeInstanceOf(JobTimedOutException::class)
@@ -435,10 +435,10 @@ describe('Worker job timeout', function (): void {
 
     it('does not call failed() on a timed-out attempt that is released for a retry', function (): void {
         $process = new FakeProcessControl();
-        $job = limitsJob('slow', fn () => $process->fireTimer(), maxAttempts: 3);
+        $job = limitsJob('slow', fn () => $process->fireTimer(), 3);
         ['worker' => $worker] = createLimitsWorker(new LimitsRecordingQueue([$job]), $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(5)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(5)));
 
         expect($job->failedWith)->toBe([]);
     });
@@ -609,7 +609,7 @@ describe('Worker per-job timeout', function (): void {
         $queue = new LimitsRecordingQueue([limitsJob('job-1', timeout: $jobTimeout)]);
         ['worker' => $worker] = createLimitsWorker($queue, $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(30)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(30)));
 
         expect($process->calls)->toContain("startTimer:$jobTimeout")
             ->and($process->calls)->not->toContain('startTimer:30');
@@ -619,12 +619,12 @@ describe('Worker per-job timeout', function (): void {
     ]);
 
     it('arms the timer with the int timeout of a job stored before the upgrade', function (): void {
-        $envelope = new JobEnvelope(EncryptionConfigs::create(key: StoredJobPayloads::ENCRYPTION_KEY));
+        $envelope = new JobEnvelope(EncryptionConfigs::create(StoredJobPayloads::ENCRYPTION_KEY));
         $job = StoredJob::unserialize($envelope->verifyAndUnwrap(StoredJobPayloads::SUCCEEDS));
         $process = new FakeProcessControl();
         ['worker' => $worker] = createLimitsWorker(new LimitsRecordingQueue([$job]), $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(30)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(30)));
 
         expect($process->timers)->toEqual([Duration::fromSeconds(45)]);
     });
@@ -634,7 +634,7 @@ describe('Worker per-job timeout', function (): void {
         $queue = new LimitsRecordingQueue([limitsJob('job-1')]);
         ['worker' => $worker] = createLimitsWorker($queue, $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(30)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(30)));
 
         expect($process->calls)->toContain('startTimer:30');
     });
@@ -644,7 +644,7 @@ describe('Worker per-job timeout', function (): void {
         $queue = new LimitsRecordingQueue([limitsJob('job-1', timeout: 0)]);
         ['worker' => $worker] = createLimitsWorker($queue, $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(30)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(30)));
 
         expect($process->calls)->toBe(['listen', 'stopListening']);
     });
@@ -654,7 +654,7 @@ describe('Worker per-job timeout', function (): void {
         $queue = new LimitsRecordingQueue([limitsJob('slow', fn () => $process->fireTimer(), timeout: 10)]);
         ['worker' => $worker, 'failed' => $failed] = createLimitsWorker($queue, $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(30)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(30)));
 
         expect($failed->find('slow')->exception)->toContain("Job 'LimitsCallbackJob' exceeded the 10-second timeout.")
             ->and($process->terminatedWith)->toBe(Worker::EXIT_TIMED_OUT);
@@ -665,7 +665,7 @@ describe('Worker per-job timeout', function (): void {
         $process = new FakeProcessControl();
         $job = limitsJob('long', function () use (&$ran): void {
             $ran = true;
-        }, maxAttempts: 3, timeout: $timeout);
+        }, 3, $timeout);
         $queue = new LimitsRecordingQueue([$job, limitsJob('next')]);
         ['worker' => $worker, 'failed' => $failed] = createLimitsWorker($queue, $process);
 
@@ -698,7 +698,7 @@ describe('Worker per-job timeout', function (): void {
             'queue.queues' => ['engine' => ['retry_after' => 3900]],
         ]);
 
-        $worker->work(queues: ['engine']);
+        $worker->work(['engine']);
 
         expect($ran)->toBeTrue()
             ->and($failed->find('render'))->toBeNull()
@@ -710,14 +710,14 @@ describe('Worker per-job timeout', function (): void {
         $process = new FakeProcessControl();
         $job = limitsJob('mail', function () use (&$ran): void {
             $ran = true;
-        }, maxAttempts: 3, timeout: 60);
+        }, 3, 60);
         $queue = new LimitsRecordingQueue([$job]);
         ['worker' => $worker, 'failed' => $failed] = createLimitsWorker($queue, $process, config: [
             'queue.retry_after' => 3900,
             'queue.queues' => ['mail' => ['retry_after' => 30]],
         ]);
 
-        $worker->work(queues: ['mail']);
+        $worker->work(['mail']);
 
         $stored = $failed->find('mail')?->exception;
 
@@ -731,7 +731,7 @@ describe('Worker per-job timeout', function (): void {
         $queue = new LimitsRecordingQueue([limitsJob('job-1', timeout: 10)]);
         ['worker' => $worker, 'logger' => $logger] = createLimitsWorker(
             $queue,
-            new FakeProcessControl(supported: false),
+            new FakeProcessControl(false),
         );
 
         $worker->work();
@@ -748,7 +748,7 @@ describe('Worker per-job timeout', function (): void {
         $queue = new LimitsRecordingQueue([limitsJob('job-1')]);
         ['worker' => $worker, 'logger' => $logger] = createLimitsWorker(
             $queue,
-            new FakeProcessControl(supported: false),
+            new FakeProcessControl(false),
         );
 
         $worker->work();
@@ -875,7 +875,7 @@ describe('Worker stop reasons', function (): void {
         $queue = new LimitsRecordingQueue([limitsJob('slow', fn () => $process->fireTimer())]);
         ['worker' => $worker, 'logger' => $logger] = createLimitsWorker($queue, $process);
 
-        $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(5)));
+        $worker->work(options: new WorkerOptions(Duration::fromSeconds(5)));
 
         $errors = array_column($logger->entriesForLevel(LogLevel::Error), 'message');
 
@@ -924,7 +924,7 @@ describe('Worker stop reasons', function (): void {
         $queue = new LimitsRecordingQueue([limitsJob('slow', fn () => $process->fireTimer())]);
         ['worker' => $worker, 'logger' => $logger] = createLimitsWorker($queue, $process);
 
-        $reason = $worker->work(options: new WorkerOptions(timeout: Duration::fromSeconds(5)));
+        $reason = $worker->work(options: new WorkerOptions(Duration::fromSeconds(5)));
         $logged = limitsLogged($logger);
 
         expect($reason)->toBe(WorkerStopReason::TimedOut)

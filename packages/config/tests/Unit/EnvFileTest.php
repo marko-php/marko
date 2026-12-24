@@ -284,7 +284,7 @@ readonly class HalfWritingEnvFile extends EnvFile
     ): void {
         file_put_contents($temporaryPath, substr($contents, 0, 10));
 
-        throw EnvFileException::notWritable($path, 'No space left on device');
+        throw EnvFileException::notWritable(path: $path, reason: 'No space left on device');
     }
 }
 

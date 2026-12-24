@@ -100,8 +100,8 @@ class PasskeyHarness
         $this->clock = new FakeClock('2026-06-01 12:00:00');
         $this->session = new FakeSession();
         $this->session->start();
-        $this->ada = new FakeAuthenticatable(id: 7);
-        $this->grace = new FakeAuthenticatable(id: 8);
+        $this->ada = new FakeAuthenticatable(7);
+        $this->grace = new FakeAuthenticatable(8);
         // A null override removes the key, as if the app's config left it out.
         $this->configRepository = new FakeConfigRepository(array_filter([
             'authentication.default.guard' => 'session',
@@ -142,16 +142,16 @@ class PasskeyHarness
         $authConfig = new AuthConfig($this->configRepository);
 
         $this->currentRequest = new CurrentRequest();
-        $this->currentRequest->set(new Request(server: ['REMOTE_ADDR' => '203.0.113.9']));
+        $this->currentRequest->set(new Request(['REMOTE_ADDR' => '203.0.113.9']));
 
         $this->authManager = new AuthManager(
-            config: $authConfig,
-            session: $this->session,
-            providerResolver: new UserProviderResolver($authConfig, $container),
-            eventDispatcher: $this->eventDispatcher,
-            cookieJar: new FakeCookieJar(),
-            rememberTokenManager: new RememberTokenManager($this->clock),
-            objectFactory: $container,
+            $authConfig,
+            $this->session,
+            new UserProviderResolver($authConfig, $container),
+            $this->eventDispatcher,
+            new FakeCookieJar(),
+            new RememberTokenManager($this->clock),
+            $container,
             currentRequest: $this->currentRequest,
             loginChallengeResolver: new LoginChallengeResolver($container),
         );
@@ -159,20 +159,20 @@ class PasskeyHarness
         $metadataFactory = new EntityMetadataFactory();
         $this->connection = new SqlitePasskeyConnection();
         $this->repository = new PasskeyCredentialRepository(
-            connection: $this->connection,
-            metadataFactory: $metadataFactory,
-            hydrator: new EntityHydrator($metadataFactory),
+            $this->connection,
+            $metadataFactory,
+            new EntityHydrator($metadataFactory),
             clock: $this->clock,
         );
 
         $cache = new FakeCache($this->clock);
         $this->rateLimiter = new RateLimiter($cache, $this->clock);
         $this->passwordConfirmation = new PasswordConfirmation(
-            passwordVerifier: new PasswordVerifier(new BcryptPasswordHasher(cost: 4)),
-            session: $this->session,
-            clock: $this->clock,
-            rateLimiter: $this->rateLimiter,
-            authConfig: $authConfig,
+            new PasswordVerifier(new BcryptPasswordHasher(4)),
+            $this->session,
+            $this->clock,
+            $this->rateLimiter,
+            $authConfig,
         );
         $this->verifier = new LbuchsWebAuthnVerifier($this->config());
     }
@@ -194,10 +194,10 @@ class PasskeyHarness
         $container->instance(UserProviderInterface::class, new FakeUserProvider([7 => $this->ada, 8 => $this->grace]));
 
         return new PasskeyGuard(
-            authManager: $this->authManager,
-            authConfig: $authConfig,
-            userProviderResolver: new UserProviderResolver($authConfig, $container),
-            config: $this->config(),
+            $this->authManager,
+            $authConfig,
+            new UserProviderResolver($authConfig, $container),
+            $this->config(),
         );
     }
 
@@ -209,14 +209,14 @@ class PasskeyHarness
     public function registration(): PasskeyRegistration
     {
         return new PasskeyRegistration(
-            passkeyGuard: $this->passkeyGuard(),
-            passkeyVerifier: $this->verifier,
-            passkeyCredentialRepository: $this->repository,
-            passkeyChallengeStore: $this->challengeStore(),
-            clientDataVerifier: new ClientDataVerifier($this->config()),
-            passwordConfirmation: $this->passwordConfirmation,
-            eventDispatcher: $this->eventDispatcher,
-            clock: $this->clock,
+            $this->passkeyGuard(),
+            $this->verifier,
+            $this->repository,
+            $this->challengeStore(),
+            new ClientDataVerifier($this->config()),
+            $this->passwordConfirmation,
+            $this->eventDispatcher,
+            $this->clock,
         );
     }
 
@@ -225,14 +225,14 @@ class PasskeyHarness
         $currentRequest = $this->currentRequest;
 
         return new PasskeyAuthentication(
-            passkeyGuard: $this->passkeyGuard(),
-            passkeyVerifier: $this->verifier,
-            passkeyCredentialRepository: $this->repository,
-            passkeyChallengeStore: $this->challengeStore(),
-            clientDataVerifier: new ClientDataVerifier($this->config()),
-            passwordConfirmation: $this->passwordConfirmation,
-            rateLimiter: $this->rateLimiter,
-            rateLimitKeyResolver: new class () implements RateLimitKeyResolverInterface
+            $this->passkeyGuard(),
+            $this->verifier,
+            $this->repository,
+            $this->challengeStore(),
+            new ClientDataVerifier($this->config()),
+            $this->passwordConfirmation,
+            $this->rateLimiter,
+            new class () implements RateLimitKeyResolverInterface
             {
                 public function resolve(
                     Request $request,
@@ -240,20 +240,20 @@ class PasskeyHarness
                     return (string) $request->ip();
                 }
             },
-            currentRequest: $currentRequest,
-            eventDispatcher: $this->eventDispatcher,
-            config: $this->config(),
-            clock: $this->clock,
+            $currentRequest,
+            $this->eventDispatcher,
+            $this->config(),
+            $this->clock,
         );
     }
 
     public function manager(): PasskeyManager
     {
         return new PasskeyManager(
-            passkeyGuard: $this->passkeyGuard(),
-            passkeyCredentialRepository: $this->repository,
-            passwordConfirmation: $this->passwordConfirmation,
-            eventDispatcher: $this->eventDispatcher,
+            $this->passkeyGuard(),
+            $this->repository,
+            $this->passwordConfirmation,
+            $this->eventDispatcher,
         );
     }
 

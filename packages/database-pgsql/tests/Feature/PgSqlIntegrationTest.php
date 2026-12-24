@@ -18,27 +18,27 @@ describe('PostgreSQL Integration', function (): void {
         $generator = new PgSqlGenerator();
 
         $table = new Table(
-            name: 'users',
-            columns: [
+            'users',
+            [
                 new Column(
-                    name: 'id',
-                    type: 'INT',
+                    'id',
+                    'INT',
                     primaryKey: true,
                     autoIncrement: true,
                 ),
                 new Column(
-                    name: 'email',
-                    type: 'VARCHAR',
-                    length: 255,
+                    'email',
+                    'VARCHAR',
+                    255,
                     unique: true,
                 ),
                 new Column(
-                    name: 'is_active',
-                    type: 'BOOLEAN',
+                    'is_active',
+                    'BOOLEAN',
                     default: true,
                 ),
             ],
-            indexes: [],
+            [],
         );
 
         $sql = $generator->generateCreateTable($table);
@@ -57,15 +57,15 @@ describe('PostgreSQL Integration', function (): void {
 
         // Use lowercase types to trigger the type mapping
         $table = new Table(
-            name: 'test_types',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true),
-                new Column(name: 'is_active', type: 'boolean'),
-                new Column(name: 'data', type: 'json'),
-                new Column(name: 'created_at', type: 'datetime'),
-                new Column(name: 'content', type: 'binary'),
+            'test_types',
+            [
+                new Column('id', 'integer', primaryKey: true),
+                new Column('is_active', 'boolean'),
+                new Column('data', 'json'),
+                new Column('created_at', 'datetime'),
+                new Column('content', 'binary'),
             ],
-            indexes: [],
+            [],
         );
 
         $sql = $generator->generateCreateTable($table);
@@ -85,22 +85,22 @@ describe('PostgreSQL Integration', function (): void {
 
         // INT -> SERIAL
         $table1 = new Table(
-            name: 'test1',
-            columns: [
-                new Column(name: 'id', type: 'INT', autoIncrement: true, primaryKey: true),
+            'test1',
+            [
+                new Column('id', 'INT', autoIncrement: true, primaryKey: true),
             ],
-            indexes: [],
+            [],
         );
 
         $sql1 = $generator->generateCreateTable($table1);
 
         // BIGINT -> BIGSERIAL
         $table2 = new Table(
-            name: 'test2',
-            columns: [
-                new Column(name: 'id', type: 'bigint', autoIncrement: true, primaryKey: true),
+            'test2',
+            [
+                new Column('id', 'bigint', autoIncrement: true, primaryKey: true),
             ],
-            indexes: [],
+            [],
         );
 
         $sql2 = $generator->generateCreateTable($table2);
@@ -113,20 +113,20 @@ describe('PostgreSQL Integration', function (): void {
         $generator = new PgSqlGenerator();
 
         $diff = new SchemaDiff(
-            tablesToCreate: [],
-            tablesToDrop: [],
-            tablesToAlter: [
+            [],
+            [],
+            [
                 'users' => new TableDiff(
-                    tableName: 'users',
-                    columnsToAdd: [
-                        new Column(name: 'phone', type: 'VARCHAR', length: 20),
+                    'users',
+                    [
+                        new Column('phone', 'VARCHAR', 20),
                     ],
-                    columnsToDrop: [],
-                    columnsToModify: [],
-                    indexesToAdd: [],
-                    indexesToDrop: [],
-                    foreignKeysToAdd: [],
-                    foreignKeysToDrop: [],
+                    [],
+                    [],
+                    [],
+                    [],
+                    [],
+                    [],
                 ),
             ],
         );
@@ -143,9 +143,9 @@ describe('PostgreSQL Integration', function (): void {
         $generator = new PgSqlGenerator();
 
         $index = new Index(
-            name: 'idx_email',
-            columns: ['email'],
-            type: IndexType::Unique,
+            'idx_email',
+            ['email'],
+            IndexType::Unique,
         );
 
         $sql = $generator->generateAddIndex('users', $index);
@@ -169,12 +169,12 @@ describe('PostgreSQL Integration', function (): void {
         $generator = new PgSqlGenerator();
 
         $foreignKey = new ForeignKey(
-            name: 'fk_user_id',
-            columns: ['user_id'],
-            referencedTable: 'users',
-            referencedColumns: ['id'],
-            onDelete: 'CASCADE',
-            onUpdate: 'SET NULL',
+            'fk_user_id',
+            ['user_id'],
+            'users',
+            ['id'],
+            'CASCADE',
+            'SET NULL',
         );
 
         $sql = $generator->generateAddForeignKey('posts', $foreignKey);
@@ -201,19 +201,19 @@ describe('PostgreSQL Integration', function (): void {
         $generator = new PgSqlGenerator();
 
         $table = new Table(
-            name: 'products',
-            columns: [
-                new Column(name: 'id', type: 'INT', primaryKey: true, autoIncrement: true),
-                new Column(name: 'name', type: 'VARCHAR', length: 255),
-                new Column(name: 'price', type: 'DECIMAL'),
-                new Column(name: 'stock', type: 'INT', default: 0),
+            'products',
+            [
+                new Column('id', 'INT', primaryKey: true, autoIncrement: true),
+                new Column('name', 'VARCHAR', 255),
+                new Column('price', 'DECIMAL'),
+                new Column('stock', 'INT', default: 0),
             ],
-            indexes: [
-                new Index(name: 'idx_name', columns: ['name'], type: IndexType::Btree),
+            [
+                new Index('idx_name', ['name'], IndexType::Btree),
             ],
         );
 
-        $diff = new SchemaDiff(tablesToCreate: [$table]);
+        $diff = new SchemaDiff([$table]);
 
         $upStatements = $generator->generateUp($diff);
         $downStatements = $generator->generateDown($diff);
@@ -231,13 +231,13 @@ describe('PostgreSQL Integration', function (): void {
 
         // Use 'string' type to trigger VARCHAR with length
         $table = new Table(
-            name: 'nullable_test',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true),
-                new Column(name: 'optional_field', type: 'string', length: 100, nullable: true),
-                new Column(name: 'required_field', type: 'string', length: 100, nullable: false),
+            'nullable_test',
+            [
+                new Column('id', 'integer', primaryKey: true),
+                new Column('optional_field', 'string', 100, true),
+                new Column('required_field', 'string', 100, false),
             ],
-            indexes: [],
+            [],
         );
 
         $sql = $generator->generateCreateTable($table);
@@ -251,14 +251,14 @@ describe('PostgreSQL Integration', function (): void {
         $generator = new PgSqlGenerator();
 
         $table = new Table(
-            name: 'defaults_test',
-            columns: [
-                new Column(name: 'id', type: 'INT', primaryKey: true),
-                new Column(name: 'status', type: 'VARCHAR', length: 20, default: 'pending'),
-                new Column(name: 'count', type: 'INT', default: 0),
-                new Column(name: 'is_active', type: 'BOOLEAN', default: true),
+            'defaults_test',
+            [
+                new Column('id', 'INT', primaryKey: true),
+                new Column('status', 'VARCHAR', 20, default: 'pending'),
+                new Column('count', 'INT', default: 0),
+                new Column('is_active', 'BOOLEAN', default: true),
             ],
-            indexes: [],
+            [],
         );
 
         $sql = $generator->generateCreateTable($table);
@@ -273,12 +273,12 @@ describe('PostgreSQL Integration', function (): void {
         $generator = new PgSqlGenerator();
 
         $table = new Table(
-            name: 'escape_test',
-            columns: [
-                new Column(name: 'id', type: 'INT', primaryKey: true),
-                new Column(name: 'description', type: 'VARCHAR', length: 100, default: "It's a test"),
+            'escape_test',
+            [
+                new Column('id', 'INT', primaryKey: true),
+                new Column('description', 'VARCHAR', 100, default: "It's a test"),
             ],
-            indexes: [],
+            [],
         );
 
         $sql = $generator->generateCreateTable($table);

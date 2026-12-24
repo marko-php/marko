@@ -15,7 +15,7 @@ class MarkupFunctionProvider implements TemplateFunctionProviderInterface
     {
         return [
             new TemplateFunction('escaped', fn (string $label): string => "<b>$label</b>"),
-            new TemplateFunction('raw', fn (string $label): string => "<b>$label</b>", isSafeHtml: true),
+            new TemplateFunction('raw', fn (string $label): string => "<b>$label</b>", true),
         ];
     }
 }

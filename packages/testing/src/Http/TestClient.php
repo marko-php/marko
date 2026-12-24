@@ -204,11 +204,11 @@ class TestClient
     ): static {
         $domain = $domain === null ? null : self::normalizeDomain($domain);
         $this->cookies[self::cookieKey($name, $domain, $path)] = new JarCookie(
-            name: $name,
-            value: $value,
-            domain: $domain,
-            path: $path,
-            secure: $secure,
+            $name,
+            $value,
+            $domain,
+            $path,
+            $secure,
         );
 
         return $this;
@@ -366,8 +366,8 @@ class TestClient
 
         if ($this->sessionProbe->user($guard) === null) {
             throw AssertionFailedException::guardAssertion(
-                "Expected a user to be authenticated on guard [$name] but there is none.",
-                $name,
+                expectation: "Expected a user to be authenticated on guard [$name] but there is none.",
+                guard: $name,
             );
         }
 
@@ -389,8 +389,8 @@ class TestClient
 
         if ($user !== null) {
             throw AssertionFailedException::guardAssertion(
-                "Expected a guest on guard [$name] but user [{$user->getAuthIdentifier()}] is authenticated.",
-                $name,
+                expectation: "Expected a guest on guard [$name] but user [{$user->getAuthIdentifier()}] is authenticated.",
+                guard: $name,
             );
         }
 
@@ -415,15 +415,15 @@ class TestClient
 
         if ($actual === null) {
             throw AssertionFailedException::guardAssertion(
-                "Expected user [$expected] to be authenticated on guard [$name] but there is none.",
-                $name,
+                expectation: "Expected user [$expected] to be authenticated on guard [$name] but there is none.",
+                guard: $name,
             );
         }
 
         if ($actual->getAuthIdentifier() !== $expected) {
             throw AssertionFailedException::guardAssertion(
-                "Expected user [$expected] to be authenticated on guard [$name] but user [{$actual->getAuthIdentifier()}] is.",
-                $name,
+                expectation: "Expected user [$expected] to be authenticated on guard [$name] but user [{$actual->getAuthIdentifier()}] is.",
+                guard: $name,
             );
         }
 
@@ -467,10 +467,10 @@ class TestClient
             copy($path, $copy);
 
             return new UploadedFile(
-                tempPath: $copy,
-                clientFilename: $clientFilename ?? basename($path),
-                clientMediaType: $clientMediaType ?? (string) new finfo(FILEINFO_MIME_TYPE)->file($copy),
-                size: (int) filesize($copy),
+                $copy,
+                $clientFilename ?? basename($path),
+                $clientMediaType ?? (string) new finfo(FILEINFO_MIME_TYPE)->file($copy),
+                (int) filesize($copy),
             );
         });
 
@@ -522,7 +522,7 @@ class TestClient
         $defaultGuard = $this->guardName(null);
         $name = $guard ?? $defaultGuard;
 
-        $fakeGuard = new FakeGuard(name: $name);
+        $fakeGuard = new FakeGuard($name);
         $fakeGuard->setUser($user);
         $authManager->useGuard($name, $fakeGuard);
         $restoreBinding = static function (): void {};
@@ -799,7 +799,7 @@ class TestClient
             )
             || $url->getRawHost() === ''
         ) {
-            throw TestClientException::invalidUrl($method, $uri);
+            throw TestClientException::invalidUrl(method: $method, uri: $uri);
         }
 
         // The path goes out as written (a traversal test must reach the app with its dot
@@ -827,7 +827,7 @@ class TestClient
             $body !== null
             && $data !== []
         ) {
-            throw TestClientException::bodyAndData($method, $uri);
+            throw TestClientException::bodyAndData(method: $method, uri: $uri);
         } elseif ($body === null) {
             $post = $data;
             $files = $this->files;
@@ -902,10 +902,10 @@ class TestClient
         }
 
         return new Request(
-            server: $server,
-            query: $query,
-            post: $post,
-            body: $body,
+            $server,
+            $query,
+            $post,
+            $body,
             cookies: $requestCookies,
             files: $files,
         );
@@ -938,7 +938,7 @@ class TestClient
         }
 
         if (!isset($requestCookies[self::CSRF_COOKIE])) {
-            throw TestClientException::missingCsrfCookie($method, $path);
+            throw TestClientException::missingCsrfCookie(method: $method, path: $path);
         }
 
         $server['HTTP_X_XSRF_TOKEN'] = $requestCookies[self::CSRF_COOKIE];
@@ -1126,14 +1126,14 @@ class TestClient
             }
 
             $this->cookies[$key] = new JarCookie(
-                name: $cookie->name(),
-                value: $cookie->value(),
-                domain: $domain,
-                path: $path,
-                secure: $cookie->secure(),
-                hostOnly: $hostOnly,
-                expiresAt: $expiresAt,
-                sameSite: $cookie->sameSite(),
+                $cookie->name(),
+                $cookie->value(),
+                $domain,
+                $path,
+                $cookie->secure(),
+                $hostOnly,
+                $expiresAt,
+                $cookie->sameSite(),
             );
         }
     }

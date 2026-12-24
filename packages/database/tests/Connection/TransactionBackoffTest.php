@@ -13,9 +13,11 @@ use Random\Randomizer;
 function backoffConflict(): DeadlockException
 {
     return DeadlockException::fromDriverError(
-        new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock'),
-        'UPDATE items SET name = ?',
-        [],
+        previous: new PDOException(
+            'SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock',
+        ),
+        sql: 'UPDATE items SET name = ?',
+        bindings: [],
     );
 }
 

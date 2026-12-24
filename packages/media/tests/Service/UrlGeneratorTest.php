@@ -48,7 +48,7 @@ function makeMedia(
 it('generates the public URL from the url of the disk the media is stored on', function (): void {
     $generator = new UrlGenerator(makeUrlGeneratorFilesystemConfig());
 
-    expect($generator->url(makeMedia(path: '2024/01/abc123.jpg')))
+    expect($generator->url(makeMedia('2024/01/abc123.jpg')))
         ->toBe('/storage/2024/01/abc123.jpg');
 });
 
@@ -58,7 +58,7 @@ it('generates URL based on the media disk configuration', function (): void {
         's3' => ['driver' => 's3', 'public' => true, 'url' => 'https://s3.amazonaws.com/bucket/'],
     ]));
 
-    expect($generator->url(makeMedia(path: '2024/01/abc123.jpg', disk: 's3')))
+    expect($generator->url(makeMedia('2024/01/abc123.jpg', 's3')))
         ->toBe('https://s3.amazonaws.com/bucket/2024/01/abc123.jpg');
 });
 
@@ -91,7 +91,7 @@ it('generates a URL that points at the shipped public disk the media manager wri
 
     $generator = new UrlGenerator(makeUrlGeneratorFilesystemConfig($filesystemConfig['disks']));
 
-    expect($generator->url(makeMedia(path: '2024/01/abc123.jpg', disk: $mediaConfig['disk'])))
+    expect($generator->url(makeMedia('2024/01/abc123.jpg', $mediaConfig['disk'])))
         ->toBe('/storage/2024/01/abc123.jpg')
         ->and($filesystemConfig['disks'][$mediaConfig['disk']]['path'])->toBe('storage/public');
 });

@@ -192,7 +192,7 @@ it('rejects an attestation whose rawId differs from the attested credential id',
 it('builds creation options for a discoverable, user-verified passkey without attestation', function (): void {
     $existing = storedCredential('abc', 'pem');
     $options = lbuchsVerifier()->creationOptions(
-        new PasskeyUserEntity(handle: 'handle-bytes', name: 'ada@example.com', displayName: 'Ada'),
+        new PasskeyUserEntity('handle-bytes', 'ada@example.com', 'Ada'),
         'challenge-bytes',
         [$existing],
     );
@@ -229,7 +229,7 @@ it('builds request options with an empty allow list for a discoverable sign-in',
 
 it('sends the WebAuthn timeout option in milliseconds', function (): void {
     $verifier = lbuchsVerifier(['authentication-passkey.timeout_seconds' => 45]);
-    $user = new PasskeyUserEntity(handle: 'handle-bytes', name: 'ada@example.com', displayName: 'Ada');
+    $user = new PasskeyUserEntity('handle-bytes', 'ada@example.com', 'Ada');
 
     expect($verifier->creationOptions($user, 'challenge-bytes', [])['timeout'])->toBe(45000)
         ->and($verifier->requestOptions('challenge-bytes', [])['timeout'])->toBe(45000);

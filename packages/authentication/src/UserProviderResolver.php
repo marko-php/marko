@@ -82,8 +82,12 @@ class UserProviderResolver
             $configured = array_map(strval(...), array_keys($providersConfig));
 
             throw $guard === null
-                ? AuthException::undefinedNamedProvider($providerName, $configured)
-                : AuthException::undefinedProvider($guard, $providerName, $configured);
+                ? AuthException::undefinedNamedProvider(provider: $providerName, configuredProviders: $configured)
+                : AuthException::undefinedProvider(
+                    guard: $guard,
+                    provider: $providerName,
+                    configuredProviders: $configured,
+                );
         }
 
         $providerConfig = $providersConfig[$providerName];
@@ -98,8 +102,8 @@ class UserProviderResolver
             || !is_a($class, UserProviderInterface::class, true)
         ) {
             throw AuthException::invalidProviderClass(
-                $providerName,
-                is_string($class) ? $class : get_debug_type($class),
+                provider: $providerName,
+                class: is_string($class) ? $class : get_debug_type($class),
             );
         }
 

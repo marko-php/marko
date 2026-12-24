@@ -118,7 +118,11 @@ class ProcessManager
             }
 
             if (microtime(true) >= $deadline) {
-                throw DevServerException::serverNotReady($host, $port, $this->serverReadyTimeoutSeconds);
+                throw DevServerException::serverNotReady(
+                    host: $host,
+                    port: $port,
+                    timeoutSeconds: $this->serverReadyTimeoutSeconds,
+                );
             }
 
             usleep(self::POLL_INTERVAL_MICROS);
@@ -199,7 +203,7 @@ class ProcessManager
         $process = proc_open($wrappedCommand, $descriptors, $pipes);
 
         if (!is_resource($process)) {
-            throw DevServerException::processFailedToStart($name, $command);
+            throw DevServerException::processFailedToStart(name: $name, command: $command);
         }
 
         // Make stdout/stderr non-blocking
@@ -229,7 +233,11 @@ class ProcessManager
             && in_array($status['exitcode'], [126, 127], true)
         ) {
             $this->stopAfterFailedStart($name);
-            throw DevServerException::processFailedToStart($name, $command, "exited with code {$status['exitcode']}");
+            throw DevServerException::processFailedToStart(
+                name: $name,
+                command: $command,
+                reason: "exited with code {$status['exitcode']}",
+            );
         }
 
         return $pid;
@@ -258,14 +266,22 @@ class ProcessManager
             clearstatcache(true, $executable);
 
             if (!file_exists($executable)) {
-                throw DevServerException::processFailedToStart($name, $command, "'$executable' does not exist");
+                throw DevServerException::processFailedToStart(
+                    name: $name,
+                    command: $command,
+                    reason: "'$executable' does not exist",
+                );
             }
 
             if (
                 !is_file($executable)
                 || !is_executable($executable)
             ) {
-                throw DevServerException::processFailedToStart($name, $command, "'$executable' is not executable");
+                throw DevServerException::processFailedToStart(
+                    name: $name,
+                    command: $command,
+                    reason: "'$executable' is not executable",
+                );
             }
 
             return;
@@ -275,9 +291,9 @@ class ProcessManager
 
         if ($exitCode !== 0) {
             throw DevServerException::processFailedToStart(
-                $name,
-                $command,
-                "Executable '$executable' was not found in PATH",
+                name: $name,
+                command: $command,
+                reason: "Executable '$executable' was not found in PATH",
             );
         }
     }
@@ -364,7 +380,7 @@ class ProcessManager
             ));
 
             if ($pid <= 0) {
-                throw DevServerException::processFailedToStart($name, $command);
+                throw DevServerException::processFailedToStart(name: $name, command: $command);
             }
 
             $failure = $this->probeDetached($pid, $statusFile);
@@ -384,11 +400,11 @@ class ProcessManager
         if ($failure !== null) {
             $this->stopAfterFailedStart($name);
             throw DevServerException::processFailedToStart(
-                $name,
-                $command,
-                $failure,
-                $log?->tail() ?? [],
-                $log?->path,
+                name: $name,
+                command: $command,
+                reason: $failure,
+                output: $log?->tail() ?? [],
+                logPath: $log?->path,
             );
         }
 
@@ -624,7 +640,7 @@ class ProcessManager
         }
 
         if ($remaining !== []) {
-            throw DevServerException::processFailedToStop($remaining[0], $this->pids[$remaining[0]]);
+            throw DevServerException::processFailedToStop(name: $remaining[0], pid: $this->pids[$remaining[0]]);
         }
     }
 

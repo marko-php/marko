@@ -73,9 +73,9 @@ describe('HttpException', function (): void {
     });
 
     it('sets Retry-After in whole seconds from a Duration on a 429', function (): void {
-        expect(HttpException::tooManyRequests(retryAfter: Duration::fromMinutes(1))->getHeaders())
+        expect(HttpException::tooManyRequests(Duration::fromMinutes(1))->getHeaders())
             ->toBe(['Retry-After' => '60'])
-            ->and(HttpException::tooManyRequests(retryAfter: Duration::fromMilliseconds(1500))->getHeaders())
+            ->and(HttpException::tooManyRequests(Duration::fromMilliseconds(1500))->getHeaders())
             ->toBe(['Retry-After' => '2']);
     });
 
@@ -84,7 +84,7 @@ describe('HttpException', function (): void {
     });
 
     it('throws InvalidDurationException for a negative retry after', function (): void {
-        expect(fn (): HttpException => HttpException::tooManyRequests(retryAfter: Duration::fromSeconds(1)->negate()))
+        expect(fn (): HttpException => HttpException::tooManyRequests(Duration::fromSeconds(1)->negate()))
             ->toThrow(InvalidDurationException::class);
     });
 });

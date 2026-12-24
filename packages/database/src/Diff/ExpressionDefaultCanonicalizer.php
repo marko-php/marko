@@ -96,11 +96,11 @@ readonly class ExpressionDefaultCanonicalizer
         }
 
         return new Table(
-            name: $entityTable->name,
-            columns: $columns,
-            indexes: $entityTable->indexes,
-            foreignKeys: $entityTable->foreignKeys,
-            unmanagedIndexes: $entityTable->unmanagedIndexes,
+            $entityTable->name,
+            $columns,
+            $entityTable->indexes,
+            $entityTable->foreignKeys,
+            $entityTable->unmanagedIndexes,
         );
     }
 

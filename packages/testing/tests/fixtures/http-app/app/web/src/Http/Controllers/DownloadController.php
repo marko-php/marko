@@ -26,7 +26,7 @@ class DownloadController
     public function export(): StreamedResponse
     {
         return new StreamedResponse(
-            callback: function (OutputStreamer $outputStreamer): void {
+            function (OutputStreamer $outputStreamer): void {
                 $outputStreamer->write("id,name\n");
                 $outputStreamer->write("1,Ada\n");
             },

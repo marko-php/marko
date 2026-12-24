@@ -34,12 +34,12 @@ describe('PgSqlGenerator', function (): void {
 
     it('generates CREATE TABLE with all column definitions', function (): void {
         $table = new Table(
-            name: 'users',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'email', type: 'string', length: 255, unique: true),
-                new Column(name: 'name', type: 'string', length: 100, nullable: true),
-                new Column(name: 'status', type: 'string', length: 20, default: 'active'),
+            'users',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('email', 'string', 255, unique: true),
+                new Column('name', 'string', 100, true),
+                new Column('status', 'string', 20, default: 'active'),
             ],
         );
 
@@ -60,8 +60,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('generates ALTER TABLE ADD COLUMN', function (): void {
         $column = new Column(
-            name: 'bio',
-            type: 'text',
+            'bio',
+            'text',
             nullable: true,
         );
 
@@ -77,8 +77,8 @@ describe('PgSqlGenerator', function (): void {
     });
 
     it('generates ALTER TABLE ALTER COLUMN for type changes', function (): void {
-        $newColumn = new Column(name: 'age', type: 'integer');
-        $oldColumn = new Column(name: 'age', type: 'string', length: 10);
+        $newColumn = new Column('age', 'integer');
+        $oldColumn = new Column('age', 'string', 10);
 
         $sql = $this->generator->generateModifyColumn('users', $newColumn, $oldColumn);
 
@@ -88,9 +88,9 @@ describe('PgSqlGenerator', function (): void {
 
     it('generates CREATE INDEX statements', function (): void {
         $index = new Index(
-            name: 'idx_users_email',
-            columns: ['email'],
-            type: IndexType::Btree,
+            'idx_users_email',
+            ['email'],
+            IndexType::Btree,
         );
 
         $sql = $this->generator->generateAddIndex('users', $index);
@@ -100,8 +100,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('generates a partial index with a WHERE clause', function (): void {
         $index = new Index(
-            name: 'shows_live_idx',
-            columns: ['status'],
+            'shows_live_idx',
+            ['status'],
             where: "status = 'live'",
         );
 
@@ -114,9 +114,9 @@ describe('PgSqlGenerator', function (): void {
         $diff = new SchemaDiff(
             tablesToAlter: [
                 'shows' => new TableDiff(
-                    tableName: 'shows',
+                    'shows',
                     indexesToDrop: [
-                        new Index(name: 'shows_live_idx', columns: ['status'], where: "(status)::text = 'live'::text"),
+                        new Index('shows_live_idx', ['status'], where: "(status)::text = 'live'::text"),
                     ],
                 ),
             ],
@@ -139,12 +139,12 @@ describe('PgSqlGenerator', function (): void {
 
     it('generates ALTER TABLE ADD CONSTRAINT for foreign keys', function (): void {
         $foreignKey = new ForeignKey(
-            name: 'fk_posts_user_id',
-            columns: ['user_id'],
-            referencedTable: 'users',
-            referencedColumns: ['id'],
-            onDelete: 'CASCADE',
-            onUpdate: 'NO ACTION',
+            'fk_posts_user_id',
+            ['user_id'],
+            'users',
+            ['id'],
+            'CASCADE',
+            'NO ACTION',
         );
 
         $sql = $this->generator->generateAddForeignKey('posts', $foreignKey);
@@ -184,9 +184,9 @@ describe('PgSqlGenerator', function (): void {
 
         foreach ($types as $type) {
             $column = new Column(
-                name: 'test',
-                type: $type['type'],
-                length: $type['length'] ?? null,
+                'test',
+                $type['type'],
+                $type['length'] ?? null,
             );
 
             $sql = $this->generator->generateAddColumn('test_table', $column);
@@ -198,8 +198,8 @@ describe('PgSqlGenerator', function (): void {
     });
 
     it('handles SERIAL for auto-increment columns', function (): void {
-        $intColumn = new Column(name: 'id', type: 'integer', autoIncrement: true);
-        $bigintColumn = new Column(name: 'id', type: 'bigint', autoIncrement: true);
+        $intColumn = new Column('id', 'integer', autoIncrement: true);
+        $bigintColumn = new Column('id', 'bigint', autoIncrement: true);
 
         $intSql = $this->generator->generateAddColumn('test', $intColumn);
         $bigintSql = $this->generator->generateAddColumn('test', $bigintColumn);
@@ -209,10 +209,10 @@ describe('PgSqlGenerator', function (): void {
     });
 
     it('generates proper DEFAULT expressions', function (): void {
-        $stringDefault = new Column(name: 'status', type: 'string', length: 20, default: 'pending');
-        $intDefault = new Column(name: 'count', type: 'integer', default: 0);
-        $boolDefault = new Column(name: 'active', type: 'boolean', default: true);
-        $nullDefault = new Column(name: 'notes', type: 'text', nullable: true);
+        $stringDefault = new Column('status', 'string', 20, default: 'pending');
+        $intDefault = new Column('count', 'integer', default: 0);
+        $boolDefault = new Column('active', 'boolean', default: true);
+        $nullDefault = new Column('notes', 'text', nullable: true);
 
         $stringSql = $this->generator->generateAddColumn('test', $stringDefault);
         $intSql = $this->generator->generateAddColumn('test', $intDefault);
@@ -227,28 +227,28 @@ describe('PgSqlGenerator', function (): void {
 
     it('generates separate index and foreign key statements for new tables in up SQL', function (): void {
         $table = new Table(
-            name: 'posts',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'user_id', type: 'integer'),
-                new Column(name: 'title', type: 'string', length: 255),
+            'posts',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('user_id', 'integer'),
+                new Column('title', 'string', 255),
             ],
-            indexes: [
-                new Index(name: 'idx_posts_title', columns: ['title']),
-                new Index(name: 'idx_posts_user_id', columns: ['user_id'], type: IndexType::Btree),
+            [
+                new Index('idx_posts_title', ['title']),
+                new Index('idx_posts_user_id', ['user_id'], IndexType::Btree),
             ],
-            foreignKeys: [
+            [
                 new ForeignKey(
-                    name: 'fk_posts_user_id',
-                    columns: ['user_id'],
-                    referencedTable: 'users',
-                    referencedColumns: ['id'],
-                    onDelete: 'CASCADE',
+                    'fk_posts_user_id',
+                    ['user_id'],
+                    'users',
+                    ['id'],
+                    'CASCADE',
                 ),
             ],
         );
 
-        $diff = new SchemaDiff(tablesToCreate: [$table]);
+        $diff = new SchemaDiff([$table]);
         $sql = $this->generator->generateUp($diff);
 
         // CREATE TABLE + 2 CREATE INDEX + 1 ADD FOREIGN KEY
@@ -261,20 +261,20 @@ describe('PgSqlGenerator', function (): void {
 
     it('generates down SQL that reverses up SQL', function (): void {
         $table = new Table(
-            name: 'posts',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'title', type: 'string', length: 200),
+            'posts',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('title', 'string', 200),
             ],
-            indexes: [
-                new Index(name: 'idx_posts_title', columns: ['title']),
+            [
+                new Index('idx_posts_title', ['title']),
             ],
         );
 
         $diff = new SchemaDiff(
-            tablesToCreate: [$table],
-            tablesToDrop: [],
-            tablesToAlter: [],
+            [$table],
+            [],
+            [],
         );
 
         $upSql = $this->generator->generateUp($diff);
@@ -287,9 +287,9 @@ describe('PgSqlGenerator', function (): void {
 
     it('generates unique index for unique index type', function (): void {
         $index = new Index(
-            name: 'idx_users_email_unique',
-            columns: ['email'],
-            type: IndexType::Unique,
+            'idx_users_email_unique',
+            ['email'],
+            IndexType::Unique,
         );
 
         $sql = $this->generator->generateAddIndex('users', $index);
@@ -299,9 +299,9 @@ describe('PgSqlGenerator', function (): void {
 
     it('generates multi-column indexes', function (): void {
         $index = new Index(
-            name: 'idx_posts_user_created',
-            columns: ['user_id', 'created_at'],
-            type: IndexType::Btree,
+            'idx_posts_user_created',
+            ['user_id', 'created_at'],
+            IndexType::Btree,
         );
 
         $sql = $this->generator->generateAddIndex('posts', $index);
@@ -311,11 +311,11 @@ describe('PgSqlGenerator', function (): void {
 
     it('generates multi-column foreign keys', function (): void {
         $foreignKey = new ForeignKey(
-            name: 'fk_order_items_product',
-            columns: ['product_id', 'variant_id'],
-            referencedTable: 'product_variants',
-            referencedColumns: ['product_id', 'id'],
-            onDelete: 'RESTRICT',
+            'fk_order_items_product',
+            ['product_id', 'variant_id'],
+            'product_variants',
+            ['product_id', 'id'],
+            'RESTRICT',
         );
 
         $sql = $this->generator->generateAddForeignKey('order_items', $foreignKey);
@@ -326,25 +326,25 @@ describe('PgSqlGenerator', function (): void {
 
     it('generates complete up SQL from schema diff', function (): void {
         $newTable = new Table(
-            name: 'categories',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'name', type: 'string', length: 100),
+            'categories',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('name', 'string', 100),
             ],
         );
 
         $tableDiff = new TableDiff(
-            tableName: 'users',
-            columnsToAdd: [
-                new Column(name: 'phone', type: 'string', length: 20, nullable: true),
+            'users',
+            [
+                new Column('phone', 'string', 20, true),
             ],
             indexesToAdd: [
-                new Index(name: 'idx_users_phone', columns: ['phone']),
+                new Index('idx_users_phone', ['phone']),
             ],
         );
 
         $diff = new SchemaDiff(
-            tablesToCreate: [$newTable],
+            [$newTable],
             tablesToAlter: ['users' => $tableDiff],
         );
 
@@ -357,22 +357,22 @@ describe('PgSqlGenerator', function (): void {
 
     it('generates complete down SQL from schema diff', function (): void {
         $tableToCreate = new Table(
-            name: 'tags',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
+            'tags',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
             ],
         );
 
         $tableToDrop = new Table(
-            name: 'old_table',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true),
+            'old_table',
+            [
+                new Column('id', 'integer', primaryKey: true),
             ],
         );
 
         $diff = new SchemaDiff(
-            tablesToCreate: [$tableToCreate],
-            tablesToDrop: [$tableToDrop],
+            [$tableToCreate],
+            [$tableToDrop],
         );
 
         $sql = $this->generator->generateDown($diff);
@@ -384,16 +384,16 @@ describe('PgSqlGenerator', function (): void {
 
     it('generates ALTER COLUMN SET NOT NULL and DROP NOT NULL', function (): void {
         // From nullable to non-nullable
-        $newColumn = new Column(name: 'email', type: 'string', length: 255);
-        $oldColumn = new Column(name: 'email', type: 'string', length: 255, nullable: true);
+        $newColumn = new Column('email', 'string', 255);
+        $oldColumn = new Column('email', 'string', 255, true);
 
         $sql = $this->generator->generateModifyColumn('users', $newColumn, $oldColumn);
 
         expect($sql)->toContain('SET NOT NULL');
 
         // From non-nullable to nullable
-        $newColumn2 = new Column(name: 'email', type: 'string', length: 255, nullable: true);
-        $oldColumn2 = new Column(name: 'email', type: 'string', length: 255);
+        $newColumn2 = new Column('email', 'string', 255, true);
+        $oldColumn2 = new Column('email', 'string', 255);
 
         $sql2 = $this->generator->generateModifyColumn('users', $newColumn2, $oldColumn2);
 
@@ -402,16 +402,16 @@ describe('PgSqlGenerator', function (): void {
 
     it('generates ALTER COLUMN SET DEFAULT and DROP DEFAULT', function (): void {
         // Adding a default
-        $newColumn = new Column(name: 'status', type: 'string', length: 20, default: 'active');
-        $oldColumn = new Column(name: 'status', type: 'string', length: 20);
+        $newColumn = new Column('status', 'string', 20, default: 'active');
+        $oldColumn = new Column('status', 'string', 20);
 
         $sql = $this->generator->generateModifyColumn('users', $newColumn, $oldColumn);
 
         expect($sql)->toContain("SET DEFAULT 'active'");
 
         // Removing a default
-        $newColumn2 = new Column(name: 'status', type: 'string', length: 20);
-        $oldColumn2 = new Column(name: 'status', type: 'string', length: 20, default: 'active');
+        $newColumn2 = new Column('status', 'string', 20);
+        $oldColumn2 = new Column('status', 'string', 20, default: 'active');
 
         $sql2 = $this->generator->generateModifyColumn('users', $newColumn2, $oldColumn2);
 
@@ -420,9 +420,9 @@ describe('PgSqlGenerator', function (): void {
 
     it('defaults VARCHAR to 255 when no length specified', function (): void {
         $table = new Table(
-            name: 'posts',
-            columns: [
-                new Column(name: 'title', type: 'string'),  // No length specified
+            'posts',
+            [
+                new Column('title', 'string'),  // No length specified
             ],
         );
 
@@ -434,10 +434,10 @@ describe('PgSqlGenerator', function (): void {
     it('handles primary key with SERIAL type', function (): void {
         // PostgreSQL uses SERIAL which implicitly handles NOT NULL
         $table = new Table(
-            name: 'posts',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true, nullable: true),
-                new Column(name: 'title', type: 'string', length: 255),
+            'posts',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true, nullable: true),
+                new Column('title', 'string', 255),
             ],
         );
 
@@ -448,7 +448,7 @@ describe('PgSqlGenerator', function (): void {
     });
 
     it('generates a valid PostgreSQL type for a tinyint column', function (): void {
-        $column = new Column(name: 'flags', type: 'tinyint');
+        $column = new Column('flags', 'tinyint');
 
         $sql = $this->generator->generateAddColumn('t', $column);
 
@@ -456,7 +456,7 @@ describe('PgSqlGenerator', function (): void {
     });
 
     it('generates a valid PostgreSQL type for a bool column', function (): void {
-        $column = new Column(name: 'active', type: 'bool');
+        $column = new Column('active', 'bool');
 
         $sql = $this->generator->generateAddColumn('t', $column);
 
@@ -464,7 +464,7 @@ describe('PgSqlGenerator', function (): void {
     });
 
     it('generates a valid PostgreSQL type for a blob column', function (): void {
-        $column = new Column(name: 'data', type: 'blob');
+        $column = new Column('data', 'blob');
 
         $sql = $this->generator->generateAddColumn('t', $column);
 
@@ -472,7 +472,7 @@ describe('PgSqlGenerator', function (): void {
     });
 
     it('generates DECIMAL with the shared precision for a decimal column', function (): void {
-        $column = new Column(name: 'price', type: 'decimal');
+        $column = new Column('price', 'decimal');
 
         $sql = $this->generator->generateAddColumn('t', $column);
 
@@ -481,10 +481,10 @@ describe('PgSqlGenerator', function (): void {
 
     it('emits PostgreSQL jsonb DDL type for #[Column(type: \'json\')]', function (): void {
         $table = new Table(
-            name: 'products',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'metadata', type: 'json'),
+            'products',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('metadata', 'json'),
             ],
         );
 
@@ -495,8 +495,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('emits SET DEFAULT for a default-only change in an up migration', function (): void {
         $statements = $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'status', type: 'string', length: 20, default: 'live'),
-            new Column(name: 'status', type: 'string', length: 20, default: 'draft'),
+            new Column('status', 'string', 20, default: 'live'),
+            new Column('status', 'string', 20, default: 'draft'),
         ));
 
         expect($statements)->toBe(['ALTER TABLE "posts" ALTER COLUMN "status" SET DEFAULT \'live\'']);
@@ -505,8 +505,8 @@ describe('PgSqlGenerator', function (): void {
     it('emits DROP DEFAULT from generateModifyColumn when the new column has no default', function (): void {
         $sql = $this->generator->generateModifyColumn(
             'posts',
-            new Column(name: 'status', type: 'string', length: 20),
-            new Column(name: 'status', type: 'string', length: 20, default: 'draft'),
+            new Column('status', 'string', 20),
+            new Column('status', 'string', 20, default: 'draft'),
         );
 
         expect($sql)->toBe('ALTER TABLE "posts" ALTER COLUMN "status" DROP DEFAULT');
@@ -514,8 +514,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('leaves the database default alone in an up migration when the entity declares no default', function (): void {
         $statements = $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'status', type: 'string', length: 20),
-            new Column(name: 'status', type: 'string', length: 20, nullable: true, default: 'draft'),
+            new Column('status', 'string', 20),
+            new Column('status', 'string', 20, true, 'draft'),
         ));
 
         expect($statements)->toBe(['ALTER TABLE "posts" ALTER COLUMN "status" SET NOT NULL']);
@@ -523,8 +523,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('keeps the database length in an up migration when the entity declares no length', function (): void {
         $statements = $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'title', type: 'string', default: 'Untitled'),
-            new Column(name: 'title', type: 'string', length: 500),
+            new Column('title', 'string', default: 'Untitled'),
+            new Column('title', 'string', 500),
         ));
 
         expect($statements)->toBe(['ALTER TABLE "posts" ALTER COLUMN "title" SET DEFAULT \'Untitled\'']);
@@ -532,8 +532,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('does not drop NOT NULL on an auto-increment primary key declared nullable in PHP', function (): void {
         $statements = $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'id', type: 'bigint', nullable: true, primaryKey: true, autoIncrement: true),
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
+            new Column('id', 'bigint', nullable: true, primaryKey: true, autoIncrement: true),
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
         ));
 
         expect($statements)->toBe(
@@ -546,8 +546,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('drops the default in a down migration when the old column had none', function (): void {
         $statements = $this->generator->generateDown(pgsqlModifyDiff(
-            new Column(name: 'status', type: 'string', length: 20, default: 'live'),
-            new Column(name: 'status', type: 'string', length: 20),
+            new Column('status', 'string', 20, default: 'live'),
+            new Column('status', 'string', 20),
         ));
 
         expect($statements)->toBe(['ALTER TABLE "posts" ALTER COLUMN "status" DROP DEFAULT']);
@@ -555,8 +555,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('restores a CURRENT_TIMESTAMP default unquoted in a down migration', function (): void {
         $statements = $this->generator->generateDown(pgsqlModifyDiff(
-            new Column(name: 'created_at', type: 'timestamp', default: '2026-01-01 00:00:00'),
-            new Column(name: 'created_at', type: 'timestamp', default: 'CURRENT_TIMESTAMP'),
+            new Column('created_at', 'timestamp', default: '2026-01-01 00:00:00'),
+            new Column('created_at', 'timestamp', default: 'CURRENT_TIMESTAMP'),
         ));
 
         expect($statements)->toBe([
@@ -565,8 +565,8 @@ describe('PgSqlGenerator', function (): void {
 
         $sql = $this->generator->generateModifyColumn(
             'posts',
-            new Column(name: 'created_at', type: 'timestamp', default: 'now()'),
-            new Column(name: 'created_at', type: 'timestamp'),
+            new Column('created_at', 'timestamp', default: 'now()'),
+            new Column('created_at', 'timestamp'),
         );
 
         expect($sql)->toBe('ALTER TABLE "posts" ALTER COLUMN "created_at" SET DEFAULT now()');
@@ -574,8 +574,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('creates a CURRENT_TIMESTAMP default unquoted', function (): void {
         $sql = $this->generator->generateCreateTable(new Table(
-            name: 'posts',
-            columns: [new Column(name: 'created_at', type: 'timestamp', default: 'CURRENT_TIMESTAMP')],
+            'posts',
+            [new Column('created_at', 'timestamp', default: 'CURRENT_TIMESTAMP')],
         ));
 
         expect($sql)->toContain('"created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP');
@@ -583,17 +583,17 @@ describe('PgSqlGenerator', function (): void {
 
     it('restores modified columns before re-adding dropped foreign keys in a down migration', function (): void {
         $foreignKey = new ForeignKey(
-            name: 'posts_author_id_foreign',
-            columns: ['author_id'],
-            referencedTable: 'users',
-            referencedColumns: ['id'],
+            'posts_author_id_foreign',
+            ['author_id'],
+            'users',
+            ['id'],
         );
         $diff = new SchemaDiff(tablesToAlter: [
             'posts' => new TableDiff(
-                tableName: 'posts',
-                columnsToModify: ['author_id' => new Column(name: 'author_id', type: 'text')],
+                'posts',
+                columnsToModify: ['author_id' => new Column('author_id', 'text')],
                 foreignKeysToDrop: [$foreignKey],
-                columnsToModifyFrom: ['author_id' => new Column(name: 'author_id', type: 'integer')],
+                columnsToModifyFrom: ['author_id' => new Column('author_id', 'integer')],
             ),
         ]);
 
@@ -606,8 +606,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('emits SET NOT NULL when a column becomes required', function (): void {
         $statements = $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'title', type: 'text'),
-            new Column(name: 'title', type: 'text', nullable: true),
+            new Column('title', 'text'),
+            new Column('title', 'text', nullable: true),
         ));
 
         expect($statements)->toBe(['ALTER TABLE "posts" ALTER COLUMN "title" SET NOT NULL']);
@@ -615,8 +615,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('emits DROP NOT NULL when a column becomes nullable', function (): void {
         $statements = $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'title', type: 'text', nullable: true),
-            new Column(name: 'title', type: 'text'),
+            new Column('title', 'text', nullable: true),
+            new Column('title', 'text'),
         ));
 
         expect($statements)->toBe(['ALTER TABLE "posts" ALTER COLUMN "title" DROP NOT NULL']);
@@ -624,8 +624,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('combines a type change and a default change in one ALTER TABLE', function (): void {
         $statements = $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'views', type: 'bigint', default: 0),
-            new Column(name: 'views', type: 'integer'),
+            new Column('views', 'bigint', default: 0),
+            new Column('views', 'integer'),
         ));
 
         expect($statements)->toBe([
@@ -636,15 +636,15 @@ describe('PgSqlGenerator', function (): void {
 
     it('emits no statement for a column whose only difference is handled by the index diff', function (): void {
         $statements = $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'email', type: 'string'),
-            new Column(name: 'email', type: 'string', unique: true),
+            new Column('email', 'string'),
+            new Column('email', 'string', unique: true),
         ));
 
         expect($statements)->toBeEmpty();
     });
 
     it('throws instead of returning an empty ALTER TABLE from generateModifyColumn', function (): void {
-        $column = new Column(name: 'email', type: 'string');
+        $column = new Column('email', 'string');
 
         expect(fn () => $this->generator->generateModifyColumn('posts', $column, $column))->toThrow(
             MigrationException::class,
@@ -654,8 +654,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('throws when a modified column changes its auto-increment in place', function (): void {
         expect(fn () => $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-            new Column(name: 'id', type: 'integer', primaryKey: true),
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+            new Column('id', 'integer', primaryKey: true),
         )))->toThrow(
             MigrationException::class,
             "Cannot change the auto-increment of column 'posts.id' in place on PostgreSQL",
@@ -664,8 +664,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('throws when a modified column changes its primary key in place', function (): void {
         expect(fn () => $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'code', type: 'string', primaryKey: true),
-            new Column(name: 'code', type: 'string'),
+            new Column('code', 'string', primaryKey: true),
+            new Column('code', 'string'),
         )))->toThrow(
             MigrationException::class,
             "Cannot change the primary key of column 'posts.code' in place on PostgreSQL",
@@ -674,8 +674,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('restores the old type, nullability and default in a down migration', function (): void {
         $statements = $this->generator->generateDown(pgsqlModifyDiff(
-            new Column(name: 'views', type: 'bigint', nullable: true, default: 5),
-            new Column(name: 'views', type: 'integer', default: 0),
+            new Column('views', 'bigint', nullable: true, default: 5),
+            new Column('views', 'integer', default: 0),
         ));
 
         expect($statements)->toBe([
@@ -687,10 +687,10 @@ describe('PgSqlGenerator', function (): void {
 
     it('ignores native metadata on the previous column', function (): void {
         $diff = pgsqlModifyDiff(
-            new Column(name: 'price', type: 'decimal', nullable: true),
+            new Column('price', 'decimal', nullable: true),
             new Column(
-                name: 'price',
-                type: 'decimal',
+                'price',
+                'decimal',
                 nativeType: 'numeric(12,4)',
                 collation: 'C',
                 onUpdateExpression: 'CURRENT_TIMESTAMP',
@@ -706,8 +706,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('emits an unquoted gen_random_uuid() default', function (): void {
         $sql = $this->generator->generateCreateTable(new Table(
-            name: 'articles',
-            columns: [new Column(name: 'id', type: 'uuid', primaryKey: true, default: 'gen_random_uuid()')],
+            'articles',
+            [new Column('id', 'uuid', primaryKey: true, default: 'gen_random_uuid()')],
         ));
 
         expect($sql)->toContain('"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY');
@@ -716,7 +716,7 @@ describe('PgSqlGenerator', function (): void {
     it('emits an explicit expression default raw', function (): void {
         $sql = $this->generator->generateAddColumn(
             'posts',
-            new Column(name: 'expires_at', type: 'timestamp', default: new Expression("now() + interval '1 day'")),
+            new Column('expires_at', 'timestamp', default: new Expression("now() + interval '1 day'")),
         );
 
         expect($sql)->toBe(
@@ -727,7 +727,7 @@ describe('PgSqlGenerator', function (): void {
     it('quotes a literal default that looks like a function', function (): void {
         $sql = $this->generator->generateAddColumn(
             'posts',
-            new Column(name: 'label', type: 'string', default: new Literal("it's now()")),
+            new Column('label', 'string', default: new Literal("it's now()")),
         );
 
         expect($sql)->toBe('ALTER TABLE "posts" ADD COLUMN "label" VARCHAR(255) NOT NULL DEFAULT \'it\'\'s now()\'');
@@ -736,7 +736,7 @@ describe('PgSqlGenerator', function (): void {
     it('keeps an existing CURRENT_TIMESTAMP default unquoted', function (): void {
         $sql = $this->generator->generateAddColumn(
             'posts',
-            new Column(name: 'created_at', type: 'timestamp', default: 'CURRENT_TIMESTAMP(6)'),
+            new Column('created_at', 'timestamp', default: 'CURRENT_TIMESTAMP(6)'),
         );
 
         expect($sql)->toBe(
@@ -746,8 +746,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('casts with USING when changing varchar to integer', function (): void {
         $statements = $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'quantity', type: 'integer'),
-            new Column(name: 'quantity', type: 'varchar', length: 20),
+            new Column('quantity', 'integer'),
+            new Column('quantity', 'varchar', 20),
         ));
 
         expect($statements)->toBe([
@@ -757,8 +757,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('casts with USING when changing integer to varchar in the down migration', function (): void {
         $diff = pgsqlModifyDiff(
-            new Column(name: 'quantity', type: 'integer'),
-            new Column(name: 'quantity', type: 'varchar', length: 20),
+            new Column('quantity', 'integer'),
+            new Column('quantity', 'varchar', 20),
         );
 
         expect($this->generator->generateDown($diff))->toBe([
@@ -768,8 +768,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('drops and restores the default around a type change', function (): void {
         $diff = pgsqlModifyDiff(
-            new Column(name: 'quantity', type: 'integer', default: 0),
-            new Column(name: 'quantity', type: 'varchar', length: 20, default: '0'),
+            new Column('quantity', 'integer', default: 0),
+            new Column('quantity', 'varchar', 20, default: '0'),
         );
 
         expect($this->generator->generateUp($diff))->toBe([
@@ -786,8 +786,8 @@ describe('PgSqlGenerator', function (): void {
     it('only drops the default around a type change when the target column has no default', function (): void {
         $sql = $this->generator->generateModifyColumn(
             'posts',
-            new Column(name: 'quantity', type: 'integer'),
-            new Column(name: 'quantity', type: 'varchar', length: 20, default: '0'),
+            new Column('quantity', 'integer'),
+            new Column('quantity', 'varchar', 20, default: '0'),
         );
 
         expect($sql)->toBe(
@@ -799,8 +799,8 @@ describe('PgSqlGenerator', function (): void {
     it('emits DROP DEFAULT, TYPE ... USING and SET DEFAULT in that order within one ALTER TABLE', function (): void {
         $sql = $this->generator->generateModifyColumn(
             'posts',
-            new Column(name: 'ref', type: 'uuid', nullable: true, default: new Expression('gen_random_uuid()')),
-            new Column(name: 'ref', type: 'varchar', length: 36, default: 'none'),
+            new Column('ref', 'uuid', nullable: true, default: new Expression('gen_random_uuid()')),
+            new Column('ref', 'varchar', 36, default: 'none'),
         );
 
         expect($sql)->toBe(
@@ -815,10 +815,10 @@ describe('PgSqlGenerator', function (): void {
         'does not drop or restore the sequence default when changing the type of an auto-increment column',
         function (): void {
             $diff = pgsqlModifyDiff(
-                new Column(name: 'id', type: 'bigint', primaryKey: true, autoIncrement: true),
+                new Column('id', 'bigint', primaryKey: true, autoIncrement: true),
                 new Column(
-                    name: 'id',
-                    type: 'integer',
+                    'id',
+                    'integer',
                     primaryKey: true,
                     autoIncrement: true,
                     default: new Expression("nextval('posts_id_seq'::regclass)"),
@@ -841,8 +841,8 @@ describe('PgSqlGenerator', function (): void {
 
     it('does not alter the default when only the default\'s representation differs', function (): void {
         $diff = pgsqlModifyDiff(
-            new Column(name: 'created_at', type: 'timestamp', nullable: true, default: 'NOW()'),
-            new Column(name: 'created_at', type: 'timestamp', default: new Expression('now()')),
+            new Column('created_at', 'timestamp', nullable: true, default: 'NOW()'),
+            new Column('created_at', 'timestamp', default: new Expression('now()')),
         );
 
         expect($this->generator->generateUp($diff))->toBe([
@@ -853,8 +853,8 @@ describe('PgSqlGenerator', function (): void {
     it('throws a MigrationException naming the column when columnsToModifyFrom is missing it', function (): void {
         $diff = new SchemaDiff(tablesToAlter: [
             'posts' => new TableDiff(
-                tableName: 'posts',
-                columnsToModify: ['status' => new Column(name: 'status', type: 'string', default: 'live')],
+                'posts',
+                columnsToModify: ['status' => new Column('status', 'string', default: 'live')],
             ),
         ]);
 
@@ -868,13 +868,13 @@ describe('PgSqlGenerator', function (): void {
     });
     it('drops a unique constraint with DROP CONSTRAINT', function (): void {
         $constraint = new Index(
-            name: 'users_email_key',
-            columns: ['email'],
-            type: IndexType::Unique,
+            'users_email_key',
+            ['email'],
+            IndexType::Unique,
             constraint: true,
         );
         $diff = new SchemaDiff(
-            tablesToAlter: ['users' => new TableDiff(tableName: 'users', indexesToDrop: [$constraint])],
+            tablesToAlter: ['users' => new TableDiff('users', indexesToDrop: [$constraint])],
         );
 
         expect($this->generator->generateUp($diff))->toBe(['ALTER TABLE "users" DROP CONSTRAINT "users_email_key"']);
@@ -882,13 +882,13 @@ describe('PgSqlGenerator', function (): void {
 
     it('restores a dropped unique constraint with ADD CONSTRAINT in down', function (): void {
         $constraint = new Index(
-            name: 'users_email_key',
-            columns: ['email'],
-            type: IndexType::Unique,
+            'users_email_key',
+            ['email'],
+            IndexType::Unique,
             constraint: true,
         );
         $diff = new SchemaDiff(
-            tablesToAlter: ['users' => new TableDiff(tableName: 'users', indexesToDrop: [$constraint])],
+            tablesToAlter: ['users' => new TableDiff('users', indexesToDrop: [$constraint])],
         );
 
         expect($this->generator->generateDown($diff))
@@ -896,8 +896,8 @@ describe('PgSqlGenerator', function (): void {
     });
 
     it('adds a unique index for a column that becomes unique and drops it in down', function (): void {
-        $index = new Index(name: 'users_email_unique', columns: ['email'], type: IndexType::Unique);
-        $diff = new SchemaDiff(tablesToAlter: ['users' => new TableDiff(tableName: 'users', indexesToAdd: [$index])]);
+        $index = new Index('users_email_unique', ['email'], IndexType::Unique);
+        $diff = new SchemaDiff(tablesToAlter: ['users' => new TableDiff('users', indexesToAdd: [$index])]);
 
         expect($this->generator->generateUp($diff))
             ->toBe(['CREATE UNIQUE INDEX "users_email_unique" ON "users" ("email")'])
@@ -914,7 +914,7 @@ function pgsqlModifyDiff(
 ): SchemaDiff {
     return new SchemaDiff(tablesToAlter: [
         'posts' => new TableDiff(
-            tableName: 'posts',
+            'posts',
             columnsToModify: [$column->name => $column],
             columnsToModifyFrom: [$column->name => $previous],
         ),
@@ -950,8 +950,8 @@ describe('PgSqlGenerator auto-increment sequence type changes', function (): voi
 
     it('widens the owned sequence with an auto-increment key in one statement', function (): void {
         $statements = $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'id', type: 'bigint', primaryKey: true, autoIncrement: true),
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
+            new Column('id', 'bigint', primaryKey: true, autoIncrement: true),
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
         ));
 
         expect($statements)->toHaveCount(1)
@@ -964,8 +964,8 @@ describe('PgSqlGenerator auto-increment sequence type changes', function (): voi
 
     it('narrows the owned sequence back in the down migration', function (): void {
         $statements = $this->generator->generateDown(pgsqlModifyDiff(
-            new Column(name: 'id', type: 'bigint', primaryKey: true, autoIncrement: true),
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
+            new Column('id', 'bigint', primaryKey: true, autoIncrement: true),
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
         ));
 
         expect($statements)->toBe([
@@ -978,8 +978,8 @@ describe('PgSqlGenerator auto-increment sequence type changes', function (): voi
 
     it('changes the sequence of a smallint auto-increment key widened to integer', function (): void {
         $diff = pgsqlModifyDiff(
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-            new Column(name: 'id', type: 'smallint', primaryKey: true, autoIncrement: true),
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+            new Column('id', 'smallint', primaryKey: true, autoIncrement: true),
         );
 
         expect($this->generator->generateUp($diff))->toBe([
@@ -997,8 +997,8 @@ describe('PgSqlGenerator auto-increment sequence type changes', function (): voi
 
     it('raises an error naming the table and column when the key owns no sequence', function (): void {
         $statement = $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'id', type: 'bigint', primaryKey: true, autoIncrement: true),
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
+            new Column('id', 'bigint', primaryKey: true, autoIncrement: true),
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
         ))[0];
 
         expect($statement)->toContain("IF sequence_name IS NULL THEN\n        RAISE EXCEPTION USING MESSAGE = ")
@@ -1010,8 +1010,8 @@ describe('PgSqlGenerator auto-increment sequence type changes', function (): voi
 
     it('keeps a plain ALTER TABLE for an auto-increment column whose type does not change', function (): void {
         $statements = $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'id', type: 'int', nullable: true, autoIncrement: true),
-            new Column(name: 'id', type: 'integer', autoIncrement: true),
+            new Column('id', 'int', nullable: true, autoIncrement: true),
+            new Column('id', 'integer', autoIncrement: true),
         ));
 
         expect($statements)->toBe(['ALTER TABLE "posts" ALTER COLUMN "id" DROP NOT NULL']);
@@ -1019,8 +1019,8 @@ describe('PgSqlGenerator auto-increment sequence type changes', function (): voi
 
     it('keeps a plain ALTER TABLE for a type change on a column that is not auto-increment', function (): void {
         $statements = $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'views', type: 'bigint'),
-            new Column(name: 'views', type: 'integer'),
+            new Column('views', 'bigint'),
+            new Column('views', 'integer'),
         ));
 
         expect($statements)->toBe(['ALTER TABLE "posts" ALTER COLUMN "views" TYPE BIGINT USING "views"::BIGINT']);
@@ -1028,8 +1028,8 @@ describe('PgSqlGenerator auto-increment sequence type changes', function (): voi
 
     it('puts a nullability change of the auto-increment column inside the same DO block', function (): void {
         $statements = $this->generator->generateUp(pgsqlModifyDiff(
-            new Column(name: 'id', type: 'bigint', nullable: true, autoIncrement: true),
-            new Column(name: 'id', type: 'integer', autoIncrement: true),
+            new Column('id', 'bigint', nullable: true, autoIncrement: true),
+            new Column('id', 'integer', autoIncrement: true),
         ));
 
         expect($statements)->toBe([
@@ -1045,12 +1045,12 @@ describe('PgSqlGenerator auto-increment sequence type changes', function (): voi
         function (): void {
             $statement = $this->generator->generateUp(new SchemaDiff(tablesToAlter: [
                 'BlogPosts' => new TableDiff(
-                    tableName: 'BlogPosts',
+                    'BlogPosts',
                     columnsToModify: [
-                        'PostId' => new Column(name: 'PostId', type: 'bigint', primaryKey: true, autoIncrement: true),
+                        'PostId' => new Column('PostId', 'bigint', primaryKey: true, autoIncrement: true),
                     ],
                     columnsToModifyFrom: [
-                        'PostId' => new Column(name: 'PostId', type: 'integer', primaryKey: true, autoIncrement: true),
+                        'PostId' => new Column('PostId', 'integer', primaryKey: true, autoIncrement: true),
                     ],
                 ),
             ]))[0];
@@ -1062,12 +1062,12 @@ describe('PgSqlGenerator auto-increment sequence type changes', function (): voi
     it('escapes single quotes in the table and column names it embeds in string literals', function (): void {
         $statement = $this->generator->generateUp(new SchemaDiff(tablesToAlter: [
             "o'brien" => new TableDiff(
-                tableName: "o'brien",
+                "o'brien",
                 columnsToModify: [
-                    "o'id" => new Column(name: "o'id", type: 'bigint', primaryKey: true, autoIncrement: true),
+                    "o'id" => new Column("o'id", 'bigint', primaryKey: true, autoIncrement: true),
                 ],
                 columnsToModifyFrom: [
-                    "o'id" => new Column(name: "o'id", type: 'integer', primaryKey: true, autoIncrement: true),
+                    "o'id" => new Column("o'id", 'integer', primaryKey: true, autoIncrement: true),
                 ],
             ),
         ]))[0];
@@ -1079,12 +1079,12 @@ describe('PgSqlGenerator auto-increment sequence type changes', function (): voi
     it('dollar-quotes the sequence DO block with a tag that does not occur in its body', function (): void {
         $statement = $this->generator->generateUp(new SchemaDiff(tablesToAlter: [
             'pri$$ces' => new TableDiff(
-                tableName: 'pri$$ces',
+                'pri$$ces',
                 columnsToModify: [
-                    'i$$d' => new Column(name: 'i$$d', type: 'bigint', primaryKey: true, autoIncrement: true),
+                    'i$$d' => new Column('i$$d', 'bigint', primaryKey: true, autoIncrement: true),
                 ],
                 columnsToModifyFrom: [
-                    'i$$d' => new Column(name: 'i$$d', type: 'integer', primaryKey: true, autoIncrement: true),
+                    'i$$d' => new Column('i$$d', 'integer', primaryKey: true, autoIncrement: true),
                 ],
             ),
         ]))[0];
@@ -1100,12 +1100,12 @@ describe('PgSqlGenerator auto-increment sequence type changes', function (): voi
     it('picks another tag when a name contains the default tag', function (): void {
         $statement = $this->generator->generateUp(new SchemaDiff(tablesToAlter: [
             'a$$b$marko$c' => new TableDiff(
-                tableName: 'a$$b$marko$c',
+                'a$$b$marko$c',
                 columnsToModify: [
-                    'id' => new Column(name: 'id', type: 'bigint', primaryKey: true, autoIncrement: true),
+                    'id' => new Column('id', 'bigint', primaryKey: true, autoIncrement: true),
                 ],
                 columnsToModifyFrom: [
-                    'id' => new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
+                    'id' => new Column('id', 'integer', primaryKey: true, autoIncrement: true),
                 ],
             ),
         ]))[0];
@@ -1123,8 +1123,8 @@ describe('PgSqlGenerator identifier quoting', function (): void {
 
     it('escapes a double quote in a table name in CREATE TABLE', function (): void {
         $sql = $this->generator->generateCreateTable(new Table(
-            name: 'we"ird',
-            columns: [new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true)],
+            'we"ird',
+            [new Column('id', 'integer', primaryKey: true, autoIncrement: true)],
         ));
 
         expect($sql)->toStartWith('CREATE TABLE "we""ird" (')
@@ -1133,21 +1133,21 @@ describe('PgSqlGenerator identifier quoting', function (): void {
 
     it('escapes a double quote in column, index, constraint and referenced names', function (): void {
         $foreignKey = $this->generator->generateAddForeignKey('posts', new ForeignKey(
-            name: 'fk"a',
-            columns: ['user"id'],
-            referencedTable: 'us"ers',
-            referencedColumns: ['i"d'],
+            'fk"a',
+            ['user"id'],
+            'us"ers',
+            ['i"d'],
         ));
 
-        expect($this->generator->generateAddColumn('posts', new Column(name: 'ti"tle', type: 'string')))
+        expect($this->generator->generateAddColumn('posts', new Column('ti"tle', 'string')))
             ->toStartWith('ALTER TABLE "posts" ADD COLUMN "ti""tle" VARCHAR(255)')
             ->and($this->generator->generateDropColumn('posts', 'ti"tle'))
             ->toBe('ALTER TABLE "posts" DROP COLUMN "ti""tle"')
-            ->and($this->generator->generateAddIndex('posts', new Index(name: 'idx"a', columns: ['col"a'])))
+            ->and($this->generator->generateAddIndex('posts', new Index('idx"a', ['col"a'])))
             ->toBe('CREATE INDEX "idx""a" ON "posts" ("col""a")')
             ->and($this->generator->generateAddIndex(
                 'posts',
-                new Index(name: 'uq"a', columns: ['col"a'], type: IndexType::Unique, constraint: true),
+                new Index('uq"a', ['col"a'], IndexType::Unique, constraint: true),
             ))
             ->toBe('ALTER TABLE "posts" ADD CONSTRAINT "uq""a" UNIQUE ("col""a")')
             ->and($this->generator->generateDropIndex('posts', 'idx"a'))->toBe('DROP INDEX "idx""a"')
@@ -1161,8 +1161,8 @@ describe('PgSqlGenerator identifier quoting', function (): void {
     it('escapes a double quote in ALTER COLUMN statements', function (): void {
         $sql = $this->generator->generateModifyColumn(
             'po"sts',
-            new Column(name: 'vi"ews', type: 'bigint', nullable: true, default: 0),
-            new Column(name: 'vi"ews', type: 'integer'),
+            new Column('vi"ews', 'bigint', nullable: true, default: 0),
+            new Column('vi"ews', 'integer'),
         );
 
         expect($sql)->toBe(
@@ -1173,11 +1173,11 @@ describe('PgSqlGenerator identifier quoting', function (): void {
 
     it('quotes reserved-word and mixed-case columns in generated DDL', function (): void {
         $sql = $this->generator->generateCreateTable(new Table(
-            name: 'permissions',
-            columns: [
-                new Column(name: 'key', type: 'string'),
-                new Column(name: 'group', type: 'string'),
-                new Column(name: 'sortOrder', type: 'integer'),
+            'permissions',
+            [
+                new Column('key', 'string'),
+                new Column('group', 'string'),
+                new Column('sortOrder', 'integer'),
             ],
         ));
 
@@ -1234,11 +1234,11 @@ describe('PgSqlGenerator primary key columns on existing tables', function (): v
         $this->down = fn (TableDiff $tableDiff): array => $this->generator->generateDown(
             new SchemaDiff(tablesToAlter: [$tableDiff->tableName => $tableDiff]),
         );
-        $this->serialId = new Column(name: 'id', type: 'int', primaryKey: true, autoIncrement: true);
+        $this->serialId = new Column('id', 'int', primaryKey: true, autoIncrement: true);
     });
 
     it('adds a serial primary key column and its key in one statement', function (): void {
-        $statements = ($this->up)(new TableDiff(tableName: 'admin_user_roles', columnsToAdd: [$this->serialId]));
+        $statements = ($this->up)(new TableDiff('admin_user_roles', [$this->serialId]));
 
         expect($statements)->toBe(['ALTER TABLE "admin_user_roles" ADD COLUMN "id" SERIAL, ADD PRIMARY KEY ("id")']);
     });
@@ -1249,9 +1249,9 @@ describe('PgSqlGenerator primary key columns on existing tables', function (): v
     });
 
     it('adds every column of a composite primary key and the key in one statement', function (): void {
-        $statements = ($this->up)(new TableDiff(tableName: 'post_tags', columnsToAdd: [
-            new Column(name: 'post_id', type: 'int', primaryKey: true),
-            new Column(name: 'tag_id', type: 'int', primaryKey: true),
+        $statements = ($this->up)(new TableDiff('post_tags', [
+            new Column('post_id', 'int', primaryKey: true),
+            new Column('tag_id', 'int', primaryKey: true),
         ]));
 
         expect($statements)->toBe([
@@ -1261,8 +1261,8 @@ describe('PgSqlGenerator primary key columns on existing tables', function (): v
     });
 
     it('adds a uuid primary key column with its default and key in one statement', function (): void {
-        $statements = ($this->up)(new TableDiff(tableName: 'tokens', columnsToAdd: [
-            new Column(name: 'id', type: 'uuid', default: new Expression('gen_random_uuid()'), primaryKey: true),
+        $statements = ($this->up)(new TableDiff('tokens', [
+            new Column('id', 'uuid', default: new Expression('gen_random_uuid()'), primaryKey: true),
         ]));
 
         expect($statements)->toBe([
@@ -1271,8 +1271,8 @@ describe('PgSqlGenerator primary key columns on existing tables', function (): v
     });
 
     it('keeps added columns that are not part of the key in their own statements', function (): void {
-        $statements = ($this->up)(new TableDiff(tableName: 'posts', columnsToAdd: [
-            new Column(name: 'title', type: 'string', length: 100),
+        $statements = ($this->up)(new TableDiff('posts', [
+            new Column('title', 'string', 100),
             $this->serialId,
         ]));
 
@@ -1284,8 +1284,8 @@ describe('PgSqlGenerator primary key columns on existing tables', function (): v
 
     it('throws when a primary key column is added to a table that already has a primary key', function (): void {
         $tableDiff = new TableDiff(
-            tableName: 'post_tags',
-            columnsToAdd: [$this->serialId],
+            'post_tags',
+            [$this->serialId],
             currentPrimaryKey: ['post_id', 'tag_id'],
         );
 
@@ -1298,8 +1298,8 @@ describe('PgSqlGenerator primary key columns on existing tables', function (): v
 
     it('adds a column that is not a key to a table that has a primary key', function (): void {
         $statements = ($this->up)(new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: [new Column(name: 'body', type: 'text', nullable: true)],
+            'posts',
+            [new Column('body', 'text', nullable: true)],
             currentPrimaryKey: ['id'],
         ));
 
@@ -1308,9 +1308,9 @@ describe('PgSqlGenerator primary key columns on existing tables', function (): v
 
     it('throws when a primary key column is added while the current key columns are dropped', function (): void {
         $tableDiff = new TableDiff(
-            tableName: 'tokens',
-            columnsToAdd: [$this->serialId],
-            columnsToDrop: [new Column(name: 'code', type: 'string', primaryKey: true)],
+            'tokens',
+            [$this->serialId],
+            [new Column('code', 'string', primaryKey: true)],
             currentPrimaryKey: ['code'],
         );
 
@@ -1322,8 +1322,8 @@ describe('PgSqlGenerator primary key columns on existing tables', function (): v
 
     it('throws when a diff drops part of a composite primary key', function (): void {
         $tableDiff = new TableDiff(
-            tableName: 'post_tags',
-            columnsToDrop: [new Column(name: 'tag_id', type: 'int', primaryKey: true)],
+            'post_tags',
+            columnsToDrop: [new Column('tag_id', 'int', primaryKey: true)],
             currentPrimaryKey: ['post_id', 'tag_id'],
         );
 
@@ -1334,13 +1334,13 @@ describe('PgSqlGenerator primary key columns on existing tables', function (): v
     });
 
     it('drops an added primary key column in down', function (): void {
-        $statements = ($this->down)(new TableDiff(tableName: 'admin_user_roles', columnsToAdd: [$this->serialId]));
+        $statements = ($this->down)(new TableDiff('admin_user_roles', [$this->serialId]));
 
         expect($statements)->toBe(['ALTER TABLE "admin_user_roles" DROP COLUMN "id"']);
     });
 
     it('restores a dropped primary key column with its key in down', function (): void {
-        $statements = ($this->down)(new TableDiff(tableName: 'admin_user_roles', columnsToDrop: [$this->serialId]));
+        $statements = ($this->down)(new TableDiff('admin_user_roles', columnsToDrop: [$this->serialId]));
 
         expect($statements)->toBe(['ALTER TABLE "admin_user_roles" ADD COLUMN "id" SERIAL, ADD PRIMARY KEY ("id")']);
     });
@@ -1364,10 +1364,10 @@ function pgsqlLongNameDiff(): SchemaDiff
         })::class,
     ));
     $databaseTable = new Table(
-        name: 'customer_subscription_event_ledger',
-        columns: [
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-            new Column(name: 'external_billing_reference_id', type: 'integer'),
+        'customer_subscription_event_ledger',
+        [
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+            new Column('external_billing_reference_id', 'integer'),
         ],
     );
 
@@ -1380,19 +1380,19 @@ function pgsqlLongNameDiff(): SchemaDiff
 describe('PgSqlGenerator with a current table', function (): void {
     it('leaves pgsql and mysql generator output unchanged', function (): void {
         $generator = new PgSqlGenerator();
-        $columnsToAdd = [new Column(name: 'slug', type: 'string', length: 100)];
-        $indexesToAdd = [new Index(name: 'idx_slug', columns: ['slug'])];
-        $current = new Table(name: 'posts', columns: [new Column(name: 'id', type: 'integer', primaryKey: true)]);
+        $columnsToAdd = [new Column('slug', 'string', 100)];
+        $indexesToAdd = [new Index('idx_slug', ['slug'])];
+        $current = new Table('posts', [new Column('id', 'integer', primaryKey: true)]);
 
         $without = new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: $columnsToAdd,
+            'posts',
+            $columnsToAdd,
             indexesToAdd: $indexesToAdd,
         )]);
         $with = new SchemaDiff(tablesToAlter: [
             'posts' => new TableDiff(
-                tableName: 'posts',
-                columnsToAdd: $columnsToAdd,
+                'posts',
+                $columnsToAdd,
                 indexesToAdd: $indexesToAdd,
                 currentTable: $current,
             ),
@@ -1425,10 +1425,10 @@ describe('PgSqlGenerator JSON columns', function (): void {
     });
 
     it('throws for a default of an unsupported type and names the column', function (): void {
-        $column = new Column(name: 'metadata', type: 'json', default: ['a']);
+        $column = new Column('metadata', 'json', default: ['a']);
         $generator = new PgSqlGenerator();
 
-        expect(fn () => $generator->generateCreateTable(new Table(name: 'posts', columns: [$column])))
+        expect(fn () => $generator->generateCreateTable(new Table('posts', [$column])))
             ->toThrow(MigrationException::class, 'posts.metadata')
             ->and(fn () => $generator->generateAddColumn('posts', $column))
             ->toThrow(MigrationException::class, 'posts.metadata')
@@ -1436,7 +1436,7 @@ describe('PgSqlGenerator JSON columns', function (): void {
                 fn () => $generator->generateModifyColumn(
                     'posts',
                     $column,
-                    new Column(name: 'metadata', type: 'json'),
+                    new Column('metadata', 'json'),
                 ),
             )
             ->toThrow(MigrationException::class, 'posts.metadata');
@@ -1467,9 +1467,9 @@ describe('PgSqlGenerator primary key in CREATE TABLE', function (): void {
     });
 
     it('keeps the inline primary key for a single key column', function (): void {
-        $table = new Table(name: 'posts', columns: [
-            new Column(name: 'id', type: 'int', primaryKey: true, autoIncrement: true),
-            new Column(name: 'title', type: 'string', length: 100),
+        $table = new Table('posts', [
+            new Column('id', 'int', primaryKey: true, autoIncrement: true),
+            new Column('title', 'string', 100),
         ]);
 
         expect(new PgSqlGenerator()->generateCreateTable($table))->toBe(

@@ -7,19 +7,19 @@ use Marko\AdminAuth\Repository\UnregisteredPermission;
 
 it('exposes the created, updated, unregistered and wildcard keys of a sync', function (): void {
     $unregistered = new UnregisteredPermission(
-        id: 7,
-        key: 'legacy.export',
-        label: 'Export',
-        group: 'legacy',
-        roleCount: 2,
+        7,
+        'legacy.export',
+        'Export',
+        'legacy',
+        2,
     );
 
     $result = new PermissionSyncResult(
-        registeredCount: 4,
-        created: ['blog.posts.create'],
-        updated: ['blog.posts.edit'],
-        unregistered: [$unregistered],
-        wildcardKeys: ['catalog.*'],
+        4,
+        ['blog.posts.create'],
+        ['blog.posts.edit'],
+        [$unregistered],
+        ['catalog.*'],
     );
 
     expect($result->registeredCount)->toBe(4)
@@ -31,15 +31,15 @@ it('exposes the created, updated, unregistered and wildcard keys of a sync', fun
 
 it('counts created, updated and unregistered permissions', function (): void {
     $result = new PermissionSyncResult(
-        registeredCount: 4,
-        created: ['a.one', 'a.two'],
-        updated: ['a.three'],
-        unregistered: [
-            new UnregisteredPermission(id: 7, key: 'b.one', label: 'One', group: 'b', roleCount: 0),
-            new UnregisteredPermission(id: 7, key: 'b.two', label: 'Two', group: 'b', roleCount: 1),
-            new UnregisteredPermission(id: 7, key: 'b.three', label: 'Three', group: 'b', roleCount: 0),
+        4,
+        ['a.one', 'a.two'],
+        ['a.three'],
+        [
+            new UnregisteredPermission(7, 'b.one', 'One', 'b', 0),
+            new UnregisteredPermission(7, 'b.two', 'Two', 'b', 1),
+            new UnregisteredPermission(7, 'b.three', 'Three', 'b', 0),
         ],
-        wildcardKeys: [],
+        [],
     );
 
     expect($result->createdCount())->toBe(2)
@@ -49,11 +49,11 @@ it('counts created, updated and unregistered permissions', function (): void {
 
 it('exposes the key, label, group and role count of an unregistered permission', function (): void {
     $permission = new UnregisteredPermission(
-        id: 7,
-        key: 'legacy.export',
-        label: 'Export',
-        group: 'legacy',
-        roleCount: 2,
+        7,
+        'legacy.export',
+        'Export',
+        'legacy',
+        2,
     );
 
     expect($permission->key)->toBe('legacy.export')

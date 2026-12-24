@@ -30,7 +30,7 @@ readonly class CurrentVerifiableUser
         $user = $this->guard->user() ?? throw UnauthenticatedException::forGuard($this->guard);
 
         if (!$user instanceof MustVerifyEmailInterface) {
-            throw AuthException::userCannotVerifyEmail($this->guard->getName(), $user::class);
+            throw AuthException::userCannotVerifyEmail(guard: $this->guard->getName(), userClass: $user::class);
         }
 
         return $user;

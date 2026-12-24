@@ -137,9 +137,9 @@ class Application
         }
 
         $app = new self(
-            vendorPath: $basePath . '/vendor',
-            modulesPath: $basePath . '/modules',
-            appPath: $basePath . '/app',
+            $basePath . '/vendor',
+            $basePath . '/modules',
+            $basePath . '/app',
         );
 
         $app->initialize();
@@ -361,9 +361,9 @@ class Application
     private function registerAutoloaders(): void
     {
         $autoloader = new ModuleAutoloader(
-            modulesPath: $this->modulesPath,
-            appPath: $this->appPath,
-            parser: $this->manifestParser,
+            $this->modulesPath,
+            $this->appPath,
+            $this->manifestParser,
         );
         $autoloader->register();
     }
@@ -377,9 +377,9 @@ class Application
         array $modules,
     ): void {
         new ModuleAutoloader(
-            modulesPath: $this->modulesPath,
-            appPath: $this->appPath,
-            parser: $this->manifestParser,
+            $this->modulesPath,
+            $this->appPath,
+            $this->manifestParser,
         )->registerModules($modules);
     }
 
@@ -404,8 +404,8 @@ class Application
 
             if (!$cachedModule->matchesLiveManifest($manifest)) {
                 throw DiscoveryCacheException::stale(
-                    $cachePath,
-                    "module.php of '$cachedModule->name' changed its enabled flag, sequence, globalMiddleware, plugins, "
+                    path: $cachePath,
+                    reason: "module.php of '$cachedModule->name' changed its enabled flag, sequence, globalMiddleware, plugins, "
                         . 'disabledPlugins or enabledPlugins since it was compiled',
                 );
             }

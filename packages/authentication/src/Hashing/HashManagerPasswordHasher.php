@@ -40,7 +40,10 @@ class HashManagerPasswordHasher implements PasswordHasherInterface
     ): string {
         if ($this->hashManager->hasher()->algorithm() === 'bcrypt') {
             if (strlen($password) > BcryptPasswordHasher::MAX_PASSWORD_BYTES) {
-                throw InvalidPasswordException::tooLong(BcryptPasswordHasher::MAX_PASSWORD_BYTES, strlen($password));
+                throw InvalidPasswordException::tooLong(
+                    maxBytes: BcryptPasswordHasher::MAX_PASSWORD_BYTES,
+                    actualBytes: strlen($password),
+                );
             }
 
             if (str_contains($password, "\0")) {

@@ -47,10 +47,10 @@ describe('AdvancedErrorHandler', function (): void {
 
     it('uses PrettyHtmlFormatter for web', function (): void {
         $environment = new Environment(
-            sapi: 'apache',
-            envVars: ['MARKO_ENV' => 'development'],
+            'apache',
+            ['MARKO_ENV' => 'development'],
         );
-        $handler = new OutputSafeAdvancedErrorHandler(clock: new FakeClock(), environment: $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), $environment);
         $report = createTestErrorReportForHandler();
 
         ob_start();
@@ -64,10 +64,10 @@ describe('AdvancedErrorHandler', function (): void {
 
     it('uses TextFormatter for CLI', function (): void {
         $environment = new Environment(
-            sapi: 'cli',
-            envVars: ['MARKO_ENV' => 'development'],
+            'cli',
+            ['MARKO_ENV' => 'development'],
         );
-        $handler = new OutputSafeAdvancedErrorHandler(clock: new FakeClock(), environment: $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), $environment);
         $report = createTestErrorReportForHandler();
 
         ob_start();
@@ -91,13 +91,13 @@ describe('AdvancedErrorHandler', function (): void {
         };
 
         $environment = new Environment(
-            sapi: 'apache',
-            envVars: ['MARKO_ENV' => 'development'],
+            'apache',
+            ['MARKO_ENV' => 'development'],
         );
         $handler = new OutputSafeAdvancedErrorHandler(
-            clock: new FakeClock(),
-            environment: $environment,
-            prettyHtmlFormatter: $failingFormatter,
+            new FakeClock(),
+            $environment,
+            $failingFormatter,
         );
         $report = createTestErrorReportForHandler();
 
@@ -113,10 +113,10 @@ describe('AdvancedErrorHandler', function (): void {
 
     it('handles ErrorReport correctly', function (): void {
         $environment = new Environment(
-            sapi: 'cli',
-            envVars: ['MARKO_ENV' => 'development'],
+            'cli',
+            ['MARKO_ENV' => 'development'],
         );
-        $handler = new OutputSafeAdvancedErrorHandler(clock: new FakeClock(), environment: $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), $environment);
         $exception = new Exception('Database connection failed');
 
         ob_start();
@@ -141,13 +141,13 @@ describe('AdvancedErrorHandler', function (): void {
         };
 
         $environment = new Environment(
-            sapi: 'apache',
-            envVars: ['MARKO_ENV' => 'development'],
+            'apache',
+            ['MARKO_ENV' => 'development'],
         );
         $handler = new OutputSafeAdvancedErrorHandler(
-            clock: new FakeClock(),
-            environment: $environment,
-            prettyHtmlFormatter: $failingFormatter,
+            new FakeClock(),
+            $environment,
+            $failingFormatter,
         );
         $report = createTestErrorReportForHandler();
 
@@ -280,8 +280,8 @@ describe('AdvancedErrorHandler registration', function (): void {
     it('stamps error reports with the injected clock', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
         $handler = new TestableAdvancedHandler(
-            clock: $clock,
-            environment: new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']),
+            $clock,
+            new Environment('cli', ['MARKO_ENV' => 'development']),
         );
 
         $originalLevel = error_reporting();
@@ -312,8 +312,8 @@ describe('AdvancedErrorHandler registration', function (): void {
 
     it('reports a warning as non-fatal without halting execution or clearing output buffers', function (): void {
         $handler = new TestableAdvancedHandler(
-            clock: new FakeClock(),
-            environment: new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']),
+            new FakeClock(),
+            new Environment('cli', ['MARKO_ENV' => 'development']),
         );
 
         $originalLevel = error_reporting();
@@ -337,8 +337,8 @@ describe('AdvancedErrorHandler registration', function (): void {
 
     it('reports a warning in the web SAPI through error_log instead of rendering a page', function (): void {
         $handler = new class (
-            clock: new FakeClock(),
-            environment: new Environment(sapi: 'fpm-fcgi', envVars: ['MARKO_ENV' => 'production']),
+            new FakeClock(),
+            new Environment('fpm-fcgi', ['MARKO_ENV' => 'production']),
         ) extends OutputSafeAdvancedErrorHandler
         {
             /** @var array<string> */
@@ -377,8 +377,8 @@ describe('AdvancedErrorHandler registration', function (): void {
         'throws a warning in a development web request so the error page renders and the code stops',
         function (): void {
             $handler = new TestableAdvancedHandler(
-                clock: new FakeClock(),
-                environment: new Environment(sapi: 'fpm-fcgi', envVars: ['MARKO_ENV' => 'development']),
+                new FakeClock(),
+                new Environment('fpm-fcgi', ['MARKO_ENV' => 'development']),
             );
 
             $originalLevel = error_reporting();
@@ -411,8 +411,8 @@ describe('AdvancedErrorHandler registration', function (): void {
 
     it('surfaces deprecations and notices without halting execution or clearing output buffers', function (): void {
         $handler = new TestableAdvancedHandler(
-            clock: new FakeClock(),
-            environment: new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']),
+            new FakeClock(),
+            new Environment('cli', ['MARKO_ENV' => 'development']),
         );
 
         $originalLevel = error_reporting();

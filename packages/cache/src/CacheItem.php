@@ -44,9 +44,9 @@ readonly class CacheItem implements CacheItemInterface
         string $key,
     ): self {
         return new self(
-            key: $key,
-            value: null,
-            isHit: false,
+            $key,
+            null,
+            false,
         );
     }
 
@@ -59,10 +59,10 @@ readonly class CacheItem implements CacheItemInterface
         ?DateTimeImmutable $expiresAt = null,
     ): self {
         return new self(
-            key: $key,
-            value: $value,
-            isHit: true,
-            expiresAt: $expiresAt,
+            $key,
+            $value,
+            true,
+            $expiresAt,
         );
     }
 }

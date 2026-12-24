@@ -75,7 +75,7 @@ describe('pubsub-redis module bindings', function (): void {
     });
 
     it('fails loudly when pubsub-redis.password is missing from config', function (): void {
-        $container = createPubSubRedisContainer(without: ['pubsub-redis.password']);
+        $container = createPubSubRedisContainer(['pubsub-redis.password']);
 
         expect(fn () => $container->get(RedisPubSubConnection::class))
             ->toThrow(ConfigNotFoundException::class);
@@ -122,7 +122,7 @@ describe('pubsub-redis module bindings', function (): void {
         {
             public function __construct()
             {
-                parent::__construct(host: 'redis.internal', port: 6380, password: 'secret', database: 4);
+                parent::__construct('redis.internal', 6380, 'secret', 4);
             }
 
             public function exposedRedisConfig(): RedisConfig

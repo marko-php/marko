@@ -16,7 +16,7 @@ class IndexCacheException extends MarkoException
     ): self {
         return new self(
             message: "Cannot write to index cache: $path",
-            context: self::withReason('While building or saving the codeindexer cache', $reason),
+            context: self::withReason(context: 'While building or saving the codeindexer cache', reason: $reason),
             suggestion: 'Ensure the .marko directory is writable, or remove a stale cache file',
             previous: $previous,
         );
@@ -29,7 +29,7 @@ class IndexCacheException extends MarkoException
     ): self {
         return new self(
             message: "Cannot remove index cache: $path",
-            context: self::withReason('While invalidating the codeindexer cache', $reason),
+            context: self::withReason(context: 'While invalidating the codeindexer cache', reason: $reason),
             suggestion: 'Ensure the .marko directory is writable by the current user, or delete the cache file manually',
             previous: $previous,
         );

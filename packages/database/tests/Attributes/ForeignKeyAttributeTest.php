@@ -46,7 +46,7 @@ it('creates #[ForeignKey] attribute for composite foreign keys', function (): vo
 });
 
 it('constructs a ForeignKey attribute without a name', function (): void {
-    $fk = new ForeignKey(['user_id'], 'users', ['id'], onDelete: 'cascade');
+    $fk = new ForeignKey(['user_id'], 'users', ['id'], 'cascade');
 
     expect($fk->name)->toBeNull()
         ->and($fk->columns)->toBe(['user_id'])

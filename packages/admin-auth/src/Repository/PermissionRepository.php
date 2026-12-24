@@ -181,11 +181,11 @@ class PermissionRepository extends Repository implements PermissionRepositoryInt
             sort($wildcardKeys, SORT_STRING);
 
             return new PermissionSyncResult(
-                registeredCount: count($registry->all()),
-                created: $created,
-                updated: $updated,
-                unregistered: $this->unregisteredAmong($permissions, $registry),
-                wildcardKeys: $wildcardKeys,
+                count($registry->all()),
+                $created,
+                $updated,
+                $this->unregisteredAmong($permissions, $registry),
+                $wildcardKeys,
             );
         });
     }
@@ -321,11 +321,11 @@ class PermissionRepository extends Repository implements PermissionRepositoryInt
 
         return array_map(
             fn (Permission $permission): UnregisteredPermission => new UnregisteredPermission(
-                id: (int) $permission->id,
-                key: $permission->key,
-                label: $permission->label,
-                group: $permission->group,
-                roleCount: $roleCounts[(int) $permission->id] ?? 0,
+                (int) $permission->id,
+                $permission->key,
+                $permission->label,
+                $permission->group,
+                $roleCounts[(int) $permission->id] ?? 0,
             ),
             array_values($unregistered),
         );

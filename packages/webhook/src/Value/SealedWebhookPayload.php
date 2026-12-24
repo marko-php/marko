@@ -41,11 +41,11 @@ readonly class SealedWebhookPayload
         WebhookSecret::assertValid($payload->secret);
 
         return new self(
-            url: $payload->url,
-            event: $payload->event,
-            data: $payload->data,
-            id: $payload->id,
-            encryptedSecret: $encryptor->encrypt($payload->secret, self::associatedData($payload->id, $payload->url)),
+            $payload->url,
+            $payload->event,
+            $payload->data,
+            $payload->id,
+            $encryptor->encrypt($payload->secret, self::associatedData($payload->id, $payload->url)),
         );
     }
 
@@ -67,11 +67,11 @@ readonly class SealedWebhookPayload
         EncryptorInterface $encryptor,
     ): WebhookPayload {
         return new WebhookPayload(
-            url: $this->url,
-            event: $this->event,
-            data: $this->data,
-            secret: $encryptor->decrypt($this->encryptedSecret, self::associatedData($this->id, $this->url)),
-            id: $this->id,
+            $this->url,
+            $this->event,
+            $this->data,
+            $encryptor->decrypt($this->encryptedSecret, self::associatedData($this->id, $this->url)),
+            $this->id,
         );
     }
 }

@@ -30,22 +30,22 @@ readonly class DatabaseHealthCheck implements HealthCheckInterface
             $duration = microtime(true) - $start;
 
             return new HealthResult(
-                name: $this->getName(),
-                status: HealthStatus::Healthy,
-                message: 'Database connection successful',
-                metadata: [],
-                duration: $duration,
+                $this->getName(),
+                HealthStatus::Healthy,
+                'Database connection successful',
+                [],
+                $duration,
             );
         } catch (Throwable $e) {
             $duration = microtime(true) - $start;
 
             return new HealthResult(
-                name: $this->getName(),
-                status: HealthStatus::Unhealthy,
-                message: 'Database connection failed',
-                metadata: [],
-                duration: $duration,
-                exception: $e,
+                $this->getName(),
+                HealthStatus::Unhealthy,
+                'Database connection failed',
+                [],
+                $duration,
+                $e,
             );
         }
     }

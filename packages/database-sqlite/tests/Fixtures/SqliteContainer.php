@@ -77,8 +77,8 @@ class SqliteContainer
         $moduleConfig = require $moduleFile;
 
         return new ModuleManifest(
-            name: $name,
-            version: '1.0.0',
+            $name,
+            '1.0.0',
             bindings: $moduleConfig['bindings'] ?? [],
             singletons: $moduleConfig['singletons'] ?? [],
             arguments: $moduleConfig['arguments'] ?? [],

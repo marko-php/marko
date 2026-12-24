@@ -17,8 +17,8 @@ it('resolves a relative path against the project base directory', function (): v
     $driver = createPageCacheFileDriverWithPaths('storage/page-cache', 3600, $paths);
 
     $request = createTestRequest();
-    $response = new Response(body: 'Hello');
-    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
+    $response = new Response('Hello');
+    $policy = new CachePolicy(Duration::fromSeconds(3600), []);
 
     $driver->store($request, $response, $policy);
 
@@ -37,8 +37,8 @@ it('uses an absolute path as-is when configured with an absolute path', function
     $driver = createPageCacheFileDriverWithPaths($absolutePath, 3600, $paths);
 
     $request = createTestRequest();
-    $response = new Response(body: 'Hello');
-    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
+    $response = new Response('Hello');
+    $policy = new CachePolicy(Duration::fromSeconds(3600), []);
 
     $driver->store($request, $response, $policy);
 
@@ -62,8 +62,8 @@ it('stores page cache files outside the public directory when using the default 
     $driver = createPageCacheFileDriverWithPaths('storage/page-cache', 3600, $paths);
 
     $request = createTestRequest();
-    $response = new Response(body: 'Hello');
-    $policy = new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []);
+    $response = new Response('Hello');
+    $policy = new CachePolicy(Duration::fromSeconds(3600), []);
 
     $driver->store($request, $response, $policy);
 
@@ -92,8 +92,8 @@ it('uses a UNC path as-is instead of prefixing the project base directory', func
 
         $driver->store(
             createTestRequest(),
-            new Response(body: 'Hello'),
-            new CachePolicy(ttl: Duration::fromSeconds(3600), tags: []),
+            new Response('Hello'),
+            new CachePolicy(Duration::fromSeconds(3600), []),
         );
 
         expect(is_dir($workDir . '/' . $uncPath . '/pages'))->toBeTrue()

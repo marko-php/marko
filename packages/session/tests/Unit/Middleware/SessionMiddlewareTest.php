@@ -19,7 +19,7 @@ it('starts the session eagerly when the request carries a session cookie', funct
     $middleware = new SessionMiddleware($session, $sessionConfig, new FakeClock());
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
         cookies: [$sessionConfig->cookieName => 'abcdefghijklmnopqrstuvwxyz012345'],
     );
 
@@ -40,7 +40,7 @@ it('arms instead of starting the session when the request has no session cookie'
     });
     $middleware = new SessionMiddleware($session, SessionConfigFactory::create(), new FakeClock());
 
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
 
     $middleware->handle($request, function (Request $r) use ($session, &$state): Response {
         $state = ['started' => $session->started, 'available' => $session->isAvailable()];
@@ -65,7 +65,7 @@ it('arms instead of starting the session when the inbound session cookie is malf
     $middleware = new SessionMiddleware($session, $sessionConfig, new FakeClock());
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
         cookies: [$sessionConfig->cookieName => 'not-a-valid-id'],
     );
 
@@ -85,7 +85,7 @@ it('does not re-arm or start a session that is already available', function (): 
 
     $middleware->handle(
         new Request(
-            server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
             cookies: [$sessionConfig->cookieName => 'abcdefghijklmnopqrstuvwxyz012345'],
         ),
         fn (Request $r) => new Response('OK'),
@@ -103,7 +103,7 @@ it('starts an armed session lazily when the request first uses it', function ():
     $middleware = new SessionMiddleware($session, SessionConfigFactory::create(), new FakeClock());
 
     $middleware->handle(
-        new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
+        new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
         function (Request $r) use ($session): Response {
             $session->get('user_id');
             $session->get('cart');
@@ -124,7 +124,7 @@ it('saves session after response', function (): void {
 
     $middleware = new SessionMiddleware($session, SessionConfigFactory::create(), new FakeClock());
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/',
     ]);
@@ -139,7 +139,7 @@ it('passes request through to next handler', function (): void {
 
     $middleware = new SessionMiddleware($session, SessionConfigFactory::create(), new FakeClock());
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/test',
     ]);
@@ -158,7 +158,7 @@ it('saves session even when handler throws', function (): void {
 
     $middleware = new SessionMiddleware($session, SessionConfigFactory::create(), new FakeClock());
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/',
     ]);
@@ -180,15 +180,15 @@ it('does not start session if already started', function (): void {
     $startCount = 0;
 
     $session = createFakeSession(
-        started: true,
-        onStart: function () use (&$startCount): void {
+        true,
+        function () use (&$startCount): void {
             $startCount++;
         },
     );
 
     $middleware = new SessionMiddleware($session, SessionConfigFactory::create(), new FakeClock());
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/',
     ]);
@@ -209,7 +209,7 @@ it('reuses the session id from the inbound request cookie', function (): void {
     $middleware = new SessionMiddleware($session, $sessionConfig, new FakeClock());
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
         cookies: [$sessionConfig->cookieName => $inboundId],
     );
 
@@ -225,7 +225,7 @@ it('ignores an invalid inbound session cookie and starts a fresh session', funct
     $middleware = new SessionMiddleware($session, $sessionConfig, new FakeClock());
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
         cookies: [$sessionConfig->cookieName => 'not-a-valid-id'],
     );
 
@@ -241,7 +241,7 @@ it('attaches the session cookie to the response when the session is new', functi
     $sessionConfig = SessionConfigFactory::create();
     $middleware = new SessionMiddleware($session, $sessionConfig, new FakeClock());
 
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
 
     $response = $middleware->handle($request, writingHandler($session));
 
@@ -256,7 +256,7 @@ it('sends no cookie for an unchanged ID when expire_on_close is true', function 
 
     $response = $middleware->handle(
         new Request(
-            server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
             cookies: [$sessionConfig->cookieName => 'abcdefghijklmnopqrstuvwxyz012345'],
         ),
         fn (Request $r) => new Response('OK'),
@@ -274,7 +274,7 @@ it('attaches the new session cookie after the session id is regenerated', functi
     $middleware = new SessionMiddleware($session, $sessionConfig, new FakeClock());
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
         cookies: [$sessionConfig->cookieName => $inboundId],
     );
 
@@ -294,7 +294,7 @@ it('emits exactly one session set-cookie line for the configured cookie name', f
     $sessionConfig = SessionConfigFactory::create();
     $middleware = new SessionMiddleware($session, $sessionConfig, new FakeClock());
 
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
 
     $response = $middleware->handle($request, writingHandler($session));
 
@@ -309,13 +309,13 @@ it('emits exactly one session set-cookie line for the configured cookie name', f
 it('applies the configured lifetime path and domain to the session cookie', function (): void {
     $session = createFakeSession();
     $sessionConfig = SessionConfigFactory::create(
-        lifetimeMinutes: 30,
+        30,
         cookiePath: '/app',
         cookieDomain: 'example.test',
     );
     $middleware = new SessionMiddleware($session, $sessionConfig, new FakeClock());
 
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
 
     $response = $middleware->handle($request, writingHandler($session));
 
@@ -330,11 +330,11 @@ it('sets the session cookie expiry to now plus the configured lifetime', functio
     $session = createFakeSession();
     $middleware = new SessionMiddleware(
         $session,
-        SessionConfigFactory::create(lifetimeMinutes: 30),
+        SessionConfigFactory::create(30),
         $clock,
     );
 
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
 
     $response = $middleware->handle($request, writingHandler($session));
 
@@ -349,11 +349,11 @@ it('sets the session cookie to expire the lifetime Duration from now', function 
     $session = createFakeSession();
     $middleware = new SessionMiddleware(
         $session,
-        SessionConfigFactory::create(lifetimeMinutes: $shipped['lifetime']),
+        SessionConfigFactory::create($shipped['lifetime']),
         $clock,
     );
 
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
 
     $response = $middleware->handle($request, writingHandler($session));
 
@@ -367,11 +367,11 @@ it('expires the session cookie at now for a lifetime of 0', function (): void {
     $session = createFakeSession();
     $middleware = new SessionMiddleware(
         $session,
-        SessionConfigFactory::create(lifetimeMinutes: 0),
+        SessionConfigFactory::create(0),
         $clock,
     );
 
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
 
     $response = $middleware->handle($request, writingHandler($session));
 
@@ -388,7 +388,7 @@ it('marks the session cookie httponly and applies the configured samesite value'
     );
     $middleware = new SessionMiddleware($session, $sessionConfig, new FakeClock());
 
-    $request = new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
+    $request = new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']);
 
     $response = $middleware->handle($request, writingHandler($session));
 
@@ -407,7 +407,7 @@ it('expires the session cookie relative to the clock when the session is destroy
     $middleware = new SessionMiddleware($session, $sessionConfig, $clock);
 
     $request = new Request(
-        server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+        ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
         cookies: [$sessionConfig->cookieName => $inboundId],
     );
 
@@ -434,7 +434,7 @@ it('still saves the session when the handler throws and attaches no cookie', fun
     $sessionConfig = SessionConfigFactory::create();
     $middleware = new SessionMiddleware($session, $sessionConfig, new FakeClock());
 
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/',
     ]);
@@ -471,7 +471,7 @@ describe('lazy persistence', function (): void {
         $middleware = new SessionMiddleware($session, SessionConfigFactory::create(), new FakeClock());
 
         $middleware->handle(
-            new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
+            new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
             fn (Request $r) => new Response('OK'),
         );
 
@@ -484,7 +484,7 @@ describe('lazy persistence', function (): void {
         $middleware = new SessionMiddleware($session, SessionConfigFactory::create(), new FakeClock());
 
         $response = $middleware->handle(
-            new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
+            new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
             function (Request $r) use ($session): Response {
                 $session->get('user_id');
 
@@ -505,7 +505,7 @@ describe('lazy persistence', function (): void {
         $middleware = new SessionMiddleware($session, $sessionConfig, new FakeClock());
 
         $response = $middleware->handle(
-            new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
+            new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
             writingHandler($session),
         );
 
@@ -529,7 +529,7 @@ describe('lazy persistence', function (): void {
 
         $response = $middleware->handle(
             new Request(
-                server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+                ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
                 cookies: [$sessionConfig->cookieName => 'abcdefghijklmnopqrstuvwxyz012345'],
             ),
             fn (Request $r) => new Response('OK'),
@@ -553,7 +553,7 @@ describe('lazy persistence', function (): void {
 
         $response = $middleware->handle(
             new Request(
-                server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+                ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
                 cookies: [$sessionConfig->cookieName => 'not-a-valid-id'],
             ),
             fn (Request $r) => new Response('OK'),
@@ -569,7 +569,7 @@ describe('lazy persistence', function (): void {
         $middleware = new SessionMiddleware($session, SessionConfigFactory::create(), new FakeClock());
 
         $response = $middleware->handle(
-            new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
+            new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
             function (Request $r) use ($session): Response {
                 $session->set('key', 'value');
                 $session->destroy();
@@ -591,7 +591,7 @@ describe('lazy persistence', function (): void {
 
         try {
             $middleware->handle(
-                new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
+                new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/']),
                 function (): never {
                     throw new RuntimeException('handler error');
                 },
@@ -622,7 +622,7 @@ describe('strict session ids', function (): void {
 
             $response = $middleware->handle(
                 new Request(
-                    server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+                    ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
                     cookies: [$sessionConfig->cookieName => str_repeat('a', 40)],
                 ),
                 fn (Request $r) => new Response('OK'),
@@ -647,7 +647,7 @@ describe('strict session ids', function (): void {
 
         $middleware->handle(
             new Request(
-                server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+                ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
                 cookies: [$sessionConfig->cookieName => str_repeat('a', 40)],
             ),
             function (Request $r) use ($session, &$modifiedDuringRequest): Response {
@@ -668,7 +668,7 @@ describe('strict session ids', function (): void {
 
         $response = $middleware->handle(
             new Request(
-                server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+                ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
                 cookies: [$sessionConfig->cookieName => 'not-a-valid-id'],
             ),
             fn (Request $r) => new Response('OK'),
@@ -693,7 +693,7 @@ describe('strict session ids', function (): void {
 
         $response = $middleware->handle(
             new Request(
-                server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
+                ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'],
                 cookies: [$sessionConfig->cookieName => str_repeat('a', 40)],
             ),
             writingHandler($session),

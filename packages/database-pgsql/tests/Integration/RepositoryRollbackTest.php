@@ -123,7 +123,7 @@ describe('PostgreSQL saving an entity after its transaction was rolled back', fu
                 $this->connection,
                 $this->observer,
                 fn () => $this->accounts->save($account),
-                conflict: $attempts === 1,
+                $attempts === 1,
             );
         }, attempts: 3, backoff: 0);
 
@@ -147,7 +147,7 @@ describe('PostgreSQL saving an entity after its transaction was rolled back', fu
                 $this->connection,
                 $this->observer,
                 fn () => $this->accounts->save($account),
-                conflict: $attempts === 1,
+                $attempts === 1,
             );
         }, attempts: 3, backoff: 0);
 

@@ -26,7 +26,7 @@ it('forgets the password confirmation on login', function (): void {
     $session->set('auth.password_confirmed_at', 1_780_000_000);
 
     new ForgetPasswordConfirmationOnLogin($session)->handle(
-        new LoginEvent(user: new FakeAuthenticatable(), guard: 'session'),
+        new LoginEvent(new FakeAuthenticatable(), 'session'),
     );
 
     expect($session->has('auth.password_confirmed_at'))->toBeFalse();
@@ -38,7 +38,7 @@ it('forgets the password confirmation on logout', function (): void {
     $session->set('auth.password_confirmed_at', 1_780_000_000);
 
     new ForgetPasswordConfirmationOnLogout($session)->handle(
-        new LogoutEvent(user: new FakeAuthenticatable(), guard: 'session'),
+        new LogoutEvent(new FakeAuthenticatable(), 'session'),
     );
 
     expect($session->has('auth.password_confirmed_at'))->toBeFalse();

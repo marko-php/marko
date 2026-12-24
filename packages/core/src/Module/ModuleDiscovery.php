@@ -59,7 +59,7 @@ readonly class ModuleDiscovery
             foreach ($packageNames as $packageName) {
                 $packagePath = $vendorPath . '/' . $packageName;
 
-                if ($this->isMarkoModule($packagePath, reportInvalidJson: false)) {
+                if ($this->isMarkoModule($packagePath, false)) {
                     $manifest = $this->parser->parse($packagePath);
                     $modules[] = $this->withPathAndSource($manifest, $packagePath, 'vendor');
                 }
@@ -225,7 +225,11 @@ readonly class ModuleDiscovery
                 return null;
             }
 
-            throw ModuleException::unreadablePath($composerPath, StreamContext::reason($e), $e);
+            throw ModuleException::unreadablePath(
+                path: $composerPath,
+                reason: StreamContext::reason($e),
+                previous: $e,
+            );
         }
 
         // A read error after the file was opened returns a short string, not false.
@@ -235,7 +239,7 @@ readonly class ModuleDiscovery
             $contents === false
             || $reason !== null
         ) {
-            throw ModuleException::unreadablePath($composerPath, $reason ?? 'it could not be read');
+            throw ModuleException::unreadablePath(path: $composerPath, reason: $reason ?? 'it could not be read');
         }
 
         $data = json_decode($contents, true);
@@ -254,7 +258,7 @@ readonly class ModuleDiscovery
         }
 
         if ($reportInvalidJson) {
-            throw ModuleException::invalidComposerJson($composerPath, $problem);
+            throw ModuleException::invalidComposerJson(composerPath: $composerPath, reason: $problem);
         }
 
         return null;
@@ -284,27 +288,27 @@ readonly class ModuleDiscovery
         string $source,
     ): ModuleManifest {
         return new ModuleManifest(
-            name: $manifest->name,
-            version: $manifest->version,
-            enabled: $manifest->enabled,
-            require: $manifest->require,
-            after: $manifest->after,
-            before: $manifest->before,
-            bindings: $manifest->bindings,
-            singletons: $manifest->singletons,
-            path: $path,
-            source: $source,
-            autoload: $manifest->autoload,
-            boot: $manifest->boot,
-            globalMiddleware: $manifest->globalMiddleware,
-            extra: $manifest->extra,
-            discovery: $manifest->discovery,
-            shutdown: $manifest->shutdown,
-            arguments: $manifest->arguments,
-            fallbacks: $manifest->fallbacks,
-            plugins: $manifest->plugins,
-            disabledPlugins: $manifest->disabledPlugins,
-            enabledPlugins: $manifest->enabledPlugins,
+            $manifest->name,
+            $manifest->version,
+            $manifest->enabled,
+            $manifest->require,
+            $manifest->after,
+            $manifest->before,
+            $manifest->bindings,
+            $manifest->singletons,
+            $path,
+            $source,
+            $manifest->autoload,
+            $manifest->boot,
+            $manifest->globalMiddleware,
+            $manifest->extra,
+            $manifest->discovery,
+            $manifest->shutdown,
+            $manifest->arguments,
+            $manifest->fallbacks,
+            $manifest->plugins,
+            $manifest->disabledPlugins,
+            $manifest->enabledPlugins,
         );
     }
 
@@ -318,7 +322,7 @@ readonly class ModuleDiscovery
         array &$modules,
         bool $inDependencyFolder = false,
     ): void {
-        if ($this->isMarkoModule($dir, reportInvalidJson: !$inDependencyFolder)) {
+        if ($this->isMarkoModule($dir, !$inDependencyFolder)) {
             $manifest = $this->parser->parse($dir);
             $modules[] = $this->withPathAndSource($manifest, $dir, $source);
 
@@ -361,11 +365,14 @@ readonly class ModuleDiscovery
                 return [];
             }
 
-            throw ModuleException::unreadablePath($dir, StreamContext::reason($e), $e);
+            throw ModuleException::unreadablePath(path: $dir, reason: StreamContext::reason($e), previous: $e);
         }
 
         if ($items === false) {
-            throw ModuleException::unreadablePath($dir, StreamContext::lastReason() ?? 'it could not be read');
+            throw ModuleException::unreadablePath(
+                path: $dir,
+                reason: StreamContext::lastReason() ?? 'it could not be read',
+            );
         }
 
         return array_filter($items, fn (string $item) => $item !== '.'

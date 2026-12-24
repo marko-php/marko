@@ -66,7 +66,7 @@ it('serves in production when mcp.allow_production is set', function (): void {
     $command = new ServeCommand(
         recordingServer($served),
         new AppEnvironment(['APP_ENV' => 'production']),
-        serveConfig(allowProduction: true),
+        serveConfig(true),
     );
 
     expect($command->execute(new Input([]), new Output(fopen('php://memory', 'w+'))))->toBe(0)

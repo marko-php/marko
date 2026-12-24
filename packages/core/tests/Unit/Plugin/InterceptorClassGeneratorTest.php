@@ -219,9 +219,9 @@ function wrapRegistryShortCircuiting(
 ): PluginRegistry {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: WrapShortCircuitPlugin::class,
-        targetClass: $targetClass,
-        beforeMethods: [$method => ['pluginMethod' => 'beforeShortCircuit']],
+        WrapShortCircuitPlugin::class,
+        $targetClass,
+        [$method => ['pluginMethod' => 'beforeShortCircuit']],
     ));
 
     return $registry;
@@ -259,9 +259,9 @@ function makeRegistryWithPlugin(
 ): PluginRegistry {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: 'FakePlugin',
-        targetClass: $targetClass,
-        beforeMethods: [$targetMethod => ['pluginMethod' => 'before' . ucfirst($targetMethod)]],
+        'FakePlugin',
+        $targetClass,
+        [$targetMethod => ['pluginMethod' => 'before' . ucfirst($targetMethod)]],
     ));
 
     return $registry;
@@ -691,9 +691,9 @@ function makeDefaultValueInterceptor(
 
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: 'FakeDefaultValuePlugin',
-        targetClass: DefaultValueSampleClass::class,
-        beforeMethods: $beforeMethods,
+        'FakeDefaultValuePlugin',
+        DefaultValueSampleClass::class,
+        $beforeMethods,
     ));
 
     $className = new InterceptorClassGenerator()->generateConcreteSubclass(DefaultValueSampleClass::class, $registry);
@@ -918,13 +918,13 @@ it(
         $codeWithConcrete = $generator->generateInterfaceWrapperCode(
             WrapPluggedInterface::class,
             $registry,
-            concreteClass: WrapPlainConcrete::class,
+            WrapPlainConcrete::class,
         );
         $classToday = $generator->generateInterfaceWrapper(WrapPluggedInterface::class, $registry);
         $classWithConcrete = new InterceptorClassGenerator()->generateInterfaceWrapper(
             WrapPluggedInterface::class,
             $registry,
-            concreteClass: WrapPlainConcrete::class,
+            WrapPlainConcrete::class,
         );
 
         expect($codeWithConcrete)->toBe($codeToday)
@@ -1831,9 +1831,9 @@ function multiTargetRegistry(
 
     foreach (array_keys($hooks) as $index => $targetClass) {
         $registry->register(new PluginDefinition(
-            pluginClass: $pluginClasses[$index],
-            targetClass: $targetClass,
-            beforeMethods: [$hooks[$targetClass] => ['pluginMethod' => 'before']],
+            $pluginClasses[$index],
+            $targetClass,
+            [$hooks[$targetClass] => ['pluginMethod' => 'before']],
         ));
     }
 
@@ -2122,13 +2122,13 @@ class MultiCopySecondPlugin
 it('keeps all targets on a copy that a static-returning method returns', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: MultiCopyMainPlugin::class,
-        targetClass: MultiCopyMainInterface::class,
+        MultiCopyMainPlugin::class,
+        MultiCopyMainInterface::class,
         afterMethods: ['main' => ['pluginMethod' => 'main']],
     ));
     $registry->register(new PluginDefinition(
-        pluginClass: MultiCopySecondPlugin::class,
-        targetClass: MultiCopySecondInterface::class,
+        MultiCopySecondPlugin::class,
+        MultiCopySecondInterface::class,
         afterMethods: ['second' => ['pluginMethod' => 'second']],
     ));
     $targets = [MultiCopyMainInterface::class, MultiCopySecondInterface::class];

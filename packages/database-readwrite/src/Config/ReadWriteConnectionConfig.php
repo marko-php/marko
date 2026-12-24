@@ -75,9 +75,9 @@ readonly class ReadWriteConnectionConfig
         }
 
         return new self(
-            write: $connections['write'],
-            reads: $connections['read'],
-            readStrategy: $readStrategy,
+            $connections['write'],
+            $connections['read'],
+            $readStrategy,
         );
     }
 }

@@ -612,10 +612,10 @@ describe('findOneBy LIMIT 1', function (): void {
         $loader = new RelationshipLoader(new EntityMetadataFactory(), new EntityHydrator(), $factory);
 
         $repo = new FobUserRepository(
-            connection: makeFobConnection([$userRow]),
-            metadataFactory: new EntityMetadataFactory(),
-            hydrator: new EntityHydrator(),
-            queryBuilderFactory: $factory,
+            makeFobConnection([$userRow]),
+            new EntityMetadataFactory(),
+            new EntityHydrator(),
+            $factory,
             relationshipLoader: $loader,
         );
 

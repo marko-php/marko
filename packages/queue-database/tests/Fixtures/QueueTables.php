@@ -43,7 +43,7 @@ class QueueTables
         SqlGeneratorInterface $generator,
     ): void {
         foreach (self::entityTables() as $name => $table) {
-            foreach ($generator->generateUp(new SchemaDiff(tablesToCreate: [$name => $table])) as $statement) {
+            foreach ($generator->generateUp(new SchemaDiff([$name => $table])) as $statement) {
                 $connection->execute($statement);
             }
         }

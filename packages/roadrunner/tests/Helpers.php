@@ -104,7 +104,7 @@ function inProcessHarnessRequest(
     array $cookies = [],
 ): Request {
     return new Request(
-        server: [
+        [
             'REQUEST_METHOD' => $method,
             'REQUEST_URI' => $uri,
         ],

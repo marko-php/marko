@@ -80,8 +80,8 @@ function compilerContributorModule(
     array $discovery = [],
 ): ModuleManifest {
     return new ModuleManifest(
-        name: $name,
-        version: '1.0.0',
+        $name,
+        '1.0.0',
         path: sys_get_temp_dir() . '/marko-compiler-contributors-missing-' . $name,
         discovery: $discovery,
     );

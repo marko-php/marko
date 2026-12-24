@@ -108,7 +108,7 @@ readonly class NotificationSender implements NotificationSenderInterface
             } catch (ChannelException $e) {
                 throw $e;
             } catch (Throwable $e) {
-                throw NotificationException::sendFailed($channel, $e->getMessage());
+                throw NotificationException::sendFailed(channel: $channel, reason: $e->getMessage());
             }
 
             return;
@@ -120,7 +120,7 @@ readonly class NotificationSender implements NotificationSenderInterface
             } catch (ChannelException $e) {
                 throw $e;
             } catch (Throwable $e) {
-                throw NotificationException::sendFailed($channel, $e->getMessage());
+                throw NotificationException::sendFailed(channel: $channel, reason: $e->getMessage());
             }
         }
     }
@@ -221,7 +221,12 @@ readonly class NotificationSender implements NotificationSenderInterface
         }
 
         if ($notReleased !== null) {
-            throw NotificationException::claimNotReleased($channel, $notReleased[0], $error, $notReleased[1]);
+            throw NotificationException::claimNotReleased(
+                channel: $channel,
+                onceKey: $notReleased[0],
+                sendError: $error,
+                releaseError: $notReleased[1],
+            );
         }
 
         throw $error;

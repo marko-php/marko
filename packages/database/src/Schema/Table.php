@@ -24,11 +24,11 @@ readonly class Table
         Column $column,
     ): self {
         return new self(
-            name: $this->name,
-            columns: [...$this->columns, $column],
-            indexes: $this->indexes,
-            foreignKeys: $this->foreignKeys,
-            unmanagedIndexes: $this->unmanagedIndexes,
+            $this->name,
+            [...$this->columns, $column],
+            $this->indexes,
+            $this->foreignKeys,
+            $this->unmanagedIndexes,
         );
     }
 
@@ -36,11 +36,11 @@ readonly class Table
         Index $index,
     ): self {
         return new self(
-            name: $this->name,
-            columns: $this->columns,
-            indexes: [...$this->indexes, $index],
-            foreignKeys: $this->foreignKeys,
-            unmanagedIndexes: $this->unmanagedIndexes,
+            $this->name,
+            $this->columns,
+            [...$this->indexes, $index],
+            $this->foreignKeys,
+            $this->unmanagedIndexes,
         );
     }
 
@@ -48,11 +48,11 @@ readonly class Table
         ForeignKey $foreignKey,
     ): self {
         return new self(
-            name: $this->name,
-            columns: $this->columns,
-            indexes: $this->indexes,
-            foreignKeys: [...$this->foreignKeys, $foreignKey],
-            unmanagedIndexes: $this->unmanagedIndexes,
+            $this->name,
+            $this->columns,
+            $this->indexes,
+            [...$this->foreignKeys, $foreignKey],
+            $this->unmanagedIndexes,
         );
     }
 
@@ -63,11 +63,11 @@ readonly class Table
         array $unmanagedIndexes,
     ): self {
         return new self(
-            name: $this->name,
-            columns: $this->columns,
-            indexes: $this->indexes,
-            foreignKeys: $this->foreignKeys,
-            unmanagedIndexes: array_values(array_unique([...$this->unmanagedIndexes, ...$unmanagedIndexes])),
+            $this->name,
+            $this->columns,
+            $this->indexes,
+            $this->foreignKeys,
+            array_values(array_unique([...$this->unmanagedIndexes, ...$unmanagedIndexes])),
         );
     }
 

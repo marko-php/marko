@@ -78,11 +78,11 @@ function tokenManager(
     string $databaseTimezone = 'UTC',
 ): TokenManager {
     return new TokenManager(
-        repository: $repository,
-        config: new TokenConfig(expirationDays: $expirationDays),
-        clock: $clock,
-        databaseTimezoneConfig: DatabaseTimezoneConfig::fromName($databaseTimezone),
-        eventDispatcher: $eventDispatcher,
+        $repository,
+        new TokenConfig($expirationDays),
+        $clock,
+        DatabaseTimezoneConfig::fromName($databaseTimezone),
+        $eventDispatcher,
     );
 }
 
@@ -132,7 +132,7 @@ it('revokes a token by its id', function (): void {
 it('revokes a token owned by the user', function (): void {
     $repository = new FakeTokenRepository();
     $manager = tokenManager($repository);
-    $user = new FakeAuthenticatable(id: 7);
+    $user = new FakeAuthenticatable(7);
     $token = $manager->createToken($user, 'Mine')->accessToken;
 
     $revoked = $manager->revokeTokenFor($user, $token->id);
@@ -144,9 +144,9 @@ it('revokes a token owned by the user', function (): void {
 it('does not revoke a token owned by another user', function (): void {
     $repository = new FakeTokenRepository();
     $manager = tokenManager($repository);
-    $token = $manager->createToken(new FakeAuthenticatable(id: 7), 'Theirs')->accessToken;
+    $token = $manager->createToken(new FakeAuthenticatable(7), 'Theirs')->accessToken;
 
-    $revoked = $manager->revokeTokenFor(new FakeAuthenticatable(id: 8), $token->id);
+    $revoked = $manager->revokeTokenFor(new FakeAuthenticatable(8), $token->id);
 
     expect($revoked)->toBeFalse()
         ->and($repository->revoked)->toBeEmpty();
@@ -155,9 +155,9 @@ it('does not revoke a token owned by another user', function (): void {
 it('does not revoke a token owned by a different user type with the same id', function (): void {
     $repository = new FakeTokenRepository();
     $manager = tokenManager($repository);
-    $token = $manager->createToken(new FakeAuthenticatable(id: 7), 'Theirs')->accessToken;
+    $token = $manager->createToken(new FakeAuthenticatable(7), 'Theirs')->accessToken;
 
-    $revoked = $manager->revokeTokenFor(new OtherFakeUser(id: 7), $token->id);
+    $revoked = $manager->revokeTokenFor(new OtherFakeUser(7), $token->id);
 
     expect($revoked)->toBeFalse()
         ->and($repository->revoked)->toBeEmpty();
@@ -167,7 +167,7 @@ it('returns false for a token id that does not exist', function (): void {
     $repository = new FakeTokenRepository();
     $manager = tokenManager($repository);
 
-    $revoked = $manager->revokeTokenFor(new FakeAuthenticatable(id: 7), 999);
+    $revoked = $manager->revokeTokenFor(new FakeAuthenticatable(7), 999);
 
     expect($revoked)->toBeFalse()
         ->and($repository->revoked)->toBeEmpty();
@@ -176,10 +176,10 @@ it('returns false for a token id that does not exist', function (): void {
 it('dispatches TokenRevokedEvent only when revokeTokenFor revoked a token', function (): void {
     $events = new FakeEventDispatcher();
     $manager = tokenManager(eventDispatcher: $events);
-    $owner = new FakeAuthenticatable(id: 7);
+    $owner = new FakeAuthenticatable(7);
     $token = $manager->createToken($owner, 'Mine')->accessToken;
 
-    $manager->revokeTokenFor(new FakeAuthenticatable(id: 8), $token->id);
+    $manager->revokeTokenFor(new FakeAuthenticatable(8), $token->id);
     $manager->revokeTokenFor($owner, 999);
 
     expect($events->dispatched(TokenRevokedEvent::class))->toBeEmpty();
@@ -195,9 +195,9 @@ it('dispatches TokenRevokedEvent only when revokeTokenFor revoked a token', func
 it('matches the owner when the user\'s identifier is a numeric string', function (): void {
     $repository = new FakeTokenRepository();
     $manager = tokenManager($repository);
-    $token = $manager->createToken(new FakeAuthenticatable(id: 7), 'Mine')->accessToken;
+    $token = $manager->createToken(new FakeAuthenticatable(7), 'Mine')->accessToken;
 
-    $revoked = $manager->revokeTokenFor(new FakeAuthenticatable(id: '7'), $token->id);
+    $revoked = $manager->revokeTokenFor(new FakeAuthenticatable('7'), $token->id);
 
     expect($revoked)->toBeTrue()
         ->and($repository->revoked)->toBe([$token->id]);
@@ -206,7 +206,7 @@ it('matches the owner when the user\'s identifier is a numeric string', function
 it('revokes all tokens for a user', function (): void {
     $repository = new FakeTokenRepository();
     $manager = tokenManager($repository);
-    $user = new FakeAuthenticatable(id: 7);
+    $user = new FakeAuthenticatable(7);
 
     $manager->revokeAllTokens($user);
 
@@ -292,7 +292,7 @@ describe('token lifecycle events', function (): void {
         function (): void {
             $events = new FakeEventDispatcher();
             $manager = tokenManager(eventDispatcher: $events);
-            $user = new FakeAuthenticatable(id: 3);
+            $user = new FakeAuthenticatable(3);
             $expiresAt = new DateTimeImmutable('2030-01-02 03:04:05');
 
             $manager->createToken($user, 'ci', ['deploy'], $expiresAt);
@@ -314,7 +314,7 @@ describe('token lifecycle events', function (): void {
         $events = new FakeEventDispatcher();
         $manager = tokenManager(eventDispatcher: $events, expirationDays: 30);
 
-        $manager->createToken(new FakeAuthenticatable(id: 3), 'ci');
+        $manager->createToken(new FakeAuthenticatable(3), 'ci');
 
         $dispatched = $events->dispatched(TokenCreatedEvent::class);
 
@@ -326,7 +326,7 @@ describe('token lifecycle events', function (): void {
         $events = new FakeEventDispatcher();
         $manager = tokenManager(eventDispatcher: $events);
 
-        $newToken = $manager->createToken(new FakeAuthenticatable(id: 3), 'ci');
+        $newToken = $manager->createToken(new FakeAuthenticatable(3), 'ci');
         $event = $events->dispatched(TokenCreatedEvent::class)[0];
 
         expect(print_r($event, true))->not->toContain($newToken->plainTextToken)
@@ -348,7 +348,7 @@ describe('token lifecycle events', function (): void {
     it('dispatches AllTokensRevokedEvent with the user when all tokens are revoked', function (): void {
         $events = new FakeEventDispatcher();
         $manager = tokenManager(eventDispatcher: $events);
-        $user = new FakeAuthenticatable(id: 9);
+        $user = new FakeAuthenticatable(9);
 
         $manager->revokeAllTokens($user);
 

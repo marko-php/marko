@@ -60,8 +60,8 @@ class SchemaRegistry
 
         if ($metadata->isExtender()) {
             throw EntityException::extenderRegisteredWithoutParent(
-                $entityClass,
-                $metadata->extends,
+                extenderClass: $entityClass,
+                parentClass: $metadata->extends,
             );
         }
 
@@ -117,7 +117,10 @@ class SchemaRegistry
 
         foreach ($extenderToParent as $extenderClass => $parentClass) {
             if (!isset($inputSet[$parentClass])) {
-                throw EntityException::extenderRegisteredWithoutParent($extenderClass, $parentClass);
+                throw EntityException::extenderRegisteredWithoutParent(
+                    extenderClass: $extenderClass,
+                    parentClass: $parentClass,
+                );
             }
         }
 
@@ -176,9 +179,9 @@ class SchemaRegistry
                     foreach ($extenderMetadata->columns as $col) {
                         if (isset($columnSources[$col->name])) {
                             throw EntityException::duplicateColumnInExtender(
-                                $col->name,
-                                $columnSources[$col->name],
-                                $extenderClass,
+                                columnName: $col->name,
+                                classA: $columnSources[$col->name],
+                                classB: $extenderClass,
                             );
                         }
 
@@ -192,9 +195,9 @@ class SchemaRegistry
 
                         if (isset($indexSources[$index->name])) {
                             throw EntityException::duplicateIndexInExtender(
-                                $index->name,
-                                $indexSources[$index->name],
-                                $extenderClass,
+                                indexName: $index->name,
+                                classA: $indexSources[$index->name],
+                                classB: $extenderClass,
                             );
                         }
 
@@ -261,9 +264,9 @@ class SchemaRegistry
 
                         if (isset($foreignKeySources[$built->name])) {
                             throw EntityException::duplicateForeignKeyInExtender(
-                                $built->name,
-                                $foreignKeySources[$built->name],
-                                $extenderClass,
+                                foreignKeyName: $built->name,
+                                classA: $foreignKeySources[$built->name],
+                                classB: $extenderClass,
                             );
                         }
 
@@ -307,7 +310,7 @@ class SchemaRegistry
             $owner !== null
             && $owner !== $entityClass
         ) {
-            throw EntityException::duplicateTableName($tableName, $owner, $entityClass);
+            throw EntityException::duplicateTableName(tableName: $tableName, classA: $owner, classB: $entityClass);
         }
     }
 
@@ -356,10 +359,10 @@ class SchemaRegistry
                 && $index->columns !== $foreignKey->columns
             ) {
                 throw EntityException::foreignKeyAndIndexShareName(
-                    $table->name,
-                    $foreignKey->name,
-                    $foreignKeySources[$foreignKey->name],
-                    $indexSources[$index->name],
+                    tableName: $table->name,
+                    name: $foreignKey->name,
+                    foreignKeyClass: $foreignKeySources[$foreignKey->name],
+                    indexClass: $indexSources[$index->name],
                 );
             }
         }
@@ -388,12 +391,12 @@ class SchemaRegistry
             foreach ($sources as $name => $class) {
                 if (isset($otherSources[$name])) {
                     throw EntityException::nameSharedAcrossTables(
-                        $kind,
-                        $name,
-                        $otherTable,
-                        $otherSources[$name],
-                        $tableName,
-                        $class,
+                        kind: $kind,
+                        name: $name,
+                        tableA: $otherTable,
+                        classA: $otherSources[$name],
+                        tableB: $tableName,
+                        classB: $class,
                     );
                 }
             }
@@ -429,11 +432,11 @@ class SchemaRegistry
             );
 
             throw EntityException::unknownAttributeColumn(
-                $extenderClass,
-                $attribute,
-                $declarationName,
-                $column,
-                $declaringMetadata?->properties[$column]->columnName,
+                entityClass: $extenderClass,
+                attribute: $attribute,
+                declarationName: $declarationName,
+                column: $column,
+                suggestedColumn: $declaringMetadata?->properties[$column]->columnName,
             );
         }
     }

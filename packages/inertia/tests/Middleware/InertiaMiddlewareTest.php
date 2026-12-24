@@ -21,7 +21,7 @@ beforeEach(function (): void {
 
 test('middleware passes through non-inertia requests unchanged', function (): void {
     $request = new Request();
-    $originalResponse = new Response(body: 'OK');
+    $originalResponse = new Response('OK');
 
     $response = $this->middleware->handle($request, fn (): Response => $originalResponse);
 
@@ -30,8 +30,8 @@ test('middleware passes through non-inertia requests unchanged', function (): vo
 });
 
 test('middleware adds inertia headers for inertia requests', function (): void {
-    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
-    $originalResponse = new Response(body: '{}', headers: ['Content-Type' => 'application/json']);
+    $request = new Request(['HTTP_X_INERTIA' => 'true']);
+    $originalResponse = new Response('{}', headers: ['Content-Type' => 'application/json']);
 
     $response = $this->middleware->handle($request, fn (): Response => $originalResponse);
 
@@ -40,7 +40,7 @@ test('middleware adds inertia headers for inertia requests', function (): void {
 });
 
 test('middleware leaves redirects unchanged for inertia requests', function (): void {
-    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
+    $request = new Request(['HTTP_X_INERTIA' => 'true']);
     $originalResponse = Response::redirect('/other');
 
     $response = $this->middleware->handle($request, fn (): Response => $originalResponse);
@@ -52,7 +52,7 @@ test('middleware leaves redirects unchanged for inertia requests', function (): 
 });
 
 test('middleware upgrades non-get inertia redirects to 303', function (): void {
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'PATCH',
         'HTTP_X_INERTIA' => 'true',
     ]);
@@ -66,12 +66,12 @@ test('middleware upgrades non-get inertia redirects to 303', function (): void {
 });
 
 test('middleware returns 409 on version mismatch', function (): void {
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'HTTP_X_INERTIA' => 'true',
         'HTTP_X_INERTIA_VERSION' => '0.9',
     ]);
-    $originalResponse = new Response(body: '{}');
+    $originalResponse = new Response('{}');
 
     $response = $this->middleware->handle($request, fn (): Response => $originalResponse);
 
@@ -80,33 +80,33 @@ test('middleware returns 409 on version mismatch', function (): void {
 });
 
 it('includes the query string in the 409 X-Inertia-Location header', function (): void {
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'REQUEST_URI' => '/users?page=2',
         'HTTP_X_INERTIA' => 'true',
         'HTTP_X_INERTIA_VERSION' => '0.9',
     ]);
 
-    $response = $this->middleware->handle($request, fn (): Response => new Response(body: '{}'));
+    $response = $this->middleware->handle($request, fn (): Response => new Response('{}'));
 
     expect($response->statusCode())->toBe(409)
         ->and($response->headers()['X-Inertia-Location'])->toBe('/users?page=2');
 });
 
 it('returns a 409 on an asset-version mismatch', function (): void {
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'HTTP_X_INERTIA' => 'true',
         'HTTP_X_INERTIA_VERSION' => '0.9',
     ]);
 
-    $response = $this->middleware->handle($request, fn (): Response => new Response(body: '{}'));
+    $response = $this->middleware->handle($request, fn (): Response => new Response('{}'));
 
     expect($response->statusCode())->toBe(409);
 });
 
 it('does not lose flash data on an asset-version mismatch', function (): void {
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'GET',
         'HTTP_X_INERTIA' => 'true',
         'HTTP_X_INERTIA_VERSION' => '0.9',
@@ -116,7 +116,7 @@ it('does not lose flash data on an asset-version mismatch', function (): void {
     $next = function () use (&$controllerWasCalled): Response {
         $controllerWasCalled = true;
 
-        return new Response(body: '{}');
+        return new Response('{}');
     };
 
     $response = $this->middleware->handle($request, $next);
@@ -126,12 +126,12 @@ it('does not lose flash data on an asset-version mismatch', function (): void {
 });
 
 test('middleware does not return 409 for non-get version mismatches', function (): void {
-    $request = new Request(server: [
+    $request = new Request([
         'REQUEST_METHOD' => 'POST',
         'HTTP_X_INERTIA' => 'true',
         'HTTP_X_INERTIA_VERSION' => '0.9',
     ]);
-    $originalResponse = new Response(body: '{}');
+    $originalResponse = new Response('{}');
 
     $response = $this->middleware->handle($request, fn (): Response => $originalResponse);
 
@@ -144,9 +144,9 @@ test('middleware throws a loud exception for invalid version config', function (
         'inertia.version' => ['invalid'],
     ]));
 
-    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
+    $request = new Request(['HTTP_X_INERTIA' => 'true']);
 
-    expect(fn (): Response => $middleware->handle($request, fn (): Response => new Response(body: '{}')))
+    expect(fn (): Response => $middleware->handle($request, fn (): Response => new Response('{}')))
         ->toThrow(
             InertiaConfigurationException::class,
             'Inertia configuration key "inertia.version" must be a string, number, or null.',
@@ -154,8 +154,8 @@ test('middleware throws a loud exception for invalid version config', function (
 });
 
 it('preserves the response subclass through inertia middleware', function (): void {
-    $request = new Request(server: ['HTTP_X_INERTIA' => 'true']);
-    $originalResponse = createTaggedResponse(tag: 'from-controller', body: '{}');
+    $request = new Request(['HTTP_X_INERTIA' => 'true']);
+    $originalResponse = createTaggedResponse('from-controller', '{}');
 
     $response = $this->middleware->handle($request, fn (): TaggedResponse => $originalResponse);
 
@@ -169,12 +169,12 @@ it('preserves the response subclass through inertia middleware', function (): vo
 it(
     'preserves the response subclass through the inertia redirect branch while upgrading 302 to 303',
     function (): void {
-        $request = new Request(server: [
+        $request = new Request([
             'REQUEST_METHOD' => 'PATCH',
             'HTTP_X_INERTIA' => 'true',
         ]);
         $originalResponse = createTaggedResponse(
-            tag: 'from-controller',
+            'from-controller',
             statusCode: 302,
             headers: ['Location' => '/updated'],
         );

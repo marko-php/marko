@@ -49,12 +49,12 @@ class InMemoryRememberTokenStorage implements RememberTokenStorageInterface
         }
 
         $this->tokens["$guard:$selector"] = new RememberTokenRecord(
-            guard: $token->guard,
-            userId: $token->userId,
-            selector: $token->selector,
-            validatorHash: $newValidatorHash,
-            expiresAt: $token->expiresAt,
-            userAgent: $token->userAgent,
+            $token->guard,
+            $token->userId,
+            $token->selector,
+            $newValidatorHash,
+            $token->expiresAt,
+            $token->userAgent,
         );
 
         return true;

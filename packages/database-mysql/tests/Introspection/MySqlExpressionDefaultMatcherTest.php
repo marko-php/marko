@@ -126,7 +126,10 @@ describe('MySqlIntrospector expression default matching', function (): void {
                 '',
                 onExecute: function (string $sql): void {
                     if (str_starts_with($sql, 'CREATE')) {
-                        throw new QueryException('Query failed: You have an error in your SQL syntax', $sql);
+                        throw new QueryException(
+                            message: 'Query failed: You have an error in your SQL syntax',
+                            sql: $sql,
+                        );
                     }
                 },
             );

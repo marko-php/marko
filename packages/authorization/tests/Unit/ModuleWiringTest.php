@@ -42,7 +42,7 @@ class FakeGateAuthManager extends AuthManager
     public function guard(
         ?string $name = null,
     ): GuardInterface {
-        return new FakeGuard(name: 'web');
+        return new FakeGuard('web');
     }
 }
 
@@ -52,7 +52,7 @@ class WiringController
     #[Can('edit')]
     public function edit(): Response
     {
-        return new Response(body: 'edited');
+        return new Response('edited');
     }
 }
 
@@ -72,8 +72,8 @@ function manifestFromModule(
     array $module,
 ): ModuleManifest {
     return new ModuleManifest(
-        name: $name,
-        version: '1.0.0',
+        $name,
+        '1.0.0',
         after: $module['sequence']['after'] ?? [],
         before: $module['sequence']['before'] ?? [],
         globalMiddleware: $module['globalMiddleware'] ?? [],
@@ -108,7 +108,7 @@ it('registers AuthorizationMiddleware as a singleton', function (): void {
 });
 
 it('resolves the gate and runs the middleware with the shipped config', function (): void {
-    $defaultGuard = new FakeGuard(name: 'web');
+    $defaultGuard = new FakeGuard('web');
     $defaultGuard->setUser(new FakeAuthenticatable());
 
     /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
@@ -141,8 +141,8 @@ it('resolves the gate and runs the middleware with the shipped config', function
     ]));
 
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/authorization',
-        version: '1.0.0',
+        'marko/authorization',
+        '1.0.0',
         bindings: $module['bindings'],
         singletons: $module['singletons'],
         arguments: $module['arguments'] ?? [],
@@ -156,14 +156,14 @@ it('resolves the gate and runs the middleware with the shipped config', function
     $middleware = $container->get(AuthorizationMiddleware::class);
     $request = new Request()->withRoute(WiringController::class, 'edit');
 
-    $response = $middleware->handle($request, fn (Request $r): Response => new Response(body: 'edited'));
+    $response = $middleware->handle($request, fn (Request $r): Response => new Response('edited'));
 
     expect($response->statusCode())->toBe(200)
         ->and($response->body())->toBe('edited');
 });
 
 it('resolves a Gate that authorizes with the configured default guard', function (): void {
-    $guard = new FakeGuard(name: 'api');
+    $guard = new FakeGuard('api');
     $guard->setUser(new FakeAuthenticatable());
 
     /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
@@ -196,8 +196,8 @@ it('resolves a Gate that authorizes with the configured default guard', function
     ]));
 
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/authorization',
-        version: '1.0.0',
+        'marko/authorization',
+        '1.0.0',
         bindings: $module['bindings'],
         singletons: $module['singletons'],
         arguments: $module['arguments'],
@@ -223,8 +223,8 @@ it('shares one Gate instance', function (): void {
     ]));
 
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/authorization',
-        version: '1.0.0',
+        'marko/authorization',
+        '1.0.0',
         bindings: $module['bindings'],
         singletons: $module['singletons'],
         arguments: $module['arguments'],
@@ -234,9 +234,9 @@ it('shares one Gate instance', function (): void {
 });
 
 it('builds the middleware with the guard configured for authorization', function (): void {
-    $defaultGuard = new FakeGuard(name: 'web');
+    $defaultGuard = new FakeGuard('web');
     $defaultGuard->setUser(new FakeAuthenticatable());
-    $apiGuard = new FakeGuard(name: 'api');
+    $apiGuard = new FakeGuard('api');
 
     /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
     $authManager = new class ($defaultGuard, $apiGuard) extends AuthManager
@@ -255,10 +255,10 @@ it('builds the middleware with the guard configured for authorization', function
     };
 
     $gate = new Gate(
-        guard: fn (): GuardInterface => $apiGuard,
-        policyRegistry: new PolicyRegistry(),
-        gateHookRegistry: GateHooks::registry(),
-        eventDispatcher: new FakeEventDispatcher(),
+        fn (): GuardInterface => $apiGuard,
+        new PolicyRegistry(),
+        GateHooks::registry(),
+        new FakeEventDispatcher(),
     );
     $gate->define('edit', fn (): bool => true);
 
@@ -279,6 +279,6 @@ it('builds the middleware with the guard configured for authorization', function
 
     // The default guard is logged in but the authorization guard ('api') is not, so 401 proves which guard is used.
     expect($middleware)->toBeInstanceOf(AuthorizationMiddleware::class)
-        ->and(fn () => $middleware->handle($request, fn (Request $r): Response => new Response(body: 'edited')))
+        ->and(fn () => $middleware->handle($request, fn (Request $r): Response => new Response('edited')))
         ->toThrow(HttpException::class, 'Unauthorized.');
 });

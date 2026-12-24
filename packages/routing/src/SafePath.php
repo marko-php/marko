@@ -41,7 +41,7 @@ class SafePath
             $relative !== ''
             && str_contains($separators, $relative[0])
         ) {
-            throw UnsafePathException::absolutePath($base, $relative);
+            throw UnsafePathException::absolutePath(base: $base, relative: $relative);
         }
 
         $segments = [];
@@ -56,7 +56,7 @@ class SafePath
 
             if ($segment === '..') {
                 if ($segments === []) {
-                    throw UnsafePathException::escapesBase($base, $relative);
+                    throw UnsafePathException::escapesBase(base: $base, relative: $relative);
                 }
 
                 array_pop($segments);

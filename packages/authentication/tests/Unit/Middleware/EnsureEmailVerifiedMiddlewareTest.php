@@ -20,8 +20,8 @@ function emailVerifiedMiddleware(
     FakeGuard $guard,
 ): EnsureEmailVerifiedMiddleware {
     return new EnsureEmailVerifiedMiddleware(
-        currentUser: new CurrentVerifiableUser($guard),
-        authConfig: new AuthConfig(new FakeConfigRepository([
+        new CurrentVerifiableUser($guard),
+        new AuthConfig(new FakeConfigRepository([
             'authentication.verification.notice_route' => '/email/verify',
         ])),
     );
@@ -30,7 +30,7 @@ function emailVerifiedMiddleware(
 function guardWithUser(
     ?AuthenticatableInterface $user,
 ): FakeGuard {
-    $guard = new FakeGuard(name: 'session');
+    $guard = new FakeGuard('session');
     $guard->setUser($user);
 
     return $guard;
@@ -42,7 +42,7 @@ function okNext(): Closure
 }
 
 it('lets a verified user through', function (): void {
-    $user = new VerifiableUser(id: 1, email: 'ada@example.com', emailVerifiedAt: new DateTimeImmutable());
+    $user = new VerifiableUser(1, 'ada@example.com', new DateTimeImmutable());
 
     $response = emailVerifiedMiddleware(guardWithUser($user))->handle(new Request(), okNext());
 
@@ -50,7 +50,7 @@ it('lets a verified user through', function (): void {
 });
 
 it('redirects an unverified browser request to the verification notice route', function (): void {
-    $user = new VerifiableUser(id: 1, email: 'ada@example.com');
+    $user = new VerifiableUser(1, 'ada@example.com');
 
     $response = emailVerifiedMiddleware(guardWithUser($user))->handle(new Request(), okNext());
 
@@ -59,8 +59,8 @@ it('redirects an unverified browser request to the verification notice route', f
 });
 
 it('throws a 403 EmailNotVerifiedException for an unverified JSON request', function (): void {
-    $user = new VerifiableUser(id: 1, email: 'ada@example.com');
-    $request = new Request(server: ['HTTP_ACCEPT' => 'application/json']);
+    $user = new VerifiableUser(1, 'ada@example.com');
+    $request = new Request(['HTTP_ACCEPT' => 'application/json']);
 
     try {
         emailVerifiedMiddleware(guardWithUser($user))->handle($request, okNext());
@@ -72,15 +72,15 @@ it('throws a 403 EmailNotVerifiedException for an unverified JSON request', func
 });
 
 it('throws a 403 for an unverified user\'s JSON body without an Accept header', function (): void {
-    $user = new VerifiableUser(id: 1, email: 'ada@example.com');
-    $request = new Request(server: ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json']);
+    $user = new VerifiableUser(1, 'ada@example.com');
+    $request = new Request(['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json']);
 
     expect(fn () => emailVerifiedMiddleware(guardWithUser($user))->handle($request, okNext()))
         ->toThrow(EmailNotVerifiedException::class);
 });
 
 it('throws a configuration error for a user that does not implement MustVerifyEmailInterface', function (): void {
-    $middleware = emailVerifiedMiddleware(guardWithUser(new FakeAuthenticatable(id: 1)));
+    $middleware = emailVerifiedMiddleware(guardWithUser(new FakeAuthenticatable(1)));
 
     expect(fn () => $middleware->handle(new Request(), okNext()))
         ->toThrow(AuthException::class, 'does not implement Marko\Authentication\MustVerifyEmailInterface');

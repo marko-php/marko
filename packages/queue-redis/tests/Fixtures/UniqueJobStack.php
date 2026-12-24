@@ -81,10 +81,10 @@ class UniqueJobStack
         $this->interceptor = new PluginInterceptor($this->container, $plugins, new InterceptorClassGenerator());
 
         $this->jobEnvelope = new JobEnvelope(new EncryptionConfig(
-            key: 'unique-job-stack-key',
-            cipher: 'aes-256-gcm',
-            previousKeys: [],
-            aadFallback: true,
+            'unique-job-stack-key',
+            'aes-256-gcm',
+            [],
+            true,
         ));
     }
 
@@ -111,7 +111,7 @@ class UniqueJobStack
             $this->jobRunner(),
             $this->eventDispatcher,
             $this->clock,
-            logger: new FakeLogger(),
+            new FakeLogger(),
         );
     }
 

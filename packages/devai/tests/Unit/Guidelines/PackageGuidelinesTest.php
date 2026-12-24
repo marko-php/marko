@@ -10,9 +10,9 @@ function aggregatePackageGuidelines(
     string $package,
 ): string {
     $module = new ModuleInfo(
-        name: "marko/$package",
-        path: dirname(__DIR__, 5) . "/packages/$package",
-        namespace: '',
+        "marko/$package",
+        dirname(__DIR__, 5) . "/packages/$package",
+        '',
     );
     /** @noinspection PhpMissingParentConstructorInspection - Test stub intentionally skips parent */
     $walker = new class ($module) extends ModuleWalker

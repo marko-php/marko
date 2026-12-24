@@ -34,29 +34,29 @@ readonly class ClientDataVerifier
     ): void {
         if ($clientData->type !== $expectedType) {
             throw PasskeyVerificationException::because(
-                PasskeyFailureReason::MalformedResponse,
-                "clientDataJSON.type is '$clientData->type', expected '$expectedType'",
+                reason: PasskeyFailureReason::MalformedResponse,
+                detail: "clientDataJSON.type is '$clientData->type', expected '$expectedType'",
             );
         }
 
         if (!hash_equals($expectedChallenge, $clientData->challenge)) {
             throw PasskeyVerificationException::because(
-                PasskeyFailureReason::ChallengeMismatch,
-                'the response signs a different challenge than the one issued for this session',
+                reason: PasskeyFailureReason::ChallengeMismatch,
+                detail: 'the response signs a different challenge than the one issued for this session',
             );
         }
 
         if ($clientData->crossOrigin) {
             throw PasskeyVerificationException::because(
-                PasskeyFailureReason::OriginMismatch,
-                'the response was created in a cross-origin iframe',
+                reason: PasskeyFailureReason::OriginMismatch,
+                detail: 'the response was created in a cross-origin iframe',
             );
         }
 
         if (!in_array(strtolower($clientData->origin), $this->config->allowedOrigins(), true)) {
             throw PasskeyVerificationException::because(
-                PasskeyFailureReason::OriginMismatch,
-                "origin '$clientData->origin' is not in authentication-passkey.allowed_origins",
+                reason: PasskeyFailureReason::OriginMismatch,
+                detail: "origin '$clientData->origin' is not in authentication-passkey.allowed_origins",
             );
         }
     }

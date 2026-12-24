@@ -561,23 +561,23 @@ class HydratorTestProductPricing extends Entity
 function createProductMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: HydratorTestProduct::class,
-        tableName: 'products',
-        primaryKey: 'id',
-        properties: [
+        HydratorTestProduct::class,
+        'products',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'name' => new PropertyMetadata(
-                name: 'name',
-                columnName: 'name',
-                type: 'string',
-                nullable: false,
+                'name',
+                'name',
+                'string',
+                false,
             ),
         ],
     );
@@ -587,23 +587,23 @@ function createProductMetadataWithExtenders(
     string ...$extenders,
 ): EntityMetadata {
     return new EntityMetadata(
-        entityClass: HydratorTestProduct::class,
-        tableName: 'products',
-        primaryKey: 'id',
-        properties: [
+        HydratorTestProduct::class,
+        'products',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'name' => new PropertyMetadata(
-                name: 'name',
-                columnName: 'name',
-                type: 'string',
-                nullable: false,
+                'name',
+                'name',
+                'string',
+                false,
             ),
         ],
         extenders: $extenders,
@@ -613,21 +613,21 @@ function createProductMetadataWithExtenders(
 function createProductExtMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: HydratorTestProductExt::class,
-        tableName: 'products',
-        primaryKey: '',
-        properties: [
+        HydratorTestProductExt::class,
+        'products',
+        '',
+        [
             'sku' => new PropertyMetadata(
-                name: 'sku',
-                columnName: 'sku',
-                type: 'string',
-                nullable: false,
+                'sku',
+                'sku',
+                'string',
+                false,
             ),
             'stock' => new PropertyMetadata(
-                name: 'stock',
-                columnName: 'stock',
-                type: 'int',
-                nullable: false,
+                'stock',
+                'stock',
+                'int',
+                false,
             ),
         ],
     );
@@ -636,15 +636,15 @@ function createProductExtMetadata(): EntityMetadata
 function createProductPricingMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: HydratorTestProductPricing::class,
-        tableName: 'products',
-        primaryKey: '',
-        properties: [
+        HydratorTestProductPricing::class,
+        'products',
+        '',
+        [
             'price' => new PropertyMetadata(
-                name: 'price',
-                columnName: 'price',
-                type: 'float',
-                nullable: false,
+                'price',
+                'price',
+                'float',
+                false,
             ),
         ],
     );
@@ -939,41 +939,41 @@ it(
 function createUserMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: HydratorTestUser::class,
-        tableName: 'users',
-        primaryKey: 'id',
-        properties: [
+        HydratorTestUser::class,
+        'users',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'name' => new PropertyMetadata(
-                name: 'name',
-                columnName: 'name',
-                type: 'string',
-                nullable: false,
+                'name',
+                'name',
+                'string',
+                false,
             ),
             'email' => new PropertyMetadata(
-                name: 'email',
-                columnName: 'email_address',
-                type: 'string',
-                nullable: false,
+                'email',
+                'email_address',
+                'string',
+                false,
             ),
             'isActive' => new PropertyMetadata(
-                name: 'isActive',
-                columnName: 'is_active',
-                type: 'bool',
-                nullable: false,
+                'isActive',
+                'is_active',
+                'bool',
+                false,
             ),
             'bio' => new PropertyMetadata(
-                name: 'bio',
-                columnName: 'bio',
-                type: 'string',
-                nullable: true,
+                'bio',
+                'bio',
+                'string',
+                true,
             ),
         ],
     );
@@ -982,35 +982,35 @@ function createUserMetadata(): EntityMetadata
 function createPostMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: HydratorTestPost::class,
-        tableName: 'posts',
-        primaryKey: 'id',
-        properties: [
+        HydratorTestPost::class,
+        'posts',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'title' => new PropertyMetadata(
-                name: 'title',
-                columnName: 'title',
-                type: 'string',
-                nullable: false,
+                'title',
+                'title',
+                'string',
+                false,
             ),
             'createdAt' => new PropertyMetadata(
-                name: 'createdAt',
-                columnName: 'created_at',
-                type: DateTimeImmutable::class,
-                nullable: false,
+                'createdAt',
+                'created_at',
+                DateTimeImmutable::class,
+                false,
             ),
             'publishedAt' => new PropertyMetadata(
-                name: 'publishedAt',
-                columnName: 'published_at',
-                type: DateTimeImmutable::class,
-                nullable: true,
+                'publishedAt',
+                'published_at',
+                DateTimeImmutable::class,
+                true,
             ),
         ],
     );
@@ -1019,36 +1019,36 @@ function createPostMetadata(): EntityMetadata
 function createArticleMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: HydratorTestArticle::class,
-        tableName: 'articles',
-        primaryKey: 'id',
-        properties: [
+        HydratorTestArticle::class,
+        'articles',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: true,
-                isPrimaryKey: true,
-                isAutoIncrement: true,
+                'id',
+                'id',
+                'int',
+                true,
+                true,
+                true,
             ),
             'title' => new PropertyMetadata(
-                name: 'title',
-                columnName: 'title',
-                type: 'string',
-                nullable: false,
+                'title',
+                'title',
+                'string',
+                false,
             ),
             'status' => new PropertyMetadata(
-                name: 'status',
-                columnName: 'status',
-                type: PostStatus::class,
-                nullable: false,
+                'status',
+                'status',
+                PostStatus::class,
+                false,
                 enumClass: PostStatus::class,
             ),
             'previousStatus' => new PropertyMetadata(
-                name: 'previousStatus',
-                columnName: 'previous_status',
-                type: PostStatus::class,
-                nullable: true,
+                'previousStatus',
+                'previous_status',
+                PostStatus::class,
+                true,
                 enumClass: PostStatus::class,
             ),
         ],
@@ -1058,34 +1058,34 @@ function createArticleMetadata(): EntityMetadata
 function createSnakeCaseMetadata(): EntityMetadata
 {
     return new EntityMetadata(
-        entityClass: HydratorSnakeCaseEntity::class,
-        tableName: 'items',
-        primaryKey: 'id',
-        properties: [
+        HydratorSnakeCaseEntity::class,
+        'items',
+        'id',
+        [
             'id' => new PropertyMetadata(
-                name: 'id',
-                columnName: 'id',
-                type: 'int',
-                nullable: false,
-                isPrimaryKey: true,
+                'id',
+                'id',
+                'int',
+                false,
+                true,
             ),
             'firstName' => new PropertyMetadata(
-                name: 'firstName',
-                columnName: 'first_name',
-                type: 'string',
-                nullable: false,
+                'firstName',
+                'first_name',
+                'string',
+                false,
             ),
             'lastName' => new PropertyMetadata(
-                name: 'lastName',
-                columnName: 'last_name',
-                type: 'string',
-                nullable: false,
+                'lastName',
+                'last_name',
+                'string',
+                false,
             ),
             'totalCount' => new PropertyMetadata(
-                name: 'totalCount',
-                columnName: 'total_count',
-                type: 'int',
-                nullable: false,
+                'totalCount',
+                'total_count',
+                'int',
+                false,
             ),
         ],
     );

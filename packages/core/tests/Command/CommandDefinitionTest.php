@@ -6,9 +6,9 @@ use Marko\Core\Command\CommandDefinition;
 
 it('creates CommandDefinition with command class name', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'test:command',
-        description: 'A test command',
+        'App\Command\TestCommand',
+        'test:command',
+        'A test command',
     );
 
     expect($definition)->toBeInstanceOf(CommandDefinition::class);
@@ -16,9 +16,9 @@ it('creates CommandDefinition with command class name', function (): void {
 
 it('creates CommandDefinition with command name from attribute', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'app:test',
-        description: '',
+        'App\Command\TestCommand',
+        'app:test',
+        '',
     );
 
     expect($definition->name)->toBe('app:test');
@@ -26,9 +26,9 @@ it('creates CommandDefinition with command name from attribute', function (): vo
 
 it('creates CommandDefinition with description from attribute', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'test:command',
-        description: 'A detailed description of the command',
+        'App\Command\TestCommand',
+        'test:command',
+        'A detailed description of the command',
     );
 
     expect($definition->description)->toBe('A detailed description of the command');
@@ -36,8 +36,8 @@ it('creates CommandDefinition with description from attribute', function (): voi
 
 it('stores aliases in CommandDefinition', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'dev:up',
+        'App\Command\TestCommand',
+        'dev:up',
         aliases: ['up'],
     );
 
@@ -46,8 +46,8 @@ it('stores aliases in CommandDefinition', function (): void {
 
 it('defaults aliases to empty array in CommandDefinition when not provided', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'test:command',
+        'App\Command\TestCommand',
+        'test:command',
     );
 
     expect($definition->aliases)->toBeEmpty();
@@ -55,8 +55,8 @@ it('defaults aliases to empty array in CommandDefinition when not provided', fun
 
 it('stores declared flags in CommandDefinition', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'queue:retry',
+        'App\Command\TestCommand',
+        'queue:retry',
         flags: ['all'],
     );
 
@@ -65,8 +65,8 @@ it('stores declared flags in CommandDefinition', function (): void {
 
 it('defaults command flags to an empty list', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'test:command',
+        'App\Command\TestCommand',
+        'test:command',
     );
 
     expect($definition->flags)->toBe([]);
@@ -74,8 +74,8 @@ it('defaults command flags to an empty list', function (): void {
 
 it('stores declared value-taking options in CommandDefinition', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'db:seed',
+        'App\Command\TestCommand',
+        'db:seed',
         options: ['class'],
     );
 
@@ -84,8 +84,8 @@ it('stores declared value-taking options in CommandDefinition', function (): voi
 
 it('accepts its options, its flags and the global flags', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'db:seed',
+        'App\Command\TestCommand',
+        'db:seed',
         flags: ['force'],
         options: ['class', 'force'],
     );
@@ -95,8 +95,8 @@ it('accepts its options, its flags and the global flags', function (): void {
 
 it('shows each accepted option the way it is typed', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'dev:up',
+        'App\Command\TestCommand',
+        'dev:up',
         flags: ['d'],
         options: ['port', 'p'],
     );
@@ -107,8 +107,8 @@ it('shows each accepted option the way it is typed', function (): void {
 
 it('stores the destructive marker in CommandDefinition', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'cache:clear',
+        'App\Command\TestCommand',
+        'cache:clear',
         destructive: true,
     );
 
@@ -117,8 +117,8 @@ it('stores the destructive marker in CommandDefinition', function (): void {
 
 it('defaults the destructive marker to false', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'test:command',
+        'App\Command\TestCommand',
+        'test:command',
     );
 
     expect($definition->destructive)->toBeFalse();
@@ -132,9 +132,9 @@ it('marks CommandDefinition as readonly', function (): void {
 
 it('exposes commandClass property', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\MyCommand',
-        name: 'my:command',
-        description: 'My command description',
+        'App\Command\MyCommand',
+        'my:command',
+        'My command description',
     );
 
     expect($definition->commandClass)->toBe('App\Command\MyCommand');
@@ -142,9 +142,9 @@ it('exposes commandClass property', function (): void {
 
 it('exposes name property', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'cache:clear',
-        description: 'Clears the cache',
+        'App\Command\TestCommand',
+        'cache:clear',
+        'Clears the cache',
     );
 
     expect($definition->name)->toBe('cache:clear');
@@ -152,9 +152,9 @@ it('exposes name property', function (): void {
 
 it('exposes description property', function (): void {
     $definition = new CommandDefinition(
-        commandClass: 'App\Command\TestCommand',
-        name: 'test:command',
-        description: 'This is the description',
+        'App\Command\TestCommand',
+        'test:command',
+        'This is the description',
     );
 
     expect($definition->description)->toBe('This is the description');

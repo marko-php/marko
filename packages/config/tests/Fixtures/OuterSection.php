@@ -10,6 +10,6 @@ use Marko\Config\Attributes\ConfigSection;
 readonly class OuterSection
 {
     public function __construct(
-        public InnerSection $inner = new InnerSection(new LeafSection(depth: 0)),
+        public InnerSection $inner = new InnerSection(new LeafSection(0)),
     ) {}
 }

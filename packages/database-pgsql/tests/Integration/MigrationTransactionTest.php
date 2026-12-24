@@ -164,11 +164,11 @@ afterEach(function (): void {
 describe('PostgreSQL migrations in a transaction', function (): void {
     it('leaves no table and no migration record when a migration fails halfway on PostgreSQL', function (): void {
         mtxWriteMigration($this->projectPath, '2026_01_01_000001_create_items', mtxMigrationSource(
-            up: [
+            [
                 'CREATE TABLE mtx_items (id INT PRIMARY KEY)',
                 'THIS IS NOT VALID SQL',
             ],
-            down: ['DROP TABLE IF EXISTS mtx_items'],
+            ['DROP TABLE IF EXISTS mtx_items'],
         ));
 
         $error = null;
@@ -187,8 +187,8 @@ describe('PostgreSQL migrations in a transaction', function (): void {
 
     it('undoes a failed rollback and keeps the migration recorded on PostgreSQL', function (): void {
         mtxWriteMigration($this->projectPath, '2026_01_01_000001_create_items', mtxMigrationSource(
-            up: ['CREATE TABLE mtx_items (id INT PRIMARY KEY)'],
-            down: [
+            ['CREATE TABLE mtx_items (id INT PRIMARY KEY)'],
+            [
                 'DROP TABLE mtx_items',
                 'THIS IS NOT VALID SQL',
             ],
@@ -212,9 +212,9 @@ describe('PostgreSQL migrations in a transaction', function (): void {
     it('runs CREATE INDEX CONCURRENTLY in a migration marked WithoutTransaction', function (): void {
         $this->connection->execute('CREATE TABLE mtx_items (id INT PRIMARY KEY, label VARCHAR(20))');
         mtxWriteMigration($this->projectPath, '2026_01_01_000001_index_items', mtxMigrationSource(
-            up: ['CREATE INDEX CONCURRENTLY mtx_items_label_idx ON mtx_items (label)'],
-            down: ['DROP INDEX IF EXISTS mtx_items_label_idx'],
-            withoutTransaction: true,
+            ['CREATE INDEX CONCURRENTLY mtx_items_label_idx ON mtx_items (label)'],
+            ['DROP INDEX IF EXISTS mtx_items_label_idx'],
+            true,
         ));
 
         $applied = $this->migrator->migrate();
@@ -227,8 +227,8 @@ describe('PostgreSQL migrations in a transaction', function (): void {
     it('suggests WithoutTransaction when CREATE INDEX CONCURRENTLY runs inside a transaction', function (): void {
         $this->connection->execute('CREATE TABLE mtx_items (id INT PRIMARY KEY, label VARCHAR(20))');
         mtxWriteMigration($this->projectPath, '2026_01_01_000001_index_items', mtxMigrationSource(
-            up: ['CREATE INDEX CONCURRENTLY mtx_items_label_idx ON mtx_items (label)'],
-            down: ['DROP INDEX IF EXISTS mtx_items_label_idx'],
+            ['CREATE INDEX CONCURRENTLY mtx_items_label_idx ON mtx_items (label)'],
+            ['DROP INDEX IF EXISTS mtx_items_label_idx'],
         ));
 
         $error = null;

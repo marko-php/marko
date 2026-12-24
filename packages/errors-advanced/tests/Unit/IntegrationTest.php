@@ -27,14 +27,14 @@ describe('Integration with marko/errors-simple', function () {
         };
 
         $environment = new Environment(
-            sapi: 'apache',
-            envVars: ['MARKO_ENV' => 'development'],
+            'apache',
+            ['MARKO_ENV' => 'development'],
         );
 
         $handler = new OutputSafeAdvancedErrorHandler(
-            clock: new FakeClock(),
-            environment: $environment,
-            prettyHtmlFormatter: $failingFormatter,
+            new FakeClock(),
+            $environment,
+            $failingFormatter,
         );
 
         $report = ErrorReport::fromThrowable(
@@ -56,11 +56,11 @@ describe('Integration with marko/errors-simple', function () {
 
     it('can use TextFormatter from errors-simple', function () {
         $environment = new Environment(
-            sapi: 'cli',
-            envVars: ['MARKO_ENV' => 'development'],
+            'cli',
+            ['MARKO_ENV' => 'development'],
         );
 
-        $handler = new OutputSafeAdvancedErrorHandler(clock: new FakeClock(), environment: $environment);
+        $handler = new OutputSafeAdvancedErrorHandler(new FakeClock(), $environment);
 
         $report = ErrorReport::fromThrowable(
             new Exception('CLI test error'),
@@ -96,8 +96,8 @@ describe('Integration with marko/errors-simple', function () {
 
         // AdvancedErrorHandler internally uses errors-simple classes
         $cliEnvironment = new Environment(
-            sapi: 'cli',
-            envVars: ['MARKO_ENV' => 'development'],
+            'cli',
+            ['MARKO_ENV' => 'development'],
         );
         $codeExtractor = new CodeSnippetExtractor();
         $textFormatter = new TextFormatter(

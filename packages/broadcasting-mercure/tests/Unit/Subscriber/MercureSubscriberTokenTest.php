@@ -45,17 +45,17 @@ function mercureSubscriberToken(
     };
 
     return new MercureSubscriberToken(
-        mercureJwt: new MercureJwt(),
-        mercureConfig: new MercureConfig(
-            hubUrl: 'http://caddy/.well-known/mercure',
-            publicUrl: $publicUrl,
+        new MercureJwt(),
+        new MercureConfig(
+            'http://caddy/.well-known/mercure',
+            $publicUrl,
             subscriberJwtKey: $subscriberJwtKey,
             subscriberJwtTtl: $subscriberJwtTtl ?? Duration::fromSeconds(600),
             topicPrefix: $topicPrefix,
             cookieDomain: $cookieDomain,
         ),
-        channelRegistry: $channelRegistry,
-        clock: $clock ?? new FakeClock(),
+        $channelRegistry,
+        $clock ?? new FakeClock(),
     );
 }
 
@@ -168,7 +168,7 @@ describe('MercureSubscriberToken', function (): void {
     });
 
     it('throws when no subscriber key is configured', function (): void {
-        expect(fn () => mercureSubscriberToken(subscriberJwtKey: '')->for([], null))
+        expect(fn () => mercureSubscriberToken('')->for([], null))
             ->toThrow(MercureException::class, 'No Mercure subscriber JWT key is configured');
     });
 
@@ -273,7 +273,7 @@ describe('MercureSubscriberToken', function (): void {
     });
 
     it('throws a clear exception when issuing a subscriber token for a presence channel', function (): void {
-        expect(fn () => mercureSubscriberToken()->for([new PresenceChannel('room.1')], new FakeAuthenticatable(id: 7)))
+        expect(fn () => mercureSubscriberToken()->for([new PresenceChannel('room.1')], new FakeAuthenticatable(7)))
             ->toThrow(BroadcastException::class, "Presence channel 'room.1' is not supported by Mercure.");
     });
 

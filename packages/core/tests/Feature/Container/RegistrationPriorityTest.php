@@ -141,7 +141,7 @@ function registrationPriorityCleanup(
 function registrationPriorityBoot(
     string $base,
 ): Application {
-    $app = new Application(vendorPath: "$base/vendor", modulesPath: "$base/modules", appPath: "$base/app");
+    $app = new Application("$base/vendor", "$base/modules", "$base/app");
 
     try {
         $app->initialize(false);

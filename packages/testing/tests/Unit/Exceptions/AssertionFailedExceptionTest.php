@@ -26,11 +26,11 @@ it('creates AssertionFailedException with static factory methods for common asse
         ->toBeInstanceOf(AssertionFailedException::class)
         ->and(AssertionFailedException::unexpectedDispatched('MyEvent'))
         ->toBeInstanceOf(AssertionFailedException::class)
-        ->and(AssertionFailedException::expectedCount('emails', 3, 1))
+        ->and(AssertionFailedException::expectedCount(type: 'emails', expected: 3, actual: 1))
         ->toBeInstanceOf(AssertionFailedException::class)
-        ->and(AssertionFailedException::expectedContains('queue', 'MyJob'))
+        ->and(AssertionFailedException::expectedContains(type: 'queue', needle: 'MyJob'))
         ->toBeInstanceOf(AssertionFailedException::class)
-        ->and(AssertionFailedException::unexpectedContains('queue', 'MyJob'))
+        ->and(AssertionFailedException::unexpectedContains(type: 'queue', needle: 'MyJob'))
         ->toBeInstanceOf(AssertionFailedException::class)
         ->and(AssertionFailedException::expectedEmpty('logs'))
         ->toBeInstanceOf(AssertionFailedException::class)
@@ -51,13 +51,13 @@ it('unexpectedDispatched produces correct message', function (): void {
 });
 
 it('expectedCount produces correct message', function (): void {
-    $exception = AssertionFailedException::expectedCount('emails', 3, 1);
+    $exception = AssertionFailedException::expectedCount(type: 'emails', expected: 3, actual: 1);
 
     expect($exception->getMessage())->toBe('Expected 3 emails but got 1.');
 });
 
 it('expectedContains produces correct message', function (): void {
-    $exception = AssertionFailedException::expectedContains('queue', 'App\\Jobs\\SendEmail');
+    $exception = AssertionFailedException::expectedContains(type: 'queue', needle: 'App\\Jobs\\SendEmail');
 
     expect($exception->getMessage())->toBe(
         'Expected queue collection to contain App\\Jobs\\SendEmail but it was not found.',
@@ -65,7 +65,7 @@ it('expectedContains produces correct message', function (): void {
 });
 
 it('unexpectedContains produces correct message', function (): void {
-    $exception = AssertionFailedException::unexpectedContains('queue', 'App\\Jobs\\SendEmail');
+    $exception = AssertionFailedException::unexpectedContains(type: 'queue', needle: 'App\\Jobs\\SendEmail');
 
     expect($exception->getMessage())->toBe(
         'Expected queue collection NOT to contain App\\Jobs\\SendEmail but it was found.',
@@ -99,7 +99,7 @@ it('creates assertion for unexpected guest', function (): void {
 });
 
 it('creates a stray request exception naming the method and url', function (): void {
-    $exception = AssertionFailedException::strayRequest('POST', 'https://api.example.com/orders');
+    $exception = AssertionFailedException::strayRequest(method: 'POST', url: 'https://api.example.com/orders');
 
     expect($exception)->toBeInstanceOf(AssertionFailedException::class)
         ->and($exception->getMessage())->toContain('POST https://api.example.com/orders')

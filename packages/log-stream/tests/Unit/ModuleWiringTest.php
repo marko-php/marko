@@ -56,8 +56,8 @@ function bootLogPackages(
     foreach ($order as $name) {
         $module = require $paths[$name] . '/module.php';
         $registry->registerModule(new ModuleManifest(
-            name: $name,
-            version: '1.0.0',
+            $name,
+            '1.0.0',
             bindings: $module['bindings'] ?? [],
             arguments: $module['arguments'] ?? [],
             path: $paths[$name],

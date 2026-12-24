@@ -170,24 +170,24 @@ class FakeFilesystem implements FilesystemInterface, DiskCapabilityFactoryInterf
 
         if (isset($this->directories[$normalized])) {
             return new FileInfo(
-                path: $path,
-                size: 0,
-                lastModified: $this->directories[$normalized]['lastModified'],
-                mimeType: 'directory',
-                isDirectory: true,
-                visibility: $this->directories[$normalized]['visibility'],
+                $path,
+                0,
+                $this->directories[$normalized]['lastModified'],
+                'directory',
+                true,
+                $this->directories[$normalized]['visibility'],
             );
         }
 
         $file = $this->file($normalized, $path);
 
         return new FileInfo(
-            path: $path,
-            size: strlen($file['contents']),
-            lastModified: $file['lastModified'],
-            mimeType: $this->detectMimeType($file['contents']),
-            isDirectory: false,
-            visibility: $file['visibility'],
+            $path,
+            strlen($file['contents']),
+            $file['lastModified'],
+            $this->detectMimeType($file['contents']),
+            false,
+            $file['visibility'],
         );
     }
 
@@ -399,10 +399,10 @@ class FakeFilesystem implements FilesystemInterface, DiskCapabilityFactoryInterf
             $file = $this->files[$child] ?? null;
 
             $entries[] = new DirectoryEntry(
-                path: $child,
-                isDirectory: $file === null,
-                size: $file === null ? 0 : strlen($file['contents']),
-                lastModified: $file['lastModified'] ?? $this->directories[$child]['lastModified'],
+                $child,
+                $file === null,
+                $file === null ? 0 : strlen($file['contents']),
+                $file['lastModified'] ?? $this->directories[$child]['lastModified'],
             );
         }
 
@@ -543,7 +543,11 @@ class FakeFilesystem implements FilesystemInterface, DiskCapabilityFactoryInterf
         $file = $this->files[$this->normalize($path)] ?? throw AssertionFailedException::expectedPathExists($path);
 
         if ($file['contents'] !== $expected) {
-            throw AssertionFailedException::unexpectedContent($path, $expected, $file['contents']);
+            throw AssertionFailedException::unexpectedContent(
+                path: $path,
+                expected: $expected,
+                actual: $file['contents'],
+            );
         }
 
         AssertionCounter::passed();
@@ -564,7 +568,7 @@ class FakeFilesystem implements FilesystemInterface, DiskCapabilityFactoryInterf
         $children = $this->children($normalized);
 
         if ($children !== []) {
-            throw AssertionFailedException::expectedDirectoryEmpty($path, $children);
+            throw AssertionFailedException::expectedDirectoryEmpty(path: $path, entries: $children);
         }
 
         AssertionCounter::passed();
@@ -591,7 +595,7 @@ class FakeFilesystem implements FilesystemInterface, DiskCapabilityFactoryInterf
         $actual = count($this->written);
 
         if ($actual !== $expected) {
-            throw AssertionFailedException::expectedCount('files written', $expected, $actual);
+            throw AssertionFailedException::expectedCount(type: 'files written', expected: $expected, actual: $actual);
         }
 
         AssertionCounter::passed();

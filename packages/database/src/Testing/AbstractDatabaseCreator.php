@@ -42,7 +42,7 @@ abstract readonly class AbstractDatabaseCreator implements DatabaseCreatorInterf
                 return false;
             }
 
-            throw DatabaseCreationException::failed($config->database, $throwable);
+            throw DatabaseCreationException::failed(database: $config->database, previous: $throwable);
         }
 
         return true;

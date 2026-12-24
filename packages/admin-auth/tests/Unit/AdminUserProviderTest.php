@@ -225,7 +225,7 @@ it('validates credentials through PasswordVerifierInterface', function (
     bool $verifierResult,
 ): void {
     $user = createTestAdminUser();
-    $verifier = new SpyPasswordVerifier(verifyReturn: $verifierResult);
+    $verifier = new SpyPasswordVerifier($verifierResult);
     $provider = new AdminUserProvider(createMockUserRepo(), createMockRoleRepo(), new SpyPasswordHasher(), $verifier);
 
     $result = $provider->validateCredentials($user, ['password' => 'secret']);
@@ -238,8 +238,8 @@ it('validates credentials through PasswordVerifierInterface', function (
 ]);
 
 it('checks the password of an unknown user through PasswordVerifierInterface with no user', function (): void {
-    $verifier = new SpyPasswordVerifier(verifyReturn: true);
-    $hasher = new SpyPasswordHasher(verifyReturn: true);
+    $verifier = new SpyPasswordVerifier(true);
+    $hasher = new SpyPasswordHasher(true);
     $provider = new AdminUserProvider(createMockUserRepo(), createMockRoleRepo(), $hasher, $verifier);
 
     $result = $provider->retrieveByCredentials(['email' => 'nobody@example.com', 'password' => 'guess']);
@@ -250,8 +250,8 @@ it('checks the password of an unknown user through PasswordVerifierInterface wit
 });
 
 it('checks a non-string password through PasswordVerifierInterface with no user', function (): void {
-    $verifier = new SpyPasswordVerifier(verifyReturn: true);
-    $hasher = new SpyPasswordHasher(verifyReturn: true);
+    $verifier = new SpyPasswordVerifier(true);
+    $hasher = new SpyPasswordHasher(true);
     $provider = new AdminUserProvider(createMockUserRepo(), createMockRoleRepo(), $hasher, $verifier);
 
     $result = $provider->validateCredentials(createTestAdminUser(), ['password' => ['secret']]);
@@ -262,7 +262,7 @@ it('checks a non-string password through PasswordVerifierInterface with no user'
 });
 
 it('rejects wrong and accepts right admin passwords end to end with real hashing', function (): void {
-    $hasher = new BcryptPasswordHasher(cost: 4);
+    $hasher = new BcryptPasswordHasher(4);
     $user = createTestAdminUser(password: $hasher->hash('secret'));
     $provider = new AdminUserProvider(
         createMockUserRepo(),
@@ -284,7 +284,7 @@ it('implements UserProviderInterface', function (): void {
 it('retrieves admin user by id via retrieveById', function (): void {
     $user = createTestAdminUser();
 
-    $userRepo = createMockUserRepo(findReturn: $user);
+    $userRepo = createMockUserRepo($user);
     $roleRepo = createMockRoleRepo();
     $hasher = createMockHasher();
 
@@ -312,7 +312,7 @@ it('returns null from retrieveById when user not found', function (): void {
 it('returns null from retrieveById when user is inactive', function (): void {
     $user = createTestAdminUser(isActive: '0');
 
-    $userRepo = createMockUserRepo(findReturn: $user);
+    $userRepo = createMockUserRepo($user);
     $roleRepo = createMockRoleRepo();
     $hasher = createMockHasher();
 
@@ -370,7 +370,7 @@ it('returns false from validateCredentials when password is wrong', function ():
 
     $userRepo = createMockUserRepo();
     $roleRepo = createMockRoleRepo();
-    $hasher = createMockHasher(verifyReturn: false);
+    $hasher = createMockHasher(false);
 
     $provider = new AdminUserProvider($userRepo, $roleRepo, $hasher, new PasswordVerifier($hasher));
 
@@ -421,7 +421,7 @@ it('does not run a dummy password check when an active user is found', function 
 it('performs exactly one password check per failed login whether or not the account exists', function (
     ?AdminUser $storedUser,
 ): void {
-    $hasher = new SpyPasswordHasher(verifyReturn: false);
+    $hasher = new SpyPasswordHasher(false);
     $userRepo = createMockUserRepo(findByEmailReturn: $storedUser);
     $provider = new AdminUserProvider($userRepo, createMockRoleRepo(), $hasher, new PasswordVerifier($hasher));
     $guard = new SessionGuard(test()->createStub(SessionInterface::class), $provider);
@@ -475,7 +475,7 @@ it('runs the dummy check with an empty password when the password is not a strin
 it('returns false from validateCredentials when the password is not a string', function (
     mixed $password,
 ): void {
-    $hasher = new SpyPasswordHasher(verifyReturn: true);
+    $hasher = new SpyPasswordHasher(true);
     $provider = new AdminUserProvider(
         createMockUserRepo(),
         createMockRoleRepo(),
@@ -495,7 +495,7 @@ it('returns false from validateCredentials when the password is not a string', f
 ]);
 
 it('rejects array-valued login fields through the guard without a TypeError', function (): void {
-    $hasher = new SpyPasswordHasher(verifyReturn: true);
+    $hasher = new SpyPasswordHasher(true);
     $userRepo = createMockUserRepo(findByEmailReturn: createTestAdminUser());
     $provider = new AdminUserProvider($userRepo, createMockRoleRepo(), $hasher, new PasswordVerifier($hasher));
     $guard = new SessionGuard(test()->createStub(SessionInterface::class), $provider);
@@ -537,8 +537,8 @@ it('loads roles and permissions when retrieving a user', function (): void {
     $permission3->label = 'Moderate Comments';
     $permission3->group = 'comments';
 
-    $userRepo = createMockUserRepo(findReturn: $user, rolesReturn: [$editorRole, $moderatorRole]);
-    $roleRepo = createMockRoleRepo(permissionsMap: [
+    $userRepo = createMockUserRepo($user, rolesReturn: [$editorRole, $moderatorRole]);
+    $roleRepo = createMockRoleRepo([
         1 => [$permission1, $permission2],
         2 => [$permission3],
     ]);
@@ -561,7 +561,7 @@ it('loads roles and permissions when retrieving a user', function (): void {
 it('retrieves user by remember token via retrieveByRememberToken', function (): void {
     $user = createTestAdminUser(rememberToken: 'valid_token_123');
 
-    $userRepo = createMockUserRepo(findReturn: $user);
+    $userRepo = createMockUserRepo($user);
     $roleRepo = createMockRoleRepo();
     $hasher = createMockHasher();
 
@@ -578,7 +578,7 @@ it('returns null from retrieveByRememberToken when the stored token does not mat
     $user = createTestAdminUser(rememberToken: 'valid_token_123');
 
     $provider = new AdminUserProvider(
-        createMockUserRepo(findReturn: $user),
+        createMockUserRepo($user),
         createMockRoleRepo(),
         createMockHasher(),
         new PasswordVerifier(createMockHasher()),
@@ -591,7 +591,7 @@ it('returns null from retrieveByRememberToken when the user has no stored token'
     $user = createTestAdminUser();
 
     $provider = new AdminUserProvider(
-        createMockUserRepo(findReturn: $user),
+        createMockUserRepo($user),
         createMockRoleRepo(),
         createMockHasher(),
         new PasswordVerifier(createMockHasher()),
@@ -619,9 +619,9 @@ it('updates remember token via updateRememberToken', function (): void {
 });
 
 it('rehashes and saves the password when the bcrypt cost has been raised', function (): void {
-    $user = createTestAdminUser(password: new BcryptPasswordHasher(cost: 4)->hash('secret'));
+    $user = createTestAdminUser(password: new BcryptPasswordHasher(4)->hash('secret'));
     $userRepo = createMockUserRepo();
-    $hasher = new BcryptPasswordHasher(cost: 5);
+    $hasher = new BcryptPasswordHasher(5);
     $provider = new AdminUserProvider($userRepo, createMockRoleRepo(), $hasher, new PasswordVerifier($hasher));
 
     $provider->rehashPasswordIfNeeded($user, ['password' => 'secret']);
@@ -633,14 +633,14 @@ it('rehashes and saves the password when the bcrypt cost has been raised', funct
 });
 
 it('leaves an up-to-date password hash alone', function (): void {
-    $hash = new BcryptPasswordHasher(cost: 4)->hash('secret');
+    $hash = new BcryptPasswordHasher(4)->hash('secret');
     $user = createTestAdminUser(password: $hash);
     $userRepo = createMockUserRepo();
     $provider = new AdminUserProvider(
         $userRepo,
         createMockRoleRepo(),
-        new BcryptPasswordHasher(cost: 4),
-        new PasswordVerifier(new BcryptPasswordHasher(cost: 4)),
+        new BcryptPasswordHasher(4),
+        new PasswordVerifier(new BcryptPasswordHasher(4)),
     );
 
     $provider->rehashPasswordIfNeeded($user, ['password' => 'secret']);
@@ -650,14 +650,14 @@ it('leaves an up-to-date password hash alone', function (): void {
 });
 
 it('does not rehash when the password is not a string', function (): void {
-    $hash = new BcryptPasswordHasher(cost: 4)->hash('secret');
+    $hash = new BcryptPasswordHasher(4)->hash('secret');
     $user = createTestAdminUser(password: $hash);
     $userRepo = createMockUserRepo();
     $provider = new AdminUserProvider(
         $userRepo,
         createMockRoleRepo(),
-        new BcryptPasswordHasher(cost: 5),
-        new PasswordVerifier(new BcryptPasswordHasher(cost: 5)),
+        new BcryptPasswordHasher(5),
+        new PasswordVerifier(new BcryptPasswordHasher(5)),
     );
 
     $provider->rehashPasswordIfNeeded($user, ['password' => ['secret']]);
@@ -677,8 +677,8 @@ it('upgrades a bcrypt user to argon2id on login when marko/hashing uses the argo
         'hashing.hashers.argon2id.threads' => 1,
     ]));
     $container = new Container();
-    $container->instance(BcryptHasher::class, new BcryptHasher(cost: 4));
-    $container->instance(Argon2Hasher::class, new Argon2Hasher(memory: 1024, time: 1, threads: 1));
+    $container->instance(BcryptHasher::class, new BcryptHasher(4));
+    $container->instance(Argon2Hasher::class, new Argon2Hasher(1024, 1, 1));
     $hasher = new HashManagerPasswordHasher(new HashManager($config, new HasherFactory($container)));
     $provider = new AdminUserProvider($userRepo, createMockRoleRepo(), $hasher, new PasswordVerifier($hasher));
     $session = new FakeSession();
@@ -716,10 +716,10 @@ it('loads the same permission set as the per-role implementation', function (): 
     $permission2->label = 'Edit Posts';
     $permission2->group = 'posts';
 
-    $roleRepo = new TrackingRoleRepo(permissionsMap: [
+    $roleRepo = new TrackingRoleRepo([
         1 => [$permission1, $permission2],
     ]);
-    $userRepo = createMockUserRepo(findReturn: $user, rolesReturn: [$editorRole]);
+    $userRepo = createMockUserRepo($user, rolesReturn: [$editorRole]);
     $hasher = createMockHasher();
 
     $provider = new AdminUserProvider($userRepo, $roleRepo, $hasher, new PasswordVerifier($hasher));
@@ -759,11 +759,11 @@ it('deduplicates permission keys shared across roles', function (): void {
     $uniquePermission->label = 'Moderate Comments';
     $uniquePermission->group = 'comments';
 
-    $roleRepo = new TrackingRoleRepo(permissionsMap: [
+    $roleRepo = new TrackingRoleRepo([
         1 => [$sharedPermission],
         2 => [$sharedPermission, $uniquePermission],
     ]);
-    $userRepo = createMockUserRepo(findReturn: $user, rolesReturn: [$editorRole, $moderatorRole]);
+    $userRepo = createMockUserRepo($user, rolesReturn: [$editorRole, $moderatorRole]);
     $hasher = createMockHasher();
 
     $provider = new AdminUserProvider($userRepo, $roleRepo, $hasher, new PasswordVerifier($hasher));
@@ -794,10 +794,10 @@ it('sets roles and unique permission keys on the authenticated user', function (
     $permission->label = 'Create Posts';
     $permission->group = 'posts';
 
-    $roleRepo = new TrackingRoleRepo(permissionsMap: [
+    $roleRepo = new TrackingRoleRepo([
         1 => [$permission],
     ]);
-    $userRepo = createMockUserRepo(findReturn: $user, rolesReturn: [$editorRole]);
+    $userRepo = createMockUserRepo($user, rolesReturn: [$editorRole]);
     $hasher = createMockHasher();
 
     $provider = new AdminUserProvider($userRepo, $roleRepo, $hasher, new PasswordVerifier($hasher));
@@ -882,7 +882,7 @@ function createMockUserRepo(
         public function existsBy(
             array $criteria,
         ): bool {
-            return $this->findOneBy(criteria: $criteria) !== null;
+            return $this->findOneBy($criteria) !== null;
         }
 
         public function findByEmail(
@@ -968,7 +968,7 @@ function createMockRoleRepo(
         public function existsBy(
             array $criteria,
         ): bool {
-            return $this->findOneBy(criteria: $criteria) !== null;
+            return $this->findOneBy($criteria) !== null;
         }
 
         public function findBySlug(

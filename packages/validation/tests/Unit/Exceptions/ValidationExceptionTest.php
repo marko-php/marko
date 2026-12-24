@@ -12,42 +12,42 @@ it('stores errors correctly', function () {
     $errors = new ValidationErrors();
     $errors->add('email', 'Invalid email');
 
-    $exception = new ValidationException('Validation failed', $errors);
+    $exception = new ValidationException(message: 'Validation failed', errors: $errors);
 
     expect($exception->errors())->toBe($errors);
 });
 
 it('stores message correctly', function () {
     $errors = new ValidationErrors();
-    $exception = new ValidationException('Custom message', $errors);
+    $exception = new ValidationException(message: 'Custom message', errors: $errors);
 
     expect($exception->getMessage())->toBe('Custom message');
 });
 
 it('stores context correctly', function () {
     $errors = new ValidationErrors();
-    $exception = new ValidationException('Message', $errors, 'Test context');
+    $exception = new ValidationException(message: 'Message', errors: $errors, context: 'Test context');
 
     expect($exception->getContext())->toBe('Test context');
 });
 
 it('stores suggestion correctly', function () {
     $errors = new ValidationErrors();
-    $exception = new ValidationException('Message', $errors, '', 'Try again');
+    $exception = new ValidationException(message: 'Message', errors: $errors, context: '', suggestion: 'Try again');
 
     expect($exception->getSuggestion())->toBe('Try again');
 });
 
 it('has empty context by default', function () {
     $errors = new ValidationErrors();
-    $exception = new ValidationException('Message', $errors);
+    $exception = new ValidationException(message: 'Message', errors: $errors);
 
     expect($exception->getContext())->toBe('');
 });
 
 it('has empty suggestion by default', function () {
     $errors = new ValidationErrors();
-    $exception = new ValidationException('Message', $errors);
+    $exception = new ValidationException(message: 'Message', errors: $errors);
 
     expect($exception->getSuggestion())->toBe('');
 });
@@ -87,7 +87,7 @@ describe('HTTP mapping', function (): void {
 
         $response = (new ExceptionRenderer())->render(
             ValidationException::withErrors($errors),
-            new Request(server: ['HTTP_ACCEPT' => 'application/json']),
+            new Request(['HTTP_ACCEPT' => 'application/json']),
         );
         $body = json_decode($response->body(), true);
 

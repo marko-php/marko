@@ -30,7 +30,7 @@ readonly class UrlGenerator implements UrlGeneratorInterface
         $diskConfig = $this->filesystemConfig->getDisk($media->disk);
 
         if (($diskConfig['public'] ?? false) !== true) {
-            throw UrlGenerationException::diskNotPublic($media->disk, $media->path);
+            throw UrlGenerationException::diskNotPublic(disk: $media->disk, path: $media->path);
         }
 
         $baseUrl = $diskConfig['url'] ?? null;
@@ -39,7 +39,7 @@ readonly class UrlGenerator implements UrlGeneratorInterface
             !is_string($baseUrl)
             || $baseUrl === ''
         ) {
-            throw UrlGenerationException::diskHasNoUrl($media->disk, $media->path);
+            throw UrlGenerationException::diskHasNoUrl(disk: $media->disk, path: $media->path);
         }
 
         return rtrim($baseUrl, '/') . '/' . ltrim($media->path, '/');

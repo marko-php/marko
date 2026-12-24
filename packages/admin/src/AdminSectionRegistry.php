@@ -123,7 +123,11 @@ class AdminSectionRegistry implements AdminSectionRegistryInterface
         try {
             $section = $this->container->get($definition->className);
         } catch (Throwable $e) {
-            throw AdminException::sectionBuildFailed($definition->id, $definition->className, $e);
+            throw AdminException::sectionBuildFailed(
+                id: $definition->id,
+                className: $definition->className,
+                previous: $e,
+            );
         }
 
         // A Preference can swap the class for one that no longer implements the interface.
@@ -133,7 +137,11 @@ class AdminSectionRegistry implements AdminSectionRegistryInterface
 
         // The registry keys on the attribute id; permissions are registered under it too.
         if ($section->getId() !== $definition->id) {
-            throw AdminException::sectionIdMismatch($definition->className, $definition->id, $section->getId());
+            throw AdminException::sectionIdMismatch(
+                className: $definition->className,
+                attributeId: $definition->id,
+                instanceId: $section->getId(),
+            );
         }
 
         return $section;
@@ -153,6 +161,6 @@ class AdminSectionRegistry implements AdminSectionRegistryInterface
         $existing = $this->sections[$id];
         $existingClass = $existing instanceof AdminSectionDefinition ? $existing->className : $existing::class;
 
-        throw AdminException::duplicateSection($id, $existingClass, $className);
+        throw AdminException::duplicateSection(id: $id, existingClass: $existingClass, duplicateClass: $className);
     }
 }

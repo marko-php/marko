@@ -11,10 +11,10 @@ use Marko\Testing\Fake\FakeClock;
 
 it('implements LoggerInterface', function (): void {
     $logger = new Logger(
-        handlers: [new RecordingHandler()],
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        clock: new FakeClock(),
+        [new RecordingHandler()],
+        'app',
+        LogLevel::Debug,
+        new FakeClock(),
     );
 
     expect($logger)->toBeInstanceOf(LoggerInterface::class);
@@ -25,10 +25,10 @@ it('sends each record to every handler, in order', function (): void {
     $first = new RecordingHandler('first', $sequence);
     $second = new RecordingHandler('second', $sequence);
     $logger = new Logger(
-        handlers: [$first, $second],
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        clock: new FakeClock(),
+        [$first, $second],
+        'app',
+        LogLevel::Debug,
+        new FakeClock(),
     );
 
     $logger->info('One');
@@ -43,10 +43,10 @@ it('sends each record to every handler, in order', function (): void {
 it('builds the record from the level, message, context, channel and clock', function (): void {
     $handler = new RecordingHandler();
     $logger = new Logger(
-        handlers: [$handler],
-        channel: 'billing',
-        minimumLevel: LogLevel::Debug,
-        clock: new FakeClock('2026-01-21 09:30:15'),
+        [$handler],
+        'billing',
+        LogLevel::Debug,
+        new FakeClock('2026-01-21 09:30:15'),
     );
 
     $logger->warning('Card {id} declined', ['id' => 42]);
@@ -62,10 +62,10 @@ it('builds the record from the level, message, context, channel and clock', func
 it('applies the level threshold before any handler runs', function (): void {
     $handler = new RecordingHandler();
     $logger = new Logger(
-        handlers: [$handler],
-        channel: 'app',
-        minimumLevel: LogLevel::Warning,
-        clock: new FakeClock(),
+        [$handler],
+        'app',
+        LogLevel::Warning,
+        new FakeClock(),
     );
 
     $logger->debug('skip');
@@ -81,10 +81,10 @@ it('applies the level threshold before any handler runs', function (): void {
 it('maps every level method to its LogLevel', function (): void {
     $handler = new RecordingHandler();
     $logger = new Logger(
-        handlers: [$handler],
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        clock: new FakeClock(),
+        [$handler],
+        'app',
+        LogLevel::Debug,
+        new FakeClock(),
     );
 
     $logger->emergency('m');
@@ -112,9 +112,9 @@ it('maps every level method to its LogLevel', function (): void {
 
 it('throws when constructed without handlers', function (): void {
     expect(fn () => new Logger(
-        handlers: [],
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        clock: new FakeClock(),
+        [],
+        'app',
+        LogLevel::Debug,
+        new FakeClock(),
     ))->toThrow(InvalidLogConfigException::class);
 });

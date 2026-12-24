@@ -84,11 +84,11 @@ function jsonRecord(
     string $message = 'Hello',
 ): LogRecord {
     return new LogRecord(
-        level: LogLevel::Error,
-        message: $message,
-        context: $context,
-        datetime: new DateTimeImmutable('2026-01-21 10:30:45.123456', new DateTimeZone('UTC')),
-        channel: 'app',
+        LogLevel::Error,
+        $message,
+        $context,
+        new DateTimeImmutable('2026-01-21 10:30:45.123456', new DateTimeZone('UTC')),
+        'app',
     );
 }
 
@@ -154,7 +154,7 @@ it('redacts the default sensitive keys at any depth, including a placeholder', f
 });
 
 it('uses a custom redact key list', function (): void {
-    $line = (new JsonFormatter(redactKeys: ['ssn']))->format(jsonRecord(['ssn' => '1', 'password' => 'p']));
+    $line = (new JsonFormatter(['ssn']))->format(jsonRecord(['ssn' => '1', 'password' => 'p']));
 
     expect(decodeJsonLine($line)['context'])->toBe(['ssn' => '[redacted]', 'password' => 'p']);
 });

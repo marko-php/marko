@@ -187,33 +187,33 @@ it('builds menu from registered admin sections', function (): void {
     $registry = new StubMenuSectionRegistry();
 
     $registry->register(new StubMenuSection(
-        id: 'catalog',
-        label: 'Catalog',
-        icon: 'box',
-        sortOrder: 10,
-        menuItems: [
+        'catalog',
+        'Catalog',
+        'box',
+        10,
+        [
             new MenuItem(
-                id: 'products',
-                label: 'Products',
-                url: '/admin/catalog/products',
+                'products',
+                'Products',
+                '/admin/catalog/products',
                 permission: 'catalog.products.view',
             ),
             new MenuItem(
-                id: 'categories',
-                label: 'Categories',
-                url: '/admin/catalog/categories',
+                'categories',
+                'Categories',
+                '/admin/catalog/categories',
                 permission: 'catalog.categories.view',
             ),
         ],
     ));
 
     $registry->register(new StubMenuSection(
-        id: 'content',
-        label: 'Content',
-        icon: 'file-text',
-        sortOrder: 20,
-        menuItems: [
-            new MenuItem(id: 'pages', label: 'Pages', url: '/admin/content/pages', permission: 'content.pages.view'),
+        'content',
+        'Content',
+        'file-text',
+        20,
+        [
+            new MenuItem('pages', 'Pages', '/admin/content/pages', permission: 'content.pages.view'),
         ],
     ));
 
@@ -239,39 +239,39 @@ it('sorts sections by sortOrder', function (): void {
 
     // Register in reverse order to prove sorting works
     $registry->register(new StubMenuSection(
-        id: 'settings',
-        label: 'Settings',
+        'settings',
+        'Settings',
         sortOrder: 100,
         menuItems: [
             new MenuItem(
-                id: 'general',
-                label: 'General',
-                url: '/admin/settings/general',
+                'general',
+                'General',
+                '/admin/settings/general',
                 permission: 'settings.general.view',
             ),
         ],
     ));
 
     $registry->register(new StubMenuSection(
-        id: 'catalog',
-        label: 'Catalog',
+        'catalog',
+        'Catalog',
         sortOrder: 10,
         menuItems: [
             new MenuItem(
-                id: 'products',
-                label: 'Products',
-                url: '/admin/catalog/products',
+                'products',
+                'Products',
+                '/admin/catalog/products',
                 permission: 'catalog.products.view',
             ),
         ],
     ));
 
     $registry->register(new StubMenuSection(
-        id: 'content',
-        label: 'Content',
+        'content',
+        'Content',
         sortOrder: 50,
         menuItems: [
-            new MenuItem(id: 'pages', label: 'Pages', url: '/admin/content/pages', permission: 'content.pages.view'),
+            new MenuItem('pages', 'Pages', '/admin/content/pages', permission: 'content.pages.view'),
         ],
     ));
 
@@ -295,28 +295,28 @@ it('sorts menu items within each section by sortOrder', function (): void {
     $registry = new StubMenuSectionRegistry();
 
     $registry->register(new StubMenuSection(
-        id: 'catalog',
-        label: 'Catalog',
+        'catalog',
+        'Catalog',
         sortOrder: 10,
         menuItems: [
             new MenuItem(
-                id: 'inventory',
-                label: 'Inventory',
-                url: '/admin/catalog/inventory',
+                'inventory',
+                'Inventory',
+                '/admin/catalog/inventory',
                 sortOrder: 30,
                 permission: 'catalog.inventory.view',
             ),
             new MenuItem(
-                id: 'products',
-                label: 'Products',
-                url: '/admin/catalog/products',
+                'products',
+                'Products',
+                '/admin/catalog/products',
                 sortOrder: 10,
                 permission: 'catalog.products.view',
             ),
             new MenuItem(
-                id: 'categories',
-                label: 'Categories',
-                url: '/admin/catalog/categories',
+                'categories',
+                'Categories',
+                '/admin/catalog/categories',
                 sortOrder: 20,
                 permission: 'catalog.categories.view',
             ),
@@ -344,41 +344,41 @@ it('filters out menu items the user lacks permission for', function (): void {
     $registry = new StubMenuSectionRegistry();
 
     $registry->register(new StubMenuSection(
-        id: 'catalog',
-        label: 'Catalog',
+        'catalog',
+        'Catalog',
         sortOrder: 10,
         menuItems: [
             new MenuItem(
-                id: 'products',
-                label: 'Products',
-                url: '/admin/catalog/products',
+                'products',
+                'Products',
+                '/admin/catalog/products',
                 permission: 'catalog.products.view',
             ),
             new MenuItem(
-                id: 'categories',
-                label: 'Categories',
-                url: '/admin/catalog/categories',
+                'categories',
+                'Categories',
+                '/admin/catalog/categories',
                 permission: 'catalog.categories.view',
             ),
             new MenuItem(
-                id: 'inventory',
-                label: 'Inventory',
-                url: '/admin/catalog/inventory',
+                'inventory',
+                'Inventory',
+                '/admin/catalog/inventory',
                 permission: 'catalog.inventory.view',
             ),
         ],
     ));
 
     $registry->register(new StubMenuSection(
-        id: 'content',
-        label: 'Content',
+        'content',
+        'Content',
         sortOrder: 20,
         menuItems: [
-            new MenuItem(id: 'pages', label: 'Pages', url: '/admin/content/pages', permission: 'content.pages.view'),
+            new MenuItem('pages', 'Pages', '/admin/content/pages', permission: 'content.pages.view'),
             new MenuItem(
-                id: 'blocks',
-                label: 'Blocks',
-                url: '/admin/content/blocks',
+                'blocks',
+                'Blocks',
+                '/admin/content/blocks',
                 permission: 'content.blocks.view',
             ),
         ],
@@ -405,28 +405,28 @@ it('excludes sections where user has no permitted items', function (): void {
     $registry = new StubMenuSectionRegistry();
 
     $registry->register(new StubMenuSection(
-        id: 'catalog',
-        label: 'Catalog',
+        'catalog',
+        'Catalog',
         sortOrder: 10,
         menuItems: [
             new MenuItem(
-                id: 'products',
-                label: 'Products',
-                url: '/admin/catalog/products',
+                'products',
+                'Products',
+                '/admin/catalog/products',
                 permission: 'catalog.products.view',
             ),
         ],
     ));
 
     $registry->register(new StubMenuSection(
-        id: 'settings',
-        label: 'Settings',
+        'settings',
+        'Settings',
         sortOrder: 20,
         menuItems: [
             new MenuItem(
-                id: 'general',
-                label: 'General',
-                url: '/admin/settings/general',
+                'general',
+                'General',
+                '/admin/settings/general',
                 permission: 'settings.general.view',
             ),
         ],
@@ -448,40 +448,40 @@ it('shows all menu items for super admin users', function (): void {
     $registry = new StubMenuSectionRegistry();
 
     $registry->register(new StubMenuSection(
-        id: 'catalog',
-        label: 'Catalog',
+        'catalog',
+        'Catalog',
         sortOrder: 10,
         menuItems: [
             new MenuItem(
-                id: 'products',
-                label: 'Products',
-                url: '/admin/catalog/products',
+                'products',
+                'Products',
+                '/admin/catalog/products',
                 permission: 'catalog.products.view',
             ),
             new MenuItem(
-                id: 'categories',
-                label: 'Categories',
-                url: '/admin/catalog/categories',
+                'categories',
+                'Categories',
+                '/admin/catalog/categories',
                 permission: 'catalog.categories.view',
             ),
         ],
     ));
 
     $registry->register(new StubMenuSection(
-        id: 'settings',
-        label: 'Settings',
+        'settings',
+        'Settings',
         sortOrder: 20,
         menuItems: [
             new MenuItem(
-                id: 'general',
-                label: 'General',
-                url: '/admin/settings/general',
+                'general',
+                'General',
+                '/admin/settings/general',
                 permission: 'settings.general.view',
             ),
             new MenuItem(
-                id: 'advanced',
-                label: 'Advanced',
-                url: '/admin/settings/advanced',
+                'advanced',
+                'Advanced',
+                '/admin/settings/advanced',
                 permission: 'settings.advanced.view',
             ),
         ],
@@ -507,31 +507,31 @@ it('marks the active menu item based on current request path', function (): void
     $registry = new StubMenuSectionRegistry();
 
     $registry->register(new StubMenuSection(
-        id: 'catalog',
-        label: 'Catalog',
+        'catalog',
+        'Catalog',
         sortOrder: 10,
         menuItems: [
             new MenuItem(
-                id: 'products',
-                label: 'Products',
-                url: '/admin/catalog/products',
+                'products',
+                'Products',
+                '/admin/catalog/products',
                 permission: 'catalog.products.view',
             ),
             new MenuItem(
-                id: 'categories',
-                label: 'Categories',
-                url: '/admin/catalog/categories',
+                'categories',
+                'Categories',
+                '/admin/catalog/categories',
                 permission: 'catalog.categories.view',
             ),
         ],
     ));
 
     $registry->register(new StubMenuSection(
-        id: 'content',
-        label: 'Content',
+        'content',
+        'Content',
         sortOrder: 20,
         menuItems: [
-            new MenuItem(id: 'pages', label: 'Pages', url: '/admin/content/pages', permission: 'content.pages.view'),
+            new MenuItem('pages', 'Pages', '/admin/content/pages', permission: 'content.pages.view'),
         ],
     ));
 
@@ -554,14 +554,14 @@ it('marks no active item when path does not match any menu item', function (): v
     $registry = new StubMenuSectionRegistry();
 
     $registry->register(new StubMenuSection(
-        id: 'catalog',
-        label: 'Catalog',
+        'catalog',
+        'Catalog',
         sortOrder: 10,
         menuItems: [
             new MenuItem(
-                id: 'products',
-                label: 'Products',
-                url: '/admin/catalog/products',
+                'products',
+                'Products',
+                '/admin/catalog/products',
                 permission: 'catalog.products.view',
             ),
         ],
@@ -596,46 +596,46 @@ it('builds dashboard section list filtered by user permissions', function (): vo
     $registry = new StubMenuSectionRegistry();
 
     $registry->register(new StubMenuSection(
-        id: 'catalog',
-        label: 'Catalog',
-        icon: 'box',
-        sortOrder: 10,
-        menuItems: [
+        'catalog',
+        'Catalog',
+        'box',
+        10,
+        [
             new MenuItem(
-                id: 'products',
-                label: 'Products',
-                url: '/admin/catalog/products',
+                'products',
+                'Products',
+                '/admin/catalog/products',
                 permission: 'catalog.products.view',
             ),
             new MenuItem(
-                id: 'categories',
-                label: 'Categories',
-                url: '/admin/catalog/categories',
+                'categories',
+                'Categories',
+                '/admin/catalog/categories',
                 permission: 'catalog.categories.view',
             ),
         ],
     ));
 
     $registry->register(new StubMenuSection(
-        id: 'content',
-        label: 'Content',
-        icon: 'file-text',
-        sortOrder: 20,
-        menuItems: [
-            new MenuItem(id: 'pages', label: 'Pages', url: '/admin/content/pages', permission: 'content.pages.view'),
+        'content',
+        'Content',
+        'file-text',
+        20,
+        [
+            new MenuItem('pages', 'Pages', '/admin/content/pages', permission: 'content.pages.view'),
         ],
     ));
 
     $registry->register(new StubMenuSection(
-        id: 'settings',
-        label: 'Settings',
-        icon: 'gear',
-        sortOrder: 30,
-        menuItems: [
+        'settings',
+        'Settings',
+        'gear',
+        30,
+        [
             new MenuItem(
-                id: 'general',
-                label: 'General',
-                url: '/admin/settings/general',
+                'general',
+                'General',
+                '/admin/settings/general',
                 permission: 'settings.general.view',
             ),
         ],
@@ -658,14 +658,14 @@ it('returns empty dashboard sections when user has no permissions', function ():
     $registry = new StubMenuSectionRegistry();
 
     $registry->register(new StubMenuSection(
-        id: 'catalog',
-        label: 'Catalog',
+        'catalog',
+        'Catalog',
         sortOrder: 10,
         menuItems: [
             new MenuItem(
-                id: 'products',
-                label: 'Products',
-                url: '/admin/catalog/products',
+                'products',
+                'Products',
+                '/admin/catalog/products',
                 permission: 'catalog.products.view',
             ),
         ],
@@ -685,11 +685,11 @@ it('includes items with empty permission string for all users', function (): voi
     $registry = new StubMenuSectionRegistry();
 
     $registry->register(new StubMenuSection(
-        id: 'dashboard',
-        label: 'Dashboard',
+        'dashboard',
+        'Dashboard',
         sortOrder: 0,
         menuItems: [
-            new MenuItem(id: 'home', label: 'Home', url: '/admin', permission: ''),
+            new MenuItem('home', 'Home', '/admin', permission: ''),
         ],
     ));
 

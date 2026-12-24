@@ -65,7 +65,7 @@ readonly class MySqlStatement implements StatementInterface
     ): void {
         foreach ($bindings as $key => $value) {
             if (!BindableValue::accepts($value)) {
-                throw ConnectionException::unbindableValue(is_int($key) ? $key + 1 : $key, $value);
+                throw ConnectionException::unbindableValue(parameter: is_int($key) ? $key + 1 : $key, value: $value);
             }
         }
     }

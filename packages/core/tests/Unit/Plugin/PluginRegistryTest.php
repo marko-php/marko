@@ -103,14 +103,14 @@ it('collects all plugins for a given target class with new definition format', f
     $registry = new PluginRegistry();
 
     $registry->register(new PluginDefinition(
-        pluginClass: OrderValidationPlugin::class,
-        targetClass: OrderService::class,
-        beforeMethods: ['placeOrder' => ['pluginMethod' => 'placeOrder']],
+        OrderValidationPlugin::class,
+        OrderService::class,
+        ['placeOrder' => ['pluginMethod' => 'placeOrder']],
     ));
 
     $registry->register(new PluginDefinition(
-        pluginClass: OrderLoggingPlugin::class,
-        targetClass: OrderService::class,
+        OrderLoggingPlugin::class,
+        OrderService::class,
         afterMethods: ['placeOrder' => ['pluginMethod' => 'placeOrder']],
     ));
 
@@ -131,21 +131,21 @@ it('collects all plugins for a given target class', function (): void {
 
     // Register plugins for OrderService
     $registry->register(new PluginDefinition(
-        pluginClass: OrderValidationPlugin::class,
-        targetClass: OrderService::class,
-        beforeMethods: ['placeOrder' => ['pluginMethod' => 'placeOrder']],
+        OrderValidationPlugin::class,
+        OrderService::class,
+        ['placeOrder' => ['pluginMethod' => 'placeOrder']],
     ));
 
     $registry->register(new PluginDefinition(
-        pluginClass: OrderLoggingPlugin::class,
-        targetClass: OrderService::class,
+        OrderLoggingPlugin::class,
+        OrderService::class,
         afterMethods: ['placeOrder' => ['pluginMethod' => 'placeOrder']],
     ));
 
     // Register plugin for PaymentService
     $registry->register(new PluginDefinition(
-        pluginClass: PaymentAuditPlugin::class,
-        targetClass: PaymentService::class,
+        PaymentAuditPlugin::class,
+        PaymentService::class,
         afterMethods: ['processPayment' => ['pluginMethod' => 'processPayment']],
     ));
 
@@ -220,10 +220,10 @@ function pluginRegistryTestSortable(
     foreach ($plugins as $pluginClass) {
         $methods = ['doAction' => ['pluginMethod' => 'doAction']];
         $registry->register(new PluginDefinition(
-            pluginClass: $pluginClass,
-            targetClass: SortableService::class,
-            beforeMethods: $timing === 'before' ? $methods : [],
-            afterMethods: $timing === 'after' ? $methods : [],
+            $pluginClass,
+            SortableService::class,
+            $timing === 'before' ? $methods : [],
+            $timing === 'after' ? $methods : [],
         ));
     }
 
@@ -262,9 +262,9 @@ it('returns plugins in registration order without an arrangement', function (): 
     // Neither the class names nor the declaration order give this order
     foreach ([LowPriorityPlugin::class, HighPriorityPlugin::class] as $pluginClass) {
         $registry->register(new PluginDefinition(
-            pluginClass: $pluginClass,
-            targetClass: SortableService::class,
-            beforeMethods: ['doAction' => ['pluginMethod' => 'doAction']],
+            $pluginClass,
+            SortableService::class,
+            ['doAction' => ['pluginMethod' => 'doAction']],
         ));
     }
 
@@ -275,9 +275,9 @@ it('returns plugins in registration order without an arrangement', function (): 
 it('keeps several methods of one plugin class in registration order', function (): void {
     $registry = pluginRegistryTestSortable('before');
     $registry->register(new PluginDefinition(
-        pluginClass: LowPriorityPlugin::class,
-        targetClass: SortableService::class,
-        beforeMethods: ['doAction' => ['pluginMethod' => 'again']],
+        LowPriorityPlugin::class,
+        SortableService::class,
+        ['doAction' => ['pluginMethod' => 'again']],
     ));
     $registry->setArrangement(pluginRegistryTestArrangement('before', [LowPriorityPlugin::class]));
 
@@ -291,10 +291,10 @@ it('accepts two plugins on the same method and timing', function (string $timing
     foreach ([ConflictPluginA::class, ConflictPluginB::class] as $pluginClass) {
         $methods = ['save' => ['pluginMethod' => 'save']];
         $registry->register(new PluginDefinition(
-            pluginClass: $pluginClass,
-            targetClass: ConflictTargetService::class,
-            beforeMethods: $timing === 'before' ? $methods : [],
-            afterMethods: $timing === 'after' ? $methods : [],
+            $pluginClass,
+            ConflictTargetService::class,
+            $timing === 'before' ? $methods : [],
+            $timing === 'after' ? $methods : [],
         ));
     }
 
@@ -336,8 +336,8 @@ it('runs the plugins of a replaced class and its replacement in the arranged ord
     $order = [ReplacementShippingPlugin::class, ReplacedShippingPlugin::class];
     $arrangement = new PluginArranger()->arrange(
         [
-            new ModuleManifest(name: 'acme/shipping', version: '1.0.0', source: 'vendor'),
-            new ModuleManifest(name: 'app/store', version: '1.0.0', source: 'app', plugins: [
+            new ModuleManifest('acme/shipping', '1.0.0', source: 'vendor'),
+            new ModuleManifest('app/store', '1.0.0', source: 'app', plugins: [
                 ReplacedShippingService::class => ['ship' => ['before' => [...$order, OtherPlugins::class]]],
             ]),
         ],
@@ -395,9 +395,9 @@ class InvoiceNotifyPlugin
 it('matches before plugins by target method name directly', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: InvoiceValidationPlugin::class,
-        targetClass: InvoiceService::class,
-        beforeMethods: ['create' => ['pluginMethod' => 'create']],
+        InvoiceValidationPlugin::class,
+        InvoiceService::class,
+        ['create' => ['pluginMethod' => 'create']],
     ));
 
     $result = $registry->getBeforeMethodsFor(InvoiceService::class, 'create');
@@ -410,8 +410,8 @@ it('matches before plugins by target method name directly', function (): void {
 it('matches after plugins by target method name directly', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: InvoiceAuditPlugin::class,
-        targetClass: InvoiceService::class,
+        InvoiceAuditPlugin::class,
+        InvoiceService::class,
         afterMethods: ['cancel' => ['pluginMethod' => 'cancel']],
     ));
 
@@ -425,9 +425,9 @@ it('matches after plugins by target method name directly', function (): void {
 it('returns plugin method name in result for invocation', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: InvoiceValidationPlugin::class,
-        targetClass: InvoiceService::class,
-        beforeMethods: ['create' => ['pluginMethod' => 'create']],
+        InvoiceValidationPlugin::class,
+        InvoiceService::class,
+        ['create' => ['pluginMethod' => 'create']],
     ));
 
     $result = $registry->getBeforeMethodsFor(InvoiceService::class, 'create');
@@ -439,8 +439,8 @@ it('returns plugin method name in result for invocation', function (): void {
 it('returns correct plugin method name when method param differs from target', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: InvoiceNotifyPlugin::class,
-        targetClass: InvoiceService::class,
+        InvoiceNotifyPlugin::class,
+        InvoiceService::class,
         afterMethods: ['create' => ['pluginMethod' => 'notifyCreate']],
     ));
 
@@ -454,9 +454,9 @@ it('returns correct plugin method name when method param differs from target', f
 it('returns empty array when no plugins match target method', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: InvoiceValidationPlugin::class,
-        targetClass: InvoiceService::class,
-        beforeMethods: ['create' => ['pluginMethod' => 'create']],
+        InvoiceValidationPlugin::class,
+        InvoiceService::class,
+        ['create' => ['pluginMethod' => 'create']],
     ));
 
     $result = $registry->getBeforeMethodsFor(InvoiceService::class, 'cancel');
@@ -467,9 +467,9 @@ it('returns empty array when no plugins match target method', function (): void 
 it('returns the subject flag with each before method', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: InvoiceValidationPlugin::class,
-        targetClass: InvoiceService::class,
-        beforeMethods: ['create' => ['pluginMethod' => 'create', 'subject' => true]],
+        InvoiceValidationPlugin::class,
+        InvoiceService::class,
+        ['create' => ['pluginMethod' => 'create', 'subject' => true]],
     ));
 
     $result = $registry->getBeforeMethodsFor(InvoiceService::class, 'create');
@@ -481,8 +481,8 @@ it('returns the subject flag with each before method', function (): void {
 it('returns the subject flag with each after method', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: InvoiceAuditPlugin::class,
-        targetClass: InvoiceService::class,
+        InvoiceAuditPlugin::class,
+        InvoiceService::class,
         afterMethods: ['cancel' => ['pluginMethod' => 'cancel', 'subject' => true]],
     ));
 
@@ -495,13 +495,13 @@ it('returns the subject flag with each after method', function (): void {
 it('returns a false subject flag for a plugin definition entry without the subject key', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: InvoiceValidationPlugin::class,
-        targetClass: InvoiceService::class,
-        beforeMethods: ['create' => ['pluginMethod' => 'create']],
+        InvoiceValidationPlugin::class,
+        InvoiceService::class,
+        ['create' => ['pluginMethod' => 'create']],
     ));
     $registry->register(new PluginDefinition(
-        pluginClass: InvoiceAuditPlugin::class,
-        targetClass: InvoiceService::class,
+        InvoiceAuditPlugin::class,
+        InvoiceService::class,
         afterMethods: ['cancel' => ['pluginMethod' => 'cancel']],
     ));
 
@@ -561,9 +561,9 @@ it('throws PluginException when registering a plugin that targets another plugin
     $registry = new PluginRegistry();
 
     expect(fn () => $registry->register(new PluginDefinition(
-        pluginClass: PluginTargetingPlugin::class,
-        targetClass: PluginThatIsTargeted::class,
-        beforeMethods: ['execute' => ['pluginMethod' => 'execute']],
+        PluginTargetingPlugin::class,
+        PluginThatIsTargeted::class,
+        ['execute' => ['pluginMethod' => 'execute']],
     )))->toThrow(PluginException::class);
 });
 
@@ -572,9 +572,9 @@ it('includes helpful message suggesting Preference as alternative', function ():
 
     try {
         $registry->register(new PluginDefinition(
-            pluginClass: PluginTargetingPlugin::class,
-            targetClass: PluginThatIsTargeted::class,
-            beforeMethods: ['execute' => ['pluginMethod' => 'execute']],
+            PluginTargetingPlugin::class,
+            PluginThatIsTargeted::class,
+            ['execute' => ['pluginMethod' => 'execute']],
         ));
         expect(false)->toBeTrue('Expected PluginException to be thrown');
     } catch (PluginException $e) {
@@ -587,9 +587,9 @@ it('allows registering plugins that target non-plugin classes', function (): voi
     $registry = new PluginRegistry();
 
     $registry->register(new PluginDefinition(
-        pluginClass: PluginThatIsTargeted::class,
-        targetClass: TargetBusinessService::class,
-        beforeMethods: ['execute' => ['pluginMethod' => 'execute']],
+        PluginThatIsTargeted::class,
+        TargetBusinessService::class,
+        ['execute' => ['pluginMethod' => 'execute']],
     ));
 
     expect($registry->getPluginsFor(TargetBusinessService::class))->toHaveCount(1);
@@ -599,9 +599,9 @@ it('refuses a plugin that targets a final class', function (): void {
     $registry = new PluginRegistry();
 
     expect(fn () => $registry->register(new PluginDefinition(
-        pluginClass: FinalTargetServicePlugin::class,
-        targetClass: FinalTargetService::class,
-        beforeMethods: ['run' => ['pluginMethod' => 'run']],
+        FinalTargetServicePlugin::class,
+        FinalTargetService::class,
+        ['run' => ['pluginMethod' => 'run']],
     )))->toThrow(
         PluginException::class,
         "Plugin 'FinalTargetServicePlugin' cannot target 'FinalTargetService' because 'FinalTargetService' is a final class",
@@ -612,8 +612,8 @@ it('refuses a plugin hook on a final method of the target class', function (): v
     $registry = new PluginRegistry();
 
     expect(fn () => $registry->register(new PluginDefinition(
-        pluginClass: FinalMethodTargetServicePlugin::class,
-        targetClass: FinalMethodTargetService::class,
+        FinalMethodTargetServicePlugin::class,
+        FinalMethodTargetService::class,
         afterMethods: ['locked' => ['pluginMethod' => 'locked']],
     )))->toThrow(
         PluginException::class,
@@ -625,9 +625,9 @@ it('accepts a plugin on a non-final method of a class that has other final metho
     $registry = new PluginRegistry();
 
     $registry->register(new PluginDefinition(
-        pluginClass: FinalMethodTargetServicePlugin::class,
-        targetClass: FinalMethodTargetService::class,
-        beforeMethods: ['open' => ['pluginMethod' => 'locked']],
+        FinalMethodTargetServicePlugin::class,
+        FinalMethodTargetService::class,
+        ['open' => ['pluginMethod' => 'locked']],
     ));
 
     expect($registry->hasPluginsFor(FinalMethodTargetService::class))->toBeTrue();
@@ -676,10 +676,10 @@ it('throws when a plugin hooks a method with a by-reference parameter', function
     $registry = new PluginRegistry();
 
     expect(fn () => $registry->register(new PluginDefinition(
-        pluginClass: ReferenceHookPlugin::class,
-        targetClass: $targetClass,
-        beforeMethods: $timing === 'before' ? ['collect' => ['pluginMethod' => 'collect']] : [],
-        afterMethods: $timing === 'after' ? ['collect' => ['pluginMethod' => 'collect']] : [],
+        ReferenceHookPlugin::class,
+        $targetClass,
+        $timing === 'before' ? ['collect' => ['pluginMethod' => 'collect']] : [],
+        $timing === 'after' ? ['collect' => ['pluginMethod' => 'collect']] : [],
     )))->toThrow(
         PluginException::class,
         "Plugin 'ReferenceHookPlugin' cannot hook '$targetClass::collect()' because its parameter '\$items' is passed by reference",
@@ -695,8 +695,8 @@ it('throws when a plugin hooks a method that returns by reference', function ():
     $registry = new PluginRegistry();
 
     expect(fn () => $registry->register(new PluginDefinition(
-        pluginClass: ReferenceHookPlugin::class,
-        targetClass: ReferenceHookTargetInterface::class,
+        ReferenceHookPlugin::class,
+        ReferenceHookTargetInterface::class,
         afterMethods: ['items' => ['pluginMethod' => 'items']],
     )))->toThrow(
         PluginException::class,
@@ -793,10 +793,10 @@ function pluginRegistryTestHookRefusal(
     $entry = [$hooked => ['pluginMethod' => $pluginMethod ?? $hooked]];
 
     return pluginRegistryTestRefusal(new PluginDefinition(
-        pluginClass: $pluginClass,
-        targetClass: $targetClass,
-        beforeMethods: $hook === 'Before' ? $entry : [],
-        afterMethods: $hook === 'After' ? $entry : [],
+        $pluginClass,
+        $targetClass,
+        $hook === 'Before' ? $entry : [],
+        $hook === 'After' ? $entry : [],
     ));
 }
 
@@ -1084,8 +1084,8 @@ class PropertyHookPlugin
 
 it('says that a hooked getter became a property', function (string $hooked): void {
     $thrown = pluginRegistryTestRefusal(new PluginDefinition(
-        pluginClass: PropertyHookPlugin::class,
-        targetClass: PropertyHookTarget::class,
+        PropertyHookPlugin::class,
+        PropertyHookTarget::class,
         afterMethods: [$hooked => ['pluginMethod' => $hooked]],
     ));
 
@@ -1111,9 +1111,9 @@ class CaseHookPlugin
 
 it('refuses a hook whose name differs from the method only in case', function (): void {
     $thrown = pluginRegistryTestRefusal(new PluginDefinition(
-        pluginClass: CaseHookPlugin::class,
-        targetClass: CaseHookTarget::class,
-        beforeMethods: ['Save' => ['pluginMethod' => 'Save']],
+        CaseHookPlugin::class,
+        CaseHookTarget::class,
+        ['Save' => ['pluginMethod' => 'Save']],
     ));
 
     expect($thrown)->toBeInstanceOf(PluginException::class)
@@ -1165,8 +1165,8 @@ it('refuses a hook on a method the interceptor never wraps', function (
     string $reason,
 ): void {
     $thrown = pluginRegistryTestRefusal(new PluginDefinition(
-        pluginClass: NotWrappedHookPlugin::class,
-        targetClass: NotWrappedHookTarget::class,
+        NotWrappedHookPlugin::class,
+        NotWrappedHookTarget::class,
         afterMethods: [$method => ['pluginMethod' => 'guarded']],
     ));
 
@@ -1190,8 +1190,8 @@ it('accepts a hook on an inherited public method and on a method of a parent int
     $registry = new PluginRegistry();
 
     $registry->register(new PluginDefinition(
-        pluginClass: NotWrappedHookPlugin::class,
-        targetClass: NotWrappedHookTarget::class,
+        NotWrappedHookPlugin::class,
+        NotWrappedHookTarget::class,
         afterMethods: [$method => ['pluginMethod' => 'guarded']],
     ));
 
@@ -1253,9 +1253,9 @@ function targetsPlugin(
     string ...$methods,
 ): PluginDefinition {
     return new PluginDefinition(
-        pluginClass: $pluginClass,
-        targetClass: $targetClass,
-        beforeMethods: array_fill_keys($methods, ['pluginMethod' => 'run']),
+        $pluginClass,
+        $targetClass,
+        array_fill_keys($methods, ['pluginMethod' => 'run']),
     );
 }
 
@@ -1425,13 +1425,13 @@ it('orders two unrelated interfaces that hook the same method by the first regis
         targetsPlugin(TargetsStoragePlugin::class, TargetsStorageInterface::class, 'save'),
         targetsPlugin(TargetsIndexPlugin::class, TargetsIndexInterface::class, 'Save'),
         new PluginDefinition(
-            pluginClass: TargetsBasePlugin::class,
-            targetClass: TargetsIndexInterface::class,
+            TargetsBasePlugin::class,
+            TargetsIndexInterface::class,
             afterMethods: ['Save' => ['pluginMethod' => 'run']],
         ),
         new PluginDefinition(
-            pluginClass: TargetsCachedStoragePlugin::class,
-            targetClass: TargetsStorageInterface::class,
+            TargetsCachedStoragePlugin::class,
+            TargetsStorageInterface::class,
             afterMethods: $after,
         ),
     );

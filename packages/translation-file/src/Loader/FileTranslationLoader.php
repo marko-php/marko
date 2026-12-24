@@ -90,7 +90,12 @@ class FileTranslationLoader implements TranslationLoaderInterface
                 if ($key !== null) {
                     $prefix = $namespace !== null ? "$namespace::$group" : $group;
 
-                    throw TranslationException::conflictingKey("$prefix.$key", $locale, $earlierFile, $file);
+                    throw TranslationException::conflictingKey(
+                        key: "$prefix.$key",
+                        locale: $locale,
+                        firstFile: $earlierFile,
+                        secondFile: $file,
+                    );
                 }
             }
 
@@ -198,7 +203,7 @@ class FileTranslationLoader implements TranslationLoaderInterface
         );
 
         if ($modules === []) {
-            throw TranslationException::namespaceNotRegistered($namespace, $locale, $group);
+            throw TranslationException::namespaceNotRegistered(namespace: $namespace, locale: $locale, group: $group);
         }
 
         return $this->moduleFiles($modules, $locale, $group);
@@ -240,7 +245,7 @@ class FileTranslationLoader implements TranslationLoaderInterface
         string $segment,
     ): void {
         if (!preg_match('/^[A-Za-z0-9_-]+$/', $value)) {
-            throw TranslationException::invalidPathSegment($segment, $value);
+            throw TranslationException::invalidPathSegment(segment: $segment, value: $value);
         }
     }
 }

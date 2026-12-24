@@ -31,8 +31,8 @@ function redisLockIntegrationStore(
     return new RedisLockStore(
         IntegrationRedis::connectionFactory(),
         new RedisCacheConfig(
-            connection: IntegrationRedis::CONNECTION,
-            prefix: $prefix,
+            IntegrationRedis::CONNECTION,
+            $prefix,
         ),
     );
 }

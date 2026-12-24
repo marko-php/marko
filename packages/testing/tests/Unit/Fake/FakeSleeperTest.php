@@ -25,9 +25,11 @@ it('serves as the sleeper for both cache locks and transaction backoff', functio
         Duration::fromSeconds(10),
     );
     $conflict = DeadlockException::fromDriverError(
-        new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock'),
-        'UPDATE items SET name = ?',
-        [],
+        previous: new PDOException(
+            'SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock',
+        ),
+        sql: 'UPDATE items SET name = ?',
+        bindings: [],
     );
 
     $lock->block(Duration::fromSeconds(1));

@@ -34,12 +34,12 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 'users',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'email', type: 'string', length: 255, unique: true),
-                new Column(name: 'name', type: 'string', length: 100, nullable: true),
-                new Column(name: 'created_at', type: 'datetime', default: 'CURRENT_TIMESTAMP'),
+            'users',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('email', 'string', 255, unique: true),
+                new Column('name', 'string', 100, true),
+                new Column('created_at', 'datetime', default: 'CURRENT_TIMESTAMP'),
             ],
         );
 
@@ -66,8 +66,8 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $column = new Column(
-            name: 'bio',
-            type: 'text',
+            'bio',
+            'text',
             nullable: true,
         );
 
@@ -87,8 +87,8 @@ describe('MySqlGenerator', function (): void {
     it('generates ALTER TABLE MODIFY COLUMN for type changes', function (): void {
         $generator = new MySqlGenerator();
 
-        $oldColumn = new Column(name: 'name', type: 'string', length: 100, nullable: true);
-        $newColumn = new Column(name: 'name', type: 'string', length: 255);
+        $oldColumn = new Column('name', 'string', 100, true);
+        $newColumn = new Column('name', 'string', 255);
 
         $sql = $generator->generateModifyColumn('users', $newColumn, $oldColumn);
 
@@ -96,7 +96,7 @@ describe('MySqlGenerator', function (): void {
     });
 
     it('throws when adding a partial index on mysql', function (): void {
-        $index = new Index(name: 'shows_live_idx', columns: ['status'], where: "status = 'live'");
+        $index = new Index('shows_live_idx', ['status'], where: "status = 'live'");
 
         expect(fn () => new MySqlGenerator()->generateAddIndex('shows', $index))
             ->toThrow(MigrationException::class);
@@ -104,9 +104,9 @@ describe('MySqlGenerator', function (): void {
 
     it('throws when creating a table with a partial index on mysql', function (): void {
         $table = new Table(
-            name: 'shows',
-            columns: [new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true)],
-            indexes: [new Index(name: 'shows_live_idx', columns: ['id'], where: 'id > 0')],
+            'shows',
+            [new Column('id', 'integer', primaryKey: true, autoIncrement: true)],
+            [new Index('shows_live_idx', ['id'], where: 'id > 0')],
         );
 
         expect(fn () => new MySqlGenerator()->generateCreateTable($table))
@@ -114,7 +114,7 @@ describe('MySqlGenerator', function (): void {
     });
 
     it('names the index and suggests an alternative in the exception', function (): void {
-        $index = new Index(name: 'shows_live_idx', columns: ['status'], where: "status = 'live'");
+        $index = new Index('shows_live_idx', ['status'], where: "status = 'live'");
 
         try {
             new MySqlGenerator()->generateAddIndex('shows', $index);
@@ -130,9 +130,9 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $index = new Index(
-            name: 'idx_users_email',
-            columns: ['email'],
-            type: IndexType::Btree,
+            'idx_users_email',
+            ['email'],
+            IndexType::Btree,
         );
 
         $sql = $generator->generateAddIndex('users', $index);
@@ -144,9 +144,9 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $index = new Index(
-            name: 'idx_users_email_unique',
-            columns: ['email'],
-            type: IndexType::Unique,
+            'idx_users_email_unique',
+            ['email'],
+            IndexType::Unique,
         );
 
         $sql = $generator->generateAddIndex('users', $index);
@@ -158,9 +158,9 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $index = new Index(
-            name: 'idx_posts_content_fulltext',
-            columns: ['title', 'content'],
-            type: IndexType::Fulltext,
+            'idx_posts_content_fulltext',
+            ['title', 'content'],
+            IndexType::Fulltext,
         );
 
         $sql = $generator->generateAddIndex('posts', $index);
@@ -180,12 +180,12 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $foreignKey = new ForeignKey(
-            name: 'fk_posts_user_id',
-            columns: ['user_id'],
-            referencedTable: 'users',
-            referencedColumns: ['id'],
-            onDelete: 'CASCADE',
-            onUpdate: 'CASCADE',
+            'fk_posts_user_id',
+            ['user_id'],
+            'users',
+            ['id'],
+            'CASCADE',
+            'CASCADE',
         );
 
         $sql = $generator->generateAddForeignKey('posts', $foreignKey);
@@ -200,10 +200,10 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $foreignKey = new ForeignKey(
-            name: 'fk_posts_user_id',
-            columns: ['user_id'],
-            referencedTable: 'users',
-            referencedColumns: ['id'],
+            'fk_posts_user_id',
+            ['user_id'],
+            'users',
+            ['id'],
         );
 
         $sql = $generator->generateAddForeignKey('posts', $foreignKey);
@@ -223,35 +223,35 @@ describe('MySqlGenerator', function (): void {
     });
 
     it('maps Column types to MySQL data types', function (Column $column, string $expected): void {
-        $table = new Table(name: 't', columns: [$column]);
+        $table = new Table('t', [$column]);
 
         expect(new MySqlGenerator()->generateCreateTable($table))->toContain($expected);
     })->with([
-        'integer' => [new Column(name: 'c', type: 'integer'), '`c` INT NOT NULL'],
-        'bigint' => [new Column(name: 'c', type: 'bigint'), '`c` BIGINT NOT NULL'],
-        'smallint' => [new Column(name: 'c', type: 'smallint'), '`c` SMALLINT NOT NULL'],
-        'tinyint' => [new Column(name: 'c', type: 'tinyint'), '`c` TINYINT NOT NULL'],
-        'string' => [new Column(name: 'c', type: 'string', length: 100), '`c` VARCHAR(100) NOT NULL'],
-        'text' => [new Column(name: 'c', type: 'text'), '`c` TEXT NOT NULL'],
-        'boolean' => [new Column(name: 'c', type: 'boolean'), '`c` TINYINT(1) NOT NULL'],
-        'datetime' => [new Column(name: 'c', type: 'datetime'), '`c` DATETIME NOT NULL'],
-        'date' => [new Column(name: 'c', type: 'date'), '`c` DATE NOT NULL'],
-        'time' => [new Column(name: 'c', type: 'time'), '`c` TIME NOT NULL'],
-        'timestamp' => [new Column(name: 'c', type: 'timestamp'), '`c` TIMESTAMP NOT NULL'],
-        'decimal' => [new Column(name: 'c', type: 'decimal'), '`c` DECIMAL(10,2) NOT NULL'],
-        'float' => [new Column(name: 'c', type: 'float'), '`c` FLOAT NOT NULL'],
-        'blob' => [new Column(name: 'c', type: 'blob'), '`c` BLOB NOT NULL'],
-        'json' => [new Column(name: 'c', type: 'json'), '`c` JSON NOT NULL'],
+        'integer' => [new Column('c', 'integer'), '`c` INT NOT NULL'],
+        'bigint' => [new Column('c', 'bigint'), '`c` BIGINT NOT NULL'],
+        'smallint' => [new Column('c', 'smallint'), '`c` SMALLINT NOT NULL'],
+        'tinyint' => [new Column('c', 'tinyint'), '`c` TINYINT NOT NULL'],
+        'string' => [new Column('c', 'string', 100), '`c` VARCHAR(100) NOT NULL'],
+        'text' => [new Column('c', 'text'), '`c` TEXT NOT NULL'],
+        'boolean' => [new Column('c', 'boolean'), '`c` TINYINT(1) NOT NULL'],
+        'datetime' => [new Column('c', 'datetime'), '`c` DATETIME NOT NULL'],
+        'date' => [new Column('c', 'date'), '`c` DATE NOT NULL'],
+        'time' => [new Column('c', 'time'), '`c` TIME NOT NULL'],
+        'timestamp' => [new Column('c', 'timestamp'), '`c` TIMESTAMP NOT NULL'],
+        'decimal' => [new Column('c', 'decimal'), '`c` DECIMAL(10,2) NOT NULL'],
+        'float' => [new Column('c', 'float'), '`c` FLOAT NOT NULL'],
+        'blob' => [new Column('c', 'blob'), '`c` BLOB NOT NULL'],
+        'json' => [new Column('c', 'json'), '`c` JSON NOT NULL'],
     ]);
 
     it('handles AUTO_INCREMENT for serial columns', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 'posts',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'title', type: 'string', length: 255),
+            'posts',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('title', 'string', 255),
             ],
         );
 
@@ -263,19 +263,19 @@ describe('MySqlGenerator', function (): void {
     });
 
     it('generates proper DEFAULT expressions', function (Column $column, string $expected): void {
-        $table = new Table(name: 't', columns: [$column]);
+        $table = new Table('t', [$column]);
 
         expect(new MySqlGenerator()->generateCreateTable($table))->toContain($expected);
     })->with([
-        'string' => [new Column(name: 'status', type: 'string', length: 20, default: 'active'), "DEFAULT 'active'"],
-        'numeric' => [new Column(name: 'count', type: 'integer', default: 0), 'DEFAULT 0'],
-        'boolean' => [new Column(name: 'is_active', type: 'boolean', default: true), 'DEFAULT 1'],
+        'string' => [new Column('status', 'string', 20, default: 'active'), "DEFAULT 'active'"],
+        'numeric' => [new Column('count', 'integer', default: 0), 'DEFAULT 0'],
+        'boolean' => [new Column('is_active', 'boolean', default: true), 'DEFAULT 1'],
         'null on a nullable column' => [
-            new Column(name: 'optional', type: 'string', length: 100, nullable: true),
+            new Column('optional', 'string', 100, true),
             '`optional` VARCHAR(100) NULL',
         ],
         'CURRENT_TIMESTAMP expression' => [
-            new Column(name: 'created_at', type: 'datetime', default: 'CURRENT_TIMESTAMP'),
+            new Column('created_at', 'datetime', default: 'CURRENT_TIMESTAMP'),
             'DEFAULT CURRENT_TIMESTAMP',
         ],
     ]);
@@ -285,18 +285,18 @@ describe('MySqlGenerator', function (): void {
 
         // Create a schema diff that creates a table
         $table = new Table(
-            name: 'posts',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'title', type: 'string', length: 255),
+            'posts',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('title', 'string', 255),
             ],
-            indexes: [
-                new Index(name: 'idx_posts_title', columns: ['title']),
+            [
+                new Index('idx_posts_title', ['title']),
             ],
         );
 
         $diff = new SchemaDiff(
-            tablesToCreate: [$table],
+            [$table],
         );
 
         $upSql = $generator->generateUp($diff);
@@ -312,32 +312,32 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $newTable = new Table(
-            name: 'categories',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'name', type: 'string', length: 100),
+            'categories',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('name', 'string', 100),
             ],
         );
 
-        $tableToDropColumns = new Table(name: 'old_table');
+        $tableToDropColumns = new Table('old_table');
 
         $tableDiff = new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: [new Column(name: 'category_id', type: 'integer')],
-            columnsToDrop: [new Column(name: 'old_column', type: 'string')],
-            indexesToAdd: [new Index(name: 'idx_posts_category', columns: ['category_id'])],
+            'posts',
+            [new Column('category_id', 'integer')],
+            [new Column('old_column', 'string')],
+            indexesToAdd: [new Index('idx_posts_category', ['category_id'])],
             foreignKeysToAdd: [new ForeignKey(
-                name: 'fk_posts_category',
-                columns: ['category_id'],
-                referencedTable: 'categories',
-                referencedColumns: ['id'],
+                'fk_posts_category',
+                ['category_id'],
+                'categories',
+                ['id'],
             )],
         );
 
         $diff = new SchemaDiff(
-            tablesToCreate: [$newTable],
-            tablesToDrop: [$tableToDropColumns],
-            tablesToAlter: ['posts' => $tableDiff],
+            [$newTable],
+            [$tableToDropColumns],
+            ['posts' => $tableDiff],
         );
 
         $upSql = $generator->generateUp($diff);
@@ -359,27 +359,27 @@ describe('MySqlGenerator', function (): void {
     it('generates down SQL that reverses table alterations', function (): void {
         $generator = new MySqlGenerator();
 
-        $columnAdded = new Column(name: 'new_column', type: 'string', length: 100);
-        $columnDropped = new Column(name: 'dropped_column', type: 'text');
-        $indexAdded = new Index(name: 'idx_new', columns: ['new_column']);
-        $indexDropped = new Index(name: 'idx_dropped', columns: ['dropped_column']);
+        $columnAdded = new Column('new_column', 'string', 100);
+        $columnDropped = new Column('dropped_column', 'text');
+        $indexAdded = new Index('idx_new', ['new_column']);
+        $indexDropped = new Index('idx_dropped', ['dropped_column']);
         $fkAdded = new ForeignKey(
-            name: 'fk_new',
-            columns: ['ref_id'],
-            referencedTable: 'refs',
-            referencedColumns: ['id'],
+            'fk_new',
+            ['ref_id'],
+            'refs',
+            ['id'],
         );
         $fkDropped = new ForeignKey(
-            name: 'fk_dropped',
-            columns: ['old_ref_id'],
-            referencedTable: 'old_refs',
-            referencedColumns: ['id'],
+            'fk_dropped',
+            ['old_ref_id'],
+            'old_refs',
+            ['id'],
         );
 
         $tableDiff = new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: [$columnAdded],
-            columnsToDrop: [$columnDropped],
+            'posts',
+            [$columnAdded],
+            [$columnDropped],
             indexesToAdd: [$indexAdded],
             indexesToDrop: [$indexDropped],
             foreignKeysToAdd: [$fkAdded],
@@ -408,8 +408,8 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $index = new Index(
-            name: 'idx_posts_user_created',
-            columns: ['user_id', 'created_at'],
+            'idx_posts_user_created',
+            ['user_id', 'created_at'],
         );
 
         $sql = $generator->generateAddIndex('posts', $index);
@@ -421,11 +421,11 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $foreignKey = new ForeignKey(
-            name: 'fk_order_items_composite',
-            columns: ['order_id', 'product_id'],
-            referencedTable: 'order_products',
-            referencedColumns: ['order_id', 'product_id'],
-            onDelete: 'CASCADE',
+            'fk_order_items_composite',
+            ['order_id', 'product_id'],
+            'order_products',
+            ['order_id', 'product_id'],
+            'CASCADE',
         );
 
         $sql = $generator->generateAddForeignKey('order_items', $foreignKey);
@@ -440,14 +440,14 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 'posts',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'user_id', type: 'integer'),
-                new Column(name: 'title', type: 'string', length: 255),
+            'posts',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('user_id', 'integer'),
+                new Column('title', 'string', 255),
             ],
-            indexes: [
-                new Index(name: 'idx_posts_user_id', columns: ['user_id']),
+            [
+                new Index('idx_posts_user_id', ['user_id']),
             ],
         );
 
@@ -460,18 +460,18 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 'posts',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'user_id', type: 'integer'),
+            'posts',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('user_id', 'integer'),
             ],
             foreignKeys: [
                 new ForeignKey(
-                    name: 'fk_posts_user_id',
-                    columns: ['user_id'],
-                    referencedTable: 'users',
-                    referencedColumns: ['id'],
-                    onDelete: 'CASCADE',
+                    'fk_posts_user_id',
+                    ['user_id'],
+                    'users',
+                    ['id'],
+                    'CASCADE',
                 ),
             ],
         );
@@ -487,9 +487,9 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 'posts',
-            columns: [
-                new Column(name: 'title', type: 'string'),  // No length specified
+            'posts',
+            [
+                new Column('title', 'string'),  // No length specified
             ],
         );
 
@@ -503,10 +503,10 @@ describe('MySqlGenerator', function (): void {
 
         // Simulates entity with ?int $id = null (nullable in PHP but must be NOT NULL in DB)
         $table = new Table(
-            name: 'posts',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true, nullable: true),
-                new Column(name: 'title', type: 'string', length: 255),
+            'posts',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true, nullable: true),
+                new Column('title', 'string', 255),
             ],
         );
 
@@ -519,9 +519,9 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 'posts',
-            columns: [
-                new Column(name: 'id', type: 'integer', autoIncrement: true, nullable: true),
+            'posts',
+            [
+                new Column('id', 'integer', autoIncrement: true, nullable: true),
             ],
         );
 
@@ -534,8 +534,8 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 't',
-            columns: [new Column(name: 'id', type: 'uuid')],
+            't',
+            [new Column('id', 'uuid')],
         );
 
         $sql = $generator->generateCreateTable($table);
@@ -547,8 +547,8 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 't',
-            columns: [new Column(name: 'status', type: 'enum', length: 50)],
+            't',
+            [new Column('status', 'enum', 50)],
         );
 
         $sql = $generator->generateCreateTable($table);
@@ -560,8 +560,8 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 't',
-            columns: [new Column(name: 'price', type: 'decimal')],
+            't',
+            [new Column('price', 'decimal')],
         );
 
         $sql = $generator->generateCreateTable($table);
@@ -573,10 +573,10 @@ describe('MySqlGenerator', function (): void {
         $generator = new MySqlGenerator();
 
         $table = new Table(
-            name: 'products',
-            columns: [
-                new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-                new Column(name: 'metadata', type: 'json'),
+            'products',
+            [
+                new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+                new Column('metadata', 'json'),
             ],
         );
 
@@ -587,8 +587,8 @@ describe('MySqlGenerator', function (): void {
 
     it('generates an up MODIFY COLUMN from the new column definition', function (): void {
         $statements = new MySqlGenerator()->generateUp(mysqlModifyDiff(
-            new Column(name: 'views', type: 'bigint', nullable: true, default: 0),
-            new Column(name: 'views', type: 'integer'),
+            new Column('views', 'bigint', nullable: true, default: 0),
+            new Column('views', 'integer'),
         ));
 
         expect($statements)->toBe(['ALTER TABLE `posts` MODIFY COLUMN `views` BIGINT NULL DEFAULT 0']);
@@ -596,8 +596,8 @@ describe('MySqlGenerator', function (): void {
 
     it('restores the old type, nullability and default of a modified column in a down migration', function (): void {
         $statements = new MySqlGenerator()->generateDown(mysqlModifyDiff(
-            new Column(name: 'status', type: 'text', nullable: true),
-            new Column(name: 'status', type: 'string', length: 20, default: 'draft'),
+            new Column('status', 'text', nullable: true),
+            new Column('status', 'string', 20, default: 'draft'),
         ));
 
         expect($statements)->toBe(["ALTER TABLE `posts` MODIFY COLUMN `status` VARCHAR(20) NOT NULL DEFAULT 'draft'"]);
@@ -605,8 +605,8 @@ describe('MySqlGenerator', function (): void {
 
     it('restores a CURRENT_TIMESTAMP default unquoted in a down migration', function (): void {
         $statements = new MySqlGenerator()->generateDown(mysqlModifyDiff(
-            new Column(name: 'created_at', type: 'timestamp', nullable: true),
-            new Column(name: 'created_at', type: 'timestamp', default: 'CURRENT_TIMESTAMP'),
+            new Column('created_at', 'timestamp', nullable: true),
+            new Column('created_at', 'timestamp', default: 'CURRENT_TIMESTAMP'),
         ));
 
         expect($statements)->toBe([
@@ -616,17 +616,17 @@ describe('MySqlGenerator', function (): void {
 
     it('restores modified columns before re-adding dropped foreign keys in a down migration', function (): void {
         $foreignKey = new ForeignKey(
-            name: 'posts_author_id_foreign',
-            columns: ['author_id'],
-            referencedTable: 'users',
-            referencedColumns: ['id'],
+            'posts_author_id_foreign',
+            ['author_id'],
+            'users',
+            ['id'],
         );
         $diff = new SchemaDiff(tablesToAlter: [
             'posts' => new TableDiff(
-                tableName: 'posts',
-                columnsToModify: ['author_id' => new Column(name: 'author_id', type: 'bigint')],
+                'posts',
+                columnsToModify: ['author_id' => new Column('author_id', 'bigint')],
                 foreignKeysToDrop: [$foreignKey],
-                columnsToModifyFrom: ['author_id' => new Column(name: 'author_id', type: 'integer')],
+                columnsToModifyFrom: ['author_id' => new Column('author_id', 'integer')],
             ),
         ]);
 
@@ -640,8 +640,8 @@ describe('MySqlGenerator', function (): void {
     it('throws a MigrationException naming the column when the diff lacks the previous column', function (): void {
         $diff = new SchemaDiff(tablesToAlter: [
             'posts' => new TableDiff(
-                tableName: 'posts',
-                columnsToModify: ['status' => new Column(name: 'status', type: 'string', default: 'live')],
+                'posts',
+                columnsToModify: ['status' => new Column('status', 'string', default: 'live')],
             ),
         ]);
 
@@ -657,8 +657,8 @@ describe('MySqlGenerator', function (): void {
     describe('MODIFY COLUMN fidelity', function (): void {
         it('keeps the existing VARCHAR length when the entity declares none', function (): void {
             $statements = new MySqlGenerator()->generateUp(mysqlModifyDiff(
-                new Column(name: 'title', type: 'varchar', nullable: true),
-                new Column(name: 'title', type: 'VARCHAR', length: 500, nativeType: 'varchar(500)'),
+                new Column('title', 'varchar', nullable: true),
+                new Column('title', 'VARCHAR', 500, nativeType: 'varchar(500)'),
             ));
 
             expect($statements)->toBe(['ALTER TABLE `posts` MODIFY COLUMN `title` varchar(500) NULL']);
@@ -666,8 +666,8 @@ describe('MySqlGenerator', function (): void {
 
         it('keeps the existing default when the entity declares none', function (): void {
             $statements = new MySqlGenerator()->generateUp(mysqlModifyDiff(
-                new Column(name: 'status', type: 'varchar', length: 20, nullable: true),
-                new Column(name: 'status', type: 'VARCHAR', length: 20, default: 'draft'),
+                new Column('status', 'varchar', 20, true),
+                new Column('status', 'VARCHAR', 20, default: 'draft'),
             ));
 
             expect($statements)->toBe(["ALTER TABLE `posts` MODIFY COLUMN `status` VARCHAR(20) NULL DEFAULT 'draft'"]);
@@ -675,8 +675,8 @@ describe('MySqlGenerator', function (): void {
 
         it('emits no MODIFY COLUMN when the target matches the previous column', function (): void {
             $diff = mysqlModifyDiff(
-                new Column(name: 'views', type: 'integer'),
-                new Column(name: 'views', type: 'INT', nativeType: 'int unsigned', default: '0'),
+                new Column('views', 'integer'),
+                new Column('views', 'INT', nativeType: 'int unsigned', default: '0'),
             );
 
             expect(new MySqlGenerator()->generateUp($diff))->toBeEmpty()
@@ -685,8 +685,8 @@ describe('MySqlGenerator', function (): void {
 
         it('emits no MODIFY COLUMN when only the uniqueness differs', function (): void {
             $diff = mysqlModifyDiff(
-                new Column(name: 'email', type: 'varchar', length: 100, unique: true),
-                new Column(name: 'email', type: 'VARCHAR', length: 100),
+                new Column('email', 'varchar', 100, unique: true),
+                new Column('email', 'VARCHAR', 100),
             );
 
             expect(new MySqlGenerator()->generateUp($diff))->toBeEmpty();
@@ -694,8 +694,8 @@ describe('MySqlGenerator', function (): void {
 
         it('omits inline UNIQUE from MODIFY COLUMN', function (): void {
             $statements = new MySqlGenerator()->generateUp(mysqlModifyDiff(
-                new Column(name: 'email', type: 'varchar', length: 100, nullable: true, unique: true),
-                new Column(name: 'email', type: 'VARCHAR', length: 100, unique: true),
+                new Column('email', 'varchar', 100, true, unique: true),
+                new Column('email', 'VARCHAR', 100, unique: true),
             ));
 
             expect($statements)->toBe(['ALTER TABLE `posts` MODIFY COLUMN `email` VARCHAR(100) NULL']);
@@ -703,8 +703,8 @@ describe('MySqlGenerator', function (): void {
 
         it('keeps DECIMAL precision and UNSIGNED when the entity does not redefine the type', function (): void {
             $statements = new MySqlGenerator()->generateUp(mysqlModifyDiff(
-                new Column(name: 'price', type: 'decimal', nullable: true),
-                new Column(name: 'price', type: 'DECIMAL', nativeType: 'decimal(12,4) unsigned'),
+                new Column('price', 'decimal', nullable: true),
+                new Column('price', 'DECIMAL', nativeType: 'decimal(12,4) unsigned'),
             ));
 
             expect($statements)->toBe(['ALTER TABLE `posts` MODIFY COLUMN `price` decimal(12,4) unsigned NULL']);
@@ -712,10 +712,10 @@ describe('MySqlGenerator', function (): void {
 
         it('keeps the collation and ON UPDATE when the entity does not redefine the type', function (): void {
             $statements = new MySqlGenerator()->generateUp(mysqlModifyDiff(
-                new Column(name: 'updated_at', type: 'timestamp', nullable: true),
+                new Column('updated_at', 'timestamp', nullable: true),
                 new Column(
-                    name: 'updated_at',
-                    type: 'TIMESTAMP',
+                    'updated_at',
+                    'TIMESTAMP',
                     default: 'CURRENT_TIMESTAMP',
                     nativeType: 'timestamp',
                     onUpdateExpression: 'CURRENT_TIMESTAMP',
@@ -730,11 +730,11 @@ describe('MySqlGenerator', function (): void {
 
         it('emits the entity type and keeps the collation when a string column changes length', function (): void {
             $statements = new MySqlGenerator()->generateUp(mysqlModifyDiff(
-                new Column(name: 'code', type: 'varchar', length: 64),
+                new Column('code', 'varchar', 64),
                 new Column(
-                    name: 'code',
-                    type: 'VARCHAR',
-                    length: 32,
+                    'code',
+                    'VARCHAR',
+                    32,
                     nativeType: 'varchar(32)',
                     collation: 'utf8mb4_bin',
                 ),
@@ -747,11 +747,11 @@ describe('MySqlGenerator', function (): void {
 
         it('drops the collation when a string column becomes non-string', function (): void {
             $statements = new MySqlGenerator()->generateUp(mysqlModifyDiff(
-                new Column(name: 'code', type: 'integer'),
+                new Column('code', 'integer'),
                 new Column(
-                    name: 'code',
-                    type: 'VARCHAR',
-                    length: 32,
+                    'code',
+                    'VARCHAR',
+                    32,
                     nativeType: 'varchar(32)',
                     collation: 'utf8mb4_bin',
                 ),
@@ -762,8 +762,8 @@ describe('MySqlGenerator', function (): void {
 
         it('emits the entity type when the entity changes an unsigned integer to bigint', function (): void {
             $statements = new MySqlGenerator()->generateUp(mysqlModifyDiff(
-                new Column(name: 'author_id', type: 'bigint'),
-                new Column(name: 'author_id', type: 'INT', nativeType: 'int unsigned'),
+                new Column('author_id', 'bigint'),
+                new Column('author_id', 'INT', nativeType: 'int unsigned'),
             ));
 
             expect($statements)->toBe(['ALTER TABLE `posts` MODIFY COLUMN `author_id` BIGINT NOT NULL']);
@@ -774,28 +774,28 @@ describe('MySqlGenerator', function (): void {
             function (): void {
                 $diff = new SchemaDiff(tablesToAlter: [
                     'posts' => new TableDiff(
-                        tableName: 'posts',
+                        'posts',
                         columnsToModify: [
-                            'price' => new Column(name: 'price', type: 'bigint'),
-                            'code' => new Column(name: 'code', type: 'text'),
-                            'updated_at' => new Column(name: 'updated_at', type: 'date'),
+                            'price' => new Column('price', 'bigint'),
+                            'code' => new Column('code', 'text'),
+                            'updated_at' => new Column('updated_at', 'date'),
                         ],
                         columnsToModifyFrom: [
                             'price' => new Column(
-                                name: 'price',
-                                type: 'DECIMAL',
+                                'price',
+                                'DECIMAL',
                                 nativeType: 'decimal(12,4) unsigned',
                             ),
                             'code' => new Column(
-                                name: 'code',
-                                type: 'VARCHAR',
-                                length: 32,
+                                'code',
+                                'VARCHAR',
+                                32,
                                 nativeType: 'varchar(32)',
                                 collation: 'utf8mb4_bin',
                             ),
                             'updated_at' => new Column(
-                                name: 'updated_at',
-                                type: 'TIMESTAMP',
+                                'updated_at',
+                                'TIMESTAMP',
                                 nullable: true,
                                 default: 'CURRENT_TIMESTAMP',
                                 nativeType: 'timestamp',
@@ -817,14 +817,14 @@ describe('MySqlGenerator', function (): void {
         it('restores a native enum and binary column in a down migration', function (): void {
             $diff = new SchemaDiff(tablesToAlter: [
                 'posts' => new TableDiff(
-                    tableName: 'posts',
+                    'posts',
                     columnsToModify: [
-                        'status' => new Column(name: 'status', type: 'text'),
-                        'hash' => new Column(name: 'hash', type: 'text'),
+                        'status' => new Column('status', 'text'),
+                        'hash' => new Column('hash', 'text'),
                     ],
                     columnsToModifyFrom: [
-                        'status' => new Column(name: 'status', type: 'ENUM', nativeType: "enum('a','b')"),
-                        'hash' => new Column(name: 'hash', type: 'BINARY', length: 16, nativeType: 'binary(16)'),
+                        'status' => new Column('status', 'ENUM', nativeType: "enum('a','b')"),
+                        'hash' => new Column('hash', 'BINARY', 16, nativeType: 'binary(16)'),
                     ],
                 ),
             ]);
@@ -837,8 +837,8 @@ describe('MySqlGenerator', function (): void {
 
         it('does not inherit a TEXT length when a column becomes a string without a length', function (): void {
             $statements = new MySqlGenerator()->generateUp(mysqlModifyDiff(
-                new Column(name: 'body', type: 'varchar'),
-                new Column(name: 'body', type: 'TEXT', length: 65535, nativeType: 'text'),
+                new Column('body', 'varchar'),
+                new Column('body', 'TEXT', 65535, nativeType: 'text'),
             ));
 
             expect($statements)->toBe(['ALTER TABLE `posts` MODIFY COLUMN `body` VARCHAR(255) NOT NULL']);
@@ -846,11 +846,11 @@ describe('MySqlGenerator', function (): void {
 
         it('drops a kept default the new type cannot hold', function (): void {
             $diff = mysqlModifyDiff(
-                new Column(name: 'title', type: 'text'),
+                new Column('title', 'text'),
                 new Column(
-                    name: 'title',
-                    type: 'VARCHAR',
-                    length: 500,
+                    'title',
+                    'VARCHAR',
+                    500,
                     default: 'untitled',
                     nativeType: 'varchar(500)',
                 ),
@@ -863,18 +863,18 @@ describe('MySqlGenerator', function (): void {
         });
 
         it('keeps inline UNIQUE in CREATE TABLE and ADD COLUMN', function (): void {
-            $column = new Column(name: 'email', type: 'varchar', length: 100, unique: true);
+            $column = new Column('email', 'varchar', 100, unique: true);
 
             expect(new MySqlGenerator()->generateAddColumn('posts', $column))
                 ->toBe('ALTER TABLE `posts` ADD COLUMN `email` VARCHAR(100) NOT NULL UNIQUE')
-                ->and(new MySqlGenerator()->generateCreateTable(new Table(name: 'posts', columns: [$column])))
+                ->and(new MySqlGenerator()->generateCreateTable(new Table('posts', [$column])))
                 ->toContain('`email` VARCHAR(100) NOT NULL UNIQUE');
         });
 
         it('keeps a native timestamp when the entity declares datetime', function (): void {
             $statements = new MySqlGenerator()->generateUp(mysqlModifyDiff(
-                new Column(name: 'seen_at', type: 'datetime', nullable: true),
-                new Column(name: 'seen_at', type: 'TIMESTAMP', nativeType: 'timestamp(3)'),
+                new Column('seen_at', 'datetime', nullable: true),
+                new Column('seen_at', 'TIMESTAMP', nativeType: 'timestamp(3)'),
             ));
 
             expect($statements)->toBe(['ALTER TABLE `posts` MODIFY COLUMN `seen_at` timestamp(3) NULL']);
@@ -882,8 +882,8 @@ describe('MySqlGenerator', function (): void {
 
         it('keeps a native ENUM when the entity declares an enum column', function (): void {
             $statements = new MySqlGenerator()->generateUp(mysqlModifyDiff(
-                new Column(name: 'status', type: 'enum', nullable: true),
-                new Column(name: 'status', type: 'ENUM', nativeType: "enum('draft','live')"),
+                new Column('status', 'enum', nullable: true),
+                new Column('status', 'ENUM', nativeType: "enum('draft','live')"),
             ));
 
             expect($statements)->toBe(["ALTER TABLE `posts` MODIFY COLUMN `status` enum('draft','live') NULL"]);
@@ -892,9 +892,9 @@ describe('MySqlGenerator', function (): void {
 
     it('adds the replacement index before dropping the unique index it replaces', function (): void {
         $diff = new SchemaDiff(tablesToAlter: ['users' => new TableDiff(
-            tableName: 'users',
-            indexesToAdd: [new Index(name: 'users_team_id_index', columns: ['team_id'])],
-            indexesToDrop: [new Index(name: 'team_id', columns: ['team_id'], type: IndexType::Unique)],
+            'users',
+            indexesToAdd: [new Index('users_team_id_index', ['team_id'])],
+            indexesToDrop: [new Index('team_id', ['team_id'], IndexType::Unique)],
         )]);
 
         expect(new MySqlGenerator()->generateUp($diff))->toBe([
@@ -905,9 +905,9 @@ describe('MySqlGenerator', function (): void {
 
     it('restores the unique index before dropping the replacement index in down', function (): void {
         $diff = new SchemaDiff(tablesToAlter: ['users' => new TableDiff(
-            tableName: 'users',
-            indexesToAdd: [new Index(name: 'users_team_id_index', columns: ['team_id'])],
-            indexesToDrop: [new Index(name: 'team_id', columns: ['team_id'], type: IndexType::Unique)],
+            'users',
+            indexesToAdd: [new Index('users_team_id_index', ['team_id'])],
+            indexesToDrop: [new Index('team_id', ['team_id'], IndexType::Unique)],
         )]);
 
         expect(new MySqlGenerator()->generateDown($diff))->toBe([
@@ -920,16 +920,16 @@ describe('MySqlGenerator', function (): void {
         'creates an added index with different columns before dropping the index it supersedes in MySQL alter statements',
         function (): void {
             $diff = new SchemaDiff(tablesToAlter: ['role_permissions' => new TableDiff(
-                tableName: 'role_permissions',
+                'role_permissions',
                 indexesToAdd: [new Index(
-                    name: 'role_permissions_role_id_tenant_id_unique',
-                    columns: ['role_id', 'tenant_id'],
-                    type: IndexType::Unique,
+                    'role_permissions_role_id_tenant_id_unique',
+                    ['role_id', 'tenant_id'],
+                    IndexType::Unique,
                 )],
                 indexesToDrop: [new Index(
-                    name: 'role_permission',
-                    columns: ['role_id', 'permission_id'],
-                    type: IndexType::Unique,
+                    'role_permission',
+                    ['role_id', 'permission_id'],
+                    IndexType::Unique,
                 )],
             )]);
 
@@ -942,9 +942,9 @@ describe('MySqlGenerator', function (): void {
 
     it('drops before re-adding an index redefined under the same name in MySQL alter statements', function (): void {
         $diff = new SchemaDiff(tablesToAlter: ['users' => new TableDiff(
-            tableName: 'users',
-            indexesToAdd: [new Index(name: 'users_email', columns: ['email'])],
-            indexesToDrop: [new Index(name: 'users_email', columns: ['email'], type: IndexType::Unique)],
+            'users',
+            indexesToAdd: [new Index('users_email', ['email'])],
+            indexesToDrop: [new Index('users_email', ['email'], IndexType::Unique)],
         )]);
 
         expect(new MySqlGenerator()->generateUp($diff))->toBe([
@@ -955,16 +955,16 @@ describe('MySqlGenerator', function (): void {
 
     it('restores dropped indexes before dropping added ones in MySQL down statements', function (): void {
         $diff = new SchemaDiff(tablesToAlter: ['role_permissions' => new TableDiff(
-            tableName: 'role_permissions',
+            'role_permissions',
             indexesToAdd: [new Index(
-                name: 'role_permissions_role_id_tenant_id_unique',
-                columns: ['role_id', 'tenant_id'],
-                type: IndexType::Unique,
+                'role_permissions_role_id_tenant_id_unique',
+                ['role_id', 'tenant_id'],
+                IndexType::Unique,
             )],
             indexesToDrop: [new Index(
-                name: 'role_permission',
-                columns: ['role_id', 'permission_id'],
-                type: IndexType::Unique,
+                'role_permission',
+                ['role_id', 'permission_id'],
+                IndexType::Unique,
             )],
         )]);
 
@@ -978,11 +978,11 @@ describe('MySqlGenerator', function (): void {
         'creates an index on a modified column after the column is modified in MySQL alter statements',
         function (): void {
             $diff = new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
-                tableName: 'posts',
-                columnsToModify: ['slug' => new Column(name: 'slug', type: 'varchar', length: 100)],
-                indexesToAdd: [new Index(name: 'posts_slug_index', columns: ['slug'])],
-                indexesToDrop: [new Index(name: 'old_slug', columns: ['slug'])],
-                columnsToModifyFrom: ['slug' => new Column(name: 'slug', type: 'text')],
+                'posts',
+                columnsToModify: ['slug' => new Column('slug', 'varchar', 100)],
+                indexesToAdd: [new Index('posts_slug_index', ['slug'])],
+                indexesToDrop: [new Index('old_slug', ['slug'])],
+                columnsToModifyFrom: ['slug' => new Column('slug', 'text')],
             )]);
 
             $statements = new MySqlGenerator()->generateUp($diff);
@@ -996,11 +996,11 @@ describe('MySqlGenerator', function (): void {
 
     it('keeps dropping indexes before dropping columns and adding indexes after adding columns', function (): void {
         $diff = new SchemaDiff(tablesToAlter: ['users' => new TableDiff(
-            tableName: 'users',
-            columnsToAdd: [new Column(name: 'slug', type: 'varchar')],
-            columnsToDrop: [new Column(name: 'legacy', type: 'varchar')],
-            indexesToAdd: [new Index(name: 'users_slug_index', columns: ['slug'])],
-            indexesToDrop: [new Index(name: 'users_legacy_index', columns: ['legacy'])],
+            'users',
+            [new Column('slug', 'varchar')],
+            [new Column('legacy', 'varchar')],
+            indexesToAdd: [new Index('users_slug_index', ['slug'])],
+            indexesToDrop: [new Index('users_legacy_index', ['legacy'])],
         )]);
 
         expect(new MySqlGenerator()->generateUp($diff))->toBe([
@@ -1020,7 +1020,7 @@ describe('MySqlGenerator expression defaults', function (): void {
     it('emits a parenthesized UUID() expression default', function (): void {
         $sql = $this->generator->generateAddColumn(
             'posts',
-            new Column(name: 'ref', type: 'uuid', default: new Expression('(UUID())')),
+            new Column('ref', 'uuid', default: new Expression('(UUID())')),
         );
 
         expect($sql)->toBe('ALTER TABLE `posts` ADD COLUMN `ref` CHAR(36) NOT NULL DEFAULT (UUID())');
@@ -1029,7 +1029,7 @@ describe('MySqlGenerator expression defaults', function (): void {
     it('emits CURRENT_TIMESTAMP(6) unquoted and unwrapped', function (): void {
         $sql = $this->generator->generateAddColumn(
             'posts',
-            new Column(name: 'created_at', type: 'datetime', default: 'CURRENT_TIMESTAMP(6)'),
+            new Column('created_at', 'datetime', default: 'CURRENT_TIMESTAMP(6)'),
         );
 
         expect($sql)->toBe(
@@ -1040,11 +1040,11 @@ describe('MySqlGenerator expression defaults', function (): void {
     it('wraps a function call shortcut default in parentheses', function (): void {
         $shortcut = $this->generator->generateAddColumn(
             'posts',
-            new Column(name: 'ref', type: 'uuid', default: 'UUID()'),
+            new Column('ref', 'uuid', default: 'UUID()'),
         );
         $expression = $this->generator->generateAddColumn(
             'posts',
-            new Column(name: 'tags', type: 'json', default: new Expression('JSON_ARRAY()')),
+            new Column('tags', 'json', default: new Expression('JSON_ARRAY()')),
         );
 
         expect($shortcut)->toBe('ALTER TABLE `posts` ADD COLUMN `ref` CHAR(36) NOT NULL DEFAULT (UUID())')
@@ -1054,7 +1054,7 @@ describe('MySqlGenerator expression defaults', function (): void {
     it('quotes a literal default that looks like a function', function (): void {
         $sql = $this->generator->generateAddColumn(
             'posts',
-            new Column(name: 'label', type: 'varchar', default: new Literal('UUID()')),
+            new Column('label', 'varchar', default: new Literal('UUID()')),
         );
 
         expect($sql)->toBe("ALTER TABLE `posts` ADD COLUMN `label` VARCHAR(255) NOT NULL DEFAULT 'UUID()'");
@@ -1063,11 +1063,11 @@ describe('MySqlGenerator expression defaults', function (): void {
     it('quotes a string that merely starts with a keyword', function (): void {
         $nullish = $this->generator->generateAddColumn(
             'posts',
-            new Column(name: 'mode', type: 'varchar', default: 'Nullify'),
+            new Column('mode', 'varchar', default: 'Nullify'),
         );
         $nowish = $this->generator->generateAddColumn(
             'posts',
-            new Column(name: 'label', type: 'varchar', default: 'NOW() or later'),
+            new Column('label', 'varchar', default: 'NOW() or later'),
         );
 
         expect($nullish)->toBe("ALTER TABLE `posts` ADD COLUMN `mode` VARCHAR(255) NOT NULL DEFAULT 'Nullify'")
@@ -1078,8 +1078,8 @@ describe('MySqlGenerator expression defaults', function (): void {
 
     it('keeps an expression default when the type changes to one that cannot hold a literal', function (): void {
         $statements = $this->generator->generateUp(mysqlModifyDiff(
-            new Column(name: 'ref', type: 'text'),
-            new Column(name: 'ref', type: 'varchar', length: 36, default: new Expression('uuid()')),
+            new Column('ref', 'text'),
+            new Column('ref', 'varchar', 36, default: new Expression('uuid()')),
         ));
 
         expect($statements)->toBe(['ALTER TABLE `posts` MODIFY COLUMN `ref` TEXT NOT NULL DEFAULT (uuid())']);
@@ -1127,10 +1127,10 @@ function mysqlLongNameDiff(): SchemaDiff
         })::class,
     ));
     $databaseTable = new Table(
-        name: 'customer_subscription_event_ledger',
-        columns: [
-            new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true),
-            new Column(name: 'external_billing_reference_id', type: 'integer'),
+        'customer_subscription_event_ledger',
+        [
+            new Column('id', 'integer', primaryKey: true, autoIncrement: true),
+            new Column('external_billing_reference_id', 'integer'),
         ],
     );
 
@@ -1149,7 +1149,7 @@ function mysqlModifyDiff(
 ): SchemaDiff {
     return new SchemaDiff(tablesToAlter: [
         'posts' => new TableDiff(
-            tableName: 'posts',
+            'posts',
             columnsToModify: [$column->name => $column],
             columnsToModifyFrom: [$column->name => $previous],
         ),
@@ -1163,8 +1163,8 @@ describe('MySqlGenerator identifier quoting', function (): void {
 
     it('escapes a backtick in a table name in CREATE TABLE', function (): void {
         $sql = $this->generator->generateCreateTable(new Table(
-            name: 'we`ird',
-            columns: [new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true)],
+            'we`ird',
+            [new Column('id', 'integer', primaryKey: true, autoIncrement: true)],
         ));
 
         expect($sql)->toContain('CREATE TABLE `we``ird`')
@@ -1172,7 +1172,7 @@ describe('MySqlGenerator identifier quoting', function (): void {
     });
 
     it('escapes a backtick in a column name in ADD COLUMN', function (): void {
-        $sql = $this->generator->generateAddColumn('posts', new Column(name: 'ti`tle', type: 'string'));
+        $sql = $this->generator->generateAddColumn('posts', new Column('ti`tle', 'string'));
 
         expect($sql)->toStartWith('ALTER TABLE `posts` ADD COLUMN `ti``tle` VARCHAR(255)')
             ->and($this->generator->generateDropColumn('posts', 'ti`tle'))
@@ -1180,12 +1180,12 @@ describe('MySqlGenerator identifier quoting', function (): void {
     });
 
     it('escapes a backtick in index, foreign key and referenced names', function (): void {
-        $index = $this->generator->generateAddIndex('posts', new Index(name: 'idx`a', columns: ['col`a']));
+        $index = $this->generator->generateAddIndex('posts', new Index('idx`a', ['col`a']));
         $foreignKey = $this->generator->generateAddForeignKey('posts', new ForeignKey(
-            name: 'fk`a',
-            columns: ['user`id'],
-            referencedTable: 'us`ers',
-            referencedColumns: ['i`d'],
+            'fk`a',
+            ['user`id'],
+            'us`ers',
+            ['i`d'],
         ));
 
         expect($index)->toBe('CREATE INDEX `idx``a` ON `posts` (`col``a`)')
@@ -1199,11 +1199,11 @@ describe('MySqlGenerator identifier quoting', function (): void {
 
     it('quotes reserved-word columns in generated DDL', function (): void {
         $sql = $this->generator->generateCreateTable(new Table(
-            name: 'permissions',
-            columns: [
-                new Column(name: 'key', type: 'string'),
-                new Column(name: 'group', type: 'string'),
-                new Column(name: 'order', type: 'integer'),
+            'permissions',
+            [
+                new Column('key', 'string'),
+                new Column('group', 'string'),
+                new Column('order', 'integer'),
             ],
         ));
 
@@ -1233,11 +1233,11 @@ describe('MySqlGenerator primary key columns on existing tables', function (): v
         $this->down = fn (TableDiff $tableDiff): array => $this->generator->generateDown(
             new SchemaDiff(tablesToAlter: [$tableDiff->tableName => $tableDiff]),
         );
-        $this->serialId = new Column(name: 'id', type: 'int', primaryKey: true, autoIncrement: true);
+        $this->serialId = new Column('id', 'int', primaryKey: true, autoIncrement: true);
     });
 
     it('adds an auto-increment primary key column and its key in one statement', function (): void {
-        $statements = ($this->up)(new TableDiff(tableName: 'admin_user_roles', columnsToAdd: [$this->serialId]));
+        $statements = ($this->up)(new TableDiff('admin_user_roles', [$this->serialId]));
 
         expect($statements)->toBe([
             'ALTER TABLE `admin_user_roles` ADD COLUMN `id` INT NOT NULL AUTO_INCREMENT, ADD PRIMARY KEY (`id`)',
@@ -1252,9 +1252,9 @@ describe('MySqlGenerator primary key columns on existing tables', function (): v
     });
 
     it('adds every column of a composite primary key and the key in one statement', function (): void {
-        $statements = ($this->up)(new TableDiff(tableName: 'post_tags', columnsToAdd: [
-            new Column(name: 'post_id', type: 'int', primaryKey: true),
-            new Column(name: 'tag_id', type: 'int', primaryKey: true),
+        $statements = ($this->up)(new TableDiff('post_tags', [
+            new Column('post_id', 'int', primaryKey: true),
+            new Column('tag_id', 'int', primaryKey: true),
         ]));
 
         expect($statements)->toBe([
@@ -1264,8 +1264,8 @@ describe('MySqlGenerator primary key columns on existing tables', function (): v
     });
 
     it('adds a non-auto-increment primary key column and its key in one statement', function (): void {
-        $statements = ($this->up)(new TableDiff(tableName: 'tokens', columnsToAdd: [
-            new Column(name: 'id', type: 'uuid', default: new Expression('UUID()'), primaryKey: true),
+        $statements = ($this->up)(new TableDiff('tokens', [
+            new Column('id', 'uuid', default: new Expression('UUID()'), primaryKey: true),
         ]));
 
         expect($statements)->toBe([
@@ -1274,10 +1274,10 @@ describe('MySqlGenerator primary key columns on existing tables', function (): v
     });
 
     it('keeps added columns that are not part of the key in their own statements', function (): void {
-        $statements = ($this->up)(new TableDiff(tableName: 'posts', columnsToAdd: [
-            new Column(name: 'title', type: 'string', length: 100),
+        $statements = ($this->up)(new TableDiff('posts', [
+            new Column('title', 'string', 100),
             $this->serialId,
-            new Column(name: 'body', type: 'text', nullable: true),
+            new Column('body', 'text', nullable: true),
         ]));
 
         expect($statements)->toBe([
@@ -1289,8 +1289,8 @@ describe('MySqlGenerator primary key columns on existing tables', function (): v
 
     it('throws when a primary key column is added to a table that already has a primary key', function (): void {
         $tableDiff = new TableDiff(
-            tableName: 'post_tags',
-            columnsToAdd: [$this->serialId],
+            'post_tags',
+            [$this->serialId],
             currentPrimaryKey: ['post_id', 'tag_id'],
         );
 
@@ -1303,8 +1303,8 @@ describe('MySqlGenerator primary key columns on existing tables', function (): v
 
     it('adds a column that is not a key to a table that has a primary key', function (): void {
         $statements = ($this->up)(new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: [new Column(name: 'body', type: 'text', nullable: true)],
+            'posts',
+            [new Column('body', 'text', nullable: true)],
             currentPrimaryKey: ['id'],
         ));
 
@@ -1313,9 +1313,9 @@ describe('MySqlGenerator primary key columns on existing tables', function (): v
 
     it('throws when a modified column only changes its primary key', function (): void {
         $tableDiff = new TableDiff(
-            tableName: 'tokens',
-            columnsToModify: ['id' => new Column(name: 'id', type: 'uuid', primaryKey: true)],
-            columnsToModifyFrom: ['id' => new Column(name: 'id', type: 'uuid')],
+            'tokens',
+            columnsToModify: ['id' => new Column('id', 'uuid', primaryKey: true)],
+            columnsToModifyFrom: ['id' => new Column('id', 'uuid')],
         );
 
         expect(fn () => ($this->up)($tableDiff))->toThrow(
@@ -1326,9 +1326,9 @@ describe('MySqlGenerator primary key columns on existing tables', function (): v
 
     it('throws when a modified column changes its primary key along with its type', function (): void {
         $tableDiff = new TableDiff(
-            tableName: 'tokens',
-            columnsToModify: ['code' => new Column(name: 'code', type: 'string', length: 64, primaryKey: true)],
-            columnsToModifyFrom: ['code' => new Column(name: 'code', type: 'string', length: 32)],
+            'tokens',
+            columnsToModify: ['code' => new Column('code', 'string', 64, primaryKey: true)],
+            columnsToModifyFrom: ['code' => new Column('code', 'string', 32)],
         );
 
         expect(fn () => ($this->up)($tableDiff))->toThrow(
@@ -1339,9 +1339,9 @@ describe('MySqlGenerator primary key columns on existing tables', function (): v
 
     it('throws when a primary key column is added while the current key columns are dropped', function (): void {
         $tableDiff = new TableDiff(
-            tableName: 'tokens',
-            columnsToAdd: [$this->serialId],
-            columnsToDrop: [new Column(name: 'code', type: 'string', primaryKey: true)],
+            'tokens',
+            [$this->serialId],
+            [new Column('code', 'string', primaryKey: true)],
             currentPrimaryKey: ['code'],
         );
 
@@ -1353,8 +1353,8 @@ describe('MySqlGenerator primary key columns on existing tables', function (): v
 
     it('throws when a diff drops part of a composite primary key', function (): void {
         $tableDiff = new TableDiff(
-            tableName: 'post_tags',
-            columnsToDrop: [new Column(name: 'tag_id', type: 'int', primaryKey: true)],
+            'post_tags',
+            columnsToDrop: [new Column('tag_id', 'int', primaryKey: true)],
             currentPrimaryKey: ['post_id', 'tag_id'],
         );
 
@@ -1365,13 +1365,13 @@ describe('MySqlGenerator primary key columns on existing tables', function (): v
     });
 
     it('drops an added primary key column in down', function (): void {
-        $statements = ($this->down)(new TableDiff(tableName: 'admin_user_roles', columnsToAdd: [$this->serialId]));
+        $statements = ($this->down)(new TableDiff('admin_user_roles', [$this->serialId]));
 
         expect($statements)->toBe(['ALTER TABLE `admin_user_roles` DROP COLUMN `id`']);
     });
 
     it('restores a dropped primary key column with its key in down', function (): void {
-        $statements = ($this->down)(new TableDiff(tableName: 'admin_user_roles', columnsToDrop: [$this->serialId]));
+        $statements = ($this->down)(new TableDiff('admin_user_roles', columnsToDrop: [$this->serialId]));
 
         expect($statements)->toBe([
             'ALTER TABLE `admin_user_roles` ADD COLUMN `id` INT NOT NULL AUTO_INCREMENT, ADD PRIMARY KEY (`id`)',
@@ -1382,19 +1382,19 @@ describe('MySqlGenerator primary key columns on existing tables', function (): v
 describe('MySqlGenerator with a current table', function (): void {
     it('leaves pgsql and mysql generator output unchanged', function (): void {
         $generator = new MySqlGenerator();
-        $columnsToAdd = [new Column(name: 'slug', type: 'string', length: 100)];
-        $indexesToAdd = [new Index(name: 'idx_slug', columns: ['slug'])];
-        $current = new Table(name: 'posts', columns: [new Column(name: 'id', type: 'integer', primaryKey: true)]);
+        $columnsToAdd = [new Column('slug', 'string', 100)];
+        $indexesToAdd = [new Index('idx_slug', ['slug'])];
+        $current = new Table('posts', [new Column('id', 'integer', primaryKey: true)]);
 
         $without = new SchemaDiff(tablesToAlter: ['posts' => new TableDiff(
-            tableName: 'posts',
-            columnsToAdd: $columnsToAdd,
+            'posts',
+            $columnsToAdd,
             indexesToAdd: $indexesToAdd,
         )]);
         $with = new SchemaDiff(tablesToAlter: [
             'posts' => new TableDiff(
-                tableName: 'posts',
-                columnsToAdd: $columnsToAdd,
+                'posts',
+                $columnsToAdd,
                 indexesToAdd: $indexesToAdd,
                 currentTable: $current,
             ),
@@ -1427,10 +1427,10 @@ describe('MySqlGenerator JSON columns', function (): void {
     });
 
     it('throws for a default of an unsupported type and names the column', function (): void {
-        $column = new Column(name: 'metadata', type: 'json', default: ['a']);
+        $column = new Column('metadata', 'json', default: ['a']);
         $generator = new MySqlGenerator();
 
-        expect(fn () => $generator->generateCreateTable(new Table(name: 'posts', columns: [$column])))
+        expect(fn () => $generator->generateCreateTable(new Table('posts', [$column])))
             ->toThrow(MigrationException::class, 'posts.metadata')
             ->and(fn () => $generator->generateAddColumn('posts', $column))
             ->toThrow(MigrationException::class, 'posts.metadata');

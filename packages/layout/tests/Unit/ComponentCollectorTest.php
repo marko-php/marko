@@ -42,8 +42,8 @@ class RootLayoutComponent {}
 
 it('discovers component attributes from a class', function (): void {
     $collector = new ComponentCollector(
-        handleResolver: new HandleResolver(),
-        routeCollection: new RouteCollection(),
+        new HandleResolver(),
+        new RouteCollection(),
     );
 
     $definition = $collector->discoverFromClass(ProductShowComponent::class);
@@ -53,8 +53,8 @@ it('discovers component attributes from a class', function (): void {
 
 it('creates ComponentDefinition from discovered attributes', function (): void {
     $collector = new ComponentCollector(
-        handleResolver: new HandleResolver(),
-        routeCollection: new RouteCollection(),
+        new HandleResolver(),
+        new RouteCollection(),
     );
 
     $definition = $collector->discoverFromClass(ProductShowComponent::class);
@@ -68,8 +68,8 @@ it('creates ComponentDefinition from discovered attributes', function (): void {
 
 it('collects components matching an exact handle', function (): void {
     $collector = new ComponentCollector(
-        handleResolver: new HandleResolver(),
-        routeCollection: new RouteCollection(),
+        new HandleResolver(),
+        new RouteCollection(),
     );
 
     $collection = $collector->collect([ProductShowComponent::class], 'catalog_product_show');
@@ -80,8 +80,8 @@ it('collects components matching an exact handle', function (): void {
 
 it('collects components matching a handle prefix', function (): void {
     $collector = new ComponentCollector(
-        handleResolver: new HandleResolver(),
-        routeCollection: new RouteCollection(),
+        new HandleResolver(),
+        new RouteCollection(),
     );
 
     $collection = $collector->collect([CatalogPrefixComponent::class], 'catalog_product_show');
@@ -92,8 +92,8 @@ it('collects components matching a handle prefix', function (): void {
 
 it('always includes components with default handle', function (): void {
     $collector = new ComponentCollector(
-        handleResolver: new HandleResolver(),
-        routeCollection: new RouteCollection(),
+        new HandleResolver(),
+        new RouteCollection(),
     );
 
     $collection = $collector->collect([DefaultHandleComponent::class], 'catalog_product_show');
@@ -104,8 +104,8 @@ it('always includes components with default handle', function (): void {
 
 it('excludes components that do not match the handle', function (): void {
     $collector = new ComponentCollector(
-        handleResolver: new HandleResolver(),
-        routeCollection: new RouteCollection(),
+        new HandleResolver(),
+        new RouteCollection(),
     );
 
     $collection = $collector->collect([OtherPageComponent::class], 'catalog_product_show');
@@ -116,18 +116,18 @@ it('excludes components that do not match the handle', function (): void {
 it('resolves class-reference handles to string handles', function (): void {
     $routeCollection = new RouteCollection();
     $routeCollection->add(new RouteDefinition(
-        method: 'GET',
-        path: '/products',
-        controller: ProductShowComponent::class,
-        action: 'show',
+        'GET',
+        '/products',
+        ProductShowComponent::class,
+        'show',
     ));
 
     #[Component(template: 'product/show.phtml', slot: 'content', handle: [ProductShowComponent::class, 'show'])]
     class ClassRefHandleComponent {}
 
     $collector = new ComponentCollector(
-        handleResolver: new HandleResolver(),
-        routeCollection: $routeCollection,
+        new HandleResolver(),
+        $routeCollection,
     );
 
     $definition = $collector->discoverFromClass(ClassRefHandleComponent::class);
@@ -138,8 +138,8 @@ it('resolves class-reference handles to string handles', function (): void {
 
 it('returns a ComponentCollection with all matching components', function (): void {
     $collector = new ComponentCollector(
-        handleResolver: new HandleResolver(),
-        routeCollection: new RouteCollection(),
+        new HandleResolver(),
+        new RouteCollection(),
     );
 
     $classes = [
@@ -160,8 +160,8 @@ it('throws when a component class does not exist', function (
     string $missingClass,
 ): void {
     $collector = new ComponentCollector(
-        handleResolver: new HandleResolver(),
-        routeCollection: new RouteCollection(),
+        new HandleResolver(),
+        new RouteCollection(),
     );
 
     $exception = null;
@@ -184,8 +184,8 @@ it('throws when a component class does not exist', function (
 
 it('discovers components targeting multiple handles', function (): void {
     $collector = new ComponentCollector(
-        handleResolver: new HandleResolver(),
-        routeCollection: new RouteCollection(),
+        new HandleResolver(),
+        new RouteCollection(),
     );
 
     $definition = $collector->discoverFromClass(MultiHandleComponent::class);
@@ -206,8 +206,8 @@ it('throws when an argument of a component attribute names a class that does not
     bool $hasError,
 ): void {
     $collector = new ComponentCollector(
-        handleResolver: new HandleResolver(),
-        routeCollection: new RouteCollection(),
+        new HandleResolver(),
+        new RouteCollection(),
     );
 
     $exception = null;

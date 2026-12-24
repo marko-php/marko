@@ -36,7 +36,7 @@ class FakeCache extends AbstractInMemoryCache
         ?callable $callback = null,
     ): void {
         if (!$this->has($key)) {
-            throw AssertionFailedException::expectedCacheKey($key, $this->liveKeys());
+            throw AssertionFailedException::expectedCacheKey(key: $key, keys: $this->liveKeys());
         }
 
         $value = $this->get($key);
@@ -45,7 +45,7 @@ class FakeCache extends AbstractInMemoryCache
             $callback !== null
             && !$callback($value)
         ) {
-            throw AssertionFailedException::unexpectedCacheValue($key, $value);
+            throw AssertionFailedException::unexpectedCacheValue(key: $key, value: $value);
         }
 
         AssertionCounter::passed();
@@ -58,7 +58,7 @@ class FakeCache extends AbstractInMemoryCache
         string $key,
     ): void {
         if ($this->has($key)) {
-            throw AssertionFailedException::unexpectedCacheKey($key, $this->liveKeys());
+            throw AssertionFailedException::unexpectedCacheKey(key: $key, keys: $this->liveKeys());
         }
 
         AssertionCounter::passed();

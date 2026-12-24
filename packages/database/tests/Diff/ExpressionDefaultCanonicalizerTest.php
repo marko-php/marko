@@ -22,8 +22,8 @@ function canonicalizerSchema(
 ): array {
     return [
         'events' => new Table(
-            name: 'events',
-            columns: [new Column(name: 'id', type: 'integer', primaryKey: true, autoIncrement: true), ...$columns],
+            'events',
+            [new Column('id', 'integer', primaryKey: true, autoIncrement: true), ...$columns],
         ),
     ];
 }
@@ -32,7 +32,7 @@ function expiresAt(
     mixed $default,
     string $type = 'timestamp',
 ): Column {
-    return new Column(name: 'expires_at', type: $type, default: $default);
+    return new Column('expires_at', $type, default: $default);
 }
 
 describe('ExpressionDefaultCanonicalizer', function (): void {
@@ -70,11 +70,11 @@ describe('ExpressionDefaultCanonicalizer', function (): void {
         $introspector = new CountingMatcherIntrospector(fn (): bool => true);
         $entity = canonicalizerSchema(
             expiresAt(new Expression('CURRENT_TIMESTAMP')),
-            new Column(name: 'token', type: 'uuid', default: new Expression('gen_random_uuid()')),
+            new Column('token', 'uuid', default: new Expression('gen_random_uuid()')),
         );
         $database = canonicalizerSchema(
             expiresAt(new Expression('current_timestamp')),
-            new Column(name: 'token', type: 'uuid', default: new Expression('(GEN_RANDOM_UUID())')),
+            new Column('token', 'uuid', default: new Expression('(GEN_RANDOM_UUID())')),
         );
 
         $canonical = new ExpressionDefaultCanonicalizer($introspector)->canonicalize($entity, $database);
@@ -86,11 +86,11 @@ describe('ExpressionDefaultCanonicalizer', function (): void {
     it('does not probe columns whose entity default is not an expression', function (): void {
         $introspector = new CountingMatcherIntrospector(fn (): bool => true);
         $entity = canonicalizerSchema(
-            new Column(name: 'status', type: 'varchar', default: 'draft'),
+            new Column('status', 'varchar', default: 'draft'),
             expiresAt('CURRENT_TIMESTAMP'),
         );
         $database = canonicalizerSchema(
-            new Column(name: 'status', type: 'varchar', default: 'published'),
+            new Column('status', 'varchar', default: 'published'),
             expiresAt(new Expression('now()')),
         );
 
@@ -103,9 +103,9 @@ describe('ExpressionDefaultCanonicalizer', function (): void {
         $introspector = new CountingMatcherIntrospector(fn (): bool => true);
         $entity = canonicalizerSchema(
             expiresAt(new Expression("now() + interval '1 day'")),
-            new Column(name: 'starts_at', type: 'timestamp', default: new Expression("now() + interval '1 hour'")),
+            new Column('starts_at', 'timestamp', default: new Expression("now() + interval '1 hour'")),
         );
-        $entity['logs'] = new Table(name: 'logs', columns: [expiresAt(new Expression("now() + interval '1 day'"))]);
+        $entity['logs'] = new Table('logs', [expiresAt(new Expression("now() + interval '1 day'"))]);
         $database = canonicalizerSchema(expiresAt(null));
 
         $canonical = new ExpressionDefaultCanonicalizer($introspector)->canonicalize($entity, $database);
@@ -118,8 +118,8 @@ describe('ExpressionDefaultCanonicalizer', function (): void {
         $introspector = new CountingMatcherIntrospector(fn (): bool => true);
         $entity = canonicalizerSchema(
             new Column(
-                name: 'expires_at',
-                type: 'timestamp',
+                'expires_at',
+                'timestamp',
                 nullable: true,
                 default: new Expression("now() + interval '1 day'"),
             ),
@@ -189,7 +189,12 @@ describe('ExpressionDefaultCanonicalizer', function (): void {
     it("lets the matcher's MigrationException for a rejected expression propagate", function (): void {
         $introspector = new CountingMatcherIntrospector(
             function (string $table, string $column, Expression $expression): bool {
-                throw ExpressionDefaultProbeException::rejected($table, $column, $expression->sql, 'syntax error');
+                throw ExpressionDefaultProbeException::rejected(
+                    table: $table,
+                    column: $column,
+                    expression: $expression->sql,
+                    reason: 'syntax error',
+                );
             },
         );
         $entity = canonicalizerSchema(expiresAt(new Expression("now() + intervall '1 day'")));

@@ -143,8 +143,8 @@ class ExpectationsPlugin implements Bootable
                 Assert::assertTrue(
                     $fake->hasRun($command),
                     AssertionFailedException::expectedProcess(
-                        $command,
-                        array_map(fn (RecordedProcess $process): array => $process->command, $fake->processes),
+                        command: $command,
+                        ran: array_map(fn (RecordedProcess $process): array => $process->command, $fake->processes),
                     )->getMessage(),
                 );
             }

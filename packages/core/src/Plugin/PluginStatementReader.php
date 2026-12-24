@@ -45,7 +45,11 @@ readonly class PluginStatementReader
             $moduleFile = $module->modulePhpPath();
 
             foreach ($module->plugins as $declaredTarget => $methods) {
-                $missing = PluginException::unknownTargetClass($module->name, $moduleFile, $declaredTarget);
+                $missing = PluginException::unknownTargetClass(
+                    module: $module->name,
+                    moduleFile: $moduleFile,
+                    targetClass: $declaredTarget,
+                );
 
                 if (!$this->isAvailable($module, $modules, $declaredTarget, $missing)) {
                     continue;
@@ -59,10 +63,10 @@ readonly class PluginStatementReader
                         && !$this->hasMethod($declaredTarget, $method)
                     ) {
                         throw PluginException::unknownTargetMethod(
-                            $module->name,
-                            $moduleFile,
-                            $declaredTarget,
-                            $method,
+                            module: $module->name,
+                            moduleFile: $moduleFile,
+                            targetClass: $declaredTarget,
+                            method: $method,
                         );
                     }
 
@@ -218,7 +222,12 @@ readonly class PluginStatementReader
             $missingClass,
             $present,
         )) {
-            throw ModuleException::missingClassInFile($error->getFile(), $className, $missingClass, $error);
+            throw ModuleException::missingClassInFile(
+                filePath: $error->getFile(),
+                className: $className,
+                missingClass: $missingClass,
+                previous: $error,
+            );
         }
     }
 
@@ -271,12 +280,12 @@ readonly class PluginStatementReader
         foreach (['before', 'after'] as $timing) {
             if (isset($entries[$timing])) {
                 $lists[] = new PluginListStatement(
-                    module: $module->name,
-                    source: $module->source,
-                    targetClass: $targetClass,
-                    method: $method,
-                    timing: $timing,
-                    plugins: $entries[$timing],
+                    $module->name,
+                    $module->source,
+                    $targetClass,
+                    $method,
+                    $timing,
+                    $entries[$timing],
                 );
             }
         }
@@ -318,11 +327,11 @@ readonly class PluginStatementReader
 
         $moduleFile = $module->modulePhpPath();
         $missing = PluginException::unknownPluginClass(
-            $module->name,
-            $moduleFile,
-            $subject,
-            $pluginClass,
-            $line,
+            module: $module->name,
+            moduleFile: $moduleFile,
+            subject: $subject,
+            pluginClass: $pluginClass,
+            line: $line,
         );
 
         if (!$this->isAvailable($module, $modules, $pluginClass, $missing)) {
@@ -330,7 +339,13 @@ readonly class PluginStatementReader
         }
 
         if (new ReflectionClass($pluginClass)->getAttributes(Plugin::class) === []) {
-            throw PluginException::entryIsNotAPlugin($module->name, $moduleFile, $subject, $pluginClass, $line);
+            throw PluginException::entryIsNotAPlugin(
+                module: $module->name,
+                moduleFile: $moduleFile,
+                subject: $subject,
+                pluginClass: $pluginClass,
+                line: $line,
+            );
         }
 
         $definition = array_find(
@@ -346,12 +361,12 @@ readonly class PluginStatementReader
                 && $this->isInEnabledModule($file, $modules)
             ) {
                 throw PluginException::entryOutsideSource(
-                    $module->name,
-                    $moduleFile,
-                    $subject,
-                    $pluginClass,
-                    $file,
-                    $line,
+                    module: $module->name,
+                    moduleFile: $moduleFile,
+                    subject: $subject,
+                    pluginClass: $pluginClass,
+                    file: $file,
+                    line: $line,
                 );
             }
 
@@ -370,17 +385,17 @@ readonly class PluginStatementReader
         if (
             $ofInterface
             && $listTiming === null
-            && $this->timingsOf($definition, $method, ignoreCase: true) !== []
+            && $this->timingsOf($definition, $method, true) !== []
         ) {
             throw PluginException::switchOfInterfacePlugin(
-                $module->name,
-                $moduleFile,
-                $subject,
-                $pluginClass,
-                $definition->targetClass,
+                module: $module->name,
+                moduleFile: $moduleFile,
+                subject: $subject,
+                pluginClass: $pluginClass,
+                interface: $definition->targetClass,
                 // As the interface spells it
-                new ReflectionClass($definition->targetClass)->getMethod($method)->getName(),
-                $key,
+                method: new ReflectionClass($definition->targetClass)->getMethod($method)->getName(),
+                key: $key,
             );
         }
 
@@ -388,7 +403,7 @@ readonly class PluginStatementReader
             && $listTiming !== null;
         // An interface can spell the method in another case than the class
         $timings = $actsOnInterface
-            ? $this->timingsOf($definition, $method, ignoreCase: true)
+            ? $this->timingsOf($definition, $method, true)
             : $this->timingsOn($definition, $preferenceRegistry, $targetClass, $method);
 
         if (
@@ -399,14 +414,14 @@ readonly class PluginStatementReader
             )
         ) {
             throw PluginException::entryDoesNotAct(
-                $module->name,
-                $moduleFile,
-                $subject,
-                $pluginClass,
-                $line,
-                $timings === [] ? null : $listTiming,
-                $targetClass,
-                $listTiming === null ? [] : $this->interfacesOf($targetClass),
+                module: $module->name,
+                moduleFile: $moduleFile,
+                subject: $subject,
+                pluginClass: $pluginClass,
+                line: $line,
+                listTiming: $timings === [] ? null : $listTiming,
+                targetClass: $targetClass,
+                interfaces: $listTiming === null ? [] : $this->interfacesOf($targetClass),
             );
         }
 
@@ -534,12 +549,12 @@ readonly class PluginStatementReader
         ?string $method = null,
     ): PluginSwitchStatement {
         return new PluginSwitchStatement(
-            module: $module->name,
-            source: $module->source,
-            pluginClass: $pluginClass,
-            enabled: $enabled,
-            targetClass: $targetClass,
-            method: $method,
+            $module->name,
+            $module->source,
+            $pluginClass,
+            $enabled,
+            $targetClass,
+            $method,
         );
     }
 }

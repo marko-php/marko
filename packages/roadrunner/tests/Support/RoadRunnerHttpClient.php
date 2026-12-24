@@ -145,9 +145,9 @@ readonly class RoadRunnerHttpClient
         ));
 
         return new RoadRunnerHttpResponse(
-            statusCode: isset($matches[1]) ? (int) $matches[1] : 0,
-            body: $chunked ? $this->decodeChunkedBody($rawBody) : $rawBody,
-            setCookies: $setCookies,
+            isset($matches[1]) ? (int) $matches[1] : 0,
+            $chunked ? $this->decodeChunkedBody($rawBody) : $rawBody,
+            $setCookies,
         );
     }
 

@@ -86,7 +86,7 @@ it('collects sessions older than the lifetime in whole seconds when session:gc r
     $shipped = require dirname(__DIR__, 3) . '/config/session.php';
     $command = new GarbageCollectCommand(
         $handler,
-        SessionConfigFactory::create(lifetimeMinutes: $shipped['lifetime']),
+        SessionConfigFactory::create($shipped['lifetime']),
     );
 
     $exitCode = $command->execute(new Input([]), new Output($stream));

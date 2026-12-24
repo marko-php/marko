@@ -76,8 +76,8 @@ function registerAuthenticationModule(
     array $config,
 ): void {
     new BindingRegistry($container)->registerModule(new ModuleManifest(
-        name: 'marko/authentication',
-        version: '1.0.0',
+        'marko/authentication',
+        '1.0.0',
         bindings: $config['bindings'],
         singletons: $config['singletons'],
         arguments: $config['arguments'] ?? [],
@@ -176,7 +176,7 @@ it('creates the bcrypt password hasher when marko/hashing is not loaded', functi
     $container = bcryptHasherContainer();
     $container->instance(
         ModuleRepositoryInterface::class,
-        new ModuleRepository([new ModuleManifest(name: 'marko/session', version: '1.0.0')]),
+        new ModuleRepository([new ModuleManifest('marko/session', '1.0.0')]),
     );
 
     $result = $container->get(PasswordHasherInterface::class);
@@ -191,8 +191,8 @@ it('delegates password hashing to marko/hashing when that module is loaded', fun
 
     $hashingHasher = $this->createStub(HashManagerPasswordHasher::class);
     $modules = new ModuleRepository([
-        new ModuleManifest(name: 'marko/authentication', version: '1.0.0'),
-        new ModuleManifest(name: 'marko/hashing', version: '1.0.0'),
+        new ModuleManifest('marko/authentication', '1.0.0'),
+        new ModuleManifest('marko/hashing', '1.0.0'),
     ]);
 
     $container = $this->createStub(ContainerInterface::class);
@@ -291,8 +291,8 @@ it('binds the password reset broker', function () {
 it('stores reset tokens in the cache when no module binds a repository', function () {
     $config = require dirname(__DIR__, 2) . '/module.php';
     $module = new ModuleManifest(
-        name: 'marko/authentication',
-        version: '1.0.0',
+        'marko/authentication',
+        '1.0.0',
         bindings: $config['bindings'],
         singletons: $config['singletons'],
         arguments: $config['arguments'],
@@ -353,7 +353,7 @@ it('declares only the session, rememberTokenStorage and primaryReadScope argumen
 it(
     'throws the "no session driver installed" exception when a session guard is requested without a session driver',
     function () {
-        $manager = authManagerContainer(sessionDriver: false)->get(AuthManager::class);
+        $manager = authManagerContainer(false)->get(AuthManager::class);
 
         expect(fn () => $manager->guard('web'))
             ->toThrow(NoDriverException::class, 'No session driver installed.');
@@ -374,8 +374,8 @@ it('still passes the bound session to session guards', function () {
 });
 
 it('resets a password through PasswordResetBroker without a session driver', function () {
-    $container = authManagerContainer(sessionDriver: false);
-    $user = new ResettableUser(id: 1, email: 'ada@example.com');
+    $container = authManagerContainer(false);
+    $user = new ResettableUser(1, 'ada@example.com');
     $tokens = new InMemoryPasswordResetTokenRepository();
     $tokens->store(1, hash('sha256', 'reset-token'), $container->get(ClockInterface::class)->now());
     $container->instance(ConfigRepositoryInterface::class, new FakeConfigRepository([
@@ -390,7 +390,7 @@ it('resets a password through PasswordResetBroker without a session driver', fun
     $container->instance(UserPersisterInterface::class, new FakeUserPersister());
     $container->instance(ResetLinkNotifierInterface::class, new RecordingResetLinkNotifier());
     $container->instance(PasswordResetTokenRepositoryInterface::class, $tokens);
-    $container->instance(PasswordHasherInterface::class, new BcryptPasswordHasher(cost: 4));
+    $container->instance(PasswordHasherInterface::class, new BcryptPasswordHasher(4));
     $container->instance(RateLimiterInterface::class, $this->createStub(RateLimiterInterface::class));
 
     $status = $container->get(PasswordResetBrokerInterface::class)
@@ -414,7 +414,7 @@ function primaryReadScopeArgument(
     $container = new Container();
     $container->instance(ContainerInterface::class, $container);
     $container->instance(ModuleRepositoryInterface::class, new ModuleRepository(array_map(
-        fn (string $name): ModuleManifest => new ModuleManifest(name: $name, version: '1.0.0'),
+        fn (string $name): ModuleManifest => new ModuleManifest($name, '1.0.0'),
         ['marko/authentication', ...$modules],
     )));
 
@@ -509,7 +509,7 @@ it('gives AuthMiddleware the intended URL service when a session driver is bound
 });
 
 it('builds AuthMiddleware without an intended URL service when no session driver is bound', function () {
-    $container = authManagerContainer(sessionDriver: false);
+    $container = authManagerContainer(false);
 
     $intendedUrl = new ReflectionProperty(AuthMiddleware::class, 'intendedUrl');
 
@@ -532,7 +532,7 @@ it('builds AuthManager with a LoginChallengeResolver so guards get their configu
         ],
     ]));
     $container->instance(SessionInterface::class, $session);
-    $container->instance(UserProviderInterface::class, new FakeUserProvider([1 => new FakeAuthenticatable(id: 1)]));
+    $container->instance(UserProviderInterface::class, new FakeUserProvider([1 => new FakeAuthenticatable(1)]));
     $container->instance(EventDispatcherInterface::class, new FakeEventDispatcher());
     $container->instance(CookieJarInterface::class, new FakeCookieJar());
     $container->instance(RememberTokenManager::class, new RememberTokenManager(new FakeClock()));

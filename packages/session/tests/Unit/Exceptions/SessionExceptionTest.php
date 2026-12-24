@@ -11,13 +11,13 @@ it('stores message correctly', function () {
 });
 
 it('stores context correctly', function () {
-    $exception = new SessionException('Test error', 'test context');
+    $exception = new SessionException(message: 'Test error', context: 'test context');
 
     expect($exception->getContext())->toBe('test context');
 });
 
 it('stores suggestion correctly', function () {
-    $exception = new SessionException('Test error', 'context', 'try this');
+    $exception = new SessionException(message: 'Test error', context: 'context', suggestion: 'try this');
 
     expect($exception->getSuggestion())->toBe('try this');
 });

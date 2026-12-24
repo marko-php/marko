@@ -74,9 +74,11 @@ function makeBackoffReadWriteConnection(
 function readWriteDeadlock(): DeadlockException
 {
     return DeadlockException::fromDriverError(
-        new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock'),
-        'UPDATE items SET name = ?',
-        [],
+        previous: new PDOException(
+            'SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock',
+        ),
+        sql: 'UPDATE items SET name = ?',
+        bindings: [],
     );
 }
 
@@ -97,7 +99,7 @@ function runReadWriteConflictingTransaction(
         }
 
         return $calls;
-    }, attempts: $attempts, backoff: $backoff);
+    }, $attempts, $backoff);
 }
 
 describe('ReadWriteConnection::transaction() backoff', function (): void {
@@ -108,7 +110,7 @@ describe('ReadWriteConnection::transaction() backoff', function (): void {
         );
         $reference = new Randomizer(new Mt19937(5));
 
-        $result = runReadWriteConflictingTransaction($connection, conflicts: 2, attempts: 3);
+        $result = runReadWriteConflictingTransaction($connection, 2, 3);
 
         expect($result)->toBe(3)
             ->and($sleeper->sleeps)->toBe([$reference->getInt(0, 10), $reference->getInt(0, 20)]);
@@ -118,7 +120,7 @@ describe('ReadWriteConnection::transaction() backoff', function (): void {
         $sleeper = new FakeSleeper();
         $connection = makeBackoffReadWriteConnection(new TransactionBackoff($sleeper));
 
-        $result = runReadWriteConflictingTransaction($connection, conflicts: 2, attempts: 3, backoff: 0);
+        $result = runReadWriteConflictingTransaction($connection, 2, 3, 0);
 
         expect($result)->toBe(3)
             ->and($sleeper->sleeps)->toBe([0, 0]);
@@ -128,12 +130,12 @@ describe('ReadWriteConnection::transaction() backoff', function (): void {
         $sleeper = new FakeSleeper();
         $connection = makeBackoffReadWriteConnection(new TransactionBackoff($sleeper));
 
-        runReadWriteConflictingTransaction($connection, conflicts: 1, attempts: 2, backoff: 45);
+        runReadWriteConflictingTransaction($connection, 1, 2, 45);
         runReadWriteConflictingTransaction(
             $connection,
-            conflicts: 2,
-            attempts: 3,
-            backoff: fn (int $attempt, TransactionConflictException $conflict): int => $attempt * 7,
+            2,
+            3,
+            fn (int $attempt, TransactionConflictException $conflict): int => $attempt * 7,
         );
 
         expect($sleeper->sleeps)->toBe([45, 7, 14]);
@@ -146,11 +148,11 @@ describe('ReadWriteConnection::transaction() backoff', function (): void {
 
         $connection->transaction(function () use ($connection, $sleeper, &$innerSleeps): void {
             try {
-                runReadWriteConflictingTransaction($connection, conflicts: 1, attempts: 4, backoff: 30);
+                runReadWriteConflictingTransaction($connection, 1, 4, 30);
             } catch (DeadlockException) {
                 $innerSleeps = $sleeper->sleeps;
             }
-        }, attempts: 2, backoff: 30);
+        }, 2, 30);
 
         expect($innerSleeps)->toBe([])
             ->and($sleeper->sleeps)->toBe([]);
@@ -160,7 +162,7 @@ describe('ReadWriteConnection::transaction() backoff', function (): void {
         $sleeper = new FakeSleeper();
         $connection = makeBackoffReadWriteConnection(new TransactionBackoff($sleeper));
 
-        expect(fn () => runReadWriteConflictingTransaction($connection, conflicts: 1, attempts: 1, backoff: 30))
+        expect(fn () => runReadWriteConflictingTransaction($connection, 1, 1, 30))
             ->toThrow(DeadlockException::class)
             ->and($sleeper->sleeps)->toBe([]);
     });

@@ -77,9 +77,9 @@ readonly class PasskeyRegistration
 
         return $this->passkeyVerifier->creationOptions(
             new PasskeyUserEntity(
-                handle: PasskeyUserEntity::handleFor($providerName, $user->getAuthIdentifier()),
-                name: $userName,
-                displayName: $displayName,
+                PasskeyUserEntity::handleFor($providerName, $user->getAuthIdentifier()),
+                $userName,
+                $displayName,
             ),
             $challenge,
             $this->passkeyCredentialRepository->forUser($providerName, $user->getAuthIdentifier()),
@@ -113,8 +113,8 @@ readonly class PasskeyRegistration
 
         if ($this->passkeyCredentialRepository->findByCredentialId($response->credentialId) !== null) {
             throw PasskeyVerificationException::because(
-                PasskeyFailureReason::CredentialAlreadyRegistered,
-                'a passkey with this credential id is already registered',
+                reason: PasskeyFailureReason::CredentialAlreadyRegistered,
+                detail: 'a passkey with this credential id is already registered',
             );
         }
 
@@ -133,9 +133,9 @@ readonly class PasskeyRegistration
         $this->passkeyCredentialRepository->save($passkey);
 
         $this->eventDispatcher->dispatch(new PasskeyRegisteredEvent(
-            user: $user,
-            credential: $passkey,
-            guard: $this->passkeyGuard->guard()->getName(),
+            $user,
+            $passkey,
+            $this->passkeyGuard->guard()->getName(),
         ));
 
         return $passkey;

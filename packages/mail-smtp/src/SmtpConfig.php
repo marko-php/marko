@@ -67,7 +67,11 @@ readonly class SmtpConfig
         $normalized = is_string($encryption) ? strtolower($encryption) : $encryption;
 
         if (!in_array($normalized, self::ENCRYPTION_MODES, true)) {
-            throw MailException::invalidSmtpValue('encryption', $encryption, self::ENCRYPTION_MODES);
+            throw MailException::invalidSmtpValue(
+                key: 'encryption',
+                value: $encryption,
+                allowed: self::ENCRYPTION_MODES,
+            );
         }
 
         return $normalized;
@@ -125,7 +129,7 @@ readonly class SmtpConfig
             !is_string($authMode)
             || !in_array(strtolower($authMode), self::AUTH_MODES, true)
         ) {
-            throw MailException::invalidSmtpValue('auth_mode', $authMode, self::AUTH_MODES);
+            throw MailException::invalidSmtpValue(key: 'auth_mode', value: $authMode, allowed: self::AUTH_MODES);
         }
 
         return $authMode;

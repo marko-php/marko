@@ -14,11 +14,11 @@ describe('SseStream clock', function (): void {
         $calls = 0;
 
         $stream = new SseStream(
-            dataProvider: function () use ($clock, &$calls): array {
+            function () use ($clock, &$calls): array {
                 $calls++;
                 $clock->travel('+10 seconds');
 
-                return [new SseEvent(data: "tick-$calls")];
+                return [new SseEvent("tick-$calls")];
             },
             heartbeatInterval: Duration::fromSeconds(9999),
             timeout: Duration::fromSeconds(30),
@@ -26,7 +26,7 @@ describe('SseStream clock', function (): void {
             clock: $clock,
         );
 
-        $chunks = iterator_to_array($stream, preserve_keys: false);
+        $chunks = iterator_to_array($stream, false);
 
         expect($calls)->toBe(3)
             ->and($chunks)->toHaveCount(3);
@@ -36,7 +36,7 @@ describe('SseStream clock', function (): void {
         $clock = new FakeClock('2026-01-01 12:00:00 UTC');
 
         $stream = new SseStream(
-            dataProvider: function () use ($clock): array {
+            function () use ($clock): array {
                 $clock->travel('+5 seconds');
 
                 return [];
@@ -48,7 +48,7 @@ describe('SseStream clock', function (): void {
         );
 
         // Ticks at +5, +10, +15 (heartbeat due), +20 (timeout).
-        expect(iterator_to_array($stream, preserve_keys: false))->toBe([": keepalive\n\n"]);
+        expect(iterator_to_array($stream, false))->toBe([": keepalive\n\n"]);
     });
 
     it('ends a subscription stream once the injected clock reaches the timeout', function (): void {
@@ -84,7 +84,7 @@ describe('SseStream clock', function (): void {
             clock: $clock,
         );
 
-        $chunks = iterator_to_array($stream, preserve_keys: false);
+        $chunks = iterator_to_array($stream, false);
 
         // Idle minutes 1-4 pass, minute 2 and 4 emit heartbeats, minute 5 hits the timeout.
         expect($subscription->ticks)->toBe(5)
@@ -93,11 +93,11 @@ describe('SseStream clock', function (): void {
 
     it('reads the system clock when no clock is passed', function (): void {
         $stream = new SseStream(
-            dataProvider: fn (): array => [new SseEvent(data: 'once')],
+            fn (): array => [new SseEvent('once')],
             timeout: Duration::fromSeconds(0),
             pollInterval: Duration::fromSeconds(0),
         );
 
-        expect(iterator_to_array($stream, preserve_keys: false))->toHaveCount(1);
+        expect(iterator_to_array($stream, false))->toHaveCount(1);
     });
 });

@@ -133,8 +133,8 @@ describe('SqliteDatabaseCreator', function (): void {
         $creator = new SqliteDatabaseCreator(new AppEnvironment(['APP_ENV' => 'testing']));
 
         try {
-            $created = $creator->createIfMissing(sqliteCreatorConfig($path, createIfMissing: false));
-            $createdAgain = $creator->createIfMissing(sqliteCreatorConfig($path, createIfMissing: false));
+            $created = $creator->createIfMissing(sqliteCreatorConfig($path, false));
+            $createdAgain = $creator->createIfMissing(sqliteCreatorConfig($path, false));
 
             expect($created)->toBeTrue()
                 ->and($createdAgain)->toBeFalse()

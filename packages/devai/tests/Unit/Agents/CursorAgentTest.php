@@ -22,8 +22,8 @@ it('reports name as cursor', function (): void {
 });
 
 it('detects Cursor installation', function (): void {
-    expect((new CursorAgent(devaiRunner(onPath: true)))->isInstalled())->toBeTrue()
-        ->and((new CursorAgent(devaiRunner(onPath: false)))->isInstalled())->toBeFalse();
+    expect((new CursorAgent(devaiRunner(true)))->isInstalled())->toBeTrue()
+        ->and((new CursorAgent(devaiRunner(false)))->isInstalled())->toBeFalse();
 });
 
 it('implements AgentInterface', function (): void {

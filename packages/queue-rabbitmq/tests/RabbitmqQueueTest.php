@@ -253,7 +253,7 @@ function createRabbitmqTestEnvelope(
     string $key = 'test-hmac-key-for-queue-rabbitmq',
 ): JobEnvelope {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: $key),
+        EncryptionConfigs::create($key),
     );
 }
 
@@ -299,8 +299,8 @@ test('it implements QueueInterface', function (): void {
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -312,8 +312,8 @@ test('it pushes job to RabbitMQ queue and returns a pushed PushResult with the j
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -334,8 +334,8 @@ test('it sets job ID on pushed job', function (): void {
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -350,8 +350,8 @@ test('it publishes serialized job payload as message body', function (): void {
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -381,8 +381,8 @@ test('it stores job ID in message header', function (): void {
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -415,11 +415,11 @@ test('it pops next available job from queue', function (): void {
     );
     $amqpMessage->setDeliveryTag(42);
 
-    $channel = createMockChannel(basicGetReturn: $amqpMessage);
+    $channel = createMockChannel($amqpMessage);
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, $envelope);
@@ -444,11 +444,11 @@ test('it tracks delivery tag for popped job', function (): void {
     );
     $amqpMessage->setDeliveryTag(99);
 
-    $channel = createMockChannel(basicGetReturn: $amqpMessage);
+    $channel = createMockChannel($amqpMessage);
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, $envelope);
@@ -471,8 +471,8 @@ test('it returns null when queue is empty on pop', function (): void {
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -493,11 +493,11 @@ test('it deletes job by acknowledging delivery tag', function (): void {
     );
     $amqpMessage->setDeliveryTag(77);
 
-    $channel = createMockChannel(basicGetReturn: $amqpMessage);
+    $channel = createMockChannel($amqpMessage);
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, $envelope);
@@ -520,8 +520,8 @@ test('it returns false when deleting unknown job ID', function (): void {
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -541,8 +541,8 @@ test('it declares exchange and queue on first operation', function (): void {
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -590,10 +590,10 @@ test('it uses configured exchange type for declaration', function (): void {
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'fanout-exchange',
-        type: ExchangeType::Fanout,
-        durable: false,
-        autoDelete: true,
+        'fanout-exchange',
+        ExchangeType::Fanout,
+        false,
+        true,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -615,8 +615,8 @@ test('it queues delayed job in a delay queue with the delay as its TTL', functio
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -651,7 +651,7 @@ test('it publishes a job pushed later to a delay queue named after its delay in 
     $channel = createMockChannel();
     $queue = new RabbitmqQueue(
         createTestableRabbitmqConnection($channel),
-        new ExchangeConfig(name: 'test-exchange', type: ExchangeType::Direct),
+        new ExchangeConfig('test-exchange', ExchangeType::Direct),
         createRabbitmqTestEnvelope(),
     );
 
@@ -665,7 +665,7 @@ test('it keeps a sub-second delay in the delay queue name and TTL', function ():
     $channel = createMockChannel();
     $queue = new RabbitmqQueue(
         createTestableRabbitmqConnection($channel),
-        new ExchangeConfig(name: 'test-exchange', type: ExchangeType::Direct),
+        new ExchangeConfig('test-exchange', ExchangeType::Direct),
         createRabbitmqTestEnvelope(),
     );
 
@@ -696,8 +696,8 @@ test('it declares delay queue with dead letter exchange configuration', function
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -824,8 +824,8 @@ test('it returns job ID for delayed job', function (): void {
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -862,11 +862,11 @@ test('it releases job back to queue immediately when no delay', function (): voi
     );
     $amqpMessage->setDeliveryTag(55);
 
-    $channel = createMockChannel(basicGetReturn: $amqpMessage);
+    $channel = createMockChannel($amqpMessage);
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, $envelope);
@@ -907,11 +907,11 @@ test('it releases job with delay via delay queue mechanism', function (): void {
     );
     $amqpMessage->setDeliveryTag(66);
 
-    $channel = createMockChannel(basicGetReturn: $amqpMessage);
+    $channel = createMockChannel($amqpMessage);
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, $envelope);
@@ -1038,8 +1038,8 @@ test('it returns false when releasing unknown job ID', function (): void {
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $unknownJob = new TestJob('never popped');
@@ -1062,8 +1062,8 @@ test('it returns queue size via passive declare', function (): void {
     $channel = createMockChannel(queueMessageCount: 7);
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -1085,8 +1085,8 @@ test('it declares the queue before reading its size', function (): void {
     $channel = createMockChannel(queueMessageCount: 3);
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -1106,8 +1106,8 @@ test('it lets a connection error out of size()', function (): void {
     $channel = createMockChannel(passiveDeclareThrows: true);
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -1119,8 +1119,8 @@ test('it clears all messages from queue via purge', function (): void {
     $channel = createMockChannel(queuePurgeCount: 15);
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -1149,11 +1149,11 @@ test('it verifies the envelope before unserializing in RabbitmqQueue (pop/consum
     );
     $amqpMessage->setDeliveryTag(1);
 
-    $channel = createMockChannel(basicGetReturn: $amqpMessage);
+    $channel = createMockChannel($amqpMessage);
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, $envelope);
@@ -1221,7 +1221,7 @@ function createPoisonTestQueue(
 ): RabbitmqQueue {
     return new RabbitmqQueue(
         createTestableRabbitmqConnection($channel),
-        new ExchangeConfig(name: 'test-exchange', type: ExchangeType::Direct),
+        new ExchangeConfig('test-exchange', ExchangeType::Direct),
         $envelope ?? createRabbitmqTestEnvelope(),
     );
 }
@@ -1368,7 +1368,7 @@ describe('poison messages', function (): void {
         $channel = createMockChannel();
         $channel->basicGetMessages = [validRabbitmqMessage('kept', 2)];
         $envelope = new JobEnvelope(
-            EncryptionConfigs::create(key: base64_encode(str_repeat('n', 32)), previousKeys: ['not*base64']),
+            EncryptionConfigs::create(base64_encode(str_repeat('n', 32)), ['not*base64']),
         );
         $queue = createPoisonTestQueue($channel, $envelope);
 
@@ -1474,11 +1474,11 @@ test(
         );
         $amqpMessage->setDeliveryTag(10);
 
-        $channel = createMockChannel(basicGetReturn: $amqpMessage);
+        $channel = createMockChannel($amqpMessage);
         $connection = createTestableRabbitmqConnection($channel);
         $exchangeConfig = new ExchangeConfig(
-            name: 'test-exchange',
-            type: ExchangeType::Direct,
+            'test-exchange',
+            ExchangeType::Direct,
         );
 
         $queue = new RabbitmqQueue($connection, $exchangeConfig, $envelope);
@@ -1528,11 +1528,11 @@ test(
             );
             $amqpMessage->setDeliveryTag($i + 1);
 
-            $channel = createMockChannel(basicGetReturn: $amqpMessage);
+            $channel = createMockChannel($amqpMessage);
             $connection = createTestableRabbitmqConnection($channel);
             $exchangeConfig = new ExchangeConfig(
-                name: 'test-exchange',
-                type: ExchangeType::Direct,
+                'test-exchange',
+                ExchangeType::Direct,
             );
 
             $queue = new RabbitmqQueue($connection, $exchangeConfig, $envelope);
@@ -1569,16 +1569,16 @@ test('it releases a job back to its originating queue, not the hardcoded default
     );
     $amqpMessage->setDeliveryTag(20);
 
-    $channel = createMockChannel(basicGetReturn: $amqpMessage);
+    $channel = createMockChannel($amqpMessage);
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     // Pop from a non-default queue
     $queue = new RabbitmqQueue($connection, $exchangeConfig, $envelope);
-    $popped = $queue->pop(queue: 'custom-queue');
+    $popped = $queue->pop('custom-queue');
 
     // Release with delay=0 (immediate republish path)
     $queue->release($popped, Duration::fromSeconds(0));
@@ -1604,16 +1604,16 @@ test('it derives the delay queue name from the originating queue when releasing 
     );
     $amqpMessage->setDeliveryTag(30);
 
-    $channel = createMockChannel(basicGetReturn: $amqpMessage);
+    $channel = createMockChannel($amqpMessage);
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     // Pop from a non-default queue
     $queue = new RabbitmqQueue($connection, $exchangeConfig, $envelope);
-    $popped = $queue->pop(queue: 'priority-queue');
+    $popped = $queue->pop('priority-queue');
 
     // Release with delay — delay queue should be derived from originating queue
     $queue->release($popped, Duration::fromSeconds(30));
@@ -1640,8 +1640,8 @@ test('it declares each distinct queue (a second queue name triggers its own queu
     $channel = createMockChannel();
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, createRabbitmqTestEnvelope());
@@ -1684,11 +1684,11 @@ test('it preserves the job id when republishing a released job', function (): vo
     );
     $amqpMessage->setDeliveryTag(40);
 
-    $channel = createMockChannel(basicGetReturn: $amqpMessage);
+    $channel = createMockChannel($amqpMessage);
     $connection = createTestableRabbitmqConnection($channel);
     $exchangeConfig = new ExchangeConfig(
-        name: 'test-exchange',
-        type: ExchangeType::Direct,
+        'test-exchange',
+        ExchangeType::Direct,
     );
 
     $queue = new RabbitmqQueue($connection, $exchangeConfig, $envelope);
@@ -1764,7 +1764,7 @@ test(
 test('it gives a pushed job the id from the injected JobIdGenerator', function (): void {
     $queue = new RabbitmqQueue(
         createTestableRabbitmqConnection(createMockChannel()),
-        new ExchangeConfig(name: 'test-exchange', type: ExchangeType::Direct),
+        new ExchangeConfig('test-exchange', ExchangeType::Direct),
         createRabbitmqTestEnvelope(),
         jobIdGenerator: new FixedRabbitmqJobIdGenerator(),
     );

@@ -25,8 +25,8 @@ readonly class HiddenCursorItem implements JsonSerializable
 
 it('implements CursorPaginatorInterface', function () {
     $paginator = new CursorPaginator(
-        items: ['a', 'b'],
-        perPage: 10,
+        ['a', 'b'],
+        10,
     );
 
     expect($paginator)->toBeInstanceOf(CursorPaginatorInterface::class);
@@ -38,11 +38,11 @@ it('creates CursorPaginator with items, perPage, and cursor objects', function (
     $prevCursor = new Cursor(['id' => 1]);
 
     $paginator = new CursorPaginator(
-        items: ['a', 'b', 'c'],
-        perPage: 10,
-        cursor: $currentCursor,
-        nextCursor: $nextCursor,
-        previousCursor: $prevCursor,
+        ['a', 'b', 'c'],
+        10,
+        $currentCursor,
+        $nextCursor,
+        $prevCursor,
     );
 
     expect($paginator->items())->toBe(['a', 'b', 'c'])
@@ -54,8 +54,8 @@ it('creates CursorPaginator with items, perPage, and cursor objects', function (
 
 it('returns hasMorePages true when nextCursor exists', function () {
     $paginator = new CursorPaginator(
-        items: ['a', 'b'],
-        perPage: 10,
+        ['a', 'b'],
+        10,
         nextCursor: new Cursor(['id' => 42]),
     );
 
@@ -64,8 +64,8 @@ it('returns hasMorePages true when nextCursor exists', function () {
 
 it('returns hasMorePages false when nextCursor is null', function () {
     $paginator = new CursorPaginator(
-        items: ['a', 'b'],
-        perPage: 10,
+        ['a', 'b'],
+        10,
     );
 
     expect($paginator->hasMorePages())->toBeFalse();
@@ -77,11 +77,11 @@ it('returns current cursor, next cursor, and previous cursor', function () {
     $prev = new Cursor(['id' => 1]);
 
     $paginator = new CursorPaginator(
-        items: ['a'],
-        perPage: 10,
-        cursor: $current,
-        nextCursor: $next,
-        previousCursor: $prev,
+        ['a'],
+        10,
+        $current,
+        $next,
+        $prev,
     );
 
     expect($paginator->cursor())->toBe($current)
@@ -91,8 +91,8 @@ it('returns current cursor, next cursor, and previous cursor', function () {
 
 it('handles first page with null current cursor and null previous cursor', function () {
     $paginator = new CursorPaginator(
-        items: ['a', 'b', 'c'],
-        perPage: 10,
+        ['a', 'b', 'c'],
+        10,
         nextCursor: new Cursor(['id' => 3]),
     );
 
@@ -103,9 +103,9 @@ it('handles first page with null current cursor and null previous cursor', funct
 
 it('handles last page with null next cursor', function () {
     $paginator = new CursorPaginator(
-        items: ['a', 'b'],
-        perPage: 10,
-        cursor: new Cursor(['id' => 90]),
+        ['a', 'b'],
+        10,
+        new Cursor(['id' => 90]),
         previousCursor: new Cursor(['id' => 80]),
     );
 
@@ -116,23 +116,23 @@ it('handles last page with null next cursor', function () {
 
 it('throws PaginationException for invalid perPage value', function () {
     new CursorPaginator(
-        items: [],
-        perPage: 0,
+        [],
+        0,
     );
 })->throws(PaginationException::class);
 
 it('throws PaginationException for negative perPage value', function () {
     new CursorPaginator(
-        items: [],
-        perPage: -5,
+        [],
+        -5,
     );
 })->throws(PaginationException::class);
 
 it('works correctly with empty items array', function () {
     $paginator = new CursorPaginator(
-        items: [],
-        perPage: 10,
-        cursor: new Cursor(['id' => 100]),
+        [],
+        10,
+        new Cursor(['id' => 100]),
         previousCursor: new Cursor(['id' => 90]),
     );
 
@@ -142,8 +142,8 @@ it('works correctly with empty items array', function () {
 
 it('leaves a hidden property out of the items of a paginator', function () {
     $paginator = new CursorPaginator(
-        items: [new HiddenCursorItem(name: 'Alice', password: 'secret')],
-        perPage: 1,
+        [new HiddenCursorItem('Alice', 'secret')],
+        1,
     );
     $expected = '{"items":[{"name":"Alice"}],"meta":{"per_page":1,"has_more":false},'
         . '"links":{"previous":null,"next":null}}';
@@ -154,10 +154,10 @@ it('leaves a hidden property out of the items of a paginator', function () {
 
 it('encodes a cursor paginator as its toArray form', function () {
     $paginator = new CursorPaginator(
-        items: ['a', 'b'],
-        perPage: 2,
-        cursor: new Cursor(['id' => 1]),
-        nextCursor: new Cursor(['id' => 3]),
+        ['a', 'b'],
+        2,
+        new Cursor(['id' => 1]),
+        new Cursor(['id' => 3]),
     );
     $expected = '{"items":["a","b"],"meta":{"per_page":2,"has_more":true},"links":{"previous":null,"next":"eyJpZCI6M30"}}';
 

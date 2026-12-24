@@ -89,11 +89,11 @@ readonly class ConnectionUserProvider implements UserProviderInterface
         }
 
         return new SessionVersionUser(
-            id: $row['id'],
-            sessionVersion: $row['session_version'],
-            password: $row['password'] ?? 'hashed-password',
-            rememberToken: $row['remember_token'],
-            rememberTokenExpiresAt: $row['remember_token_expires_at'] === null
+            $row['id'],
+            $row['session_version'],
+            $row['password'] ?? 'hashed-password',
+            $row['remember_token'],
+            $row['remember_token_expires_at'] === null
                 ? null
                 : new DateTimeImmutable($row['remember_token_expires_at']),
         );

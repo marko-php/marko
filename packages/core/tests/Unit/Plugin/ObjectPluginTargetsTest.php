@@ -115,8 +115,8 @@ function optContainer(
 
     foreach ($hooks as [$target, $pluginClass, $methods]) {
         $registry->register(new PluginDefinition(
-            pluginClass: $pluginClass,
-            targetClass: $target,
+            $pluginClass,
+            $target,
             afterMethods: array_fill_keys($methods, ['pluginMethod' => 'run']),
         ));
     }
@@ -285,8 +285,8 @@ it('never builds a wrapper for a class that has only an order list', function ()
         PHP);
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: OPT_A::class,
-        targetClass: 'OPT_ListOnly_Shop',
+        OPT_A::class,
+        'OPT_ListOnly_Shop',
         afterMethods: ['name' => ['pluginMethod' => 'run']],
     ));
     $registry->setArrangement(new PluginArrangement(classLists: [
@@ -357,13 +357,13 @@ describe('Plugins on a class and on its interface', function (): void {
         optShop('Subject');
         $registry = new PluginRegistry();
         $registry->register(new PluginDefinition(
-            pluginClass: OPT_A::class,
-            targetClass: 'OPT_Subject_Shop',
+            OPT_A::class,
+            'OPT_Subject_Shop',
             afterMethods: ['name' => ['pluginMethod' => 'run']],
         ));
         $registry->register(new PluginDefinition(
-            pluginClass: OPT_Subject::class,
-            targetClass: 'OPT_Subject_RealShop',
+            OPT_Subject::class,
+            'OPT_Subject_RealShop',
             afterMethods: ['name' => ['pluginMethod' => 'run', 'subject' => true]],
         ));
         $container = new Container();
@@ -389,14 +389,14 @@ describe('Plugins on a class and on its interface', function (): void {
         optShop('Stop');
         $registry = new PluginRegistry();
         $registry->register(new PluginDefinition(
-            pluginClass: OPT_Stop::class,
-            targetClass: 'OPT_Stop_Shop',
-            beforeMethods: ['name' => ['pluginMethod' => 'stop']],
+            OPT_Stop::class,
+            'OPT_Stop_Shop',
+            ['name' => ['pluginMethod' => 'stop']],
         ));
         $registry->register(new PluginDefinition(
-            pluginClass: OPT_Count::class,
-            targetClass: 'OPT_Stop_RealShop',
-            beforeMethods: ['name' => ['pluginMethod' => 'count']],
+            OPT_Count::class,
+            'OPT_Stop_RealShop',
+            ['name' => ['pluginMethod' => 'count']],
         ));
         $container = new Container();
         $container->setPluginInterceptor(
@@ -416,8 +416,8 @@ describe('Plugins on a class and on its interface', function (): void {
             class {n}Replacement extends {n}Base {}
             PHP);
         $definition = fn (string $pluginClass, string $target): PluginDefinition => new PluginDefinition(
-            pluginClass: $pluginClass,
-            targetClass: "OPT_Replaced_$target",
+            $pluginClass,
+            "OPT_Replaced_$target",
             afterMethods: ['name' => ['pluginMethod' => 'run']],
         );
         $preferences = new PreferenceRegistry();
@@ -425,8 +425,8 @@ describe('Plugins on a class and on its interface', function (): void {
         // Without the list, the vendor plugin on the replaced class would run before the app plugin
         $arrangement = new PluginArranger()->arrange(
             [
-                new ModuleManifest(name: 'acme/shop', version: '1.0.0', source: 'vendor'),
-                new ModuleManifest(name: 'app/store', version: '1.0.0', source: 'app', plugins: [
+                new ModuleManifest('acme/shop', '1.0.0', source: 'vendor'),
+                new ModuleManifest('app/store', '1.0.0', source: 'app', plugins: [
                     'OPT_Replaced_Replacement' => [
                         'name' => ['after' => [OPT_C::class, OPT_B::class, OtherPlugins::class]],
                     ],

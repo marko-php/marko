@@ -6,10 +6,10 @@ use Marko\Routing\RouteDefinition;
 
 it('RouteDefinition stores HTTP method', function () {
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'PostController',
+        'index',
     );
 
     expect($route->method)->toBe('GET');
@@ -17,10 +17,10 @@ it('RouteDefinition stores HTTP method', function () {
 
 it('RouteDefinition stores path pattern', function () {
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts/{id}',
-        controller: 'PostController',
-        action: 'show',
+        'GET',
+        '/posts/{id}',
+        'PostController',
+        'show',
     );
 
     expect($route->path)->toBe('/posts/{id}');
@@ -28,10 +28,10 @@ it('RouteDefinition stores path pattern', function () {
 
 it('RouteDefinition stores controller class name', function () {
     $route = new RouteDefinition(
-        method: 'POST',
-        path: '/posts',
-        controller: 'App\\Http\\Controllers\\PostController',
-        action: 'store',
+        'POST',
+        '/posts',
+        'App\\Http\\Controllers\\PostController',
+        'store',
     );
 
     expect($route->controller)->toBe('App\\Http\\Controllers\\PostController');
@@ -39,10 +39,10 @@ it('RouteDefinition stores controller class name', function () {
 
 it('RouteDefinition stores method name', function () {
     $route = new RouteDefinition(
-        method: 'PUT',
-        path: '/posts/{id}',
-        controller: 'PostController',
-        action: 'update',
+        'PUT',
+        '/posts/{id}',
+        'PostController',
+        'update',
     );
 
     expect($route->action)->toBe('update');
@@ -50,11 +50,11 @@ it('RouteDefinition stores method name', function () {
 
 it('RouteDefinition stores middleware array', function () {
     $route = new RouteDefinition(
-        method: 'DELETE',
-        path: '/posts/{id}',
-        controller: 'PostController',
-        action: 'destroy',
-        middleware: ['AuthMiddleware', 'LoggingMiddleware'],
+        'DELETE',
+        '/posts/{id}',
+        'PostController',
+        'destroy',
+        ['AuthMiddleware', 'LoggingMiddleware'],
     );
 
     expect($route->middleware)->toBe(['AuthMiddleware', 'LoggingMiddleware']);
@@ -62,10 +62,10 @@ it('RouteDefinition stores middleware array', function () {
 
 it('RouteDefinition extracts parameter names from path', function () {
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/users/{userId}/posts/{postId}',
-        controller: 'PostController',
-        action: 'show',
+        'GET',
+        '/users/{userId}/posts/{postId}',
+        'PostController',
+        'show',
     );
 
     expect($route->parameters)->toBe(['userId', 'postId']);
@@ -73,10 +73,10 @@ it('RouteDefinition extracts parameter names from path', function () {
 
 it('RouteDefinition with path /posts/{id} has parameter id', function () {
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts/{id}',
-        controller: 'PostController',
-        action: 'show',
+        'GET',
+        '/posts/{id}',
+        'PostController',
+        'show',
     );
 
     expect($route->parameters)->toBe(['id']);
@@ -84,10 +84,10 @@ it('RouteDefinition with path /posts/{id} has parameter id', function () {
 
 it('RouteDefinition with path /posts/{id}/comments/{commentId} has parameters id and commentId', function () {
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts/{id}/comments/{commentId}',
-        controller: 'CommentController',
-        action: 'show',
+        'GET',
+        '/posts/{id}/comments/{commentId}',
+        'CommentController',
+        'show',
     );
 
     expect($route->parameters)->toBe(['id', 'commentId']);
@@ -95,10 +95,10 @@ it('RouteDefinition with path /posts/{id}/comments/{commentId} has parameters id
 
 it('RouteDefinition with no parameters has empty parameter array', function () {
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts',
-        controller: 'PostController',
-        action: 'index',
+        'GET',
+        '/posts',
+        'PostController',
+        'index',
     );
 
     expect($route->parameters)->toBe([]);
@@ -106,10 +106,10 @@ it('RouteDefinition with no parameters has empty parameter array', function () {
 
 it('RouteDefinition generates regex pattern for matching', function () {
     $route = new RouteDefinition(
-        method: 'GET',
-        path: '/posts/{id}',
-        controller: 'PostController',
-        action: 'show',
+        'GET',
+        '/posts/{id}',
+        'PostController',
+        'show',
     );
 
     expect($route->regex)->toBe('#^/posts/(?P<id>[^/]+)$#')
@@ -127,16 +127,16 @@ it('RouteDefinition is readonly', function () {
 describe('specificity', function (): void {
     it('marks a route without parameters as static', function (): void {
         $static = new RouteDefinition(
-            method: 'GET',
-            path: '/shows/live',
-            controller: 'ShowController',
-            action: 'live',
+            'GET',
+            '/shows/live',
+            'ShowController',
+            'live',
         );
         $dynamic = new RouteDefinition(
-            method: 'GET',
-            path: '/shows/{id}',
-            controller: 'ShowController',
-            action: 'show',
+            'GET',
+            '/shows/{id}',
+            'ShowController',
+            'show',
         );
 
         expect($static->isStatic)->toBeTrue()
@@ -144,8 +144,8 @@ describe('specificity', function (): void {
     });
 
     it('counts static segments and static prefix length for dynamic routes', function (): void {
-        $route = new RouteDefinition(method: 'GET', path: '/api/users/{id}/posts', controller: 'C', action: 'a');
-        $mixed = new RouteDefinition(method: 'GET', path: '/files/report.{ext}', controller: 'C', action: 'a');
+        $route = new RouteDefinition('GET', '/api/users/{id}/posts', 'C', 'a');
+        $mixed = new RouteDefinition('GET', '/files/report.{ext}', 'C', 'a');
 
         expect($route->staticSegmentCount)->toBe(3)
             ->and($route->staticPrefixLength)->toBe(strlen('/api/users/'))

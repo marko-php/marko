@@ -298,7 +298,7 @@ HTML;
     ): array {
         $entryData = $manifest[$key] ?? null;
         if (! is_array($entryData)) {
-            throw ViteManifestException::entryNotFound($key, $this->manifestPath());
+            throw ViteManifestException::entryNotFound(entry: $key, manifestPath: $this->manifestPath());
         }
 
         $file = $entryData['file'] ?? null;
@@ -306,7 +306,7 @@ HTML;
             ! is_string($file)
             || $file === ''
         ) {
-            throw ViteManifestException::entryFileInvalid($key, $this->manifestPath());
+            throw ViteManifestException::entryFileInvalid(entry: $key, manifestPath: $this->manifestPath());
         }
 
         return $entryData;
@@ -351,8 +351,8 @@ HTML;
 
         if ($entry === '') {
             throw ViteConfigurationException::empty(
-                'vite.entry',
-                'Set vite.entry in config/vite.php or pass a non-empty entry to Vite::tags().',
+                key: 'vite.entry',
+                suggestion: 'Set vite.entry in config/vite.php or pass a non-empty entry to Vite::tags().',
             );
         }
 
@@ -368,8 +368,8 @@ HTML;
 
         if ($url === '') {
             throw ViteConfigurationException::empty(
-                'vite.dev_server_url',
-                'Set vite.dev_server_url in config/vite.php when vite.use_dev_server is true.',
+                key: 'vite.dev_server_url',
+                suggestion: 'Set vite.dev_server_url in config/vite.php when vite.use_dev_server is true.',
             );
         }
 
@@ -385,7 +385,7 @@ HTML;
         try {
             return $this->config->getString($key);
         } catch (ConfigException $exception) {
-            throw ViteConfigurationException::missingOrInvalid($key, $exception);
+            throw ViteConfigurationException::missingOrInvalid(key: $key, previous: $exception);
         }
     }
 
@@ -398,7 +398,7 @@ HTML;
         try {
             return $this->config->getBool($key);
         } catch (ConfigException $exception) {
-            throw ViteConfigurationException::missingOrInvalid($key, $exception);
+            throw ViteConfigurationException::missingOrInvalid(key: $key, previous: $exception);
         }
     }
 
@@ -412,7 +412,7 @@ HTML;
         try {
             return $this->config->getArray($key);
         } catch (ConfigException $exception) {
-            throw ViteConfigurationException::missingOrInvalid($key, $exception);
+            throw ViteConfigurationException::missingOrInvalid(key: $key, previous: $exception);
         }
     }
 

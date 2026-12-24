@@ -221,8 +221,8 @@ beforeEach(function (): void {
 it('passes the subject first and the result second to an after plugin on an interface target', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: PAS_QueryRecorderPlugin::class,
-        targetClass: PAS_ConnectionInterface::class,
+        PAS_QueryRecorderPlugin::class,
+        PAS_ConnectionInterface::class,
         afterMethods: ['query' => ['pluginMethod' => 'afterQuery', 'subject' => true]],
     ));
 
@@ -245,8 +245,8 @@ it(
     function (): void {
         $registry = new PluginRegistry();
         $registry->register(new PluginDefinition(
-            pluginClass: PAS_CountReaderPlugin::class,
-            targetClass: PAS_Counter::class,
+            PAS_CountReaderPlugin::class,
+            PAS_Counter::class,
             afterMethods: ['bump' => ['pluginMethod' => 'afterBump', 'subject' => true]],
         ));
 
@@ -266,18 +266,18 @@ it(
 it('chains results between after plugins that take the subject and ones that do not', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: PAS_FirstSubjectPlugin::class,
-        targetClass: PAS_Joiner::class,
+        PAS_FirstSubjectPlugin::class,
+        PAS_Joiner::class,
         afterMethods: ['join' => ['pluginMethod' => 'afterJoin', 'subject' => true]],
     ));
     $registry->register(new PluginDefinition(
-        pluginClass: PAS_MiddlePlainPlugin::class,
-        targetClass: PAS_Joiner::class,
+        PAS_MiddlePlainPlugin::class,
+        PAS_Joiner::class,
         afterMethods: ['join' => ['pluginMethod' => 'afterJoin']],
     ));
     $registry->register(new PluginDefinition(
-        pluginClass: PAS_LastSubjectPlugin::class,
-        targetClass: PAS_Joiner::class,
+        PAS_LastSubjectPlugin::class,
+        PAS_Joiner::class,
         afterMethods: ['join' => ['pluginMethod' => 'afterJoin', 'subject' => true]],
     ));
 
@@ -297,8 +297,8 @@ it('chains results between after plugins that take the subject and ones that do 
 it('tells two non-shared instances of the same target apart in one plugin', function (): void {
     $registry = new PluginRegistry();
     $registry->register(new PluginDefinition(
-        pluginClass: PAS_ChannelPlugin::class,
-        targetClass: PAS_Channel::class,
+        PAS_ChannelPlugin::class,
+        PAS_Channel::class,
         afterMethods: ['write' => ['pluginMethod' => 'afterWrite', 'subject' => true]],
     ));
     $container = new Container();

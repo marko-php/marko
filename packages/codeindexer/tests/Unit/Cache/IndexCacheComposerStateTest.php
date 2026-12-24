@@ -76,12 +76,12 @@ function composerStateCache(
     $paths = new ProjectPaths($root);
 
     return new IndexCache(
-        paths: $paths,
-        moduleWalker: new ModuleWalker($paths),
-        attributeParser: new AttributeParser(),
-        configScanner: new ConfigScanner(),
-        templateScanner: new TemplateScanner(),
-        translationScanner: new TranslationScanner(),
+        $paths,
+        new ModuleWalker($paths),
+        new AttributeParser(),
+        new ConfigScanner(),
+        new TemplateScanner(),
+        new TranslationScanner(),
     );
 }
 

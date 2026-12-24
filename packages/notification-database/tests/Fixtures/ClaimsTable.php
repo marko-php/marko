@@ -67,7 +67,7 @@ class ClaimsTable
             $connection,
             $clock,
             DatabaseTimezoneConfig::fromName($timezone),
-            new NotificationDatabaseConfig(claimRetentionDays: $retentionDays),
+            new NotificationDatabaseConfig($retentionDays),
         );
     }
 
@@ -78,6 +78,6 @@ class ClaimsTable
         SqlGeneratorInterface $generator,
         Table $table,
     ): array {
-        return $generator->generateUp(new SchemaDiff(tablesToCreate: ['notification_claims' => $table]));
+        return $generator->generateUp(new SchemaDiff(['notification_claims' => $table]));
     }
 }

@@ -170,7 +170,7 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
         #[SensitiveParameter] array $credentials,
         bool $remember = false,
     ): bool {
-        throw StatelessGuardException::forMethod($this->name, 'attempt');
+        throw StatelessGuardException::forMethod(guard: $this->name, method: 'attempt');
     }
 
     /**
@@ -179,7 +179,7 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
     public function login(
         AuthenticatableInterface $user,
     ): void {
-        throw StatelessGuardException::forMethod($this->name, 'login');
+        throw StatelessGuardException::forMethod(guard: $this->name, method: 'login');
     }
 
     /**
@@ -188,7 +188,7 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
     public function loginById(
         int|string $id,
     ): ?AuthenticatableInterface {
-        throw StatelessGuardException::forMethod($this->name, 'loginById');
+        throw StatelessGuardException::forMethod(guard: $this->name, method: 'loginById');
     }
 
     /**
@@ -196,7 +196,7 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
      */
     public function logout(): void
     {
-        throw StatelessGuardException::forMethod($this->name, 'logout');
+        throw StatelessGuardException::forMethod(guard: $this->name, method: 'logout');
     }
 
     public function getName(): string
@@ -352,10 +352,10 @@ class TokenGuard implements StatelessGuardInterface, AbilityScopedGuardInterface
 
         $this->failureReportedFor = $httpRequest;
         $this->eventDispatcher?->dispatch(new TokenAuthenticationFailedEvent(
-            guard: $this->name,
-            reason: $reason,
-            tokenId: $tokenId,
-            ipAddress: $request->ip(),
+            $this->name,
+            $reason,
+            $tokenId,
+            $request->ip(),
         ));
     }
 }

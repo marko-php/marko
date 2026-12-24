@@ -43,8 +43,8 @@ function makeModuleRepository(
 function makeInnerCollector(): ComponentCollector
 {
     return new ComponentCollector(
-        handleResolver: new HandleResolver(),
-        routeCollection: new RouteCollection(),
+        new HandleResolver(),
+        new RouteCollection(),
     );
 }
 
@@ -66,13 +66,13 @@ it('discovers classes with Component attribute from module src directories', fun
         class TestDiscoverableWidget {}
         PHP);
 
-    $module = new ModuleManifest(name: 'test/module', version: '1.0.0', path: $tmpDir);
+    $module = new ModuleManifest('test/module', '1.0.0', path: $tmpDir);
     $moduleRepository = makeModuleRepository([$module]);
 
     $collector = new DiscoveringComponentCollector(
-        moduleRepository: $moduleRepository,
-        classFileParser: new ClassFileParser(),
-        componentCollector: makeInnerCollector(),
+        $moduleRepository,
+        new ClassFileParser(),
+        makeInnerCollector(),
     );
 
     $collection = $collector->collect([], 'test_handle');
@@ -98,13 +98,13 @@ it('skips classes without Component attribute', function (): void {
         class PlainClass {}
         PHP);
 
-    $module = new ModuleManifest(name: 'test/module', version: '1.0.0', path: $tmpDir);
+    $module = new ModuleManifest('test/module', '1.0.0', path: $tmpDir);
     $moduleRepository = makeModuleRepository([$module]);
 
     $collector = new DiscoveringComponentCollector(
-        moduleRepository: $moduleRepository,
-        classFileParser: new ClassFileParser(),
-        componentCollector: makeInnerCollector(),
+        $moduleRepository,
+        new ClassFileParser(),
+        makeInnerCollector(),
     );
 
     $collection = $collector->collect([], 'test_handle');
@@ -137,13 +137,13 @@ it('skips a file that needs a suggested Marko package that is not installed', fu
         class MissingDepClass extends SomeDependency {}
         PHP);
 
-    $module = new ModuleManifest(name: 'test/module', version: '1.0.0', path: $tmpDir);
+    $module = new ModuleManifest('test/module', '1.0.0', path: $tmpDir);
     $moduleRepository = makeModuleRepository([$module]);
 
     $collector = new DiscoveringComponentCollector(
-        moduleRepository: $moduleRepository,
-        classFileParser: new ClassFileParser(),
-        componentCollector: makeInnerCollector(),
+        $moduleRepository,
+        new ClassFileParser(),
+        makeInnerCollector(),
     );
 
     // Should not throw, should return empty collection
@@ -172,13 +172,13 @@ it('merges explicitly passed class names with discovered classes', function (): 
         class DiscoveredMergeWidget {}
         PHP);
 
-    $module = new ModuleManifest(name: 'test/module', version: '1.0.0', path: $tmpDir);
+    $module = new ModuleManifest('test/module', '1.0.0', path: $tmpDir);
     $moduleRepository = makeModuleRepository([$module]);
 
     $collector = new DiscoveringComponentCollector(
-        moduleRepository: $moduleRepository,
-        classFileParser: new ClassFileParser(),
-        componentCollector: makeInnerCollector(),
+        $moduleRepository,
+        new ClassFileParser(),
+        makeInnerCollector(),
     );
 
     // DiscoverableComponent handles 'test_handle' (explicitly passed, won't match 'merge_handle')
@@ -206,9 +206,9 @@ it('delegates to inner ComponentCollector for handle matching', function (): voi
 
     $innerCollector = makeInnerCollector();
     $collector = new DiscoveringComponentCollector(
-        moduleRepository: $moduleRepository,
-        classFileParser: new ClassFileParser(),
-        componentCollector: $innerCollector,
+        $moduleRepository,
+        new ClassFileParser(),
+        $innerCollector,
     );
 
     // DiscoverableComponent has handle 'test_handle'; passing it explicitly
@@ -227,9 +227,9 @@ it('delegates discoverFromClass to inner collector', function (): void {
     $moduleRepository = makeModuleRepository([]);
 
     $collector = new DiscoveringComponentCollector(
-        moduleRepository: $moduleRepository,
-        classFileParser: new ClassFileParser(),
-        componentCollector: makeInnerCollector(),
+        $moduleRepository,
+        new ClassFileParser(),
+        makeInnerCollector(),
     );
 
     $definition = $collector->discoverFromClass(DiscoverableComponent::class);
@@ -249,13 +249,13 @@ it('handles modules without src directories gracefully', function (): void {
     mkdir($tmpDir, 0755, true);
     // No src/ directory created
 
-    $module = new ModuleManifest(name: 'test/no-src', version: '1.0.0', path: $tmpDir);
+    $module = new ModuleManifest('test/no-src', '1.0.0', path: $tmpDir);
     $moduleRepository = makeModuleRepository([$module]);
 
     $collector = new DiscoveringComponentCollector(
-        moduleRepository: $moduleRepository,
-        classFileParser: new ClassFileParser(),
-        componentCollector: makeInnerCollector(),
+        $moduleRepository,
+        new ClassFileParser(),
+        makeInnerCollector(),
     );
 
     // Should not throw, should return empty collection
@@ -294,15 +294,15 @@ it('scans all modules from ModuleRepositoryInterface', function (): void {
         PHP);
 
     $modules = [
-        new ModuleManifest(name: 'test/module-one', version: '1.0.0', path: $tmpDir1),
-        new ModuleManifest(name: 'test/module-two', version: '1.0.0', path: $tmpDir2),
+        new ModuleManifest('test/module-one', '1.0.0', path: $tmpDir1),
+        new ModuleManifest('test/module-two', '1.0.0', path: $tmpDir2),
     ];
     $moduleRepository = makeModuleRepository($modules);
 
     $collector = new DiscoveringComponentCollector(
-        moduleRepository: $moduleRepository,
-        classFileParser: new ClassFileParser(),
-        componentCollector: makeInnerCollector(),
+        $moduleRepository,
+        new ClassFileParser(),
+        makeInnerCollector(),
     );
 
     $collection = $collector->collect([], 'multi_module_handle');

@@ -39,8 +39,8 @@ class DockSection implements AdminSectionInterface
 PHP);
 
     return new ModuleManifest(
-        name: 'test/dock',
-        version: '1.0.0',
+        'test/dock',
+        '1.0.0',
         path: $tempDir,
     );
 }
@@ -60,10 +60,10 @@ function discoveredAdminSections(
     $discovery = new AdminSectionDiscovery();
 
     return new DiscoveredAdminSections(
-        cachedDiscovery: $cachedDiscovery,
-        adminSectionCacheContributor: new AdminSectionCacheContributor($discovery),
-        adminSectionDiscovery: $discovery,
-        moduleRepository: new ModuleRepository($modules),
+        $cachedDiscovery,
+        new AdminSectionCacheContributor($discovery),
+        $discovery,
+        new ModuleRepository($modules),
     );
 }
 
@@ -71,8 +71,8 @@ describe('DiscoveredAdminSections', function (): void {
     it('returns the cached definitions without scanning when the boot used the cache', function (): void {
         // The module path does not exist: a scan would find nothing.
         $missing = new ModuleManifest(
-            name: 'test/missing',
-            version: '1.0.0',
+            'test/missing',
+            '1.0.0',
             path: sys_get_temp_dir() . '/marko-admin-discovered-missing',
         );
         $sections = discoveredAdminSections(new CachedDiscovery([

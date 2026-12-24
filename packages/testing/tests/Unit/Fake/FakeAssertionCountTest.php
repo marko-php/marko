@@ -219,33 +219,33 @@ function fakeAssertionCountCases(): array
             fn (): Closure => new FakeBroadcaster()->assertNothingBroadcast(...),
         ],
         'FakeFilesystem::assertExists' => [function (): Closure {
-            $disk = new FakeFilesystem(clock: new FakeClock(), public: false);
+            $disk = new FakeFilesystem(new FakeClock(), false);
             $disk->write('a.txt', 'a');
 
             return fn () => $disk->assertExists('a.txt');
         }],
         'FakeFilesystem::assertMissing' => [function (): Closure {
-            $disk = new FakeFilesystem(clock: new FakeClock(), public: false);
+            $disk = new FakeFilesystem(new FakeClock(), false);
 
             return fn () => $disk->assertMissing('a.txt');
         }],
         'FakeFilesystem::assertContent' => [function (): Closure {
-            $disk = new FakeFilesystem(clock: new FakeClock(), public: false);
+            $disk = new FakeFilesystem(new FakeClock(), false);
             $disk->write('a.txt', 'a');
 
             return fn () => $disk->assertContent('a.txt', 'a');
         }],
         'FakeFilesystem::assertDirectoryEmpty' => [function (): Closure {
-            $disk = new FakeFilesystem(clock: new FakeClock(), public: false);
+            $disk = new FakeFilesystem(new FakeClock(), false);
             $disk->makeDirectory('empty');
 
             return fn () => $disk->assertDirectoryEmpty('empty');
         }],
         'FakeFilesystem::assertNoPendingUploads' => [
-            fn (): Closure => new FakeFilesystem(clock: new FakeClock(), public: false)->assertNoPendingUploads(...),
+            fn (): Closure => new FakeFilesystem(new FakeClock(), false)->assertNoPendingUploads(...),
         ],
         'FakeFilesystem::assertWrittenCount' => [function (): Closure {
-            $disk = new FakeFilesystem(clock: new FakeClock(), public: false);
+            $disk = new FakeFilesystem(new FakeClock(), false);
             $disk->write('a.txt', 'a');
 
             return fn () => $disk->assertWrittenCount(1);

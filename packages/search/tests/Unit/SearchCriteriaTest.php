@@ -25,9 +25,9 @@ it('creates SearchCriteria with default empty query', function (): void {
 
 it('builds SearchCriteria with fluent filter builder', function (): void {
     $filter = new SearchFilter(
-        field: 'status',
-        operator: FilterOperator::Equals,
-        value: 'active',
+        'status',
+        FilterOperator::Equals,
+        'active',
     );
 
     $criteria = SearchCriteria::create('test')

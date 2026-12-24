@@ -331,10 +331,10 @@ function createSigner(
     string $key = 'test-signing-key',
 ): CacheValueSigner {
     return new CacheValueSigner(new EncryptionConfig(
-        key: $key,
-        cipher: 'aes-256-gcm',
-        previousKeys: [],
-        aadFallback: true,
+        $key,
+        'aes-256-gcm',
+        [],
+        true,
     ));
 }
 
@@ -413,8 +413,8 @@ function createRedisCacheDriverConfig(
     string $prefix = 'marko:cache:',
 ): RedisCacheConfig {
     return new RedisCacheConfig(
-        connection: $connection,
-        prefix: $prefix,
+        $connection,
+        $prefix,
     );
 }
 
@@ -427,8 +427,8 @@ describe('RedisCacheDriver', function (): void {
     it('stores through the marko/redis connection named by cache-redis.connection', function (): void {
         $mockClient = createMockClient();
         $driver = new RedisCacheDriver(
-            createRedisCacheConnectionFactory(createRedisCacheMockConnection($mockClient), name: 'cache'),
-            createRedisCacheDriverConfig(connection: 'cache', prefix: 'app:'),
+            createRedisCacheConnectionFactory(createRedisCacheMockConnection($mockClient), 'cache'),
+            createRedisCacheDriverConfig('cache', 'app:'),
             createCacheConfig(),
             createSigner(),
             new FakeClock(),
@@ -615,7 +615,7 @@ describe('RedisCacheDriver', function (): void {
     });
 
     it('applies the default ttl Duration when the ttl is null', function (): void {
-        $driver = createDriver($this->mockClient, defaultTtl: 90);
+        $driver = createDriver($this->mockClient, 90);
 
         $driver->set('a', 'v');
         $driver->setMultiple(['b' => 'v']);
@@ -1066,7 +1066,7 @@ describe('RedisCacheDriver', function (): void {
 
     it('applies the default TTL in setMultiple when none is given', function (): void {
         $mockClient = createMockClient();
-        $driver = createDriver($mockClient, defaultTtl: 3600);
+        $driver = createDriver($mockClient, 3600);
 
         $driver->setMultiple(['key1' => 'v1']);
 

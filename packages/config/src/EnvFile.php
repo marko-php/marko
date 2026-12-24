@@ -92,8 +92,8 @@ readonly class EnvFile
 
         if ($realPath === false) {
             throw EnvFileException::unreadable(
-                $this->path(),
-                'the file does not exist or is a link to a missing file',
+                path: $this->path(),
+                reason: 'the file does not exist or is a link to a missing file',
             );
         }
 
@@ -101,7 +101,7 @@ readonly class EnvFile
         try {
             $handle = fopen($realPath, 'r+', context: StreamContext::throwing());
         } catch (StreamException $exception) {
-            throw EnvFileException::notWritable($this->path(), StreamContext::reason($exception));
+            throw EnvFileException::notWritable(path: $this->path(), reason: StreamContext::reason($exception));
         }
 
         try {
@@ -167,7 +167,7 @@ readonly class EnvFile
         if ($reason !== null) {
             unlink($temporaryPath, StreamContext::silent());
 
-            throw EnvFileException::notWritable($this->path(), $reason);
+            throw EnvFileException::notWritable(path: $this->path(), reason: $reason);
         }
 
         try {
@@ -175,7 +175,7 @@ readonly class EnvFile
         } catch (StreamException $exception) {
             unlink($temporaryPath, StreamContext::silent());
 
-            throw EnvFileException::notWritable($this->path(), StreamContext::reason($exception));
+            throw EnvFileException::notWritable(path: $this->path(), reason: StreamContext::reason($exception));
         }
     }
 
@@ -193,7 +193,7 @@ readonly class EnvFile
         try {
             $handle = fopen($temporaryPath, 'x', context: StreamContext::throwing());
         } catch (StreamException $exception) {
-            throw EnvFileException::notWritable($path, StreamContext::reason($exception));
+            throw EnvFileException::notWritable(path: $path, reason: StreamContext::reason($exception));
         }
 
         $isOnDisk = ErrorCapture::run(
@@ -205,7 +205,10 @@ readonly class EnvFile
         fclose($handle);
 
         if (!$isOnDisk) {
-            throw EnvFileException::notWritable($path, $reason ?? 'the content was written only in part');
+            throw EnvFileException::notWritable(
+                path: $path,
+                reason: $reason ?? 'the content was written only in part',
+            );
         }
     }
 
@@ -294,14 +297,14 @@ readonly class EnvFile
         }
 
         if (!$accepts($old)) {
-            throw EnvFileException::previousKeyNotAccepted($name, $previousName);
+            throw EnvFileException::previousKeyNotAccepted(name: $name, previousName: $previousName);
         }
 
         if (
             str_contains($old, ',')
             || trim($old) !== $old
         ) {
-            throw EnvFileException::previousKeyNotStorable($name, $previousName);
+            throw EnvFileException::previousKeyNotStorable(name: $name, previousName: $previousName);
         }
 
         $fileValue = $this->valueOf($contents, $previousName);
@@ -446,7 +449,7 @@ readonly class EnvFile
         $contents = ErrorCapture::run($reason, fn (): string|false => stream_get_contents($handle));
 
         if ($contents === false) {
-            throw EnvFileException::unreadable($this->path(), $reason ?? 'unknown error');
+            throw EnvFileException::unreadable(path: $this->path(), reason: $reason ?? 'unknown error');
         }
 
         return $contents;

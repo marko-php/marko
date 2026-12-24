@@ -353,7 +353,7 @@ it('reports a connect timeout as a failed connection, not as an idle tick', func
         [$amphpSub],
         'app:',
         ['orders'],
-        connection: new RedisPubSubConnection(host: 'redis.example.com', port: 6390),
+        connection: new RedisPubSubConnection('redis.example.com', 6390),
     );
 
     $thrown = readRedisSubscriptionTestFailure($subscription);

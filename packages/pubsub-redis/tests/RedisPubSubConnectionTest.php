@@ -134,7 +134,7 @@ function createSchemeExposingConnection(
         public function __construct(
             string $scheme,
         ) {
-            parent::__construct(host: 'redis.example.com', port: 6380, scheme: $scheme);
+            parent::__construct('redis.example.com', 6380, scheme: $scheme);
         }
 
         public function exposedSocketRedisConnector(): ?RedisConnector

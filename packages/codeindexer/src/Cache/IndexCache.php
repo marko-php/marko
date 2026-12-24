@@ -177,7 +177,11 @@ class IndexCache implements IndexCacheInterface
             } catch (StreamException $e) {
                 // Another process may have created the directory first.
                 if (!is_dir($cacheDir)) {
-                    throw IndexCacheException::cacheDirUnwritable($cacheDir, StreamContext::reason($e), $e);
+                    throw IndexCacheException::cacheDirUnwritable(
+                        path: $cacheDir,
+                        reason: StreamContext::reason($e),
+                        previous: $e,
+                    );
                 }
             }
         }
@@ -195,11 +199,18 @@ class IndexCache implements IndexCacheInterface
                 fn (): int|false => file_put_contents($cachePath, $payload, context: StreamContext::throwing()),
             );
         } catch (StreamException $e) {
-            throw IndexCacheException::cacheDirUnwritable($cachePath, StreamContext::reason($e), $e);
+            throw IndexCacheException::cacheDirUnwritable(
+                path: $cachePath,
+                reason: StreamContext::reason($e),
+                previous: $e,
+            );
         }
 
         if ($written === false) {
-            throw IndexCacheException::cacheDirUnwritable($cachePath, StreamContext::lastReason() ?? $warning);
+            throw IndexCacheException::cacheDirUnwritable(
+                path: $cachePath,
+                reason: StreamContext::lastReason() ?? $warning,
+            );
         }
     }
 
@@ -653,7 +664,11 @@ class IndexCache implements IndexCacheInterface
                     file_exists($cachePath)
                     || is_link($cachePath)
                 ) {
-                    throw IndexCacheException::cacheNotRemovable($cachePath, StreamContext::reason($e), $e);
+                    throw IndexCacheException::cacheNotRemovable(
+                        path: $cachePath,
+                        reason: StreamContext::reason($e),
+                        previous: $e,
+                    );
                 }
             }
         }

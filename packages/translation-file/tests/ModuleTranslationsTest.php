@@ -75,13 +75,13 @@ describe('Module translations', function (): void {
         ]);
 
         $loader = new FileTranslationLoader(
-            basePath: $this->base,
-            modulePaths: [
+            $this->base,
+            [
                 'app/blog' => "$this->base/app/blog",
                 'x/blog' => "$this->base/modules/x/blog",
                 'acme/blog' => "$this->base/vendor/acme/blog",
             ],
-            moduleTiers: ['app/blog' => 2, 'x/blog' => 1, 'acme/blog' => 0],
+            ['app/blog' => 2, 'x/blog' => 1, 'acme/blog' => 0],
         );
 
         expect($loader->load('en', 'messages'))->toBe([
@@ -98,12 +98,12 @@ describe('Module translations', function (): void {
         ]);
 
         $loader = new FileTranslationLoader(
-            basePath: $this->base,
-            modulePaths: [
+            $this->base,
+            [
                 'acme/blog' => "$this->base/vendor/acme/blog",
                 'acme/shop' => "$this->base/vendor/acme/shop",
             ],
-            moduleTiers: ['acme/blog' => 0, 'acme/shop' => 0],
+            ['acme/blog' => 0, 'acme/shop' => 0],
         );
 
         expect($loader->load('en', 'messages'))->toBe([
@@ -117,12 +117,12 @@ describe('Module translations', function (): void {
         moduleTranslationsWrite($this->base, ['en/posts' => ['title' => 'Project title']]);
 
         $loader = new FileTranslationLoader(
-            basePath: $this->base,
-            modulePaths: [
+            $this->base,
+            [
                 'acme/blog' => "$this->base/vendor/acme/blog",
                 'acme/shop' => "$this->base/vendor/acme/shop",
             ],
-            moduleTiers: ['acme/blog' => 0, 'acme/shop' => 0],
+            ['acme/blog' => 0, 'acme/shop' => 0],
         );
 
         expect($loader->load('en', 'posts'))->toBe(['title' => 'Project title']);
@@ -136,12 +136,12 @@ describe('Module translations', function (): void {
             moduleTranslationsWrite($this->base, ['en/posts' => $project]);
 
             $loader = new FileTranslationLoader(
-                basePath: $this->base,
-                modulePaths: [
+                $this->base,
+                [
                     'acme/blog' => "$this->base/vendor/acme/blog",
                     'acme/shop' => "$this->base/vendor/acme/shop",
                 ],
-                moduleTiers: ['acme/blog' => 0, 'acme/shop' => 0],
+                ['acme/blog' => 0, 'acme/shop' => 0],
             );
 
             expect($loader->load('en', 'posts'))->toBe($project);
@@ -172,12 +172,12 @@ describe('Module translations', function (): void {
             moduleTranslationsWrite($this->base, ['en/posts' => ['title' => ['short' => 'Project']]]);
 
             $loader = new FileTranslationLoader(
-                basePath: $this->base,
-                modulePaths: [
+                $this->base,
+                [
                     'acme/blog' => "$this->base/vendor/acme/blog",
                     'acme/shop' => "$this->base/vendor/acme/shop",
                 ],
-                moduleTiers: ['acme/blog' => 0, 'acme/shop' => 0],
+                ['acme/blog' => 0, 'acme/shop' => 0],
             );
 
             expect(fn () => $loader->load('en', 'posts'))->toThrow(TranslationException::class);
@@ -189,9 +189,9 @@ describe('Module translations', function (): void {
         moduleTranslationsWrite("$this->base/elsewhere", ['en/posts' => ['title' => 'Registered title']]);
 
         $loader = new FileTranslationLoader(
-            basePath: $this->base,
-            modulePaths: ['acme/blog' => "$this->base/vendor/acme/blog"],
-            moduleTiers: ['acme/blog' => 0],
+            $this->base,
+            ['acme/blog' => "$this->base/vendor/acme/blog"],
+            ['acme/blog' => 0],
         );
         $loader->addNamespace('blog', "$this->base/elsewhere/lang");
 
@@ -205,12 +205,12 @@ describe('Module translations', function (): void {
             moduleTranslationsWrite("$this->base/vendor/other/blog", ['en/errors' => ['404' => 'Missing']]);
 
             $loader = new FileTranslationLoader(
-                basePath: $this->base,
-                modulePaths: [
+                $this->base,
+                [
                     'acme/blog' => "$this->base/vendor/acme/blog",
                     'other/blog' => "$this->base/vendor/other/blog",
                 ],
-                moduleTiers: ['acme/blog' => 0, 'other/blog' => 0],
+                ['acme/blog' => 0, 'other/blog' => 0],
             );
 
             try {
@@ -234,12 +234,12 @@ describe('Module translations', function (): void {
         moduleTranslationsWrite("$this->base/vendor/other/blog", ['en/errors' => ['404' => 'Missing']]);
 
         $loader = new FileTranslationLoader(
-            basePath: $this->base,
-            modulePaths: [
+            $this->base,
+            [
                 'acme/blog' => "$this->base/vendor/acme/blog",
                 'other/blog' => "$this->base/vendor/other/blog",
             ],
-            moduleTiers: ['acme/blog' => 0, 'other/blog' => 0],
+            ['acme/blog' => 0, 'other/blog' => 0],
         );
 
         try {
@@ -262,13 +262,13 @@ describe('Module translations', function (): void {
         moduleTranslationsWrite("$this->base/app/blog", ['en/errors' => ['404' => ['title' => 'Gone']]]);
 
         $loader = new FileTranslationLoader(
-            basePath: $this->base,
-            modulePaths: [
+            $this->base,
+            [
                 'acme/blog' => "$this->base/vendor/acme/blog",
                 'other/blog' => "$this->base/vendor/other/blog",
                 'app/blog' => "$this->base/app/blog",
             ],
-            moduleTiers: ['acme/blog' => 0, 'other/blog' => 0, 'app/blog' => 2],
+            ['acme/blog' => 0, 'other/blog' => 0, 'app/blog' => 2],
         );
 
         expect($loader->load('en', 'errors', 'blog'))->toBe(['404' => ['title' => 'Gone']]);
@@ -276,9 +276,9 @@ describe('Module translations', function (): void {
 
     it('throws for a namespace that is neither registered nor a module name', function (): void {
         $loader = new FileTranslationLoader(
-            basePath: $this->base,
-            modulePaths: ['acme/blog' => "$this->base/vendor/acme/blog"],
-            moduleTiers: ['acme/blog' => 0],
+            $this->base,
+            ['acme/blog' => "$this->base/vendor/acme/blog"],
+            ['acme/blog' => 0],
         );
 
         expect(fn () => $loader->load('en', 'posts', 'shop'))

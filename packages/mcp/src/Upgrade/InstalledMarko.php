@@ -20,7 +20,7 @@ readonly class InstalledMarko
             return [];
         }
 
-        $data = json_decode((string) file_get_contents($this->installedJsonPath), associative: true);
+        $data = json_decode((string) file_get_contents($this->installedJsonPath), true);
         $packages = $data['packages'] ?? null;
 
         if (! is_array($packages)) {

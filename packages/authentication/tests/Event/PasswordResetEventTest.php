@@ -6,10 +6,10 @@ use Marko\Authentication\Event\PasswordResetEvent;
 use Marko\Testing\Fake\FakeAuthenticatable;
 
 it('creates PasswordResetEvent with user', function () {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
 
     $event = new PasswordResetEvent(
-        user: $user,
+        $user,
     );
 
     expect($event->user)->toBe($user);

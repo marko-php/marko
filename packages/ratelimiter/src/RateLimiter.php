@@ -51,15 +51,15 @@ readonly class RateLimiter implements RateLimiterInterface
             }
 
             return new RateLimitResult(
-                allowed: false,
-                remaining: 0,
-                retryAfter: $retryAfter ?? $decay,
+                false,
+                0,
+                $retryAfter ?? $decay,
             );
         }
 
         return new RateLimitResult(
-            allowed: true,
-            remaining: max(0, $maxAttempts - $count),
+            true,
+            max(0, $maxAttempts - $count),
         );
     }
 

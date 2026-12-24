@@ -142,7 +142,7 @@ function bootSearchWiring(
             ], JSON_THROW_ON_ERROR),
         );
         file_put_contents("$vendorPath/module.php", str_replace('__NS__', $vendorNamespace, $vendorModuleFile));
-        writeSearchWiringClasses($vendorPath, $vendorNamespace, $vendorClasses, load: true);
+        writeSearchWiringClasses($vendorPath, $vendorNamespace, $vendorClasses, true);
     }
 
     $app = Application::boot($project);

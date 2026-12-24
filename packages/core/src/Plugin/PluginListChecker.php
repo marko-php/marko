@@ -59,12 +59,12 @@ readonly class PluginListChecker
         );
 
         return new PluginListStatement(
-            module: $list->module,
-            source: $list->source,
-            targetClass: $list->targetClass,
-            method: $list->method,
-            timing: $list->timing,
-            plugins: array_values($kept),
+            $list->module,
+            $list->source,
+            $list->targetClass,
+            $list->method,
+            $list->timing,
+            array_values($kept),
         );
     }
 
@@ -82,11 +82,11 @@ readonly class PluginListChecker
 
         if ($twice !== null) {
             throw PluginException::duplicateListEntry(
-                $list->module,
-                $moduleFile,
-                $this->subject($list),
-                $twice === OtherPlugins::class ? 'OtherPlugins::class' : "'$twice'",
-                $this->line($list, array_values(array_unique($list->plugins))),
+                module: $list->module,
+                moduleFile: $moduleFile,
+                subject: $this->subject($list),
+                entry: $twice === OtherPlugins::class ? 'OtherPlugins::class' : "'$twice'",
+                line: $this->line($list, array_values(array_unique($list->plugins))),
             );
         }
     }
@@ -100,10 +100,10 @@ readonly class PluginListChecker
     ): void {
         if (!in_array(OtherPlugins::class, $list->plugins, true)) {
             throw PluginException::listWithoutMarker(
-                $list->module,
-                $moduleFile,
-                $this->subject($list),
-                $this->line($list, [...$list->plugins, OtherPlugins::class]),
+                module: $list->module,
+                moduleFile: $moduleFile,
+                subject: $this->subject($list),
+                line: $this->line($list, [...$list->plugins, OtherPlugins::class]),
             );
         }
     }

@@ -136,7 +136,7 @@ describe('MySqlQueryBuilder row locks', function (): void {
     });
 
     it('throws when a lock is used outside a transaction', function (): void {
-        $connection = new RecordingTransactionalConnection(open: false);
+        $connection = new RecordingTransactionalConnection(false);
 
         (new MySqlQueryBuilder($connection))->table('jobs')->lockForUpdate()->get();
     })->throws(LockException::class, "Cannot lock rows of 'jobs' outside a transaction");

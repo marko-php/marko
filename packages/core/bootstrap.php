@@ -16,9 +16,9 @@ return function (
     string $appPath,
 ): Application {
     $app = new Application(
-        vendorPath: $vendorPath,
-        modulesPath: $modulesPath,
-        appPath: $appPath,
+        $vendorPath,
+        $modulesPath,
+        $appPath,
     );
 
     $app->initialize();

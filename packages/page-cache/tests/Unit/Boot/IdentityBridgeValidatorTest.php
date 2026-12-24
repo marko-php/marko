@@ -20,15 +20,15 @@ class PlainClass {}
 ');
 
     $manifest = new ModuleManifest(
-        name: 'app/my-module',
-        version: '1.0.0',
+        'app/my-module',
+        '1.0.0',
         path: $tmpDir,
         source: 'app',
     );
 
     $validator = new IdentityBridgeValidator(
-        classFileParser: new ClassFileParser(),
-        bridgeClass: 'NonExistentBridgeClass',
+        new ClassFileParser(),
+        'NonExistentBridgeClass',
     );
 
     $validator->validate([$manifest]);
@@ -58,16 +58,16 @@ class ' . $uniqueClass . ' implements IdentityInterface {
 ');
 
         $manifest = new ModuleManifest(
-            name: 'app/my-module',
-            version: '1.0.0',
+            'app/my-module',
+            '1.0.0',
             path: $tmpDir,
             source: 'app',
         );
 
         // Use a class that actually exists as the bridge class
         $validator = new IdentityBridgeValidator(
-            classFileParser: new ClassFileParser(),
-            bridgeClass: ClassFileParser::class,
+            new ClassFileParser(),
+            ClassFileParser::class,
         );
 
         $validator->validate([$manifest]);
@@ -98,15 +98,15 @@ class ' . $uniqueClass . ' implements IdentityInterface {
 ');
 
         $manifest = new ModuleManifest(
-            name: 'app/my-module',
-            version: '1.0.0',
+            'app/my-module',
+            '1.0.0',
             path: $tmpDir,
             source: 'app',
         );
 
         $validator = new IdentityBridgeValidator(
-            classFileParser: new ClassFileParser(),
-            bridgeClass: 'NonExistentBridgeClass',
+            new ClassFileParser(),
+            'NonExistentBridgeClass',
         );
 
         $threwException = false;
@@ -140,15 +140,15 @@ class ' . $uniqueClass . ' implements IdentityInterface {
 ');
 
     $manifest = new ModuleManifest(
-        name: 'app/my-module',
-        version: '1.0.0',
+        'app/my-module',
+        '1.0.0',
         path: $tmpDir,
         source: 'app',
     );
 
     $validator = new IdentityBridgeValidator(
-        classFileParser: new ClassFileParser(),
-        bridgeClass: 'NonExistentBridgeClass',
+        new ClassFileParser(),
+        'NonExistentBridgeClass',
     );
 
     $exception = null;
@@ -182,15 +182,15 @@ class ' . $uniqueClass . ' implements IdentityInterface {
 ');
 
     $manifest = new ModuleManifest(
-        name: 'app/my-module',
-        version: '1.0.0',
+        'app/my-module',
+        '1.0.0',
         path: $tmpDir,
         source: 'app',
     );
 
     $validator = new IdentityBridgeValidator(
-        classFileParser: new ClassFileParser(),
-        bridgeClass: 'NonExistentBridgeClass',
+        new ClassFileParser(),
+        'NonExistentBridgeClass',
     );
 
     $exception = null;
@@ -224,15 +224,15 @@ class ' . $uniqueClass . ' implements IdentityInterface {
 ');
 
     $manifest = new ModuleManifest(
-        name: 'marko/some-package',
-        version: '1.0.0',
+        'marko/some-package',
+        '1.0.0',
         path: $tmpDir,
         source: 'vendor',
     );
 
     $validator = new IdentityBridgeValidator(
-        classFileParser: new ClassFileParser(),
-        bridgeClass: 'NonExistentBridgeClass',
+        new ClassFileParser(),
+        'NonExistentBridgeClass',
     );
 
     $validator->validate([$manifest]);
@@ -271,15 +271,15 @@ class ' . $uniqueClass2 . ' implements IdentityInterface {
 ');
 
     $manifest = new ModuleManifest(
-        name: 'app/my-module',
-        version: '1.0.0',
+        'app/my-module',
+        '1.0.0',
         path: $tmpDir,
         source: 'app',
     );
 
     $validator = new IdentityBridgeValidator(
-        classFileParser: new ClassFileParser(),
-        bridgeClass: 'NonExistentBridgeClass',
+        new ClassFileParser(),
+        'NonExistentBridgeClass',
     );
 
     $exceptionCount = 0;

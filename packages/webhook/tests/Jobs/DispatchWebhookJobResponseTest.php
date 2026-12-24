@@ -65,10 +65,10 @@ function webhookJob(
     $job = new DispatchWebhookJob(
         SealedWebhookPayload::seal(
             new WebhookPayload(
-                url: $url,
-                event: 'order.created',
-                data: ['order_id' => 123],
-                secret: 'my-signing-secret',
+                $url,
+                'order.created',
+                ['order_id' => 123],
+                'my-signing-secret',
             ),
             new FakeEncryptor(),
         ),
@@ -155,7 +155,7 @@ describe('DispatchWebhookJob error responses', function (): void {
         ['job' => $job, 'services' => $services, 'queue' => $queue] = webhookJob(
             new ConnectionException('Connection refused'),
             $repository,
-            attemptNumber: 2,
+            2,
         );
 
         $job->handle(...$services);
@@ -190,7 +190,7 @@ describe('DispatchWebhookJob error responses', function (): void {
         ['job' => $job, 'services' => $services, 'queue' => $queue] = webhookJob(
             new HttpResponse(503, 'Service Unavailable'),
             $repository,
-            attemptNumber: 3,
+            3,
         );
 
         $job->handle(...$services);
@@ -216,7 +216,7 @@ describe('DispatchWebhookJob error responses', function (): void {
     });
 
     it('does not resend the webhook when recording a successful delivery fails', function (): void {
-        $repository = new RecordingWebhookAttemptRepository(failOnSave: true);
+        $repository = new RecordingWebhookAttemptRepository(true);
         ['job' => $job, 'services' => $services, 'queue' => $queue, 'http' => $http] = webhookJob(
             new HttpResponse(200, 'OK'),
             $repository,

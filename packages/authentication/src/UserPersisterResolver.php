@@ -80,7 +80,11 @@ class UserPersisterResolver
         string $providerName,
     ): void {
         if (!$user instanceof $interface) {
-            throw UserPersisterException::userMissingInterface($providerName, $user::class, $interface);
+            throw UserPersisterException::userMissingInterface(
+                provider: $providerName,
+                userClass: $user::class,
+                interface: $interface,
+            );
         }
     }
 
@@ -97,8 +101,8 @@ class UserPersisterResolver
             && !array_key_exists($providerName, $providersConfig)
         ) {
             throw UserPersisterException::undefinedPersisterProvider(
-                $providerName,
-                array_map(strval(...), array_keys($providersConfig)),
+                provider: $providerName,
+                configuredProviders: array_map(strval(...), array_keys($providersConfig)),
             );
         }
 
@@ -119,8 +123,8 @@ class UserPersisterResolver
             || !is_a($class, UserPersisterInterface::class, true)
         ) {
             throw UserPersisterException::invalidPersisterClass(
-                $providerName,
-                is_string($class) ? $class : get_debug_type($class),
+                provider: $providerName,
+                class: is_string($class) ? $class : get_debug_type($class),
             );
         }
 

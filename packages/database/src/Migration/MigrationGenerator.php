@@ -54,7 +54,7 @@ class MigrationGenerator
 
         // Separate migrations for each table creation (in dependency order)
         foreach ($this->sortTablesByDependencies($diff->tablesToCreate) as $table) {
-            $migrations[] = ['create', $table->name, new SchemaDiff(tablesToCreate: [$table])];
+            $migrations[] = ['create', $table->name, new SchemaDiff([$table])];
         }
 
         // Separate migrations for each table alteration
@@ -87,8 +87,8 @@ class MigrationGenerator
                 && $downStatements === []
             ) {
                 throw MigrationException::emptyAlterMigration(
-                    $tableName,
-                    array_map(trim(...), $migrationDiff->tablesToAlter[$tableName]->getSummaryLines()),
+                    table: $tableName,
+                    changes: array_map(trim(...), $migrationDiff->tablesToAlter[$tableName]->getSummaryLines()),
                 );
             }
 

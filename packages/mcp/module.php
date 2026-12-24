@@ -40,7 +40,7 @@ return [
         // log driver (syslog, cloudwatch) can implement it. read_log_entries
         // reads through it; the default parses marko/log-file's on-disk format.
         LogReaderInterface::class => fn (ContainerInterface $c): LogReaderInterface => new FileLogReader(
-            logsDir: $c->get(ProjectPaths::class)->base . '/storage/logs',
+            $c->get(ProjectPaths::class)->base . '/storage/logs',
         ),
         McpServer::class => function (ContainerInterface $c): McpServer {
             $server = new McpServer($c->get(JsonRpcProtocol::class));
@@ -81,11 +81,11 @@ return [
             // mcp.console.allow_destructive (MCP_ALLOW_DESTRUCTIVE); the agent's own --force never enables them.
             $server->registerTool(RunConsoleCommandTool::definition(
                 $c->get(MarkoConsoleDispatcher::class),
-                allowedCommands: array_values(array_map(
+                array_values(array_map(
                     strval(...),
                     $config->getArray('mcp.console.allowed_commands'),
                 )),
-                allowDestructive: $config->getBool('mcp.console.allow_destructive'),
+                $config->getBool('mcp.console.allow_destructive'),
             ));
 
             // Writes stay off unless the operator sets mcp.database.allow_writes (MCP_ALLOW_WRITES);
@@ -104,13 +104,13 @@ return [
 
                 $server->registerTool(QueryDatabaseTool::definition(
                     new MarkoQueryConnection($queryConnectionFactory->make($dedicatedSettings)),
-                    writesEnabled: $writesEnabled,
+                    $writesEnabled,
                 ));
             } else {
                 try {
                     $server->registerTool(QueryDatabaseTool::definition(
                         $c->get(MarkoQueryConnection::class),
-                        writesEnabled: $writesEnabled,
+                        $writesEnabled,
                     ));
                 } catch (Throwable) {
                     // marko/database driver not installed — query_database tool unavailable

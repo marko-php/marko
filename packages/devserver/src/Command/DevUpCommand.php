@@ -143,11 +143,11 @@ readonly class DevUpCommand implements CommandInterface
             $output->writeLine("  Starting $label: $command");
             $pid = $startProcess($name, $command);
             $entries[] = new ProcessEntry(
-                name: $name,
-                pid: $pid,
-                command: $command,
-                port: 0,
-                startedAt: date('c'),
+                $name,
+                $pid,
+                $command,
+                0,
+                date('c'),
                 log: $this->processManager->getLogPath($name),
             );
         };
@@ -211,13 +211,13 @@ readonly class DevUpCommand implements CommandInterface
         }
 
         $entries[] = new ProcessEntry(
-            name: 'php',
-            pid: $pid,
-            command: $phpCommand,
-            port: $port,
-            startedAt: date('c'),
-            host: $host->address,
-            log: $this->processManager->getLogPath('php'),
+            'php',
+            $pid,
+            $phpCommand,
+            $port,
+            date('c'),
+            $host->address,
+            $this->processManager->getLogPath('php'),
         );
 
         return $entries;
@@ -241,7 +241,12 @@ readonly class DevUpCommand implements CommandInterface
             return DevServerException::portInUse($port);
         }
 
-        return DevServerException::serverExited($host->address, $port, $exitCode, $serverOutput);
+        return DevServerException::serverExited(
+            host: $host->address,
+            port: $port,
+            exitCode: $exitCode,
+            output: $serverOutput,
+        );
     }
 
     /**
@@ -262,7 +267,7 @@ readonly class DevUpCommand implements CommandInterface
         try {
             $this->processManager->stopAll();
         } catch (DevServerException) {
-            throw DevServerException::rollbackFailed($failure, $this->processManager->getPids());
+            throw DevServerException::rollbackFailed(original: $failure, survivors: $this->processManager->getPids());
         }
 
         throw $failure;

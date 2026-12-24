@@ -47,18 +47,18 @@ function urlSigner(
 ): HmacUrlSigner {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/newsletter/{id:\d+}/unsubscribe',
-        controller: 'C',
-        action: 'unsubscribe',
+        'GET',
+        '/newsletter/{id:\d+}/unsubscribe',
+        'C',
+        'unsubscribe',
         name: 'newsletter.unsubscribe',
     ));
     $routingConfig = urlSignerConfig($config);
 
     return new HmacUrlSigner(
-        urlGenerator: new UrlGenerator($routes, $routingConfig),
-        routingConfig: $routingConfig,
-        clock: $clock ?? new FakeClock('2026-10-31 12:00:00'),
+        new UrlGenerator($routes, $routingConfig),
+        $routingConfig,
+        $clock ?? new FakeClock('2026-10-31 12:00:00'),
     );
 }
 
@@ -91,7 +91,7 @@ function signedRequest(
         $server['CONTENT_TYPE'] = $contentType;
     }
 
-    return new Request(server: $server, query: $query, post: $post, body: $body);
+    return new Request($server, $query, $post, $body);
 }
 
 function withQuery(
@@ -106,12 +106,12 @@ describe('HmacUrlSigner', function (): void {
         $signer = urlSigner();
         $url = $signer->sign('https://shop.example/newsletter?list=weekly');
         $request = new Request(
-            server: [
+            [
                 'REQUEST_METHOD' => 'GET',
                 'REQUEST_URI' => '/newsletter?list=weekly',
                 'HTTP_HOST' => 'internal.local:8080',
             ],
-            query: ['list' => 'weekly', 'signature' => substr($url, strrpos($url, '=') + 1)],
+            ['list' => 'weekly', 'signature' => substr($url, strrpos($url, '=') + 1)],
         );
 
         expect($signer->hasValidSignature($request))->toBeFalse()
@@ -283,7 +283,7 @@ describe('HmacUrlSigner', function (): void {
         $url = $signer->signedRoute(
             'newsletter.unsubscribe',
             ['id' => 7],
-            expiresAt: new DateTimeImmutable('2026-10-31 13:00:00'),
+            new DateTimeImmutable('2026-10-31 13:00:00'),
         );
 
         expect($url)->toContain('expires=' . new DateTimeImmutable('2026-10-31 13:00:00')->getTimestamp())
@@ -301,7 +301,7 @@ describe('HmacUrlSigner', function (): void {
     it('rejects a tampered expiry', function (): void {
         $signer = urlSigner();
         $expiresAt = new DateTimeImmutable('2026-10-31 13:00:00');
-        $url = $signer->signedRoute('newsletter.unsubscribe', ['id' => 7], expiresAt: $expiresAt);
+        $url = $signer->signedRoute('newsletter.unsubscribe', ['id' => 7], $expiresAt);
         $tampered = str_replace(
             'expires=' . $expiresAt->getTimestamp(),
             'expires=' . ($expiresAt->getTimestamp() + 86400),
@@ -318,7 +318,7 @@ describe('HmacUrlSigner', function (): void {
         $url = $signer->signedRoute(
             'newsletter.unsubscribe',
             ['id' => 7],
-            expiresAt: new DateTimeImmutable('2026-10-31 12:30:00'),
+            new DateTimeImmutable('2026-10-31 12:30:00'),
         );
         $clock->travel('+1 hour');
 
@@ -361,9 +361,9 @@ describe('HmacUrlSigner', function (): void {
         $routingConfig = new RoutingConfig(new FakeConfigRepository(['routing.url' => 'https://example.com']));
 
         new HmacUrlSigner(
-            urlGenerator: new UrlGenerator(new RouteCollection(), $routingConfig),
-            routingConfig: $routingConfig,
-            clock: new FakeClock(),
+            new UrlGenerator(new RouteCollection(), $routingConfig),
+            $routingConfig,
+            new FakeClock(),
         )->sign('https://example.com/a');
     })->throws(ConfigNotFoundException::class, 'routing.signing.key');
 

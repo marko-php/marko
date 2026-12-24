@@ -110,7 +110,9 @@ describe('ModuleLoader', function (): void {
         $resolver = $this->createMock(TemplateResolverInterface::class);
         $resolver->expects($this->atLeastOnce())->method('resolve')
             ->with('blog::missing')
-            ->willThrowException(TemplateNotFoundException::forTemplate('blog::missing', []));
+            ->willThrowException(
+                TemplateNotFoundException::forTemplate(templateName: 'blog::missing', searchedPaths: []),
+            );
 
         $loader = new ModuleLoader($resolver);
 
@@ -120,7 +122,9 @@ describe('ModuleLoader', function (): void {
     it('does not throw from exists when the resolver throws TemplateNotFoundException', function (): void {
         $resolver = $this->createStub(TemplateResolverInterface::class);
         $resolver->method('resolve')
-            ->willThrowException(TemplateNotFoundException::forTemplate('blog::nope', []));
+            ->willThrowException(
+                TemplateNotFoundException::forTemplate(templateName: 'blog::nope', searchedPaths: []),
+            );
 
         $loader = new ModuleLoader($resolver);
 

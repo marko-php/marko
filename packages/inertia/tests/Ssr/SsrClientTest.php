@@ -398,8 +398,8 @@ function closedLoopbackUrl(): string
 
 it('accepts Duration timeouts and returns null for a server that cannot be reached', function () {
     $transport = new CurlSsrTransport(
-        timeout: Duration::fromMilliseconds(500),
-        connectTimeout: Duration::fromMilliseconds(200),
+        Duration::fromMilliseconds(500),
+        Duration::fromMilliseconds(200),
     );
 
     expect($transport->post(closedLoopbackUrl(), '{}'))->toBeNull();
@@ -411,7 +411,7 @@ it('accepts Duration timeouts and returns null for a server that cannot be reach
 it('gives up on a silent server after a sub-second timeout', function () {
     $server = stream_socket_server('tcp://127.0.0.1:0');
     $url = 'http://' . stream_socket_get_name($server, false) . '/render';
-    $transport = new CurlSsrTransport(timeout: Duration::fromMilliseconds(300));
+    $transport = new CurlSsrTransport(Duration::fromMilliseconds(300));
 
     $startedAt = hrtime(true);
     $result = $transport->post($url, '{}');
@@ -438,8 +438,8 @@ readonly class CurlOptionsProbe extends CurlSsrTransport
 
 it('never passes a positive timeout to curl as 0', function () {
     $probe = new CurlOptionsProbe(
-        timeout: Duration::fromNanoseconds(1),
-        connectTimeout: Duration::fromNanoseconds(1),
+        Duration::fromNanoseconds(1),
+        Duration::fromNanoseconds(1),
     );
 
     expect($probe->options())->toBe([

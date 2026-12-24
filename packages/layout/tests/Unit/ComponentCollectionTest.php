@@ -16,14 +16,14 @@ function makeDefinition(
     ?string $after = null,
 ): ComponentDefinition {
     return new ComponentDefinition(
-        className: $className,
-        template: 'component.phtml',
-        slot: $slot,
-        handles: ['default'],
-        slots: [],
-        sortOrder: $sortOrder,
-        before: $before,
-        after: $after,
+        $className,
+        'component.phtml',
+        $slot,
+        ['default'],
+        [],
+        $sortOrder,
+        $before,
+        $after,
     );
 }
 
@@ -109,8 +109,8 @@ it('returns components filtered by slot', function (): void {
 
 it('sorts components by sortOrder within a slot', function (): void {
     $collection = new ComponentCollection();
-    $first = makeDefinition('App\Components\FirstComponent', 'header', sortOrder: 10);
-    $second = makeDefinition('App\Components\SecondComponent', 'header', sortOrder: 20);
+    $first = makeDefinition('App\Components\FirstComponent', 'header', 10);
+    $second = makeDefinition('App\Components\SecondComponent', 'header', 20);
     $collection->add($second);
     $collection->add($first);
 
@@ -122,8 +122,8 @@ it('sorts components by sortOrder within a slot', function (): void {
 
 it('respects before constraint over sortOrder when sorting', function (): void {
     $collection = new ComponentCollection();
-    $a = makeDefinition('App\Components\AComponent', 'header', sortOrder: 10);
-    $b = makeDefinition('App\Components\BComponent', 'header', sortOrder: 20, before: 'App\Components\AComponent');
+    $a = makeDefinition('App\Components\AComponent', 'header', 10);
+    $b = makeDefinition('App\Components\BComponent', 'header', 20, 'App\Components\AComponent');
     $collection->add($a);
     $collection->add($b);
 
@@ -135,8 +135,8 @@ it('respects before constraint over sortOrder when sorting', function (): void {
 
 it('respects after constraint over sortOrder when sorting', function (): void {
     $collection = new ComponentCollection();
-    $a = makeDefinition('App\Components\AComponent', 'header', sortOrder: 10);
-    $b = makeDefinition('App\Components\BComponent', 'header', sortOrder: 5, after: 'App\Components\AComponent');
+    $a = makeDefinition('App\Components\AComponent', 'header', 10);
+    $b = makeDefinition('App\Components\BComponent', 'header', 5, after: 'App\Components\AComponent');
     $collection->add($a);
     $collection->add($b);
 
@@ -150,8 +150,8 @@ it(
     'throws AmbiguousSortOrderException when two components have same sortOrder with no before or after constraints',
     function (): void {
         $collection = new ComponentCollection();
-        $a = makeDefinition('App\Components\AComponent', 'header', sortOrder: 10);
-        $b = makeDefinition('App\Components\BComponent', 'header', sortOrder: 10);
+        $a = makeDefinition('App\Components\AComponent', 'header', 10);
+        $b = makeDefinition('App\Components\BComponent', 'header', 10);
         $collection->add($a);
         $collection->add($b);
 
@@ -171,7 +171,7 @@ it('moves a component to a different slot', function (): void {
 
 it('moves a component with a new sortOrder', function (): void {
     $collection = new ComponentCollection();
-    $collection->add(makeDefinition('App\Components\HeaderComponent', 'header', sortOrder: 10));
+    $collection->add(makeDefinition('App\Components\HeaderComponent', 'header', 10));
 
     $collection->move('App\Components\HeaderComponent', 'footer', 99);
 
@@ -190,9 +190,9 @@ it('returns count of components', function (): void {
 
 it('returns components grouped by slot', function (): void {
     $collection = new ComponentCollection();
-    $header1 = makeDefinition('App\Components\HeaderComponent', 'header', sortOrder: 10);
-    $header2 = makeDefinition('App\Components\NavComponent', 'header', sortOrder: 20);
-    $footer = makeDefinition('App\Components\FooterComponent', 'footer', sortOrder: 10);
+    $header1 = makeDefinition('App\Components\HeaderComponent', 'header', 10);
+    $header2 = makeDefinition('App\Components\NavComponent', 'header', 20);
+    $footer = makeDefinition('App\Components\FooterComponent', 'footer', 10);
     $collection->add($header1);
     $collection->add($header2);
     $collection->add($footer);
@@ -209,12 +209,12 @@ it('detects an ambiguous sort-order pair among 17 or more components', function 
 
     // Add 15 components with unique sort orders (10, 20, ..., 150)
     for ($i = 1; $i <= 15; $i++) {
-        $collection->add(makeDefinition("App\\Components\\C{$i}Component", 'main', sortOrder: $i * 10));
+        $collection->add(makeDefinition("App\\Components\\C{$i}Component", 'main', $i * 10));
     }
 
     // Add 2 more components with the same sort order 999 and no before/after — ambiguous pair
-    $collection->add(makeDefinition('App\Components\AmbiguousAComponent', 'main', sortOrder: 999));
-    $collection->add(makeDefinition('App\Components\AmbiguousBComponent', 'main', sortOrder: 999));
+    $collection->add(makeDefinition('App\Components\AmbiguousAComponent', 'main', 999));
+    $collection->add(makeDefinition('App\Components\AmbiguousBComponent', 'main', 999));
 
     // 17 total components; without deterministic pre-scan usort skips the ambiguous pair
     expect(fn () => $collection->forSlot('main'))
@@ -224,8 +224,8 @@ it('detects an ambiguous sort-order pair among 17 or more components', function 
 it('still applies before/after constraints after the ambiguity check', function (): void {
     $collection = new ComponentCollection();
     // A: sortOrder 20, B: sortOrder 10 but must come after A
-    $a = makeDefinition('App\Components\AComponent', 'widget', sortOrder: 20);
-    $b = makeDefinition('App\Components\BComponent', 'widget', sortOrder: 10, after: 'App\Components\AComponent');
+    $a = makeDefinition('App\Components\AComponent', 'widget', 20);
+    $b = makeDefinition('App\Components\BComponent', 'widget', 10, after: 'App\Components\AComponent');
     $collection->add($a);
     $collection->add($b);
 
@@ -240,9 +240,9 @@ it('sorts resolved components by sort order deterministically', function (): voi
     $collection = new ComponentCollection();
     // Components with same sortOrder; B and C have before/after so only A is unresolved
     // Expected order: B (sortOrder 10, before A), A (sortOrder 10), C (sortOrder 10, after A)
-    $a = makeDefinition('App\Components\AComponent', 'footer', sortOrder: 10);
-    $b = makeDefinition('App\Components\BComponent', 'footer', sortOrder: 10, before: 'App\Components\AComponent');
-    $c = makeDefinition('App\Components\CComponent', 'footer', sortOrder: 20);
+    $a = makeDefinition('App\Components\AComponent', 'footer', 10);
+    $b = makeDefinition('App\Components\BComponent', 'footer', 10, 'App\Components\AComponent');
+    $c = makeDefinition('App\Components\CComponent', 'footer', 20);
     $collection->add($c);
     $collection->add($a);
     $collection->add($b);
@@ -256,9 +256,9 @@ it('sorts resolved components by sort order deterministically', function (): voi
 
 it('does not throw when all sort orders are unique', function (): void {
     $collection = new ComponentCollection();
-    $collection->add(makeDefinition('App\Components\AComponent', 'nav', sortOrder: 10));
-    $collection->add(makeDefinition('App\Components\BComponent', 'nav', sortOrder: 20));
-    $collection->add(makeDefinition('App\Components\CComponent', 'nav', sortOrder: 30));
+    $collection->add(makeDefinition('App\Components\AComponent', 'nav', 10));
+    $collection->add(makeDefinition('App\Components\BComponent', 'nav', 20));
+    $collection->add(makeDefinition('App\Components\CComponent', 'nav', 30));
 
     $result = $collection->forSlot('nav');
 
@@ -270,9 +270,9 @@ it(
     function (): void {
         $collection = new ComponentCollection();
         // A and B share sortOrder 10; B has a before constraint, so only A is unresolved
-        $collection->add(makeDefinition('App\Components\AComponent', 'sidebar', sortOrder: 10));
+        $collection->add(makeDefinition('App\Components\AComponent', 'sidebar', 10));
         $collection->add(
-            makeDefinition('App\Components\BComponent', 'sidebar', sortOrder: 10, before: 'App\Components\AComponent'),
+            makeDefinition('App\Components\BComponent', 'sidebar', 10, 'App\Components\AComponent'),
         );
 
         // Should not throw: only one unresolved component at sortOrder 10
@@ -284,8 +284,8 @@ it(
 
 it('throws AmbiguousSortOrderException naming the conflicting components', function (): void {
     $collection = new ComponentCollection();
-    $collection->add(makeDefinition('App\Components\AComponent', 'content', sortOrder: 50));
-    $collection->add(makeDefinition('App\Components\BComponent', 'content', sortOrder: 50));
+    $collection->add(makeDefinition('App\Components\AComponent', 'content', 50));
+    $collection->add(makeDefinition('App\Components\BComponent', 'content', 50));
 
     $exception = null;
 

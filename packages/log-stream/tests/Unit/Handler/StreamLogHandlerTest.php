@@ -17,11 +17,11 @@ function streamRecord(
     string $message = 'Hello',
 ): LogRecord {
     return new LogRecord(
-        level: LogLevel::Info,
-        message: $message,
-        context: [],
-        datetime: new DateTimeImmutable('2026-01-21 09:30:15'),
-        channel: 'app',
+        LogLevel::Info,
+        $message,
+        [],
+        new DateTimeImmutable('2026-01-21 09:30:15'),
+        'app',
     );
 }
 
@@ -80,10 +80,10 @@ it('turns off write buffering on the stream', function (): void {
 it('receives every record that passes the threshold behind the shared Logger', function (): void {
     $stream = fopen('php://memory', 'w+');
     $logger = new Logger(
-        handlers: [new StreamLogHandler($stream, 'php://memory', new LineFormatter())],
-        channel: 'app',
-        minimumLevel: LogLevel::Warning,
-        clock: new FakeClock('2026-01-21 09:30:15'),
+        [new StreamLogHandler($stream, 'php://memory', new LineFormatter())],
+        'app',
+        LogLevel::Warning,
+        new FakeClock('2026-01-21 09:30:15'),
     );
 
     $logger->info('dropped');

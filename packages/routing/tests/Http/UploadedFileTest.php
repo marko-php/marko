@@ -27,11 +27,11 @@ function makeTestUpload(
     file_put_contents($path, $contents);
 
     return new UploadedFile(
-        tempPath: $path,
-        clientFilename: $clientFilename,
-        clientMediaType: $clientMediaType,
-        size: strlen($contents),
-        error: $error,
+        $path,
+        $clientFilename,
+        $clientMediaType,
+        strlen($contents),
+        $error,
     );
 }
 
@@ -42,11 +42,11 @@ describe('UploadedFile', function (): void {
 
     it('exposes client filename, client media type, size, error and temp path', function (): void {
         $file = new UploadedFile(
-            tempPath: '/tmp/php1234',
-            clientFilename: 'avatar.png',
-            clientMediaType: 'image/png',
-            size: 2048,
-            error: UPLOAD_ERR_OK,
+            '/tmp/php1234',
+            'avatar.png',
+            'image/png',
+            2048,
+            UPLOAD_ERR_OK,
         );
 
         expect($file->clientFilename())->toBe('avatar.png')
@@ -128,7 +128,7 @@ describe('UploadedFile', function (): void {
 
     it('detects the real mime type from file contents, ignoring the client media type', function (): void {
         $file = makeTestUpload(
-            contents: base64_decode(UPLOADED_FILE_TEST_PNG),
+            base64_decode(UPLOADED_FILE_TEST_PNG),
             clientFilename: 'innocent.txt',
             clientMediaType: 'text/plain',
         );
@@ -138,11 +138,11 @@ describe('UploadedFile', function (): void {
 
     it('guesses the extension from the real mime type', function (): void {
         $png = makeTestUpload(
-            contents: base64_decode(UPLOADED_FILE_TEST_PNG),
+            base64_decode(UPLOADED_FILE_TEST_PNG),
             clientFilename: 'photo.exe',
             clientMediaType: 'application/octet-stream',
         );
-        $text = makeTestUpload(contents: 'plain words', clientFilename: 'readme.php');
+        $text = makeTestUpload('plain words', clientFilename: 'readme.php');
 
         expect($png->guessExtension())->toBe('png')
             ->and($text->guessExtension())->toBe('txt');

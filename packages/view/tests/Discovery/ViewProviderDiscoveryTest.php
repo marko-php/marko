@@ -26,7 +26,7 @@ function viewProviderDiscoveryModule(
         file_put_contents($file, $source);
     }
 
-    return new ModuleManifest(name: 'test/providers', version: '1.0.0', path: $path);
+    return new ModuleManifest('test/providers', '1.0.0', path: $path);
 }
 
 describe('ViewProviderDiscovery', function (): void {
@@ -157,8 +157,8 @@ PHP,
 
     it('finds nothing in a module without a src directory', function (): void {
         $module = new ModuleManifest(
-            name: 'test/empty',
-            version: '1.0.0',
+            'test/empty',
+            '1.0.0',
             path: sys_get_temp_dir() . '/marko-view-provider-missing-' . bin2hex(random_bytes(4)),
         );
 
@@ -169,7 +169,7 @@ PHP,
     });
 
     it('discovers the route function provider shipped by marko/view', function (): void {
-        $module = new ModuleManifest(name: 'marko/view', version: '1.0.0', path: dirname(__DIR__, 2));
+        $module = new ModuleManifest('marko/view', '1.0.0', path: dirname(__DIR__, 2));
 
         $classes = new ViewProviderDiscovery()->discover([$module]);
 

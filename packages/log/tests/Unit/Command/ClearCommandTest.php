@@ -158,7 +158,7 @@ it('keeps every log file when max_files is 0', function (): void {
     $old = $this->logPath . '/app-old.log';
     touch($old, $clock->now()->getTimestamp() - 400 * 86400);
 
-    $written = runLogClearCommand($this->logPath, ['marko', 'log:clear'], $clock, maxFiles: 0);
+    $written = runLogClearCommand($this->logPath, ['marko', 'log:clear'], $clock, 0);
 
     $remains = file_exists($old);
     array_map(unlink(?), glob($this->logPath . '/*.log'));
@@ -176,7 +176,7 @@ it('clears by the days option when max_files is 0', function (): void {
     touch($old, $clock->now()->getTimestamp() - 5 * 86400);
     touch($recent, $clock->now()->getTimestamp() - 86400);
 
-    $written = runLogClearCommand($this->logPath, ['marko', 'log:clear', '--days=3'], $clock, maxFiles: 0);
+    $written = runLogClearCommand($this->logPath, ['marko', 'log:clear', '--days=3'], $clock, 0);
 
     $remaining = array_map(basename(?), glob($this->logPath . '/*.log'));
     array_map(unlink(?), glob($this->logPath . '/*.log'));

@@ -32,7 +32,7 @@ describe('PgSqlQueryBuilder', function (): void {
 
     it('builds SELECT queries with column selection', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['id' => 1, 'name' => 'John', 'email' => 'john@example.com']],
+            [['id' => 1, 'name' => 'John', 'email' => 'john@example.com']],
         );
 
         $builder = new PgSqlQueryBuilder($connection);
@@ -50,7 +50,7 @@ describe('PgSqlQueryBuilder', function (): void {
 
     it('builds WHERE clauses with parameter binding', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['id' => 1, 'status' => 'active']],
+            [['id' => 1, 'status' => 'active']],
         );
 
         $builder = new PgSqlQueryBuilder($connection);
@@ -68,7 +68,7 @@ describe('PgSqlQueryBuilder', function (): void {
 
     it('builds WHERE IN clauses correctly', function (): void {
         $connection = new MockConnection(
-            queryReturn: [
+            [
                 ['id' => 1, 'name' => 'John'],
                 ['id' => 2, 'name' => 'Jane'],
                 ['id' => 3, 'name' => 'Bob'],
@@ -127,7 +127,7 @@ describe('PgSqlQueryBuilder', function (): void {
 
     it('builds INSERT statements with RETURNING id', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['id' => 42]],
+            [['id' => 42]],
         );
 
         $builder = new PgSqlQueryBuilder($connection);
@@ -180,7 +180,7 @@ describe('PgSqlQueryBuilder', function (): void {
 
     it('returns last insert ID using RETURNING', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['id' => 123]],
+            [['id' => 123]],
         );
 
         $builder = new PgSqlQueryBuilder($connection);
@@ -212,7 +212,7 @@ describe('PgSqlQueryBuilder', function (): void {
 
     it('executes raw queries with parameter binding', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['id' => 1, 'name' => 'John', 'age' => 25]],
+            [['id' => 1, 'name' => 'John', 'age' => 25]],
         );
 
         $builder = new PgSqlQueryBuilder($connection);
@@ -240,7 +240,7 @@ describe('PgSqlQueryBuilder', function (): void {
 
     it('combines two queries with UNION producing deduplicated rows', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['name' => 'Alice'], ['name' => 'Bob']],
+            [['name' => 'Alice'], ['name' => 'Bob']],
         );
 
         $left = new PgSqlQueryBuilder($connection);
@@ -274,7 +274,7 @@ describe('PgSqlQueryBuilder', function (): void {
 
     it('combines two queries with UNION ALL preserving duplicates', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['name' => 'Alice'], ['name' => 'Alice']],
+            [['name' => 'Alice'], ['name' => 'Alice']],
         );
 
         $left = new PgSqlQueryBuilder($connection);
@@ -292,7 +292,7 @@ describe('PgSqlQueryBuilder', function (): void {
 
     it('composes UNION with ORDER BY applied to the combined result', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['name' => 'Alice'], ['name' => 'Bob']],
+            [['name' => 'Alice'], ['name' => 'Bob']],
         );
 
         $left = new PgSqlQueryBuilder($connection);
@@ -310,7 +310,7 @@ describe('PgSqlQueryBuilder', function (): void {
 
     it('composes UNION with LIMIT applied to the combined result', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['name' => 'Alice']],
+            [['name' => 'Alice']],
         );
 
         $left = new PgSqlQueryBuilder($connection);
@@ -328,7 +328,7 @@ describe('PgSqlQueryBuilder', function (): void {
 
     it('parameterizes bindings from both sides of the UNION safely', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['name' => 'Alice'], ['name' => 'Bob']],
+            [['name' => 'Alice'], ['name' => 'Bob']],
         );
 
         $left = new PgSqlQueryBuilder($connection);
@@ -361,13 +361,13 @@ describe('PgSqlQueryBuilder', function (): void {
 
     it('returns the generated key for a table whose primary key is not named id', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['user_id' => 99]],
+            [['user_id' => 99]],
         );
 
         $builder = new PgSqlQueryBuilder($connection);
         $id = $builder
             ->table('user_profiles')
-            ->insert(['name' => 'Alice'], primaryKey: 'user_id');
+            ->insert(['name' => 'Alice'], 'user_id');
 
         expect($connection->lastQuerySql)->toBe(
             'INSERT INTO "user_profiles" ("name") VALUES (?) RETURNING "user_id"',
@@ -377,13 +377,13 @@ describe('PgSqlQueryBuilder', function (): void {
 
     it('emits a RETURNING clause naming the table primary-key column', function (): void {
         $connection = new MockConnection(
-            queryReturn: [['order_uuid' => 42]],
+            [['order_uuid' => 42]],
         );
 
         $builder = new PgSqlQueryBuilder($connection);
         $builder
             ->table('orders')
-            ->insert(['total' => 100], primaryKey: 'order_uuid');
+            ->insert(['total' => 100], 'order_uuid');
 
         expect($connection->lastQuerySql)->toContain('RETURNING "order_uuid"');
     });
@@ -392,7 +392,7 @@ describe('PgSqlQueryBuilder', function (): void {
         'still returns the generated id for a table whose primary key is id (default when no primary key is specified)',
         function (): void {
             $connection = new MockConnection(
-                queryReturn: [['id' => 7]],
+                [['id' => 7]],
             );
 
             $builder = new PgSqlQueryBuilder($connection);
@@ -411,12 +411,12 @@ describe('PgSqlQueryBuilder', function (): void {
         'throws a loud exception when the RETURNING row lacks the expected primary-key column instead of returning zero',
         function (): void {
             $connection = new MockConnection(
-                queryReturn: [['some_other_column' => 5]],
+                [['some_other_column' => 5]],
             );
 
             $builder = new PgSqlQueryBuilder($connection);
 
-            expect(fn () => $builder->table('events')->insert(['name' => 'Launch'], primaryKey: 'event_id'))
+            expect(fn () => $builder->table('events')->insert(['name' => 'Launch'], 'event_id'))
                 ->toThrow(InsertReturningException::class);
         },
     );

@@ -49,10 +49,10 @@ it('advertises tools capability when tools are registered', function (): void {
         }
     };
     $this->server->registerTool(new ToolDefinition(
-        name: 'echo',
-        description: 'Echoes input',
-        inputSchema: ['type' => 'object', 'properties' => ['msg' => ['type' => 'string']]],
-        handler: $handler,
+        'echo',
+        'Echoes input',
+        ['type' => 'object', 'properties' => ['msg' => ['type' => 'string']]],
+        $handler,
     ));
 
     $this->protocol->handleMessage(
@@ -78,10 +78,10 @@ it('serializes tools with empty properties as a JSON object, not a JSON array', 
         }
     };
     $this->server->registerTool(new ToolDefinition(
-        name: 'no_args_tool',
-        description: 'A tool that takes no arguments',
-        inputSchema: ['type' => 'object', 'properties' => []],
-        handler: $handler,
+        'no_args_tool',
+        'A tool that takes no arguments',
+        ['type' => 'object', 'properties' => []],
+        $handler,
     ));
 
     $this->protocol->handleMessage(json_encode(['jsonrpc' => '2.0', 'method' => 'tools/list', 'id' => 1]));
@@ -102,10 +102,10 @@ it('returns all registered tools via tools/list', function (): void {
         }
     };
     $this->server->registerTool(new ToolDefinition(
-        name: 'echo',
-        description: 'Echoes input',
-        inputSchema: ['type' => 'object', 'properties' => ['msg' => ['type' => 'string']]],
-        handler: $handler,
+        'echo',
+        'Echoes input',
+        ['type' => 'object', 'properties' => ['msg' => ['type' => 'string']]],
+        $handler,
     ));
 
     $this->protocol->handleMessage(json_encode(['jsonrpc' => '2.0', 'method' => 'tools/list', 'id' => 2]));
@@ -126,10 +126,10 @@ it('dispatches tools/call to the correct handler by name', function (): void {
         }
     };
     $this->server->registerTool(new ToolDefinition(
-        name: 'greet',
-        description: 'Greets',
-        inputSchema: ['type' => 'object', 'properties' => ['name' => ['type' => 'string']], 'required' => ['name']],
-        handler: $handler,
+        'greet',
+        'Greets',
+        ['type' => 'object', 'properties' => ['name' => ['type' => 'string']], 'required' => ['name']],
+        $handler,
     ));
 
     $this->protocol->handleMessage(
@@ -165,10 +165,10 @@ it('validates tool call arguments against declared schema', function (): void {
         }
     };
     $this->server->registerTool(new ToolDefinition(
-        name: 'search',
-        description: 'Searches',
-        inputSchema: ['type' => 'object', 'properties' => ['q' => ['type' => 'string']], 'required' => ['q']],
-        handler: $handler,
+        'search',
+        'Searches',
+        ['type' => 'object', 'properties' => ['q' => ['type' => 'string']], 'required' => ['q']],
+        $handler,
     ));
 
     // Missing required field 'q'
@@ -194,10 +194,10 @@ it('returns tool result as MCP-formatted content', function (): void {
         }
     };
     $this->server->registerTool(new ToolDefinition(
-        name: 'fetch',
-        description: 'Fetches data',
-        inputSchema: ['type' => 'object', 'properties' => []],
-        handler: $handler,
+        'fetch',
+        'Fetches data',
+        ['type' => 'object', 'properties' => []],
+        $handler,
     ));
 
     $this->protocol->handleMessage(

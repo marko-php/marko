@@ -63,13 +63,16 @@ class FakeDirectUploads implements DirectUploadInterface
         $normalized = new PathNormalizer(BackslashPolicy::Reject)->normalize($path);
 
         if ($normalized === '') {
-            throw PathException::invalidPath($path, 'An upload needs the path of a file, not the disk root');
+            throw PathException::invalidPath(
+                path: $path,
+                reason: 'An upload needs the path of a file, not the disk root',
+            );
         }
 
         if (str_ends_with($path, '/')) {
             throw PathException::invalidPath(
-                $path,
-                'An upload needs the path of a file, not a directory: remove the trailing slash',
+                path: $path,
+                reason: 'An upload needs the path of a file, not a directory: remove the trailing slash',
             );
         }
 
@@ -128,7 +131,7 @@ class FakeDirectUploads implements DirectUploadInterface
         ));
 
         if ($missing !== []) {
-            throw UploadException::partsMissing($session, $missing);
+            throw UploadException::partsMissing(session: $session, missingParts: $missing);
         }
 
         ksort($parts);
@@ -136,10 +139,10 @@ class FakeDirectUploads implements DirectUploadInterface
         foreach ($parts as $partNumber => $contents) {
             if (strlen($contents) !== $session->partLength($partNumber)) {
                 throw UploadException::partSizeMismatch(
-                    $session,
-                    $partNumber,
-                    $session->partLength($partNumber),
-                    strlen($contents),
+                    session: $session,
+                    partNumber: $partNumber,
+                    expected: $session->partLength($partNumber),
+                    actual: strlen($contents),
                 );
             }
         }

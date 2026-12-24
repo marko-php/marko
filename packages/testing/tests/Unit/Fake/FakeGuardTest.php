@@ -17,7 +17,7 @@ it('starts with no authenticated user', function (): void {
 
 it('tracks user state via login and logout', function (): void {
     $guard = new FakeGuard();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
 
     $guard->login($user);
 
@@ -48,7 +48,7 @@ it('records attempt calls with credentials', function (): void {
 it('records the remember flag of each attempt', function (): void {
     $guard = new FakeGuard();
 
-    $guard->attempt(['email' => 'test@example.com', 'password' => 'secret'], remember: true);
+    $guard->attempt(['email' => 'test@example.com', 'password' => 'secret'], true);
     $guard->attempt(['email' => 'other@example.com', 'password' => 'pass']);
 
     expect($guard->attemptRemembers)->toBe([true, false]);
@@ -96,7 +96,7 @@ it('tracks logout calls', function (): void {
 });
 
 it('returns configured guard name', function (): void {
-    $guard = new FakeGuard(name: 'api');
+    $guard = new FakeGuard('api');
 
     expect($guard->getName())->toBe('api');
 });

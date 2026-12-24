@@ -17,10 +17,10 @@ function routeFunctionProvider(): RouteFunctionProvider
 {
     $routes = new RouteCollection();
     $routes->add(new RouteDefinition(
-        method: 'GET',
-        path: '/shows/{id:\d+}',
-        controller: 'C',
-        action: 'show',
+        'GET',
+        '/shows/{id:\d+}',
+        'C',
+        'show',
         name: 'shows.show',
     ));
 

@@ -18,7 +18,7 @@ it('passes image for a gif', function (): void {
 });
 
 it('fails image for a text file named and typed as png', function (): void {
-    $liar = TestUploads::text(clientFilename: 'avatar.png', clientMediaType: 'image/png');
+    $liar = TestUploads::text('avatar.png', 'image/png');
     $rule = new Image();
 
     expect($rule->passes('avatar', $liar, []))->toBeFalse()

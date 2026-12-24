@@ -232,9 +232,9 @@ readonly class Router
 
             if ($request->method() === 'OPTIONS') {
                 return new Response(
-                    body: '',
-                    statusCode: 204,
-                    headers: ['Allow' => implode(', ', $allowedMethods)],
+                    '',
+                    204,
+                    ['Allow' => implode(', ', $allowedMethods)],
                 );
             }
 

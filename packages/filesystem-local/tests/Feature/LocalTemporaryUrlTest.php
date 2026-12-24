@@ -119,12 +119,12 @@ describe('local temporary URLs', function (): void {
 
     it('answers 404 for a disk that does not allow signed URLs', function (string $disk, string $key): void {
         $this->base = temporaryUrlProject(
-            disks: [
+            [
                 'switched_off' => ['driver' => 'local', 'path' => 'storage/off', 'signed_urls' => false],
                 'unflagged' => ['driver' => 'local', 'path' => 'storage/unflagged'],
                 'foreign' => ['driver' => 'foreign', 'signed_urls' => true],
             ],
-            routing: ['signing' => ['key' => $key]],
+            ['signing' => ['key' => $key]],
         )['base'];
         $client = TestClient::boot($this->base);
         // The signature is wrong on purpose: the disk is refused before the signature is looked at.
@@ -245,7 +245,7 @@ describe('local temporary URLs', function (): void {
     });
 
     it('refuses a temporary URL that was changed', function (string $case, int $status): void {
-        $this->base = temporaryUrlProject(disks: ['archive' => [
+        $this->base = temporaryUrlProject(['archive' => [
             'driver' => 'local',
             'path' => 'storage/archive',
             'signed_urls' => true,

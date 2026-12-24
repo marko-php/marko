@@ -53,12 +53,12 @@ test('it stores user ID in session on login', function (): void {
     $session = new FakeSession();
     $session->start();
     $provider = new FakeUserProvider();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     $guard->login($user);
@@ -70,13 +70,13 @@ test('it retrieves user from session', function (): void {
     $session = new FakeSession();
     $session->start();
     $session->set('auth_web_user_id', 42);
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user]);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     $retrievedUser = $guard->user();
@@ -89,13 +89,13 @@ test('it returns true from check when authenticated', function (): void {
     $session = new FakeSession();
     $session->start();
     $session->set('auth_web_user_id', 42);
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user]);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     expect($guard->check())->toBeTrue();
@@ -107,9 +107,9 @@ test('it returns false from check when not authenticated', function (): void {
     $provider = new FakeUserProvider();
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     expect($guard->check())->toBeFalse();
@@ -121,9 +121,9 @@ test('it returns true from guest when not authenticated', function (): void {
     $provider = new FakeUserProvider();
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     expect($guard->guest())->toBeTrue();
@@ -133,13 +133,13 @@ test('it returns false from guest when authenticated', function (): void {
     $session = new FakeSession();
     $session->start();
     $session->set('auth_web_user_id', 42);
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user]);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     expect($guard->guest())->toBeFalse();
@@ -149,13 +149,13 @@ test('it returns user from user method when authenticated', function (): void {
     $session = new FakeSession();
     $session->start();
     $session->set('auth_web_user_id', 42);
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user]);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     expect($guard->user())->toBe($user);
@@ -167,9 +167,9 @@ test('it returns null from user when not authenticated', function (): void {
     $provider = new FakeUserProvider();
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     expect($guard->user())->toBeNull();
@@ -178,13 +178,13 @@ test('it returns null from user when not authenticated', function (): void {
 test('it attempts login with valid credentials', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user]);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     $result = $guard->attempt(['email' => 'test@example.com', 'password' => 'secret']);
@@ -196,13 +196,13 @@ test('it attempts login with valid credentials', function (): void {
 test('it fails attempt with invalid credentials', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user], fn () => false);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     $result = $guard->attempt(['email' => 'test@example.com', 'password' => 'wrong']);
@@ -214,9 +214,9 @@ test('it fails attempt with invalid credentials', function (): void {
 test('it asks the provider to rehash the password after a successful attempt', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user]);
-    $guard = new SessionGuard(session: $session, provider: $provider, name: 'web');
+    $guard = new SessionGuard($session, $provider, 'web');
     $credentials = ['email' => 'test@example.com', 'password' => 'secret'];
 
     $guard->attempt($credentials);
@@ -229,9 +229,9 @@ test('it lets any other exception from the rehash leave attempt()', function ():
     $session->start();
     $provider = new RehashThrowingUserProvider(
         new RuntimeException('Could not save the new hash'),
-        [42 => new FakeAuthenticatable(id: 42)],
+        [42 => new FakeAuthenticatable(42)],
     );
-    $guard = new SessionGuard(session: $session, provider: $provider, name: 'web');
+    $guard = new SessionGuard($session, $provider, 'web');
 
     expect(fn () => $guard->attempt(['email' => 'test@example.com', 'password' => 'secret']))
         ->toThrow(RuntimeException::class, 'Could not save the new hash');
@@ -240,8 +240,8 @@ test('it lets any other exception from the rehash leave attempt()', function ():
 test('it does not rehash the password when the attempt fails', function (): void {
     $session = new FakeSession();
     $session->start();
-    $provider = new FakeUserProvider([42 => new FakeAuthenticatable(id: 42)], fn () => false);
-    $guard = new SessionGuard(session: $session, provider: $provider, name: 'web');
+    $provider = new FakeUserProvider([42 => new FakeAuthenticatable(42)], fn () => false);
+    $guard = new SessionGuard($session, $provider, 'web');
 
     $guard->attempt(['email' => 'test@example.com', 'password' => 'wrong']);
 
@@ -252,13 +252,13 @@ test('it logs out user and clears session', function (): void {
     $session = new FakeSession();
     $session->start();
     $session->set('auth_web_user_id', 42);
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user]);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     // First ensure user is logged in
@@ -279,9 +279,9 @@ test('it regenerates the session ID on logout so the logged-out ID cannot be reu
     $loggedInId = $session->getId();
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: new FakeUserProvider([42 => new FakeAuthenticatable(id: 42)]),
-        name: 'web',
+        $session,
+        new FakeUserProvider([42 => new FakeAuthenticatable(42)]),
+        'web',
     );
 
     $guard->logout();
@@ -310,9 +310,9 @@ test('it dispatches LogoutEvent after the session ID is regenerated', function (
     };
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: new FakeUserProvider([42 => new FakeAuthenticatable(id: 42)]),
-        name: 'web',
+        $session,
+        new FakeUserProvider([42 => new FakeAuthenticatable(42)]),
+        'web',
         eventDispatcher: $dispatcher,
     );
 
@@ -327,9 +327,9 @@ test('it does not regenerate the session when a guest logs out', function (): vo
     $session->start();
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: new FakeUserProvider(),
-        name: 'web',
+        $session,
+        new FakeUserProvider(),
+        'web',
     );
 
     $guard->logout();
@@ -341,12 +341,12 @@ test('it regenerates session ID on login', function (): void {
     $session = new FakeSession();
     $session->start();
     $provider = new FakeUserProvider();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     $guard->login($user);
@@ -357,12 +357,12 @@ test('it regenerates session ID on login', function (): void {
 test('it logs in on an armed session', function (): void {
     $session = new FakeSession();
     $session->arm();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: new FakeUserProvider(),
-        name: 'web',
+        $session,
+        new FakeUserProvider(),
+        'web',
     );
 
     $guard->login($user);
@@ -376,12 +376,12 @@ test('it throws AuthException when session not available', function (): void {
     $session = new FakeSession();
     // started defaults to false, no need to set it
     $provider = new FakeUserProvider();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     $guard->login($user);
@@ -395,20 +395,20 @@ test('it throws AuthException when session not available', function (): void {
 test('it creates remember token on login with remember flag', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user]);
     $cookieJar = new FakeCookieJar();
     $tokenManager = new RememberTokenManager(new FakeClock());
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: $cookieJar,
-        tokenManager: $tokenManager,
+        $session,
+        $provider,
+        'web',
+        $cookieJar,
+        $tokenManager,
     );
 
-    $guard->login($user, remember: true);
+    $guard->login($user, true);
 
     expect($cookieJar->cookies)->toHaveKey('remember_web')
         ->and($cookieJar->cookies['remember_web'])->toBeString()
@@ -418,20 +418,20 @@ test('it creates remember token on login with remember flag', function (): void 
 test('it stores remember token in user provider', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user]);
     $cookieJar = new FakeCookieJar();
     $tokenManager = new RememberTokenManager(new FakeClock());
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: $cookieJar,
-        tokenManager: $tokenManager,
+        $session,
+        $provider,
+        'web',
+        $cookieJar,
+        $tokenManager,
     );
 
-    $guard->login($user, remember: true);
+    $guard->login($user, true);
 
     // Provider should have received a hashed token
     $token = $provider->lastRememberTokenUpdate['token'] ?? null;
@@ -444,7 +444,7 @@ test('it stores remember token in user provider', function (): void {
 test('it authenticates via remember token cookie', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
 
     // Simulate a valid remember token cookie
     $tokenManager = new RememberTokenManager(new FakeClock());
@@ -459,11 +459,11 @@ test('it authenticates via remember token cookie', function (): void {
     $provider = new FakeUserProvider([42 => $user]);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: $cookieJar,
-        tokenManager: $tokenManager,
+        $session,
+        $provider,
+        'web',
+        $cookieJar,
+        $tokenManager,
     );
 
     // When no user is in session, it should check remember cookie
@@ -477,7 +477,7 @@ test('it clears remember token on logout', function (): void {
     $session = new FakeSession();
     $session->start();
     $session->set('auth_web_user_id', 42);
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
 
     // Simulate existing remember token
     $tokenManager = new RememberTokenManager(new FakeClock());
@@ -491,11 +491,11 @@ test('it clears remember token on logout', function (): void {
     $provider = new FakeUserProvider([42 => $user]);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: $cookieJar,
-        tokenManager: $tokenManager,
+        $session,
+        $provider,
+        'web',
+        $cookieJar,
+        $tokenManager,
     );
 
     // First ensure user is logged in
@@ -513,7 +513,7 @@ test('it clears remember token on logout', function (): void {
 test('it regenerates remember token on each use', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
 
     // Simulate a valid remember token cookie
     $tokenManager = new RememberTokenManager(new FakeClock());
@@ -529,11 +529,11 @@ test('it regenerates remember token on each use', function (): void {
     $provider = new FakeUserProvider([42 => $user]);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: $cookieJar,
-        tokenManager: $tokenManager,
+        $session,
+        $provider,
+        'web',
+        $cookieJar,
+        $tokenManager,
     );
 
     // Authenticate via remember cookie
@@ -548,17 +548,17 @@ test('it regenerates remember token on each use', function (): void {
 test('it does not create token when remember is false', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user]);
     $cookieJar = new FakeCookieJar();
     $tokenManager = new RememberTokenManager(new FakeClock());
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: $cookieJar,
-        tokenManager: $tokenManager,
+        $session,
+        $provider,
+        'web',
+        $cookieJar,
+        $tokenManager,
     );
 
     // Login without remember flag (defaults to false)
@@ -571,17 +571,17 @@ test('it does not create token when remember is false', function (): void {
 test('it does not create token when remember is explicitly false', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user]);
     $cookieJar = new FakeCookieJar();
     $tokenManager = new RememberTokenManager(new FakeClock());
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: $cookieJar,
-        tokenManager: $tokenManager,
+        $session,
+        $provider,
+        'web',
+        $cookieJar,
+        $tokenManager,
     );
 
     // Login with explicitly false remember flag
@@ -599,11 +599,11 @@ test('it handles missing remember token gracefully', function (): void {
     $tokenManager = new RememberTokenManager(new FakeClock());
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: $cookieJar,
-        tokenManager: $tokenManager,
+        $session,
+        $provider,
+        'web',
+        $cookieJar,
+        $tokenManager,
     );
 
     // Should return null without errors
@@ -621,11 +621,11 @@ test('it handles invalid remember token cookie format gracefully', function (): 
     $tokenManager = new RememberTokenManager(new FakeClock());
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: $cookieJar,
-        tokenManager: $tokenManager,
+        $session,
+        $provider,
+        'web',
+        $cookieJar,
+        $tokenManager,
     );
 
     // Should return null without errors
@@ -635,7 +635,7 @@ test('it handles invalid remember token cookie format gracefully', function (): 
 test('it handles invalid remember token value gracefully', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
 
     // Set a different token on the user (simulating mismatch)
     $tokenManager = new RememberTokenManager(new FakeClock());
@@ -648,11 +648,11 @@ test('it handles invalid remember token value gracefully', function (): void {
     $provider = new FakeUserProvider([42 => $user]);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: $cookieJar,
-        tokenManager: $tokenManager,
+        $session,
+        $provider,
+        'web',
+        $cookieJar,
+        $tokenManager,
     );
 
     // Should return null because token doesn't validate
@@ -668,11 +668,11 @@ test('it handles user not found by remember token gracefully', function (): void
     $tokenManager = new RememberTokenManager(new FakeClock());
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
-        cookieJar: $cookieJar,
-        tokenManager: $tokenManager,
+        $session,
+        $provider,
+        'web',
+        $cookieJar,
+        $tokenManager,
     );
 
     // Should return null without errors
@@ -683,12 +683,12 @@ test('it uses guard-name-scoped session key format auth_{name}_user_id', functio
     $session = new FakeSession();
     $session->start();
     $provider = new FakeUserProvider();
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'admin',
+        $session,
+        $provider,
+        'admin',
     );
 
     $guard->login($user);
@@ -702,12 +702,12 @@ test('it stores user id under scoped session key on login', function (): void {
     $session = new FakeSession();
     $session->start();
     $provider = new FakeUserProvider();
-    $user = new FakeAuthenticatable(id: 99);
+    $user = new FakeAuthenticatable(99);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'api',
+        $session,
+        $provider,
+        'api',
     );
 
     $guard->login($user);
@@ -720,16 +720,16 @@ test('it stores user id under scoped session key on login', function (): void {
 test('it retrieves user id from scoped session key on check', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 77);
+    $user = new FakeAuthenticatable(77);
     $provider = new FakeUserProvider([77 => $user]);
 
     // Manually set the scoped session key
     $session->set('auth_custom_user_id', 77);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'custom',
+        $session,
+        $provider,
+        'custom',
     );
 
     // check() should find the user via the scoped session key
@@ -741,13 +741,13 @@ test('it retrieves user id from scoped session key on check', function (): void 
 test('it removes scoped session key on logout', function (): void {
     $session = new FakeSession();
     $session->start();
-    $user = new FakeAuthenticatable(id: 55);
+    $user = new FakeAuthenticatable(55);
     $provider = new FakeUserProvider([55 => $user]);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'portal',
+        $session,
+        $provider,
+        'portal',
     );
 
     // Login first
@@ -765,21 +765,21 @@ test('it removes scoped session key on logout', function (): void {
 test('it isolates session state between two guards with different names', function (): void {
     $session = new FakeSession();
     $session->start();
-    $webUser = new FakeAuthenticatable(id: 1);
-    $adminUser = new FakeAuthenticatable(id: 2);
+    $webUser = new FakeAuthenticatable(1);
+    $adminUser = new FakeAuthenticatable(2);
     $webProvider = new FakeUserProvider([1 => $webUser]);
     $adminProvider = new FakeUserProvider([2 => $adminUser]);
 
     $webGuard = new SessionGuard(
-        session: $session,
-        provider: $webProvider,
-        name: 'web',
+        $session,
+        $webProvider,
+        'web',
     );
 
     $adminGuard = new SessionGuard(
-        session: $session,
-        provider: $adminProvider,
-        name: 'admin',
+        $session,
+        $adminProvider,
+        'admin',
     );
 
     // Login web user only
@@ -821,7 +821,7 @@ test('it forgets the cached user without destroying the session', function (): v
         ): ?AuthenticatableInterface {
             $this->retrieveCalls++;
 
-            return new FakeAuthenticatable(id: (int) $identifier);
+            return new FakeAuthenticatable((int) $identifier);
         }
 
         public function retrieveByCredentials(
@@ -857,9 +857,9 @@ test('it forgets the cached user without destroying the session', function (): v
     };
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     $firstUser = $guard->user();
@@ -875,13 +875,13 @@ test('it does not return the previous requests user to an anonymous request', fu
     $session = new FakeSession();
     $session->start();
     $session->set('auth_web_user_id', 42);
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $provider = new FakeUserProvider([42 => $user]);
 
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
-        name: 'web',
+        $session,
+        $provider,
+        'web',
     );
 
     // Request 1: an authenticated user is resolved and cached
@@ -900,12 +900,12 @@ test('it defaults to auth_session_user_id when guard name is session', function 
     $session = new FakeSession();
     $session->start();
     $provider = new FakeUserProvider();
-    $user = new FakeAuthenticatable(id: 33);
+    $user = new FakeAuthenticatable(33);
 
     // Use the default guard name (which is 'session')
     $guard = new SessionGuard(
-        session: $session,
-        provider: $provider,
+        $session,
+        $provider,
     );
 
     $guard->login($user);
@@ -937,9 +937,9 @@ test(
         $currentRequest = new CurrentRequest();
         $currentRequest->set(new Request());
         $guard = new SessionGuard(
-            session: new FakeSession(),
-            provider: new FakeUserProvider(),
-            name: 'web',
+            new FakeSession(),
+            new FakeUserProvider(),
+            'web',
             currentRequest: $currentRequest,
         );
 
@@ -954,11 +954,11 @@ test('it reads an available session when no request is known', function (): void
     $session = new FakeSession();
     $session->arm();
     $session->set('auth_web_user_id', 42);
-    $user = new FakeAuthenticatable(id: 42);
+    $user = new FakeAuthenticatable(42);
     $guard = new SessionGuard(
-        session: $session,
-        provider: new FakeUserProvider([42 => $user]),
-        name: 'web',
+        $session,
+        new FakeUserProvider([42 => $user]),
+        'web',
     );
 
     expect($guard->user())->toBe($user)
@@ -970,11 +970,11 @@ test('it reads an available session when no request is known', function (): void
 test('it does not read the remember cookie outside a request', function (): void {
     $cookieJar = new ReadRecordingCookieJar();
     $guard = new SessionGuard(
-        session: new FakeSession(),
-        provider: new FakeUserProvider(),
-        name: 'web',
-        cookieJar: $cookieJar,
-        tokenManager: new RememberTokenManager(new FakeClock()),
+        new FakeSession(),
+        new FakeUserProvider(),
+        'web',
+        $cookieJar,
+        new RememberTokenManager(new FakeClock()),
     );
 
     expect($guard->check())->toBeFalse()
@@ -985,20 +985,20 @@ test('it does not read the remember cookie outside a request', function (): void
 
 test('it still throws from login outside a request', function (): void {
     $guard = new SessionGuard(
-        session: new FakeSession(),
-        provider: new FakeUserProvider(),
-        name: 'web',
+        new FakeSession(),
+        new FakeUserProvider(),
+        'web',
     );
 
-    expect(fn () => $guard->login(new FakeAuthenticatable(id: 42)))
+    expect(fn () => $guard->login(new FakeAuthenticatable(42)))
         ->toThrow(AuthException::class, 'Session not started');
 });
 
 test('it still throws from logout outside a request', function (): void {
     $guard = new SessionGuard(
-        session: new FakeSession(),
-        provider: new FakeUserProvider(),
-        name: 'web',
+        new FakeSession(),
+        new FakeUserProvider(),
+        'web',
     );
 
     expect(fn () => $guard->logout())->toThrow(AuthException::class, 'no HTTP request is being handled');

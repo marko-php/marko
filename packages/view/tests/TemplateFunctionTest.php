@@ -16,7 +16,7 @@ describe('TemplateFunction', function (): void {
     });
 
     it('can declare its output as safe HTML', function (): void {
-        $function = new TemplateFunction('csrf_field', fn (): string => '<input>', isSafeHtml: true);
+        $function = new TemplateFunction('csrf_field', fn (): string => '<input>', true);
 
         expect($function->isSafeHtml)->toBeTrue();
     });

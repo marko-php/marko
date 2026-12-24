@@ -27,13 +27,13 @@ function mercureBroadcaster(
     ?Duration $timeout = null,
 ): MercureBroadcaster {
     return new MercureBroadcaster(
-        httpClient: $httpClient,
-        mercureJwt: new MercureJwt(),
-        mercureConfig: new MercureConfig(
-            hubUrl: MERCURE_TEST_HUB_URL,
-            publicUrl: 'https://example.com/.well-known/mercure',
-            publisherJwtKey: $publisherJwtKey,
-            publisherJwt: $publisherJwt,
+        $httpClient,
+        new MercureJwt(),
+        new MercureConfig(
+            MERCURE_TEST_HUB_URL,
+            'https://example.com/.well-known/mercure',
+            $publisherJwtKey,
+            $publisherJwt,
             topicPrefix: $topicPrefix,
             timeout: $timeout,
         ),
@@ -126,7 +126,7 @@ describe('MercureBroadcaster', function (): void {
     it('uses the static publisher jwt when configured', function (): void {
         $httpClient = mercureHub();
 
-        mercureBroadcaster($httpClient, publisherJwtKey: '', publisherJwt: 'static.jwt.token')
+        mercureBroadcaster($httpClient, '', 'static.jwt.token')
             ->broadcast('shows.42', 'seat.sold', []);
 
         expect($httpClient)->toHaveSentRequest(
@@ -137,7 +137,7 @@ describe('MercureBroadcaster', function (): void {
     it('throws when no publisher credentials are configured', function (): void {
         $httpClient = new FakeHttpClient();
 
-        expect(fn () => mercureBroadcaster($httpClient, publisherJwtKey: '')->broadcast('a', 'b', []))
+        expect(fn () => mercureBroadcaster($httpClient, '')->broadcast('a', 'b', []))
             ->toThrow(MercureException::class, 'No Mercure publisher credentials are configured')
             ->and($httpClient->requests)->toBeEmpty();
     });

@@ -68,8 +68,8 @@ PHP;
     file_put_contents($tempDir . '/src/CatalogSection.php', $classCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -103,8 +103,8 @@ PHP;
     file_put_contents($tempDir . '/src/SomeHelper.php', $classCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -173,8 +173,8 @@ PHP;
     file_put_contents($tempDir . '/src/UnrelatedService.php', $classCode);
 
     $manifest = new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 
@@ -243,13 +243,13 @@ PHP;
     file_put_contents($tempDir2 . '/src/SalesSection.php', $classCode2);
 
     $manifest1 = new ModuleManifest(
-        name: 'test/catalog',
-        version: '1.0.0',
+        'test/catalog',
+        '1.0.0',
         path: $tempDir1,
     );
     $manifest2 = new ModuleManifest(
-        name: 'test/sales',
-        version: '1.0.0',
+        'test/sales',
+        '1.0.0',
         path: $tempDir2,
     );
 
@@ -328,8 +328,8 @@ function createAdminTestModule(
     }
 
     return new ModuleManifest(
-        name: 'test/module',
-        version: '1.0.0',
+        'test/module',
+        '1.0.0',
         path: $tempDir,
     );
 }
@@ -520,11 +520,11 @@ PHP,
 it('discovers a section marked with the fully-qualified attribute name', function (): void {
     $manifest = createAdminTestModule([
         'QualifiedSection.php' => adminTestSectionSource(
-            namespace: 'AdminDiscoveryTestQualified',
-            className: 'QualifiedSection',
-            id: 'qualified',
-            attribute: '#[\\Marko\\Admin\\Attributes\\AdminSection(id: \'%s\', label: \'%s\')]',
-            imports: '',
+            'AdminDiscoveryTestQualified',
+            'QualifiedSection',
+            'qualified',
+            '#[\\Marko\\Admin\\Attributes\\AdminSection(id: \'%s\', label: \'%s\')]',
+            '',
         ),
     ]);
 
@@ -538,11 +538,11 @@ it('discovers a section marked with the fully-qualified attribute name', functio
 it('discovers a section marked with an aliased attribute import', function (): void {
     $manifest = createAdminTestModule([
         'AliasedSection.php' => adminTestSectionSource(
-            namespace: 'AdminDiscoveryTestAliased',
-            className: 'AliasedSection',
-            id: 'aliased',
-            attribute: '#[Section(id: \'%s\', label: \'%s\')]',
-            imports: "use Marko\\Admin\\Attributes\\AdminSection as Section;\n",
+            'AdminDiscoveryTestAliased',
+            'AliasedSection',
+            'aliased',
+            '#[Section(id: \'%s\', label: \'%s\')]',
+            "use Marko\\Admin\\Attributes\\AdminSection as Section;\n",
         ),
     ]);
 
@@ -556,11 +556,11 @@ it('discovers a section marked with an aliased attribute import', function (): v
 it('discovers a section whose attribute is grouped with another attribute', function (): void {
     $manifest = createAdminTestModule([
         'GroupedSection.php' => adminTestSectionSource(
-            namespace: 'AdminDiscoveryTestGrouped',
-            className: 'GroupedSection',
-            id: 'grouped',
-            attribute: '#[AdminPermission(id: \'grouped.view\'), AdminSection(id: \'%s\', label: \'%s\')]',
-            imports: "use Marko\\Admin\\Attributes\\AdminPermission;\nuse Marko\\Admin\\Attributes\\AdminSection;\n",
+            'AdminDiscoveryTestGrouped',
+            'GroupedSection',
+            'grouped',
+            '#[AdminPermission(id: \'grouped.view\'), AdminSection(id: \'%s\', label: \'%s\')]',
+            "use Marko\\Admin\\Attributes\\AdminPermission;\nuse Marko\\Admin\\Attributes\\AdminSection;\n",
         ),
     ]);
 
@@ -720,7 +720,7 @@ it('throws ModuleException when admin section discovery meets an unreadable sour
     chmod($file, 0000);
 
     try {
-        $manifest = new ModuleManifest(name: 'test/unreadable', version: '1.0.0', path: $tempDir);
+        $manifest = new ModuleManifest('test/unreadable', '1.0.0', path: $tempDir);
 
         expect(fn () => new AdminSectionDiscovery()->discoverInModule($manifest))
             ->toThrow(ModuleException::class, $file);

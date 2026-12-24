@@ -28,10 +28,10 @@ describe('RelationshipType', function (): void {
 describe('RelationshipMetadata', function (): void {
     it('creates metadata for a HasOne relationship', function (): void {
         $metadata = new RelationshipMetadata(
-            propertyName: 'profile',
-            type: RelationshipType::HasOne,
-            relatedClass: 'App\Entity\Profile',
-            foreignKey: 'user_id',
+            'profile',
+            RelationshipType::HasOne,
+            'App\Entity\Profile',
+            'user_id',
         );
 
         expect($metadata->type)->toBe(RelationshipType::HasOne);
@@ -39,10 +39,10 @@ describe('RelationshipMetadata', function (): void {
 
     it('creates metadata for a HasMany relationship', function (): void {
         $metadata = new RelationshipMetadata(
-            propertyName: 'posts',
-            type: RelationshipType::HasMany,
-            relatedClass: 'App\Entity\Post',
-            foreignKey: 'user_id',
+            'posts',
+            RelationshipType::HasMany,
+            'App\Entity\Post',
+            'user_id',
         );
 
         expect($metadata->type)->toBe(RelationshipType::HasMany);
@@ -50,10 +50,10 @@ describe('RelationshipMetadata', function (): void {
 
     it('creates metadata for a BelongsTo relationship', function (): void {
         $metadata = new RelationshipMetadata(
-            propertyName: 'user',
-            type: RelationshipType::BelongsTo,
-            relatedClass: 'App\Entity\User',
-            foreignKey: 'user_id',
+            'user',
+            RelationshipType::BelongsTo,
+            'App\Entity\User',
+            'user_id',
         );
 
         expect($metadata->type)->toBe(RelationshipType::BelongsTo);
@@ -61,12 +61,12 @@ describe('RelationshipMetadata', function (): void {
 
     it('creates metadata for a BelongsToMany relationship with pivot class', function (): void {
         $metadata = new RelationshipMetadata(
-            propertyName: 'tags',
-            type: RelationshipType::BelongsToMany,
-            relatedClass: 'App\Entity\Tag',
-            foreignKey: 'post_id',
-            relatedKey: 'tag_id',
-            pivotClass: 'App\Entity\PostTag',
+            'tags',
+            RelationshipType::BelongsToMany,
+            'App\Entity\Tag',
+            'post_id',
+            'tag_id',
+            'App\Entity\PostTag',
         );
 
         expect($metadata->type)->toBe(RelationshipType::BelongsToMany)
@@ -75,10 +75,10 @@ describe('RelationshipMetadata', function (): void {
 
     it('stores the property name the relationship is defined on', function (): void {
         $metadata = new RelationshipMetadata(
-            propertyName: 'profile',
-            type: RelationshipType::HasOne,
-            relatedClass: 'App\Entity\Profile',
-            foreignKey: 'user_id',
+            'profile',
+            RelationshipType::HasOne,
+            'App\Entity\Profile',
+            'user_id',
         );
 
         expect($metadata->propertyName)->toBe('profile');
@@ -86,10 +86,10 @@ describe('RelationshipMetadata', function (): void {
 
     it('stores the related entity class', function (): void {
         $metadata = new RelationshipMetadata(
-            propertyName: 'profile',
-            type: RelationshipType::HasOne,
-            relatedClass: 'App\Entity\Profile',
-            foreignKey: 'user_id',
+            'profile',
+            RelationshipType::HasOne,
+            'App\Entity\Profile',
+            'user_id',
         );
 
         expect($metadata->relatedClass)->toBe('App\Entity\Profile');
@@ -97,10 +97,10 @@ describe('RelationshipMetadata', function (): void {
 
     it('stores the foreign key column name', function (): void {
         $metadata = new RelationshipMetadata(
-            propertyName: 'profile',
-            type: RelationshipType::HasOne,
-            relatedClass: 'App\Entity\Profile',
-            foreignKey: 'user_id',
+            'profile',
+            RelationshipType::HasOne,
+            'App\Entity\Profile',
+            'user_id',
         );
 
         expect($metadata->foreignKey)->toBe('user_id');
@@ -108,11 +108,11 @@ describe('RelationshipMetadata', function (): void {
 
     it('stores the related key for BelongsToMany', function (): void {
         $metadata = new RelationshipMetadata(
-            propertyName: 'tags',
-            type: RelationshipType::BelongsToMany,
-            relatedClass: 'App\Entity\Tag',
-            foreignKey: 'post_id',
-            relatedKey: 'tag_id',
+            'tags',
+            RelationshipType::BelongsToMany,
+            'App\Entity\Tag',
+            'post_id',
+            'tag_id',
         );
 
         expect($metadata->relatedKey)->toBe('tag_id');
@@ -120,10 +120,10 @@ describe('RelationshipMetadata', function (): void {
 
     it('stores the pivot class for BelongsToMany', function (): void {
         $metadata = new RelationshipMetadata(
-            propertyName: 'tags',
-            type: RelationshipType::BelongsToMany,
-            relatedClass: 'App\Entity\Tag',
-            foreignKey: 'post_id',
+            'tags',
+            RelationshipType::BelongsToMany,
+            'App\Entity\Tag',
+            'post_id',
             pivotClass: 'App\Entity\PostTag',
         );
 
@@ -132,10 +132,10 @@ describe('RelationshipMetadata', function (): void {
 
     it('returns null for pivot class on non-BelongsToMany relationships', function (): void {
         $metadata = new RelationshipMetadata(
-            propertyName: 'profile',
-            type: RelationshipType::HasOne,
-            relatedClass: 'App\Entity\Profile',
-            foreignKey: 'user_id',
+            'profile',
+            RelationshipType::HasOne,
+            'App\Entity\Profile',
+            'user_id',
         );
 
         expect($metadata->pivotClass)->toBeNull();
@@ -143,10 +143,10 @@ describe('RelationshipMetadata', function (): void {
 
     it('returns null for related key on non-BelongsToMany relationships', function (): void {
         $metadata = new RelationshipMetadata(
-            propertyName: 'profile',
-            type: RelationshipType::HasOne,
-            relatedClass: 'App\Entity\Profile',
-            foreignKey: 'user_id',
+            'profile',
+            RelationshipType::HasOne,
+            'App\Entity\Profile',
+            'user_id',
         );
 
         expect($metadata->relatedKey)->toBeNull();
@@ -154,24 +154,24 @@ describe('RelationshipMetadata', function (): void {
 
     it('identifies single-result relationships via isSingular', function (): void {
         $hasOne = new RelationshipMetadata(
-            propertyName: 'profile',
-            type: RelationshipType::HasOne,
-            relatedClass: 'App\Entity\Profile',
-            foreignKey: 'user_id',
+            'profile',
+            RelationshipType::HasOne,
+            'App\Entity\Profile',
+            'user_id',
         );
 
         $belongsTo = new RelationshipMetadata(
-            propertyName: 'user',
-            type: RelationshipType::BelongsTo,
-            relatedClass: 'App\Entity\User',
-            foreignKey: 'user_id',
+            'user',
+            RelationshipType::BelongsTo,
+            'App\Entity\User',
+            'user_id',
         );
 
         $hasMany = new RelationshipMetadata(
-            propertyName: 'posts',
-            type: RelationshipType::HasMany,
-            relatedClass: 'App\Entity\Post',
-            foreignKey: 'user_id',
+            'posts',
+            RelationshipType::HasMany,
+            'App\Entity\Post',
+            'user_id',
         );
 
         expect($hasOne->isSingular())->toBeTrue()
@@ -181,24 +181,24 @@ describe('RelationshipMetadata', function (): void {
 
     it('identifies collection relationships via isCollection', function (): void {
         $hasMany = new RelationshipMetadata(
-            propertyName: 'posts',
-            type: RelationshipType::HasMany,
-            relatedClass: 'App\Entity\Post',
-            foreignKey: 'user_id',
+            'posts',
+            RelationshipType::HasMany,
+            'App\Entity\Post',
+            'user_id',
         );
 
         $belongsToMany = new RelationshipMetadata(
-            propertyName: 'tags',
-            type: RelationshipType::BelongsToMany,
-            relatedClass: 'App\Entity\Tag',
-            foreignKey: 'post_id',
+            'tags',
+            RelationshipType::BelongsToMany,
+            'App\Entity\Tag',
+            'post_id',
         );
 
         $hasOne = new RelationshipMetadata(
-            propertyName: 'profile',
-            type: RelationshipType::HasOne,
-            relatedClass: 'App\Entity\Profile',
-            foreignKey: 'user_id',
+            'profile',
+            RelationshipType::HasOne,
+            'App\Entity\Profile',
+            'user_id',
         );
 
         expect($hasMany->isCollection())->toBeTrue()

@@ -40,14 +40,14 @@ function createGuestAuthManagerWithUser(
         : new FakeUserProvider();
 
     $manager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     // If user provided, authenticate them
@@ -62,12 +62,12 @@ test('GuestMiddleware allows unauthenticated users', function (): void {
     $authManager = createGuestAuthManagerWithUser(); // No user
 
     $middleware = new GuestMiddleware(
-        auth: $authManager,
-        redirectTo: '/dashboard',
+        $authManager,
+        '/dashboard',
     );
 
     $request = new Request();
-    $expectedResponse = new Response(body: 'login page', statusCode: 200);
+    $expectedResponse = new Response('login page', 200);
 
     $response = $middleware->handle(
         $request,
@@ -79,12 +79,12 @@ test('GuestMiddleware allows unauthenticated users', function (): void {
 });
 
 test('GuestMiddleware redirects authenticated users', function (): void {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $authManager = createGuestAuthManagerWithUser($user);
 
     $middleware = new GuestMiddleware(
-        auth: $authManager,
-        redirectTo: '/dashboard',
+        $authManager,
+        '/dashboard',
     );
 
     $request = new Request();
@@ -95,7 +95,7 @@ test('GuestMiddleware redirects authenticated users', function (): void {
         function () use (&$nextCalled): Response {
             $nextCalled = true;
 
-            return new Response(body: 'login page', statusCode: 200);
+            return new Response('login page', 200);
         },
     );
 
@@ -106,20 +106,20 @@ test('GuestMiddleware redirects authenticated users', function (): void {
 });
 
 test('it supports configurable redirect URL', function (): void {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $authManager = createGuestAuthManagerWithUser($user);
 
     // Custom redirect URL
     $middleware = new GuestMiddleware(
-        auth: $authManager,
-        redirectTo: '/custom/home',
+        $authManager,
+        '/custom/home',
     );
 
     $request = new Request();
 
     $response = $middleware->handle(
         $request,
-        fn (Request $r) => new Response(body: 'login page', statusCode: 200),
+        fn (Request $r) => new Response('login page', 200),
     );
 
     expect($response->statusCode())->toBe(302)
@@ -127,7 +127,7 @@ test('it supports configurable redirect URL', function (): void {
 });
 
 test('it supports specifying guard via parameter', function (): void {
-    $user = new FakeAuthenticatable(id: 1);
+    $user = new FakeAuthenticatable(1);
     $configRepo = new FakeConfigRepository([
         'authentication.remember.cookie.prefix' => 'remember_',
         'authentication.default.guard' => 'web',
@@ -143,14 +143,14 @@ test('it supports specifying guard via parameter', function (): void {
     $provider = new FakeUserProvider([1 => $user]);
 
     $authManager = new AuthManager(
-        config: $authConfig,
-        session: $session,
-        providerResolver: BoundProviderResolver::for($provider),
-        eventDispatcher: new FakeEventDispatcher(),
-        cookieJar: new FakeCookieJar(),
-        rememberTokenManager: new RememberTokenManager(new FakeClock()),
-        objectFactory: new Container(),
-        guardDriverRegistry: StatelessFakeGuard::tokenDriverRegistry(),
+        $authConfig,
+        $session,
+        BoundProviderResolver::for($provider),
+        new FakeEventDispatcher(),
+        new FakeCookieJar(),
+        new RememberTokenManager(new FakeClock()),
+        new Container(),
+        StatelessFakeGuard::tokenDriverRegistry(),
     );
 
     // Authenticate on web guard
@@ -158,13 +158,13 @@ test('it supports specifying guard via parameter', function (): void {
 
     // GuestMiddleware using 'api' guard should allow through (user not authenticated on api guard)
     $middleware = new GuestMiddleware(
-        auth: $authManager,
-        redirectTo: '/dashboard',
-        guard: 'api',
+        $authManager,
+        '/dashboard',
+        'api',
     );
 
     $request = new Request();
-    $expectedResponse = new Response(body: 'login page', statusCode: 200);
+    $expectedResponse = new Response('login page', 200);
 
     $response = $middleware->handle(
         $request,

@@ -173,7 +173,7 @@ function statelessRouteHarness(): array
 function statelessGet(
     string $path,
 ): Request {
-    return new Request(server: ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path]);
+    return new Request(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path]);
 }
 
 describe('routes without the session middleware', function (): void {

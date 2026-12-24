@@ -32,7 +32,7 @@ class ModuleException extends MarkoException
         string $key,
         array $validKeys,
     ): self {
-        $closest = self::closestKey($key, $validKeys);
+        $closest = self::closestKey(key: $key, validKeys: $validKeys);
         $fix = $closest === null
             ? 'valid keys are: ' . implode(', ', $validKeys)
             : "did you mean '$closest'? Valid keys are: " . implode(', ', $validKeys);
@@ -159,8 +159,8 @@ class ModuleException extends MarkoException
             message: "Class '$className' cannot be loaded: it needs '$missingClass', which does not exist",
             context: "While loading $filePath",
             suggestion: self::missingClassSuggestion(
-                $missingClass,
-                "If the integration is optional, list the package under \"suggest\" in the module's composer.json.",
+                missingClass: $missingClass,
+                alternative: "If the integration is optional, list the package under \"suggest\" in the module's composer.json.",
             ),
             previous: $previous,
         );
@@ -174,7 +174,10 @@ class ModuleException extends MarkoException
         return new self(
             message: "Attribute class '$attributeClass' on $subject does not exist",
             context: "While loading $filePath",
-            suggestion: self::missingClassSuggestion($attributeClass, 'Remove the attribute if it is not wanted.'),
+            suggestion: self::missingClassSuggestion(
+                missingClass: $attributeClass,
+                alternative: 'Remove the attribute if it is not wanted.',
+            ),
         );
     }
 
@@ -189,7 +192,10 @@ class ModuleException extends MarkoException
         return new self(
             message: "Attribute class '$attributeClass' on $subject cannot be loaded: it needs '$missingClass', which does not exist",
             context: "While loading $filePath",
-            suggestion: self::missingClassSuggestion($missingClass, 'Remove the attribute if it is not wanted.'),
+            suggestion: self::missingClassSuggestion(
+                missingClass: $missingClass,
+                alternative: 'Remove the attribute if it is not wanted.',
+            ),
             previous: $previous,
         );
     }

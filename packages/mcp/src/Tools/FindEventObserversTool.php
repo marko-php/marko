@@ -15,14 +15,14 @@ readonly class FindEventObserversTool implements ToolHandlerInterface
         IndexCache $index,
     ): ToolDefinition {
         return new ToolDefinition(
-            name: 'find_event_observers',
-            description: 'Find all observers listening to a given event class',
-            inputSchema: [
+            'find_event_observers',
+            'Find all observers listening to a given event class',
+            [
                 'type' => 'object',
                 'properties' => ['event' => ['type' => 'string']],
                 'required' => ['event'],
             ],
-            handler: new self($index),
+            new self($index),
         );
     }
 

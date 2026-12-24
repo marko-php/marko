@@ -27,7 +27,7 @@ class NotNullConstraintViolationException extends ConstraintViolationException
             ? "Not-null constraint violated: column '$column'"
                 . ($table !== null ? " on table '$table'" : '')
                 . ' cannot be null'
-            : self::describe('Not-null', $constraintName, $table);
+            : self::describe(kind: 'Not-null', constraintName: $constraintName, table: $table);
         $target = $column !== null ? "'$column'" : 'the column';
 
         return new self(
@@ -38,7 +38,7 @@ class NotNullConstraintViolationException extends ConstraintViolationException
             constraintName: $constraintName,
             table: $table,
             column: $column,
-            context: self::contextFor($sql, $bindings),
+            context: self::contextFor(sql: $sql, bindings: $bindings),
             suggestion: "Set a value for $target before saving, give the column a default, or make it nullable",
             previous: $previous,
         );

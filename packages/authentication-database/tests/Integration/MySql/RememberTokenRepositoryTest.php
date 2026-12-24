@@ -79,7 +79,7 @@ describe('RememberTokenRepository on MySQL', function (): void {
         $this->repository->store(RememberTokenTable::record('phone', $expiresAt, userId: 7));
         $this->repository->store(RememberTokenTable::record('tablet', $expiresAt, userId: 7));
         $this->repository->store(RememberTokenTable::record('other-user', $expiresAt, userId: 8));
-        $this->repository->store(RememberTokenTable::record('other-guard', $expiresAt, guard: 'session', userId: 7));
+        $this->repository->store(RememberTokenTable::record('other-guard', $expiresAt, 'session', 7));
 
         $deleted = $this->repository->deleteAllForUser('admin', 7, exceptSelector: 'laptop');
 

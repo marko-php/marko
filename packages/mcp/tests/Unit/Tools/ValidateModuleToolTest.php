@@ -78,8 +78,8 @@ it('flags missing composer.json in target module', function (): void {
     mkdir($tmpDir, 0755, true);
     // Intentionally do NOT create composer.json
 
-    $module = new ModuleInfo(name: 'marko/test-module', path: $tmpDir, namespace: 'Marko\\TestModule');
-    $index = makeValidateIndexCache(modules: [$module]);
+    $module = new ModuleInfo('marko/test-module', $tmpDir, 'Marko\\TestModule');
+    $index = makeValidateIndexCache([$module]);
     $tool = ValidateModuleTool::definition($index);
 
     $result = $tool->handler->handle(['module' => 'marko/test-module']);
@@ -99,9 +99,9 @@ it('does not report two plugins on the same method as a problem', function (): v
     mkdir($tmpDir, 0755, true);
     file_put_contents($tmpDir . '/composer.json', '{}');
 
-    $module = new ModuleInfo(name: 'marko/my-module', path: $tmpDir, namespace: 'Marko\\MyModule');
+    $module = new ModuleInfo('marko/my-module', $tmpDir, 'Marko\\MyModule');
     $target = 'Marko\\Core\\Service\\FooService';
-    $index = makeValidateIndexCache(modules: [$module], plugins: [
+    $index = makeValidateIndexCache([$module], [
         new PluginEntry('Marko\\MyModule\\Plugin\\FooPlugin', $target, 'execute', 'before'),
         new PluginEntry('Marko\\MyModule\\Plugin\\BarPlugin', $target, 'execute', 'before'),
     ]);
@@ -124,15 +124,15 @@ it('flags Preferences pointing to non-existent classes', function (): void {
     mkdir($tmpDir, 0755, true);
     file_put_contents($tmpDir . '/composer.json', '{}');
 
-    $module = new ModuleInfo(name: 'marko/my-module', path: $tmpDir, namespace: 'Marko\\MyModule');
+    $module = new ModuleInfo('marko/my-module', $tmpDir, 'Marko\\MyModule');
 
     $pref = new PreferenceEntry(
-        interface: 'Some\\Interface',
-        implementation: 'NonExistent\\Class\\ThatDoesNotExist',
-        module: 'marko/my-module',
+        'Some\\Interface',
+        'NonExistent\\Class\\ThatDoesNotExist',
+        'marko/my-module',
     );
 
-    $index = makeValidateIndexCache(modules: [$module], preferences: [$pref]);
+    $index = makeValidateIndexCache([$module], preferences: [$pref]);
     $tool = ValidateModuleTool::definition($index);
 
     $result = $tool->handler->handle(['module' => 'marko/my-module']);
@@ -153,8 +153,8 @@ it('returns empty diagnostics for a valid module', function (): void {
     mkdir($tmpDir, 0755, true);
     file_put_contents($tmpDir . '/composer.json', '{}');
 
-    $module = new ModuleInfo(name: 'marko/clean-module', path: $tmpDir, namespace: 'Marko\\CleanModule');
-    $index = makeValidateIndexCache(modules: [$module]);
+    $module = new ModuleInfo('marko/clean-module', $tmpDir, 'Marko\\CleanModule');
+    $index = makeValidateIndexCache([$module]);
     $tool = ValidateModuleTool::definition($index);
 
     $result = $tool->handler->handle(['module' => 'marko/clean-module']);
@@ -175,8 +175,8 @@ it('includes file and line for every finding', function (): void {
     mkdir($tmpDir, 0755, true);
     // No composer.json → triggers a finding
 
-    $module = new ModuleInfo(name: 'marko/test-module', path: $tmpDir, namespace: 'Marko\\TestModule');
-    $index = makeValidateIndexCache(modules: [$module]);
+    $module = new ModuleInfo('marko/test-module', $tmpDir, 'Marko\\TestModule');
+    $index = makeValidateIndexCache([$module]);
     $tool = ValidateModuleTool::definition($index);
 
     $result = $tool->handler->handle(['module' => 'marko/test-module']);
@@ -197,8 +197,8 @@ it('suggests a fix for each diagnostic', function (): void {
     mkdir($tmpDir, 0755, true);
     // No composer.json → triggers a finding
 
-    $module = new ModuleInfo(name: 'marko/test-module', path: $tmpDir, namespace: 'Marko\\TestModule');
-    $index = makeValidateIndexCache(modules: [$module]);
+    $module = new ModuleInfo('marko/test-module', $tmpDir, 'Marko\\TestModule');
+    $index = makeValidateIndexCache([$module]);
     $tool = ValidateModuleTool::definition($index);
 
     $result = $tool->handler->handle(['module' => 'marko/test-module']);

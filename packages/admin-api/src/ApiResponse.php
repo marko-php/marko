@@ -27,7 +27,7 @@ class ApiResponse
         array $meta = [],
     ): Response {
         return Response::json(
-            data: [
+            [
                 'data' => $data,
                 'meta' => $meta,
             ],
@@ -44,11 +44,11 @@ class ApiResponse
         array $meta = [],
     ): Response {
         return Response::json(
-            data: [
+            [
                 'data' => $data,
                 'meta' => $meta,
             ],
-            statusCode: 201,
+            201,
         );
     }
 
@@ -63,7 +63,7 @@ class ApiResponse
         int $total,
     ): Response {
         return Response::json(
-            data: [
+            [
                 'data' => $data,
                 'meta' => [
                     'page' => $page,

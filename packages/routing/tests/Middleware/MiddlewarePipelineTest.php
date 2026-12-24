@@ -149,9 +149,9 @@ it('executes single middleware', function () {
     $handler = fn (Request $r) => new Response('handler response');
 
     $response = $pipeline->process(
-        middlewareClasses: ['TestMiddleware'],
-        request: new Request(),
-        handler: $handler,
+        ['TestMiddleware'],
+        new Request(),
+        $handler,
     );
 
     expect($executed)->toBeTrue()
@@ -204,9 +204,9 @@ it('executes multiple middleware in order', function () {
     $handler = fn (Request $r) => new Response('handler response');
 
     $response = $pipeline->process(
-        middlewareClasses: ['Middleware1', 'Middleware2'],
-        request: new Request(),
-        handler: $handler,
+        ['Middleware1', 'Middleware2'],
+        new Request(),
+        $handler,
     );
 
     expect($executionOrder)->toBe(['middleware1', 'middleware2'])
@@ -238,8 +238,8 @@ it('passes request through middleware chain', function () {
 
     $pipeline = new MiddlewarePipeline($container);
     $originalRequest = new Request(
-        server: ['REQUEST_METHOD' => 'POST'],
-        query: ['foo' => 'bar'],
+        ['REQUEST_METHOD' => 'POST'],
+        ['foo' => 'bar'],
     );
 
     $handlerRequest = null;
@@ -250,9 +250,9 @@ it('passes request through middleware chain', function () {
     };
 
     $pipeline->process(
-        middlewareClasses: ['TestMiddleware'],
-        request: $originalRequest,
-        handler: $handler,
+        ['TestMiddleware'],
+        $originalRequest,
+        $handler,
     );
 
     expect($receivedRequest)->toBe($originalRequest)
@@ -309,9 +309,9 @@ it('executes final handler after all middleware', function () {
     };
 
     $pipeline->process(
-        middlewareClasses: ['Middleware1', 'Middleware2'],
-        request: new Request(),
-        handler: $handler,
+        ['Middleware1', 'Middleware2'],
+        new Request(),
+        $handler,
     );
 
     expect($executionOrder)->toBe(['middleware1', 'middleware2', 'handler']);
@@ -363,9 +363,9 @@ it('allows middleware to short-circuit by returning early', function () {
     };
 
     $response = $pipeline->process(
-        middlewareClasses: ['Middleware1', 'Middleware2'],
-        request: new Request(),
-        handler: $handler,
+        ['Middleware1', 'Middleware2'],
+        new Request(),
+        $handler,
     );
 
     expect($middleware2Called)->toBeFalse()
@@ -386,8 +386,8 @@ it('allows middleware to modify request before passing', function () {
         ): Response {
             // Create modified request with additional query param
             $modifiedRequest = new Request(
-                server: ['REQUEST_METHOD' => 'GET'],
-                query: ['modified' => 'true'],
+                ['REQUEST_METHOD' => 'GET'],
+                ['modified' => 'true'],
             );
 
             return $next($modifiedRequest);
@@ -400,8 +400,8 @@ it('allows middleware to modify request before passing', function () {
 
     $pipeline = new MiddlewarePipeline($container);
     $originalRequest = new Request(
-        server: ['REQUEST_METHOD' => 'GET'],
-        query: ['original' => 'true'],
+        ['REQUEST_METHOD' => 'GET'],
+        ['original' => 'true'],
     );
 
     $handler = function (Request $r) use (&$handlerRequest) {
@@ -411,9 +411,9 @@ it('allows middleware to modify request before passing', function () {
     };
 
     $pipeline->process(
-        middlewareClasses: ['TestMiddleware'],
-        request: $originalRequest,
-        handler: $handler,
+        ['TestMiddleware'],
+        $originalRequest,
+        $handler,
     );
 
     expect($handlerRequest)->not->toBe($originalRequest)
@@ -433,9 +433,9 @@ it('allows middleware to modify response after receiving', function () {
 
             // Create a modified response
             return new Response(
-                body: 'MODIFIED: ' . $response->body(),
-                statusCode: $response->statusCode(),
-                headers: $response->headers(),
+                'MODIFIED: ' . $response->body(),
+                $response->statusCode(),
+                $response->headers(),
             );
         }
     };
@@ -448,9 +448,9 @@ it('allows middleware to modify response after receiving', function () {
     $handler = fn (Request $r) => new Response('original response');
 
     $response = $pipeline->process(
-        middlewareClasses: ['TestMiddleware'],
-        request: new Request(),
-        handler: $handler,
+        ['TestMiddleware'],
+        new Request(),
+        $handler,
     );
 
     expect($response->body())->toBe('MODIFIED: original response');
@@ -482,9 +482,9 @@ it('resolves middleware classes through container', function () {
     $handler = fn (Request $r) => new Response('handler response');
 
     $pipeline->process(
-        middlewareClasses: ['App\\Middleware\\AuthMiddleware', 'App\\Middleware\\LogMiddleware'],
-        request: new Request(),
-        handler: $handler,
+        ['App\\Middleware\\AuthMiddleware', 'App\\Middleware\\LogMiddleware'],
+        new Request(),
+        $handler,
     );
 
     expect($resolvedClasses)->toBe([
@@ -508,9 +508,9 @@ it('handles empty middleware array (just runs handler)', function () {
     };
 
     $response = $pipeline->process(
-        middlewareClasses: [],
-        request: new Request(),
-        handler: $handler,
+        [],
+        new Request(),
+        $handler,
     );
 
     expect($handlerCalled)->toBeTrue()
@@ -536,9 +536,9 @@ it('propagates exceptions from middleware', function () {
     $handler = fn (Request $r) => new Response('handler response');
 
     expect(fn () => $pipeline->process(
-        middlewareClasses: ['TestMiddleware'],
-        request: new Request(),
-        handler: $handler,
+        ['TestMiddleware'],
+        new Request(),
+        $handler,
     ))->toThrow(RuntimeException::class, 'Middleware error');
 });
 
@@ -563,9 +563,9 @@ it('propagates exceptions from handler', function () {
     };
 
     expect(fn () => $pipeline->process(
-        middlewareClasses: ['TestMiddleware'],
-        request: new Request(),
-        handler: $handler,
+        ['TestMiddleware'],
+        new Request(),
+        $handler,
     ))->toThrow(RuntimeException::class, 'Handler error');
 });
 
@@ -579,9 +579,9 @@ it('lets an unexpected exception through unchanged when no handler is bound', fu
 
     try {
         new MiddlewarePipeline($container)->process(
-            middlewareClasses: ['outer'],
-            request: new Request(),
-            handler: function (Request $request) use ($original): Response {
+            ['outer'],
+            new Request(),
+            function (Request $request) use ($original): Response {
                 throw $original;
             },
         );
@@ -597,7 +597,7 @@ it(
     function () {
         $original = new RuntimeException('boom');
         $request = new Request();
-        $handler = new RecordingUnhandledExceptionHandler(response: new Response('rendered', 500));
+        $handler = new RecordingUnhandledExceptionHandler(new Response('rendered', 500));
         $container = pipelineContainer($this->createStub(ContainerInterface::class), [
             'outer' => callbackMiddleware(
                 fn (Request $request, callable $next): Response => $next($request)->withHeader('X-Outer', 'yes'),
@@ -606,9 +606,9 @@ it(
         ]);
 
         $response = new MiddlewarePipeline($container)->process(
-            middlewareClasses: ['outer'],
-            request: $request,
-            handler: function (Request $request) use ($original): Response {
+            ['outer'],
+            $request,
+            function (Request $request) use ($original): Response {
                 throw $original;
             },
         );
@@ -635,9 +635,9 @@ it('reports an exception once and rethrows the same object when the handler does
 
     try {
         new MiddlewarePipeline($container)->process(
-            middlewareClasses: ['first', 'second', 'third'],
-            request: new Request(),
-            handler: function (Request $request) use ($original): Response {
+            ['first', 'second', 'third'],
+            new Request(),
+            function (Request $request) use ($original): Response {
                 throw $original;
             },
         );
@@ -661,9 +661,9 @@ it('reports the same exception object again on the next request', function () {
     foreach ([1, 2] as $attempt) {
         try {
             $pipeline->process(
-                middlewareClasses: [],
-                request: new Request(),
-                handler: function (Request $request) use ($original): Response {
+                [],
+                new Request(),
+                function (Request $request) use ($original): Response {
                     throw $original;
                 },
             );
@@ -676,7 +676,7 @@ it('reports the same exception object again on the next request', function () {
 
 it('reports an exception thrown while a middleware is built', function () {
     $original = new RuntimeException('cannot build');
-    $handler = new RecordingUnhandledExceptionHandler(response: new Response('rendered', 500));
+    $handler = new RecordingUnhandledExceptionHandler(new Response('rendered', 500));
     $container = $this->createStub(ContainerInterface::class);
     $container->method('has')
         ->willReturn(true);
@@ -684,9 +684,9 @@ it('reports an exception thrown while a middleware is built', function () {
         ->willReturnCallback(fn (string $id): object => $id === 'broken' ? throw $original : $handler);
 
     $response = new MiddlewarePipeline($container)->process(
-        middlewareClasses: ['broken'],
-        request: new Request(),
-        handler: fn (Request $request): Response => new Response('never'),
+        ['broken'],
+        new Request(),
+        fn (Request $request): Response => new Response('never'),
     );
 
     expect($handler->reported)->toHaveCount(1)
@@ -700,25 +700,25 @@ it('renders an HTTP exception thrown while the outermost middleware is built', f
         ->willThrowException(new HttpException(statusCode: 503, message: 'Down for now'));
 
     $response = new MiddlewarePipeline($container)->process(
-        middlewareClasses: ['outer'],
-        request: new Request(),
-        handler: fn (Request $request): Response => new Response('never'),
+        ['outer'],
+        new Request(),
+        fn (Request $request): Response => new Response('never'),
     );
 
     expect($response->statusCode())->toBe(503);
 });
 
 it('renders HTTP exceptions without asking the handler', function () {
-    $handler = new RecordingUnhandledExceptionHandler(response: new Response('rendered', 500));
+    $handler = new RecordingUnhandledExceptionHandler(new Response('rendered', 500));
     $container = pipelineContainer($this->createStub(ContainerInterface::class), [
         UnhandledExceptionHandlerInterface::class => $handler,
     ]);
 
     $response = new MiddlewarePipeline($container)->process(
-        middlewareClasses: [],
-        request: new Request(),
-        handler: function (Request $request): Response {
-            throw new HttpException(statusCode: 403);
+        [],
+        new Request(),
+        function (Request $request): Response {
+            throw new HttpException(403);
         },
     );
 
@@ -728,7 +728,7 @@ it('renders HTTP exceptions without asking the handler', function () {
 });
 
 it('answers through the pipeline without reporting an unexpected exception', function () {
-    $handler = new RecordingUnhandledExceptionHandler(response: new Response('rendered', 500));
+    $handler = new RecordingUnhandledExceptionHandler(new Response('rendered', 500));
     $container = pipelineContainer($this->createStub(ContainerInterface::class), [
         UnhandledExceptionHandlerInterface::class => $handler,
     ]);
@@ -736,9 +736,9 @@ it('answers through the pipeline without reporting an unexpected exception', fun
 
     $log = captureErrorLog(function () use ($container, &$response): void {
         $response = new MiddlewarePipeline($container)->process(
-            middlewareClasses: [],
-            request: new Request(server: ['HTTP_ACCEPT' => 'application/json']),
-            handler: function (Request $request): Response {
+            [],
+            new Request(['HTTP_ACCEPT' => 'application/json']),
+            function (Request $request): Response {
                 throw new HttpException(statusCode: 422, message: 'Invalid', data: ['link' => fn (): int => 1]);
             },
         );
@@ -752,7 +752,7 @@ it('answers through the pipeline without reporting an unexpected exception', fun
 
 it('reports a failure while an HTTP exception is rendered', function () {
     $failure = new RuntimeException('renderer broke');
-    $handler = new RecordingUnhandledExceptionHandler(response: new Response('rendered', 500));
+    $handler = new RecordingUnhandledExceptionHandler(new Response('rendered', 500));
     $container = pipelineContainer($this->createStub(ContainerInterface::class), [
         UnhandledExceptionHandlerInterface::class => $handler,
     ]);
@@ -773,10 +773,10 @@ it('reports a failure while an HTTP exception is rendered', function () {
     };
 
     $response = new MiddlewarePipeline($container, $renderer)->process(
-        middlewareClasses: [],
-        request: new Request(),
-        handler: function (Request $request): Response {
-            throw new HttpException(statusCode: 404);
+        [],
+        new Request(),
+        function (Request $request): Response {
+            throw new HttpException(404);
         },
     );
 
@@ -788,8 +788,8 @@ it('reports a failure while an HTTP exception is rendered', function () {
 it('keeps the original exception and logs both when reporting fails, and still renders', function () {
     $original = new RuntimeException('original boom');
     $handler = new RecordingUnhandledExceptionHandler(
-        response: new Response('rendered', 500),
-        reportFailure: new LogicException('report broke'),
+        new Response('rendered', 500),
+        new LogicException('report broke'),
     );
     $container = pipelineContainer($this->createStub(ContainerInterface::class), [
         UnhandledExceptionHandlerInterface::class => $handler,
@@ -798,9 +798,9 @@ it('keeps the original exception and logs both when reporting fails, and still r
 
     $log = captureErrorLog(function () use ($container, $original, &$response): void {
         $response = new MiddlewarePipeline($container)->process(
-            middlewareClasses: [],
-            request: new Request(),
-            handler: function (Request $request) use ($original): Response {
+            [],
+            new Request(),
+            function (Request $request) use ($original): Response {
                 throw $original;
             },
         );
@@ -825,9 +825,9 @@ it('treats a render() that throws the original again as rendering nothing', func
     $log = captureErrorLog(function () use ($container, $original, &$caught): void {
         try {
             new MiddlewarePipeline($container)->process(
-                middlewareClasses: [],
-                request: new Request(),
-                handler: function (Request $request) use ($original): Response {
+                [],
+                new Request(),
+                function (Request $request) use ($original): Response {
                     throw $original;
                 },
             );
@@ -854,9 +854,9 @@ it('writes only the failure when rendering fails', function () {
     $log = captureErrorLog(function () use ($container, $original): void {
         try {
             new MiddlewarePipeline($container)->process(
-                middlewareClasses: [],
-                request: new Request(),
-                handler: function (Request $request) use ($original): Response {
+                [],
+                new Request(),
+                function (Request $request) use ($original): Response {
                     throw $original;
                 },
             );
@@ -882,9 +882,9 @@ it('keeps the original exception and logs both when rendering fails', function (
     $log = captureErrorLog(function () use ($container, $original, &$caught): void {
         try {
             new MiddlewarePipeline($container)->process(
-                middlewareClasses: [],
-                request: new Request(),
-                handler: function (Request $request) use ($original): Response {
+                [],
+                new Request(),
+                function (Request $request) use ($original): Response {
                     throw $original;
                 },
             );
@@ -918,9 +918,9 @@ it('keeps the original exception when the handler cannot be built', function () 
         $log = captureErrorLog(function () use ($container, $original, &$caught): void {
             try {
                 new MiddlewarePipeline($container)->process(
-                    middlewareClasses: [],
-                    request: new Request(),
-                    handler: function (Request $request) use ($original): Response {
+                    [],
+                    new Request(),
+                    function (Request $request) use ($original): Response {
                         throw $original;
                     },
                 );
@@ -976,9 +976,9 @@ it('leaves the original to a middleware that catches it when the handler cannot 
 
     $log = captureErrorLog(function () use ($container, $original, &$response): void {
         $response = new MiddlewarePipeline($container)->process(
-            middlewareClasses: ['catcher'],
-            request: new Request(),
-            handler: function (Request $request) use ($original): Response {
+            ['catcher'],
+            new Request(),
+            function (Request $request) use ($original): Response {
                 throw $original;
             },
         );
@@ -1012,9 +1012,9 @@ it(
         $log = captureErrorLog(function () use ($container, $original, &$caught): void {
             try {
                 new MiddlewarePipeline($container)->process(
-                    middlewareClasses: ['first', 'second'],
-                    request: new Request(),
-                    handler: function (Request $request) use ($original): Response {
+                    ['first', 'second'],
+                    new Request(),
+                    function (Request $request) use ($original): Response {
                         throw $original;
                     },
                 );
@@ -1040,8 +1040,8 @@ it('throws an ErrorReporterException in place of the original and logs both', fu
         previous: $original,
     );
     $handler = new RecordingUnhandledExceptionHandler(
-        response: new Response('rendered', 500),
-        reportFailure: $reporterFailure,
+        new Response('rendered', 500),
+        $reporterFailure,
     );
     $pass = callbackMiddleware(fn (Request $request, callable $next): Response => $next($request));
     $container = pipelineContainer($this->createStub(ContainerInterface::class), [
@@ -1054,9 +1054,9 @@ it('throws an ErrorReporterException in place of the original and logs both', fu
     $log = captureErrorLog(function () use ($container, $original, &$caught): void {
         try {
             new MiddlewarePipeline($container)->process(
-                middlewareClasses: ['first', 'second'],
-                request: new Request(),
-                handler: function (Request $request) use ($original): Response {
+                ['first', 'second'],
+                new Request(),
+                function (Request $request) use ($original): Response {
                     throw $original;
                 },
             );
@@ -1093,9 +1093,9 @@ it('marks what it wrote when the reporters cannot run', function (bool $loggedBe
     $log = captureErrorLog(function () use ($container, $original): void {
         try {
             new MiddlewarePipeline($container)->process(
-                middlewareClasses: [],
-                request: new Request(),
-                handler: function (Request $request) use ($original): Response {
+                [],
+                new Request(),
+                function (Request $request) use ($original): Response {
                     throw $original;
                 },
             );
@@ -1128,9 +1128,9 @@ it('does not report an exception that an outer middleware catches and answers', 
     ]);
 
     $response = new MiddlewarePipeline($container)->process(
-        middlewareClasses: ['outer', 'inner'],
-        request: new Request(),
-        handler: function (Request $request) use ($original): Response {
+        ['outer', 'inner'],
+        new Request(),
+        function (Request $request) use ($original): Response {
             throw $original;
         },
     );
@@ -1155,9 +1155,9 @@ it('does not report an exception that a middleware turns into an HTTP exception'
     ]);
 
     $response = new MiddlewarePipeline($container)->process(
-        middlewareClasses: ['outer', 'inner'],
-        request: new Request(),
-        handler: function (Request $request) use ($original): Response {
+        ['outer', 'inner'],
+        new Request(),
+        function (Request $request) use ($original): Response {
             throw $original;
         },
     );
@@ -1186,9 +1186,9 @@ it('reports an exception once when several middleware catch and rethrow it', fun
 
     try {
         new MiddlewarePipeline($container)->process(
-            middlewareClasses: ['first', 'second', 'third'],
-            request: new Request(),
-            handler: function (Request $request) use ($original): Response {
+            ['first', 'second', 'third'],
+            new Request(),
+            function (Request $request) use ($original): Response {
                 throw $original;
             },
         );
@@ -1218,9 +1218,9 @@ it('reports only the new exception when a middleware wraps one', function () {
 
     try {
         new MiddlewarePipeline($container)->process(
-            middlewareClasses: ['pass', 'wrapper', 'pass'],
-            request: new Request(),
-            handler: function (Request $request) use ($inner): Response {
+            ['pass', 'wrapper', 'pass'],
+            new Request(),
+            function (Request $request) use ($inner): Response {
                 throw $inner;
             },
         );
@@ -1236,7 +1236,7 @@ it('reports only the new exception when a middleware wraps one', function () {
 
 it('reports a rendered exception once although an outer middleware catches everything', function () {
     $original = new RuntimeException('boom');
-    $handler = new RecordingUnhandledExceptionHandler(response: new Response('rendered', 500));
+    $handler = new RecordingUnhandledExceptionHandler(new Response('rendered', 500));
     $sawException = false;
     $container = pipelineContainer($this->createStub(ContainerInterface::class), [
         'catch-all' => callbackMiddleware(function (Request $request, callable $next) use (&$sawException): Response {
@@ -1252,9 +1252,9 @@ it('reports a rendered exception once although an outer middleware catches every
     ]);
 
     $response = new MiddlewarePipeline($container)->process(
-        middlewareClasses: ['catch-all'],
-        request: new Request(),
-        handler: function (Request $request) use ($original): Response {
+        ['catch-all'],
+        new Request(),
+        function (Request $request) use ($original): Response {
             throw $original;
         },
     );
@@ -1268,7 +1268,7 @@ it('reports a rendered exception once although an outer middleware catches every
 it('reports with the request of the depth where the exception was thrown', function (?Response $rendered) {
     $original = new RuntimeException('boom');
     $changed = new Request(query: ['changed' => 'true']);
-    $handler = new RecordingUnhandledExceptionHandler(response: $rendered);
+    $handler = new RecordingUnhandledExceptionHandler($rendered);
     $container = pipelineContainer($this->createStub(ContainerInterface::class), [
         'outer' => callbackMiddleware(fn (Request $request, callable $next): Response => $next($request)),
         'changer' => callbackMiddleware(fn (Request $request, callable $next): Response => $next($changed)),
@@ -1277,9 +1277,9 @@ it('reports with the request of the depth where the exception was thrown', funct
 
     try {
         new MiddlewarePipeline($container)->process(
-            middlewareClasses: ['outer', 'changer'],
-            request: new Request(),
-            handler: function (Request $request) use ($original): Response {
+            ['outer', 'changer'],
+            new Request(),
+            function (Request $request) use ($original): Response {
                 throw $original;
             },
         );
@@ -1309,9 +1309,9 @@ it('logs a failing report once and does not report again at the exit', function 
     $log = captureErrorLog(function () use ($container, $original, &$caught): void {
         try {
             new MiddlewarePipeline($container)->process(
-                middlewareClasses: ['first', 'second', 'third'],
-                request: new Request(),
-                handler: function (Request $request) use ($original): Response {
+                ['first', 'second', 'third'],
+                new Request(),
+                function (Request $request) use ($original): Response {
                     throw $original;
                 },
             );
@@ -1332,8 +1332,8 @@ it('throws an ErrorReporterException in place of a rendered page', function () {
         previous: $original,
     );
     $handler = new RecordingUnhandledExceptionHandler(
-        response: new Response('rendered', 500),
-        reportFailure: $reporterFailure,
+        new Response('rendered', 500),
+        $reporterFailure,
     );
     $pass = callbackMiddleware(fn (Request $request, callable $next): Response => $next($request));
     $container = pipelineContainer($this->createStub(ContainerInterface::class), [
@@ -1347,9 +1347,9 @@ it('throws an ErrorReporterException in place of a rendered page', function () {
     captureErrorLog(function () use ($container, $original, &$response, &$caught): void {
         try {
             $response = new MiddlewarePipeline($container)->process(
-                middlewareClasses: ['first', 'second'],
-                request: new Request(),
-                handler: function (Request $request) use ($original): Response {
+                ['first', 'second'],
+                new Request(),
+                function (Request $request) use ($original): Response {
                     throw $original;
                 },
             );
@@ -1386,9 +1386,9 @@ it('looks up a handler that cannot be built only once', function () {
     captureErrorLog(function () use ($container, $original, &$caught): void {
         try {
             new MiddlewarePipeline($container)->process(
-                middlewareClasses: ['first', 'second', 'third'],
-                request: new Request(),
-                handler: function (Request $request) use ($original): Response {
+                ['first', 'second', 'third'],
+                new Request(),
+                function (Request $request) use ($original): Response {
                     throw $original;
                 },
             );

@@ -93,8 +93,8 @@ describe('module.php', function (): void {
 
     it('orders CsrfMiddleware before LayoutMiddleware in the global middleware', function (): void {
         $manifest = fn (string $name, array $module): ModuleManifest => new ModuleManifest(
-            name: $name,
-            version: '1.0.0',
+            $name,
+            '1.0.0',
             after: $module['sequence']['after'] ?? [],
             before: $module['sequence']['before'] ?? [],
             globalMiddleware: $module['globalMiddleware'] ?? [],
@@ -115,7 +115,7 @@ describe('module.php', function (): void {
         $container = new Container(new PreferenceRegistry());
         new BindingRegistry($container)->registerModule(new ManifestParser()->parse(dirname(__DIR__, 2)));
         $container->instance(SessionInterface::class, new FakeSession());
-        $container->instance(SecurityConfig::class, Helpers::createSecurityConfig(csrfSessionKey: '_csrf_token'));
+        $container->instance(SecurityConfig::class, Helpers::createSecurityConfig('_csrf_token'));
 
         expect($container->get(CsrfTokenManagerInterface::class))
             ->toBe($container->get(CsrfTokenManagerInterface::class));
@@ -132,7 +132,7 @@ describe('module.php', function (): void {
         $container = new Container(new PreferenceRegistry());
         new BindingRegistry($container)->registerModule(new ManifestParser()->parse(dirname(__DIR__, 2)));
         $container->instance(SessionInterface::class, $session);
-        $container->instance(SecurityConfig::class, Helpers::createSecurityConfig(csrfSessionKey: '_custom_csrf'));
+        $container->instance(SecurityConfig::class, Helpers::createSecurityConfig('_custom_csrf'));
 
         $token = $container->get(CsrfTokenManagerInterface::class)->get();
 

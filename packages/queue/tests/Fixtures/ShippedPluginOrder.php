@@ -33,14 +33,14 @@ class ShippedPluginOrder
 
         $arrangement = new PluginArranger()->arrange(
             [
-                new ModuleManifest(name: 'acme/early', version: '1.0.0', source: 'vendor'),
+                new ModuleManifest('acme/early', '1.0.0', source: 'vendor'),
                 new ModuleManifest(
-                    name: 'marko/queue',
-                    version: '1.0.0',
+                    'marko/queue',
+                    '1.0.0',
                     source: 'vendor',
                     plugins: $module['plugins'],
                 ),
-                new ModuleManifest(name: 'app/shop', version: '1.0.0', source: 'app'),
+                new ModuleManifest('app/shop', '1.0.0', source: 'app'),
             ],
             [
                 'acme/early' => $definitions($earlyVendorPlugins),

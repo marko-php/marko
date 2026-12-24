@@ -27,7 +27,7 @@ readonly class UrlGenerator implements UrlGeneratorInterface
         bool $absolute = false,
     ): string {
         $route = $this->routeCollection->named($name)
-            ?? throw UrlGenerationException::unknownRoute($name, $this->similarNames($name));
+            ?? throw UrlGenerationException::unknownRoute(name: $name, similarNames: $this->similarNames($name));
 
         $replacements = [];
 
@@ -64,7 +64,7 @@ readonly class UrlGenerator implements UrlGeneratorInterface
         try {
             return UrlPath::build($path, $query);
         } catch (InvalidUriException $exception) {
-            throw UrlGenerationException::invalidRoutePath($name, $routePath, $exception);
+            throw UrlGenerationException::invalidRoutePath(name: $name, path: $routePath, previous: $exception);
         }
     }
 
@@ -81,7 +81,11 @@ readonly class UrlGenerator implements UrlGeneratorInterface
             $value !== null
             && !is_scalar($value)
         ) {
-            throw UrlGenerationException::invalidParameterType($name, $parameter, get_debug_type($value));
+            throw UrlGenerationException::invalidParameterType(
+                name: $name,
+                parameter: $parameter,
+                type: get_debug_type($value),
+            );
         }
 
         $string = match (true) {
@@ -95,24 +99,24 @@ readonly class UrlGenerator implements UrlGeneratorInterface
         }
 
         if ($string === '') {
-            throw UrlGenerationException::missingParameter($name, $parameter, $route->path);
+            throw UrlGenerationException::missingParameter(name: $name, parameter: $parameter, path: $route->path);
         }
 
         if (!$route->acceptsValue($parameter, $string)) {
             throw UrlGenerationException::unsafeParameterValue(
-                $name,
-                $parameter,
-                $string,
-                $parameter === $route->catchAll,
+                name: $name,
+                parameter: $parameter,
+                value: $string,
+                catchAll: $parameter === $route->catchAll,
             );
         }
 
         if (!$route->satisfiesConstraint($parameter, $string)) {
             throw UrlGenerationException::constraintViolation(
-                $name,
-                $parameter,
-                $string,
-                $route->constraints[$parameter],
+                name: $name,
+                parameter: $parameter,
+                value: $string,
+                constraint: $route->constraints[$parameter],
             );
         }
 

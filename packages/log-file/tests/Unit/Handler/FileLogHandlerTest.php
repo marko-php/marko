@@ -29,16 +29,16 @@ function fileLogger(
     int $dirMode = 0700,
 ): Logger {
     return new Logger(
-        handlers: [new FileLogHandler(
-            path: $path,
-            formatter: $formatter,
-            rotation: new DailyRotation($clock),
-            fileMode: $fileMode,
-            dirMode: $dirMode,
+        [new FileLogHandler(
+            $path,
+            $formatter,
+            new DailyRotation($clock),
+            $fileMode,
+            $dirMode,
         )],
-        channel: $channel,
-        minimumLevel: $minimumLevel,
-        clock: $clock,
+        $channel,
+        $minimumLevel,
+        $clock,
     );
 }
 
@@ -71,9 +71,9 @@ function cleanupLogDir(
 it('implements LogHandlerInterface', function () {
     $dir = createTempLogDir();
     $handler = new FileLogHandler(
-        path: $dir,
-        formatter: new LineFormatter(),
-        rotation: new DailyRotation(new FakeClock()),
+        $dir,
+        new LineFormatter(),
+        new DailyRotation(new FakeClock()),
     );
 
     expect($handler)->toBeInstanceOf(LogHandlerInterface::class);
@@ -84,17 +84,17 @@ it('implements LogHandlerInterface', function () {
 it('names the file after the record channel', function () {
     $dir = createTempLogDir();
     $handler = new FileLogHandler(
-        path: $dir,
-        formatter: new LineFormatter(),
-        rotation: new DailyRotation(new FakeClock('2026-01-21 09:30:15')),
+        $dir,
+        new LineFormatter(),
+        new DailyRotation(new FakeClock('2026-01-21 09:30:15')),
     );
 
     $handler->handle(new LogRecord(
-        level: LogLevel::Info,
-        message: 'Direct',
-        context: [],
-        datetime: new DateTimeImmutable('2026-01-21 09:30:15'),
-        channel: 'billing',
+        LogLevel::Info,
+        'Direct',
+        [],
+        new DateTimeImmutable('2026-01-21 09:30:15'),
+        'billing',
     ));
     $content = file_get_contents($dir . '/billing-2026-01-21.log');
 
@@ -107,16 +107,16 @@ it('throws LogWriteException when the log directory is not writable', function (
     $dir = createTempLogDir();
     chmod($dir, 0500);
     $handler = new FileLogHandler(
-        path: $dir,
-        formatter: new LineFormatter(),
-        rotation: new DailyRotation(new FakeClock()),
+        $dir,
+        new LineFormatter(),
+        new DailyRotation(new FakeClock()),
     );
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Denied',
-        context: [],
-        datetime: new DateTimeImmutable(),
-        channel: 'app',
+        LogLevel::Info,
+        'Denied',
+        [],
+        new DateTimeImmutable(),
+        'app',
     );
 
     try {
@@ -131,11 +131,11 @@ it('throws LogWriteException when the log directory is not writable', function (
 it('writes debug log message', function () {
     $dir = createTempLogDir();
     $logger = fileLogger(
-        path: $dir,
-        channel: 'test',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock(),
+        $dir,
+        'test',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock(),
     );
 
     $logger->debug('Debug message');
@@ -155,11 +155,11 @@ it('writes debug log message', function () {
 it('writes info log message', function () {
     $dir = createTempLogDir();
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock(),
+        $dir,
+        'app',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock(),
     );
 
     $logger->info('Info message');
@@ -176,11 +176,11 @@ it('writes info log message', function () {
 it('writes error log message', function () {
     $dir = createTempLogDir();
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock(),
+        $dir,
+        'app',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock(),
     );
 
     $logger->error('Error occurred');
@@ -197,11 +197,11 @@ it('writes error log message', function () {
 it('writes all log levels', function () {
     $dir = createTempLogDir();
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock(),
+        $dir,
+        'app',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock(),
     );
 
     $logger->emergency('Emergency');
@@ -231,11 +231,11 @@ it('writes all log levels', function () {
 it('respects minimum log level threshold', function () {
     $dir = createTempLogDir();
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Warning,
-        formatter: new LineFormatter(),
-        clock: new FakeClock(),
+        $dir,
+        'app',
+        LogLevel::Warning,
+        new LineFormatter(),
+        new FakeClock(),
     );
 
     $logger->debug('Should not appear');
@@ -259,11 +259,11 @@ it('respects minimum log level threshold', function () {
 it('includes context in log output', function () {
     $dir = createTempLogDir();
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock(),
+        $dir,
+        'app',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock(),
     );
 
     $logger->info('User action', ['user_id' => 42, 'action' => 'login']);
@@ -280,11 +280,11 @@ it('includes context in log output', function () {
 it('interpolates placeholders in message', function () {
     $dir = createTempLogDir();
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock(),
+        $dir,
+        'app',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock(),
     );
 
     $logger->info('User {name} logged in', ['name' => 'John']);
@@ -303,11 +303,11 @@ it('creates log directory if it does not exist', function () {
     expect(is_dir($dir))->toBeFalse();
 
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock(),
+        $dir,
+        'app',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock(),
     );
 
     $logger->info('Test message');
@@ -320,11 +320,11 @@ it('creates log directory if it does not exist', function () {
 it('uses daily rotation', function () {
     $dir = createTempLogDir();
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock(),
+        $dir,
+        'app',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock(),
     );
 
     $logger->info('Test message');
@@ -341,11 +341,11 @@ it('uses daily rotation', function () {
 it('appends to existing log file', function () {
     $dir = createTempLogDir();
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock(),
+        $dir,
+        'app',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock(),
     );
 
     $logger->info('First message');
@@ -365,11 +365,11 @@ it('appends to existing log file', function () {
 it('uses specified channel in log output', function () {
     $dir = createTempLogDir();
     $logger = fileLogger(
-        path: $dir,
-        channel: 'api',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock(),
+        $dir,
+        'api',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock(),
     );
 
     $logger->info('API request');
@@ -385,11 +385,11 @@ it('uses specified channel in log output', function () {
 it('uses log method with LogLevel enum', function () {
     $dir = createTempLogDir();
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock(),
+        $dir,
+        'app',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock(),
     );
 
     $logger->log(LogLevel::Warning, 'Warning via log method');
@@ -407,11 +407,11 @@ it('stamps records with the injected clock', function () {
     $dir = createTempLogDir();
     $clock = new FakeClock('2026-01-21 09:30:15');
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: $clock,
+        $dir,
+        'app',
+        LogLevel::Debug,
+        new LineFormatter(),
+        $clock,
     );
 
     $logger->info('First');
@@ -427,11 +427,11 @@ it('stamps records with the injected clock', function () {
 it('creates new log files readable only by the owner by default', function () {
     $dir = createTempLogDir();
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock('2026-01-21 09:30:15'),
+        $dir,
+        'app',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock('2026-01-21 09:30:15'),
     );
 
     $logger->info('Secret-ish message');
@@ -447,11 +447,11 @@ it('creates a missing log directory readable only by the owner by default', func
     $parent = createTempLogDir();
     $dir = $parent . '/logs';
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock('2026-01-21 09:30:15'),
+        $dir,
+        'app',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock('2026-01-21 09:30:15'),
     );
 
     $logger->info('Hello');
@@ -468,13 +468,13 @@ it('applies configured file and directory modes', function () {
     $parent = createTempLogDir();
     $dir = $parent . '/logs';
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock('2026-01-21 09:30:15'),
-        fileMode: 0640,
-        dirMode: 0750,
+        $dir,
+        'app',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock('2026-01-21 09:30:15'),
+        0640,
+        0750,
     );
 
     $logger->info('Hello');
@@ -495,11 +495,11 @@ it('does not change the mode of an existing log file', function () {
     touch($file);
     chmod($file, 0644);
     $logger = fileLogger(
-        path: $dir,
-        channel: 'app',
-        minimumLevel: LogLevel::Debug,
-        formatter: new LineFormatter(),
-        clock: new FakeClock('2026-01-21 09:30:15'),
+        $dir,
+        'app',
+        LogLevel::Debug,
+        new LineFormatter(),
+        new FakeClock('2026-01-21 09:30:15'),
     );
 
     $logger->info('Appended');
@@ -521,16 +521,16 @@ it(
         touch($file);
         chmod($file, 0400);
         $handler = new FileLogHandler(
-            path: $dir,
-            formatter: new LineFormatter(),
-            rotation: new DailyRotation(new FakeClock(date('Y-m-d H:i:s'))),
+            $dir,
+            new LineFormatter(),
+            new DailyRotation(new FakeClock(date('Y-m-d H:i:s'))),
         );
         $record = new LogRecord(
-            level: LogLevel::Info,
-            message: 'Denied',
-            context: [],
-            datetime: new DateTimeImmutable(),
-            channel: 'app',
+            LogLevel::Info,
+            'Denied',
+            [],
+            new DateTimeImmutable(),
+            'app',
         );
         $raised = [];
         set_error_handler(function (int $errno, string $message) use (&$raised): bool {
@@ -563,16 +563,16 @@ it('keeps the StreamException as previous when the log directory cannot be creat
     $blocker = $dir . '/blocker';
     touch($blocker);
     $handler = new FileLogHandler(
-        path: $blocker . '/logs',
-        formatter: new LineFormatter(),
-        rotation: new DailyRotation(new FakeClock()),
+        $blocker . '/logs',
+        new LineFormatter(),
+        new DailyRotation(new FakeClock()),
     );
     $record = new LogRecord(
-        level: LogLevel::Info,
-        message: 'Blocked',
-        context: [],
-        datetime: new DateTimeImmutable(),
-        channel: 'app',
+        LogLevel::Info,
+        'Blocked',
+        [],
+        new DateTimeImmutable(),
+        'app',
     );
     $raised = [];
     set_error_handler(function (int $errno, string $message) use (&$raised): bool {
@@ -617,11 +617,11 @@ function logRecord(
     string $channel = 'app',
 ): LogRecord {
     return new LogRecord(
-        level: LogLevel::Info,
-        message: 'Started',
-        context: [],
-        datetime: $clock->now(),
-        channel: $channel,
+        LogLevel::Info,
+        'Started',
+        [],
+        $clock->now(),
+        $channel,
     );
 }
 
@@ -650,9 +650,9 @@ it('deletes expired files of its channel when it starts a new file', function (
     }
 
     $handler = new FileLogHandler(
-        path: $dir,
-        formatter: new LineFormatter(),
-        rotation: $rotation($clock),
+        $dir,
+        new LineFormatter(),
+        $rotation($clock),
         retention: new LogRetention(30, $clock),
     );
 
@@ -684,7 +684,7 @@ it('deletes expired files of its channel when it starts a new file', function (
         ],
     ],
     'size' => [
-        fn (): RotationStrategyInterface => new SizeRotation(maxSize: 10),
+        fn (): RotationStrategyInterface => new SizeRotation(10),
         [
             'app.log' => 40,
             'app.1.log' => 5,
@@ -711,9 +711,9 @@ it('deletes nothing while it appends to an existing file', function () {
     seedLogFile($dir, 'app-2026-01-01.log', $clock, 100);
     seedLogFile($dir, 'app-2026-06-01.log', $clock, 0, "first\n");
     $handler = new FileLogHandler(
-        path: $dir,
-        formatter: new LineFormatter(),
-        rotation: new DailyRotation($clock),
+        $dir,
+        new LineFormatter(),
+        new DailyRotation($clock),
         retention: new LogRetention(30, $clock),
     );
 
@@ -729,10 +729,10 @@ it('never deletes the file it has just started', function (string $suffix) {
     $dir = createTempLogDir();
     $clock = new FakeClock('2030-01-01 12:00:00');
     $handler = new FileLogHandler(
-        path: $dir . $suffix,
-        formatter: new LineFormatter(),
-        rotation: new DailyRotation($clock),
-        fileMode: 0640,
+        $dir . $suffix,
+        new LineFormatter(),
+        new DailyRotation($clock),
+        0640,
         retention: new LogRetention(30, $clock),
     );
 
@@ -759,9 +759,9 @@ it('writes the record when an expired file cannot be deleted', function () {
     touch($blocker, $clock->now()->getTimestamp() - 100 * 86400);
     seedLogFile($dir, 'app-2026-01-02.log', $clock, 100);
     $handler = new FileLogHandler(
-        path: $dir,
-        formatter: new LineFormatter(),
-        rotation: new DailyRotation($clock),
+        $dir,
+        new LineFormatter(),
+        new DailyRotation($clock),
         retention: new LogRetention(30, $clock),
     );
     $raised = [];
@@ -806,9 +806,9 @@ it('does not report an expired file that another process deleted first', functio
         }
     };
     $handler = new FileLogHandler(
-        path: $dir,
-        formatter: new LineFormatter(),
-        rotation: new DailyRotation($clock),
+        $dir,
+        new LineFormatter(),
+        new DailyRotation($clock),
         retention: $racing,
     );
     $previousErrorLog = ini_set('error_log', $errorLog);
@@ -832,9 +832,9 @@ it('writes the record when the log directory cannot be listed', function () {
     $clock = new FakeClock('2026-06-01 12:00:00');
     $errorLog = createTempLogDir() . '/php-errors.log';
     $handler = new FileLogHandler(
-        path: $dir,
-        formatter: new LineFormatter(),
-        rotation: new DailyRotation($clock),
+        $dir,
+        new LineFormatter(),
+        new DailyRotation($clock),
         retention: new LogRetention(30, $clock),
     );
     $raised = [];

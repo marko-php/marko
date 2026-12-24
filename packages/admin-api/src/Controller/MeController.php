@@ -58,7 +58,7 @@ readonly class MeController
             $user->getRoles(),
         );
 
-        return ApiResponse::success(data: [
+        return ApiResponse::success([
             'id' => $user->getAuthIdentifier(),
             'email' => $user->getEmail(),
             'name' => $user->getName(),

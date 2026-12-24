@@ -29,7 +29,7 @@ it('builds Translator with the configured locale and fallback locale', function 
     };
     $container = new Container();
     $container->instance(TranslationLoaderInterface::class, $loader);
-    $container->instance(TranslationConfig::class, new TranslationConfig(locale: 'fr', fallbackLocale: 'en'));
+    $container->instance(TranslationConfig::class, new TranslationConfig('fr', 'en'));
     new BindingRegistry($container)->registerModule(new ManifestParser()->parse(dirname(__DIR__)));
 
     $translator = $container->get(TranslatorInterface::class);

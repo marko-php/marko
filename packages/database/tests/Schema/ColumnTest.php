@@ -10,11 +10,11 @@ use ReflectionClass;
 describe('Column', function (): void {
     it('creates readonly Column class with name, type, and constraints', function (): void {
         $column = new Column(
-            name: 'email',
-            type: 'varchar',
-            length: 255,
-            nullable: true,
-            default: null,
+            'email',
+            'varchar',
+            255,
+            true,
+            null,
         );
 
         expect($column->name)->toBe('email')
@@ -30,8 +30,8 @@ describe('Column', function (): void {
 
     it('supports column properties: nullable, default, unique, primaryKey, autoIncrement', function (): void {
         $idColumn = new Column(
-            name: 'id',
-            type: 'int',
+            'id',
+            'int',
             primaryKey: true,
             autoIncrement: true,
         );
@@ -42,9 +42,9 @@ describe('Column', function (): void {
             ->and($idColumn->nullable)->toBeFalse();
 
         $slugColumn = new Column(
-            name: 'slug',
-            type: 'varchar',
-            length: 255,
+            'slug',
+            'varchar',
+            255,
             unique: true,
         );
 
@@ -52,16 +52,16 @@ describe('Column', function (): void {
             ->and($slugColumn->primaryKey)->toBeFalse();
 
         $statusColumn = new Column(
-            name: 'status',
-            type: 'varchar',
+            'status',
+            'varchar',
             default: 'draft',
         );
 
         expect($statusColumn->default)->toBe('draft');
 
         $createdColumn = new Column(
-            name: 'created_at',
-            type: 'timestamp',
+            'created_at',
+            'timestamp',
             nullable: true,
             default: null,
         );
@@ -72,8 +72,8 @@ describe('Column', function (): void {
 
     it('supports column foreign key reference with onDelete/onUpdate', function (): void {
         $column = new Column(
-            name: 'author_id',
-            type: 'int',
+            'author_id',
+            'int',
             references: 'users.id',
             onDelete: 'CASCADE',
             onUpdate: 'CASCADE',
@@ -85,8 +85,8 @@ describe('Column', function (): void {
 
         // Column without foreign key reference
         $simpleColumn = new Column(
-            name: 'title',
-            type: 'varchar',
+            'title',
+            'varchar',
         );
 
         expect($simpleColumn->references)->toBeNull()
@@ -95,8 +95,8 @@ describe('Column', function (): void {
 
         // Column with reference and default actions
         $columnWithDefaults = new Column(
-            name: 'category_id',
-            type: 'int',
+            'category_id',
+            'int',
             references: 'categories.id',
         );
 
@@ -106,7 +106,7 @@ describe('Column', function (): void {
     });
 
     it('provides Column::withConstraint() style methods', function (): void {
-        $column = new Column(name: 'id', type: 'int');
+        $column = new Column('id', 'int');
 
         // Original column is unchanged
         $columnWithPk = $column->withPrimaryKey();
@@ -123,13 +123,13 @@ describe('Column', function (): void {
             ->and($columnFull->autoIncrement)->toBeTrue();
 
         // withNullable
-        $emailColumn = new Column(name: 'email', type: 'varchar');
+        $emailColumn = new Column('email', 'varchar');
         $nullableEmail = $emailColumn->withNullable();
         expect($emailColumn->nullable)->toBeFalse()
             ->and($nullableEmail->nullable)->toBeTrue();
 
         // withUnique
-        $slugColumn = new Column(name: 'slug', type: 'varchar');
+        $slugColumn = new Column('slug', 'varchar');
         $uniqueSlug = $slugColumn->withUnique();
         expect($slugColumn->unique)->toBeFalse()
             ->and($uniqueSlug->unique)->toBeTrue()
@@ -137,13 +137,13 @@ describe('Column', function (): void {
             ->and($uniqueSlug->unique)->toBeTrue();
 
         // withDefault
-        $statusColumn = new Column(name: 'status', type: 'varchar');
+        $statusColumn = new Column('status', 'varchar');
         $statusWithDefault = $statusColumn->withDefault('draft');
         expect($statusColumn->default)->toBeNull()
             ->and($statusWithDefault->default)->toBe('draft');
 
         // withReference
-        $authorColumn = new Column(name: 'author_id', type: 'int');
+        $authorColumn = new Column('author_id', 'int');
         $authorWithRef = $authorColumn->withReference('users.id', 'CASCADE', 'SET NULL');
         expect($authorColumn->references)->toBeNull()
             ->and($authorWithRef->references)->toBe('users.id')
@@ -152,36 +152,36 @@ describe('Column', function (): void {
     });
 
     it('treats type comparison as case-insensitive', function (): void {
-        $upper = new Column(name: 'title', type: 'VARCHAR', length: 255);
-        $lower = new Column(name: 'title', type: 'varchar', length: 255);
+        $upper = new Column('title', 'VARCHAR', 255);
+        $lower = new Column('title', 'varchar', 255);
 
         expect($upper->equals($lower))->toBeTrue();
     });
 
     it('treats enum as equivalent to varchar via type aliases', function (): void {
-        $enum = new Column(name: 'status', type: 'enum', length: 20);
-        $varchar = new Column(name: 'status', type: 'varchar', length: 20);
+        $enum = new Column('status', 'enum', 20);
+        $varchar = new Column('status', 'varchar', 20);
 
         expect($enum->equals($varchar))->toBeTrue();
     });
 
     it('treats datetime as equivalent to timestamp via type aliases', function (): void {
-        $datetime = new Column(name: 'created_at', type: 'datetime');
-        $timestamp = new Column(name: 'created_at', type: 'timestamp');
+        $datetime = new Column('created_at', 'datetime');
+        $timestamp = new Column('created_at', 'timestamp');
 
         expect($datetime->equals($timestamp))->toBeTrue();
     });
 
     it('treats TEXT length comparison as case-insensitive', function (): void {
-        $text1 = new Column(name: 'content', type: 'text', length: null);
-        $text2 = new Column(name: 'content', type: 'TEXT', length: 65535);
+        $text1 = new Column('content', 'text', null);
+        $text2 = new Column('content', 'TEXT', 65535);
 
         // TEXT type ignores length differences
         expect($text1->equals($text2))->toBeTrue();
     });
 
     it('defaults nativeType, collation and onUpdateExpression to null', function (): void {
-        $column = new Column(name: 'title', type: 'varchar');
+        $column = new Column('title', 'varchar');
 
         expect($column->nativeType)->toBeNull()
             ->and($column->collation)->toBeNull()
@@ -189,10 +189,10 @@ describe('Column', function (): void {
     });
 
     it('ignores native metadata when comparing columns', function (): void {
-        $entity = new Column(name: 'price', type: 'decimal');
+        $entity = new Column('price', 'decimal');
         $database = new Column(
-            name: 'price',
-            type: 'decimal',
+            'price',
+            'decimal',
             nativeType: 'decimal(12,4) unsigned',
             collation: 'utf8mb4_bin',
             onUpdateExpression: 'CURRENT_TIMESTAMP',
@@ -204,8 +204,8 @@ describe('Column', function (): void {
 
     it('keeps native metadata through the with methods', function (): void {
         $column = new Column(
-            name: 'updated_at',
-            type: 'timestamp',
+            'updated_at',
+            'timestamp',
             nativeType: 'timestamp(3)',
             collation: 'utf8mb4_bin',
             onUpdateExpression: 'CURRENT_TIMESTAMP(3)',
@@ -230,8 +230,8 @@ describe('Column', function (): void {
 
     describe('resolveAgainst', function (): void {
         it('keeps the previous length and default when the column declares none', function (): void {
-            $entity = new Column(name: 'title', type: 'varchar', nullable: true);
-            $previous = new Column(name: 'title', type: 'VARCHAR', length: 500, default: 'untitled');
+            $entity = new Column('title', 'varchar', nullable: true);
+            $previous = new Column('title', 'VARCHAR', 500, default: 'untitled');
 
             $target = $entity->resolveAgainst($previous);
 
@@ -242,8 +242,8 @@ describe('Column', function (): void {
         });
 
         it('keeps the declared length and default over the previous ones', function (): void {
-            $entity = new Column(name: 'title', type: 'varchar', length: 100, default: 'draft');
-            $previous = new Column(name: 'title', type: 'VARCHAR', length: 500, default: 'untitled');
+            $entity = new Column('title', 'varchar', 100, default: 'draft');
+            $previous = new Column('title', 'VARCHAR', 500, default: 'untitled');
 
             $target = $entity->resolveAgainst($previous);
 
@@ -253,22 +253,22 @@ describe('Column', function (): void {
 
         it('keeps the previous nullability for an auto-increment primary key', function (): void {
             $entity = new Column(
-                name: 'id',
-                type: 'integer',
+                'id',
+                'integer',
                 nullable: true,
                 primaryKey: true,
                 autoIncrement: true,
             );
-            $previous = new Column(name: 'id', type: 'INT', primaryKey: true, autoIncrement: true);
+            $previous = new Column('id', 'INT', primaryKey: true, autoIncrement: true);
 
             expect($entity->resolveAgainst($previous)->nullable)->toBeFalse();
         });
 
         it('carries the previous native type, collation and on-update expression', function (): void {
-            $entity = new Column(name: 'updated_at', type: 'timestamp', nullable: true);
+            $entity = new Column('updated_at', 'timestamp', nullable: true);
             $previous = new Column(
-                name: 'updated_at',
-                type: 'TIMESTAMP',
+                'updated_at',
+                'TIMESTAMP',
                 nativeType: 'timestamp(3)',
                 collation: 'utf8mb4_bin',
                 onUpdateExpression: 'CURRENT_TIMESTAMP(3)',
@@ -282,8 +282,8 @@ describe('Column', function (): void {
         });
 
         it('resolves to a column the diff considers equal to the entity column', function (): void {
-            $entity = new Column(name: 'title', type: 'varchar', nullable: true);
-            $previous = new Column(name: 'title', type: 'VARCHAR', length: 500, default: 'untitled');
+            $entity = new Column('title', 'varchar', nullable: true);
+            $previous = new Column('title', 'VARCHAR', 500, default: 'untitled');
 
             expect($entity->equals($entity->resolveAgainst($previous)))->toBeTrue();
         });

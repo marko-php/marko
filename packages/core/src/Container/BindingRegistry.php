@@ -78,8 +78,8 @@ class BindingRegistry
 
                 if ($tierComparison === 0) {
                     throw BindingConflictException::multipleFallbacks(
-                        $interface,
-                        [$existing['module'], $module->name],
+                        interface: $interface,
+                        modules: [$existing['module'], $module->name],
                     );
                 }
 
@@ -124,8 +124,8 @@ class BindingRegistry
             // Same priority = conflict
             if ($tierComparison === 0) {
                 throw BindingConflictException::multipleBindings(
-                    $interface,
-                    [$existingBinding['module'], $module->name],
+                    interface: $interface,
+                    modules: [$existingBinding['module'], $module->name],
                 );
             }
 

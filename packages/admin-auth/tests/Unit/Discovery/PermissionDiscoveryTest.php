@@ -22,8 +22,8 @@ it('discovers permissions from AdminPermission attributes on AdminSection classe
     $registry = new PermissionRegistry();
     $sectionDiscovery = new AdminSectionDiscovery();
     $discovery = new PermissionDiscovery(
-        registry: $registry,
-        sectionDiscovery: $sectionDiscovery,
+        $registry,
+        $sectionDiscovery,
     );
 
     $discovery->discoverFromClass(DiscoverySectionWithPermissions::class);
@@ -40,8 +40,8 @@ it('derives group from first segment of permission key', function (): void {
     $registry = new PermissionRegistry();
     $sectionDiscovery = new AdminSectionDiscovery();
     $discovery = new PermissionDiscovery(
-        registry: $registry,
-        sectionDiscovery: $sectionDiscovery,
+        $registry,
+        $sectionDiscovery,
     );
 
     $discovery->discoverFromClass(DiscoverySectionWithPermissions::class);
@@ -53,8 +53,8 @@ it('derives group from first segment of permission key', function (): void {
 
 it('throws AdminException when the class does not implement AdminSectionInterface', function (): void {
     $discovery = new PermissionDiscovery(
-        registry: new PermissionRegistry(),
-        sectionDiscovery: new AdminSectionDiscovery(),
+        new PermissionRegistry(),
+        new AdminSectionDiscovery(),
     );
 
     expect(fn () => $discovery->discoverFromClass(DiscoveryMarkedWithoutInterface::class))
@@ -63,8 +63,8 @@ it('throws AdminException when the class does not implement AdminSectionInterfac
 
 it('surfaces the missing AdminSection attribute exception unchanged', function (): void {
     $discovery = new PermissionDiscovery(
-        registry: new PermissionRegistry(),
-        sectionDiscovery: new AdminSectionDiscovery(),
+        new PermissionRegistry(),
+        new AdminSectionDiscovery(),
     );
 
     try {
@@ -83,8 +83,8 @@ it('surfaces the missing AdminSection attribute exception unchanged', function (
 it('registers no permissions when the class has no AdminSection attribute', function (): void {
     $registry = new PermissionRegistry();
     $discovery = new PermissionDiscovery(
-        registry: $registry,
-        sectionDiscovery: new AdminSectionDiscovery(),
+        $registry,
+        new AdminSectionDiscovery(),
     );
 
     try {
@@ -97,8 +97,8 @@ it('registers no permissions when the class has no AdminSection attribute', func
 
 it('throws ReflectionException when the class does not exist', function (): void {
     $discovery = new PermissionDiscovery(
-        registry: new PermissionRegistry(),
-        sectionDiscovery: new AdminSectionDiscovery(),
+        new PermissionRegistry(),
+        new AdminSectionDiscovery(),
     );
 
     /** @var class-string $missingClass */
@@ -111,8 +111,8 @@ it('throws ReflectionException when the class does not exist', function (): void
 it('registers nothing when discovery fails', function (): void {
     $registry = new PermissionRegistry();
     $discovery = new PermissionDiscovery(
-        registry: $registry,
-        sectionDiscovery: new AdminSectionDiscovery(),
+        $registry,
+        new AdminSectionDiscovery(),
     );
 
     try {
@@ -126,26 +126,26 @@ it('registers nothing when discovery fails', function (): void {
 it('registers the permissions of every section definition grouped by the first key segment', function (): void {
     $registry = new PermissionRegistry();
     $discovery = new PermissionDiscovery(
-        registry: $registry,
-        sectionDiscovery: new AdminSectionDiscovery(),
+        $registry,
+        new AdminSectionDiscovery(),
     );
 
     $discovery->registerFromDefinitions([
         new AdminSectionDefinition(
-            className: 'App\\Admin\\CatalogSection',
-            id: 'catalog',
-            label: 'Catalog',
-            icon: '',
-            sortOrder: 0,
-            permissions: [new AdminPermissionDefinition(id: 'catalog.products.view', label: 'View Products')],
+            'App\\Admin\\CatalogSection',
+            'catalog',
+            'Catalog',
+            '',
+            0,
+            [new AdminPermissionDefinition('catalog.products.view', 'View Products')],
         ),
         new AdminSectionDefinition(
-            className: 'App\\Admin\\SalesSection',
-            id: 'sales',
-            label: 'Sales',
-            icon: '',
-            sortOrder: 0,
-            permissions: [new AdminPermissionDefinition(id: 'sales.orders.view', label: 'View Orders')],
+            'App\\Admin\\SalesSection',
+            'sales',
+            'Sales',
+            '',
+            0,
+            [new AdminPermissionDefinition('sales.orders.view', 'View Orders')],
         ),
     ]);
 
@@ -160,27 +160,27 @@ it('registers the permissions of every section definition grouped by the first k
 
 it('throws duplicatePermission naming both classes when two sections declare the same key', function (): void {
     $discovery = new PermissionDiscovery(
-        registry: new PermissionRegistry(),
-        sectionDiscovery: new AdminSectionDiscovery(),
+        new PermissionRegistry(),
+        new AdminSectionDiscovery(),
     );
-    $permissions = [new AdminPermissionDefinition(id: 'shared.view', label: 'View')];
+    $permissions = [new AdminPermissionDefinition('shared.view', 'View')];
 
     expect(fn () => $discovery->registerFromDefinitions([
         new AdminSectionDefinition(
-            className: 'App\\Admin\\FirstSection',
-            id: 'first',
-            label: 'First',
-            icon: '',
-            sortOrder: 0,
-            permissions: $permissions,
+            'App\\Admin\\FirstSection',
+            'first',
+            'First',
+            '',
+            0,
+            $permissions,
         ),
         new AdminSectionDefinition(
-            className: 'App\\Admin\\SecondSection',
-            id: 'second',
-            label: 'Second',
-            icon: '',
-            sortOrder: 0,
-            permissions: $permissions,
+            'App\\Admin\\SecondSection',
+            'second',
+            'Second',
+            '',
+            0,
+            $permissions,
         ),
     ]))->toThrow(
         AdminAuthException::class,
@@ -190,18 +190,18 @@ it('throws duplicatePermission naming both classes when two sections declare the
 
 it('throws invalidPermissionKey naming the section class for an invalid AdminPermission id', function (): void {
     $discovery = new PermissionDiscovery(
-        registry: new PermissionRegistry(),
-        sectionDiscovery: new AdminSectionDiscovery(),
+        new PermissionRegistry(),
+        new AdminSectionDiscovery(),
     );
 
     expect(fn () => $discovery->registerFromDefinitions([
         new AdminSectionDefinition(
-            className: 'App\\Admin\\PostsSection',
-            id: 'posts',
-            label: 'Posts',
-            icon: '',
-            sortOrder: 0,
-            permissions: [new AdminPermissionDefinition(id: 'Posts.Edit', label: 'Edit Posts')],
+            'App\\Admin\\PostsSection',
+            'posts',
+            'Posts',
+            '',
+            0,
+            [new AdminPermissionDefinition('Posts.Edit', 'Edit Posts')],
         ),
     ]))->toThrow(
         AdminAuthException::class,
@@ -213,27 +213,27 @@ it('throws invalidPermissionKey naming the section class for an invalid AdminPer
 it('registers no permissions from any section when one declared key is invalid', function (): void {
     $registry = new PermissionRegistry();
     $discovery = new PermissionDiscovery(
-        registry: $registry,
-        sectionDiscovery: new AdminSectionDiscovery(),
+        $registry,
+        new AdminSectionDiscovery(),
     );
 
     try {
         $discovery->registerFromDefinitions([
             new AdminSectionDefinition(
-                className: 'App\\Admin\\CatalogSection',
-                id: 'catalog',
-                label: 'Catalog',
-                icon: '',
-                sortOrder: 0,
-                permissions: [new AdminPermissionDefinition(id: 'catalog.products.view', label: 'View Products')],
+                'App\\Admin\\CatalogSection',
+                'catalog',
+                'Catalog',
+                '',
+                0,
+                [new AdminPermissionDefinition('catalog.products.view', 'View Products')],
             ),
             new AdminSectionDefinition(
-                className: 'App\\Admin\\PostsSection',
-                id: 'posts',
-                label: 'Posts',
-                icon: '',
-                sortOrder: 0,
-                permissions: [new AdminPermissionDefinition(id: 'posts.Edit', label: 'Edit Posts')],
+                'App\\Admin\\PostsSection',
+                'posts',
+                'Posts',
+                '',
+                0,
+                [new AdminPermissionDefinition('posts.Edit', 'Edit Posts')],
             ),
         ]);
         $this->fail('Expected AdminAuthException was not thrown');
@@ -246,10 +246,10 @@ it(
     'names the section class and suggests removing the manual registration when a key was already registered by hand',
     function (): void {
         $registry = new PermissionRegistry();
-        $registry->register(key: 'blog.posts.create', label: 'Create Posts', group: 'blog');
+        $registry->register('blog.posts.create', 'Create Posts', 'blog');
         $discovery = new PermissionDiscovery(
-            registry: $registry,
-            sectionDiscovery: new AdminSectionDiscovery(),
+            $registry,
+            new AdminSectionDiscovery(),
         );
 
         try {

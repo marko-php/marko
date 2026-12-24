@@ -188,14 +188,14 @@ function makeTrackingMediaRepository(
 }
 
 it('returns the media entities for all attached ids', function (): void {
-    $media1 = makeAttachMedia(id: 1, path: '2024/01/img1.jpg');
-    $media2 = makeAttachMedia(id: 2, path: '2024/01/img2.jpg');
+    $media1 = makeAttachMedia(1, '2024/01/img1.jpg');
+    $media2 = makeAttachMedia(2, '2024/01/img2.jpg');
     $attachmentRepo = makeAttachmentRepository();
     $mediaRepo = makeTrackingMediaRepository($media1, $media2);
 
     $manager = new AttachmentManager(
-        attachmentRepository: $attachmentRepo,
-        mediaRepository: $mediaRepo,
+        $attachmentRepo,
+        $mediaRepo,
     );
 
     $manager->attach($media1, 'App\Post', 10);
@@ -209,15 +209,15 @@ it('returns the media entities for all attached ids', function (): void {
 });
 
 it('returns media in the order of the attachment id list', function (): void {
-    $media1 = makeAttachMedia(id: 1, path: '2024/01/img1.jpg');
-    $media2 = makeAttachMedia(id: 2, path: '2024/01/img2.jpg');
-    $media3 = makeAttachMedia(id: 3, path: '2024/01/img3.jpg');
+    $media1 = makeAttachMedia(1, '2024/01/img1.jpg');
+    $media2 = makeAttachMedia(2, '2024/01/img2.jpg');
+    $media3 = makeAttachMedia(3, '2024/01/img3.jpg');
     $attachmentRepo = makeAttachmentRepository();
     $mediaRepo = makeTrackingMediaRepository($media1, $media2, $media3);
 
     $manager = new AttachmentManager(
-        attachmentRepository: $attachmentRepo,
-        mediaRepository: $mediaRepo,
+        $attachmentRepo,
+        $mediaRepo,
     );
 
     $manager->attach($media3, 'App\Post', 10);
@@ -233,13 +233,13 @@ it('returns media in the order of the attachment id list', function (): void {
 });
 
 it('skips ids that have no matching media row', function (): void {
-    $media1 = makeAttachMedia(id: 1, path: '2024/01/img1.jpg');
+    $media1 = makeAttachMedia(1, '2024/01/img1.jpg');
     $attachmentRepo = makeAttachmentRepository();
     $mediaRepo = makeTrackingMediaRepository($media1);
 
     $manager = new AttachmentManager(
-        attachmentRepository: $attachmentRepo,
-        mediaRepository: $mediaRepo,
+        $attachmentRepo,
+        $mediaRepo,
     );
 
     $manager->attach($media1, 'App\Post', 10);
@@ -257,8 +257,8 @@ it('returns an empty array when there are no attachments', function (): void {
     $mediaRepo = makeTrackingMediaRepository();
 
     $manager = new AttachmentManager(
-        attachmentRepository: $attachmentRepo,
-        mediaRepository: $mediaRepo,
+        $attachmentRepo,
+        $mediaRepo,
     );
 
     $found = $manager->findByAttachable('App\Post', 10);
@@ -267,15 +267,15 @@ it('returns an empty array when there are no attachments', function (): void {
 });
 
 it('resolves all attachments with a single findMany call and never calls find per id', function (): void {
-    $media1 = makeAttachMedia(id: 1);
-    $media2 = makeAttachMedia(id: 2);
-    $media3 = makeAttachMedia(id: 3);
+    $media1 = makeAttachMedia(1);
+    $media2 = makeAttachMedia(2);
+    $media3 = makeAttachMedia(3);
     $attachmentRepo = makeAttachmentRepository();
     $mediaRepo = makeTrackingMediaRepository($media1, $media2, $media3);
 
     $manager = new AttachmentManager(
-        attachmentRepository: $attachmentRepo,
-        mediaRepository: $mediaRepo,
+        $attachmentRepo,
+        $mediaRepo,
     );
 
     $manager->attach($media1, 'App\Post', 10);
@@ -293,8 +293,8 @@ it('does not invoke findMany when there are no attachment ids', function (): voi
     $mediaRepo = makeTrackingMediaRepository();
 
     $manager = new AttachmentManager(
-        attachmentRepository: $attachmentRepo,
-        mediaRepository: $mediaRepo,
+        $attachmentRepo,
+        $mediaRepo,
     );
 
     $manager->findByAttachable('App\Post', 10);
@@ -303,14 +303,14 @@ it('does not invoke findMany when there are no attachment ids', function (): voi
 });
 
 it('retrieves all media attached to a given entity', function (): void {
-    $media1 = makeAttachMedia(id: 1, path: '2024/01/img1.jpg');
-    $media2 = makeAttachMedia(id: 2, path: '2024/01/img2.jpg');
+    $media1 = makeAttachMedia(1, '2024/01/img1.jpg');
+    $media2 = makeAttachMedia(2, '2024/01/img2.jpg');
     $attachmentRepo = makeAttachmentRepository();
     $mediaRepo = makeMediaRepository($media1, $media2);
 
     $manager = new AttachmentManager(
-        attachmentRepository: $attachmentRepo,
-        mediaRepository: $mediaRepo,
+        $attachmentRepo,
+        $mediaRepo,
     );
 
     $manager->attach($media1, 'App\Post', 10);
@@ -325,13 +325,13 @@ it('retrieves all media attached to a given entity', function (): void {
 });
 
 it('attaches media to an entity via attachable_type and attachable_id', function (): void {
-    $media = makeAttachMedia(id: 1);
+    $media = makeAttachMedia(1);
     $attachmentRepo = makeAttachmentRepository();
     $mediaRepo = makeMediaRepository($media);
 
     $manager = new AttachmentManager(
-        attachmentRepository: $attachmentRepo,
-        mediaRepository: $mediaRepo,
+        $attachmentRepo,
+        $mediaRepo,
     );
 
     $manager->attach($media, 'App\Post', 42);
@@ -343,13 +343,13 @@ it('attaches media to an entity via attachable_type and attachable_id', function
 });
 
 it('detaches media from an entity', function (): void {
-    $media = makeAttachMedia(id: 1);
+    $media = makeAttachMedia(1);
     $attachmentRepo = makeAttachmentRepository();
     $mediaRepo = makeMediaRepository($media);
 
     $manager = new AttachmentManager(
-        attachmentRepository: $attachmentRepo,
-        mediaRepository: $mediaRepo,
+        $attachmentRepo,
+        $mediaRepo,
     );
 
     $manager->attach($media, 'App\Post', 42);

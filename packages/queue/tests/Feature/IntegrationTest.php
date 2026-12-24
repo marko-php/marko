@@ -43,7 +43,7 @@ function createIntegrationJobEnvelope(
     string $key = 'test-key-for-integration',
 ): JobEnvelope {
     return new JobEnvelope(
-        EncryptionConfigs::create(key: $key),
+        EncryptionConfigs::create($key),
     );
 }
 
@@ -289,14 +289,14 @@ describe('Integration Tests', function (): void {
                 ),
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             $config,
             new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($config, new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         );
 
         // 1. Push the job to the queue
@@ -349,8 +349,8 @@ describe('Integration Tests', function (): void {
         // Create AsyncObserverJob with signed event data, as the dispatcher does
         $envelope = createIntegrationJobEnvelope();
         $job = new AsyncObserverJob(
-            observerClass: $observer::class,
-            eventData: $envelope->wrap(serialize($event)),
+            $observer::class,
+            $envelope->wrap(serialize($event)),
         );
 
         // Create queue and push the job
@@ -410,8 +410,8 @@ describe('Integration Tests', function (): void {
 
             // Simulate EventDispatcher: wraps serialized event and pushes the job
             $job = new AsyncObserverJob(
-                observerClass: $observer::class,
-                eventData: $envelope->wrap(serialize($event)),
+                $observer::class,
+                $envelope->wrap(serialize($event)),
             );
 
             $queue = createInMemoryQueue();
@@ -429,14 +429,14 @@ describe('Integration Tests', function (): void {
                     new JobRunner($container, new FakeEventDispatcher()),
                     new FakeEventDispatcher(),
                     new FakeClock(),
-                    logger: new FakeLogger(),
+                    new FakeLogger(),
                 ),
                 $config,
                 new JobRunner($container, new FakeEventDispatcher()),
                 new RetryPolicy($config, new FakeClock()),
-                clock: new FakeClock(),
-                logger: new FakeLogger(),
-                requestStateResetter: new RequestStateResetter(new Container()),
+                new FakeClock(),
+                new FakeLogger(),
+                new RequestStateResetter(new Container()),
             );
             $worker->work(once: true);
 
@@ -472,8 +472,8 @@ describe('Integration Tests', function (): void {
             $container = createIntegrationObserverContainer($observer, $envelope);
 
             $job = new AsyncObserverJob(
-                observerClass: $observer::class,
-                eventData: $envelope->wrap(serialize($event)),
+                $observer::class,
+                $envelope->wrap(serialize($event)),
             );
 
             $queue = createInMemoryQueue();
@@ -490,14 +490,14 @@ describe('Integration Tests', function (): void {
                     new JobRunner($container, new FakeEventDispatcher()),
                     new FakeEventDispatcher(),
                     new FakeClock(),
-                    logger: new FakeLogger(),
+                    new FakeLogger(),
                 ),
                 $config,
                 new JobRunner($container, new FakeEventDispatcher()),
                 new RetryPolicy($config, new FakeClock()),
-                clock: new FakeClock(),
-                logger: new FakeLogger(),
-                requestStateResetter: new RequestStateResetter(new Container()),
+                new FakeClock(),
+                new FakeLogger(),
+                new RequestStateResetter(new Container()),
             );
             $worker->work(once: true);
 
@@ -540,7 +540,7 @@ describe('Integration Tests', function (): void {
                 ),
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             $config,
             new JobRunner(new Container(), new FakeEventDispatcher()),
@@ -612,7 +612,7 @@ describe('Integration Tests', function (): void {
                 $syncRunner,
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             createIntegrationQueueConfig(),
         );
@@ -636,14 +636,14 @@ describe('Integration Tests', function (): void {
                 ),
                 new FakeEventDispatcher(),
                 new FakeClock(),
-                logger: new FakeLogger(),
+                new FakeLogger(),
             ),
             $queueConfig,
             new JobRunner(new Container(), new FakeEventDispatcher()),
             new RetryPolicy($queueConfig, new FakeClock()),
-            clock: new FakeClock(),
-            logger: new FakeLogger(),
-            requestStateResetter: new RequestStateResetter(new Container()),
+            new FakeClock(),
+            new FakeLogger(),
+            new RequestStateResetter(new Container()),
         );
 
         expect($worker)->toBeInstanceOf(WorkerInterface::class);

@@ -74,7 +74,7 @@ class ProjectFinder
                 $owner !== $currentUid
                 && $owner !== 0
             ) {
-                throw UntrustedProjectException::foreignOwner($path, $owner, $currentUid);
+                throw UntrustedProjectException::foreignOwner(path: $path, owner: $owner, currentUid: $currentUid);
             }
         }
 
@@ -85,7 +85,7 @@ class ProjectFinder
                 $permissions === false
                 || ($permissions & 0002) !== 0
             ) {
-                throw UntrustedProjectException::worldWritable($path, $currentUid);
+                throw UntrustedProjectException::worldWritable(path: $path, currentUid: $currentUid);
             }
         }
     }

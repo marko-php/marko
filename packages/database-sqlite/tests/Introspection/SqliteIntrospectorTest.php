@@ -34,7 +34,7 @@ function introspectorConnection(
     $connection = new SqliteConnection(DatabaseConfig::fromArray(['driver' => 'sqlite', 'database' => ':memory:']));
     $generator = new SqliteGenerator(DatabaseTimezoneConfig::fromName('UTC'));
 
-    foreach ($generator->generateUp(new SchemaDiff(tablesToCreate: $tables)) as $statement) {
+    foreach ($generator->generateUp(new SchemaDiff($tables)) as $statement) {
         $connection->execute($statement);
     }
 
@@ -48,7 +48,7 @@ function introspectorTable(
     string $name,
     array $columns,
 ): Table {
-    return new Table(name: $name, columns: $columns);
+    return new Table($name, $columns);
 }
 
 describe('SqliteIntrospector tables', function (): void {
@@ -84,7 +84,7 @@ describe('SqliteIntrospector columns', function (): void {
     it('maps column types nullability and length back to the generator\'s column definitions', function (): void {
         $entityColumns = [
             new Column('id', 'integer', primaryKey: true, autoIncrement: true),
-            new Column('name', 'varchar', length: 100),
+            new Column('name', 'varchar', 100),
             new Column('bio', 'text', nullable: true),
             new Column('age', 'smallint'),
             new Column('views', 'bigint'),
@@ -99,7 +99,7 @@ describe('SqliteIntrospector columns', function (): void {
             new Column('alarm', 'time'),
             new Column('seen_at', 'timestamp'),
             new Column('created_at', 'datetime'),
-            new Column('kind', 'enum', length: 20),
+            new Column('kind', 'enum', 20),
         ];
         $introspector = new SqliteIntrospector(introspectorConnection([introspectorTable('t', $entityColumns)]));
 
@@ -148,14 +148,14 @@ describe('SqliteIntrospector columns', function (): void {
     it('parses literal column defaults', function (): void {
         $introspector = new SqliteIntrospector(introspectorConnection([
             introspectorTable('t', [
-                new Column('status', 'varchar', length: 20, default: "it's"),
+                new Column('status', 'varchar', 20, default: "it's"),
                 new Column('count', 'integer', default: 5),
                 new Column('rate', 'float', default: 1.5),
                 new Column('active', 'boolean', default: true),
                 new Column('off', 'boolean', default: false),
                 new Column('note', 'text', nullable: true),
                 new Column('stamp', 'timestamp', default: new Expression('CURRENT_TIMESTAMP')),
-                new Column('label', 'varchar', length: 20, default: new Literal('NOW()')),
+                new Column('label', 'varchar', 20, default: new Literal('NOW()')),
             ]),
         ]));
 
@@ -211,14 +211,14 @@ describe('SqliteIntrospector indexes', function (): void {
     it('returns unique and composite indexes with columns in order', function (): void {
         $connection = introspectorConnection([
             new Table(
-                name: 'posts',
-                columns: [
+                'posts',
+                [
                     new Column('id', 'integer', primaryKey: true, autoIncrement: true),
-                    new Column('slug', 'varchar', length: 100, unique: true),
+                    new Column('slug', 'varchar', 100, unique: true),
                     new Column('author_id', 'integer'),
                     new Column('created_at', 'datetime'),
                 ],
-                indexes: [new Index('posts_author_created_index', ['created_at', 'author_id'])],
+                [new Index('posts_author_created_index', ['created_at', 'author_id'])],
             ),
         ]);
         $connection->execute('CREATE TABLE "legacy" ("a" TEXT, UNIQUE ("a"))');
@@ -241,12 +241,12 @@ describe('SqliteIntrospector indexes', function (): void {
     it('returns a partial index with its where predicate', function (): void {
         $connection = introspectorConnection([
             new Table(
-                name: 'posts',
-                columns: [
+                'posts',
+                [
                     new Column('id', 'integer', primaryKey: true),
                     new Column('deleted_at', 'datetime', nullable: true),
                 ],
-                indexes: [new Index('posts_live_index', ['id'], where: '"deleted_at" IS NULL')],
+                [new Index('posts_live_index', ['id'], where: '"deleted_at" IS NULL')],
             ),
         ]);
 
@@ -269,8 +269,8 @@ describe('SqliteIntrospector foreign keys', function (): void {
         $connection = introspectorConnection([
             new Table('users', [new Column('id', 'integer', primaryKey: true)]),
             new Table(
-                name: 'posts',
-                columns: [
+                'posts',
+                [
                     new Column('id', 'integer', primaryKey: true),
                     new Column('user_id', 'integer'),
                     new Column('pa', 'integer'),
@@ -307,7 +307,7 @@ describe('SqliteIntrospector expression defaults', function (): void {
         $connection = introspectorConnection([
             introspectorTable('events', [
                 new Column('id', 'integer', primaryKey: true),
-                new Column('code', 'varchar', length: 20, default: new Expression("lower('ABC')")),
+                new Column('code', 'varchar', 20, default: new Expression("lower('ABC')")),
             ]),
         ]);
         $introspector = new SqliteIntrospector($connection);
@@ -323,7 +323,7 @@ describe('SqliteIntrospector expression defaults', function (): void {
         $connection = introspectorConnection([
             introspectorTable(
                 'events',
-                [new Column('code', 'varchar', length: 20, default: new Expression('lower(1)'))],
+                [new Column('code', 'varchar', 20, default: new Expression('lower(1)'))],
             ),
         ]);
 
@@ -341,22 +341,22 @@ describe('SqliteIntrospector round trip', function (): void {
         function (): void {
             $users = new Table('users', [
                 new Column('id', 'integer', primaryKey: true, autoIncrement: true),
-                new Column('email', 'varchar', length: 190, unique: true),
+                new Column('email', 'varchar', 190, unique: true),
             ]);
             $posts = new Table(
-                name: 'posts',
-                columns: [
+                'posts',
+                [
                     new Column('id', 'integer', primaryKey: true, autoIncrement: true),
                     new Column('user_id', 'integer'),
-                    new Column('code', 'varchar', length: 20, default: new Expression("lower('ABC')")),
+                    new Column('code', 'varchar', 20, default: new Expression("lower('ABC')")),
                     new Column('stamp', 'datetime', default: new Expression('CURRENT_TIMESTAMP')),
                     new Column('deleted_at', 'datetime', nullable: true),
                 ],
-                indexes: [
+                [
                     new Index('posts_user_code_index', ['user_id', 'code']),
                     new Index('posts_live_index', ['code'], IndexType::Unique, '"deleted_at" IS NULL'),
                 ],
-                foreignKeys: [new ForeignKey('fk_posts_user_id', ['user_id'], 'users', ['id'], 'CASCADE')],
+                [new ForeignKey('fk_posts_user_id', ['user_id'], 'users', ['id'], 'CASCADE')],
             );
             $introspector = new SqliteIntrospector(introspectorConnection([$users, $posts]));
             $database = [];

@@ -85,7 +85,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('accepts Environment dependency for context detection', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
         $handler = new SimpleErrorHandler($environment, new FakeClock());
 
         // The handler accepts the environment and can be constructed
@@ -93,7 +93,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('uses TextFormatter for CLI errors', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $exception = new Exception('Test CLI error');
@@ -109,7 +109,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('uses BasicHtmlFormatter for web errors', function (): void {
-        $environment = new Environment(sapi: 'cgi', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $exception = new Exception('Test web error');
@@ -125,7 +125,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('creates ErrorReport from Throwable', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $exception = new Exception('Exception from handleException');
@@ -140,7 +140,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('creates ErrorReport from PHP error', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         // Ensure warnings are reported
@@ -157,7 +157,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('converts PHP errors to ErrorException', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $originalLevel = error_reporting();
@@ -173,7 +173,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('handles deprecation notices loudly but non-destructively', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $originalLevel = error_reporting();
@@ -196,7 +196,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('handles notice-level errors loudly but non-destructively', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $originalLevel = error_reporting();
@@ -215,7 +215,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('reports deprecation notices in production too', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'production']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'production']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $originalLevel = error_reporting();
@@ -234,7 +234,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('outputs formatted error to stdout in CLI', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $exception = new Exception('Stdout test');
@@ -250,7 +250,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('outputs formatted error to response in web', function (): void {
-        $environment = new Environment(sapi: 'cgi', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $exception = new Exception('Web response test');
@@ -267,7 +267,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('respects error_reporting level', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         // Save current error_reporting level
@@ -289,7 +289,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('returns true from handleError when error is handled', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $originalLevel = error_reporting();
@@ -305,7 +305,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('shows full details in development mode', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $exception = new Exception('Development error details');
@@ -322,7 +322,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('shows generic message in production mode', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'production']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'production']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $exception = new Exception('Sensitive internal error details');
@@ -339,7 +339,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('catches exceptions in formatters and falls back to plain text', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
 
         // Create a mock TextFormatter that throws an exception
         $failingFormatter = new class ($environment, new CodeSnippetExtractor()) extends TextFormatter
@@ -367,7 +367,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('echoes a fixed string from the formatter fallback in production', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'production']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'production']);
 
         $failingFormatter = new class ($environment, new CodeSnippetExtractor()) extends TextFormatter
         {
@@ -392,7 +392,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('escapes the message from the formatter fallback on the web in development', function (): void {
-        $environment = new Environment(sapi: 'cgi', envVars: ['MARKO_ENV' => 'development'], server: []);
+        $environment = new Environment('cgi', ['MARKO_ENV' => 'development'], []);
 
         $failingFormatter = new class ($environment, new CodeSnippetExtractor()) extends BasicHtmlFormatter
         {
@@ -417,7 +417,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('sets HTTP 500 status code for web errors', function (): void {
-        $environment = new Environment(sapi: 'cgi', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $exception = new Exception('Web error');
@@ -431,7 +431,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('clears output buffer before rendering error', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $exception = new Exception('Buffer test');
@@ -447,7 +447,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('does not clear output buffers when handling a recoverable warning', function (): void {
-        $environment = new Environment(sapi: 'cli', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cli', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $originalLevel = error_reporting();
@@ -463,7 +463,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('does not replace the response with a 500 page on a recoverable warning in production', function (): void {
-        $environment = new Environment(sapi: 'cgi', envVars: ['MARKO_ENV' => 'production']);
+        $environment = new Environment('cgi', ['MARKO_ENV' => 'production']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $originalLevel = error_reporting();
@@ -484,7 +484,7 @@ describe('SimpleErrorHandler', function (): void {
     it(
         'throws a warning in a development web request so the error page renders and the code stops',
         function (): void {
-            $environment = new Environment(sapi: 'cgi', envVars: ['MARKO_ENV' => 'development']);
+            $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
             $handler = new TestableErrorHandler($environment, new FakeClock());
 
             $originalLevel = error_reporting();
@@ -515,7 +515,7 @@ describe('SimpleErrorHandler', function (): void {
     );
 
     it('reports a non-fatal error in web SAPI instead of discarding it', function (): void {
-        $environment = new Environment(sapi: 'cgi', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
         $handler = new WebSapiNonFatalCapturingHandler($environment, new FakeClock());
 
         $originalLevel = error_reporting();
@@ -532,7 +532,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('still renders a 500 page for an uncaught exception', function (): void {
-        $environment = new Environment(sapi: 'cgi', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         ob_start();
@@ -545,7 +545,7 @@ describe('SimpleErrorHandler', function (): void {
     });
 
     it('still handles a fatal error on shutdown', function (): void {
-        $environment = new Environment(sapi: 'cgi', envVars: ['MARKO_ENV' => 'development']);
+        $environment = new Environment('cgi', ['MARKO_ENV' => 'development']);
         $handler = new TestableErrorHandler($environment, new FakeClock());
 
         $originalLevel = error_reporting();

@@ -12,8 +12,8 @@ describe('Index', function (): void {
     it('creates readonly Index class with name, columns, and type (btree, unique, fulltext)', function (): void {
         // Default btree index
         $btreeIndex = new Index(
-            name: 'idx_posts_author_id',
-            columns: ['author_id'],
+            'idx_posts_author_id',
+            ['author_id'],
         );
 
         expect($btreeIndex->name)->toBe('idx_posts_author_id')
@@ -22,9 +22,9 @@ describe('Index', function (): void {
 
         // Unique index
         $uniqueIndex = new Index(
-            name: 'idx_posts_slug',
-            columns: ['slug'],
-            type: IndexType::Unique,
+            'idx_posts_slug',
+            ['slug'],
+            IndexType::Unique,
         );
 
         expect($uniqueIndex->name)->toBe('idx_posts_slug')
@@ -33,9 +33,9 @@ describe('Index', function (): void {
 
         // Fulltext index
         $fulltextIndex = new Index(
-            name: 'idx_posts_content',
-            columns: ['title', 'body'],
-            type: IndexType::Fulltext,
+            'idx_posts_content',
+            ['title', 'body'],
+            IndexType::Fulltext,
         );
 
         expect($fulltextIndex->name)->toBe('idx_posts_content')
@@ -48,10 +48,10 @@ describe('Index', function (): void {
     });
 
     it('treats indexes with different where predicates as not equal', function (): void {
-        $partial = new Index(name: 'idx_live', columns: ['status'], where: "status = 'live'");
-        $samePartial = new Index(name: 'idx_live', columns: ['status'], where: "status = 'live'");
-        $otherPartial = new Index(name: 'idx_live', columns: ['status'], where: "status = 'draft'");
-        $full = new Index(name: 'idx_live', columns: ['status']);
+        $partial = new Index('idx_live', ['status'], where: "status = 'live'");
+        $samePartial = new Index('idx_live', ['status'], where: "status = 'live'");
+        $otherPartial = new Index('idx_live', ['status'], where: "status = 'draft'");
+        $full = new Index('idx_live', ['status']);
 
         expect($partial->equals($samePartial))->toBeTrue()
             ->and($partial->equals($otherPartial))->toBeFalse()
@@ -59,11 +59,11 @@ describe('Index', function (): void {
     });
 
     it('ignores whether an index backs a constraint when comparing', function (): void {
-        $index = new Index(name: 'users_email_key', columns: ['email'], type: IndexType::Unique);
+        $index = new Index('users_email_key', ['email'], IndexType::Unique);
         $constraint = new Index(
-            name: 'users_email_key',
-            columns: ['email'],
-            type: IndexType::Unique,
+            'users_email_key',
+            ['email'],
+            IndexType::Unique,
             constraint: true,
         );
 

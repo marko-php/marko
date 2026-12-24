@@ -169,14 +169,14 @@ readonly class FileEntryStorage
                 fn (): int|false => file_put_contents($tempPath, $serialized, LOCK_EX, StreamContext::throwing()),
             );
         } catch (StreamException $e) {
-            throw FileCacheException::writeFailed($filePath, StreamContext::reason($e), $e);
+            throw FileCacheException::writeFailed(path: $filePath, reason: StreamContext::reason($e), previous: $e);
         }
 
         if ($written === false) {
             $reason = StreamContext::lastReason() ?? $reason;
             unlink($tempPath, StreamContext::silent());
 
-            throw FileCacheException::writeFailed($filePath, $reason);
+            throw FileCacheException::writeFailed(path: $filePath, reason: $reason);
         }
 
         try {
@@ -185,7 +185,7 @@ readonly class FileEntryStorage
             $reason = StreamContext::reason($e);
             unlink($tempPath, StreamContext::silent());
 
-            throw FileCacheException::writeFailed($filePath, $reason, $e);
+            throw FileCacheException::writeFailed(path: $filePath, reason: $reason, previous: $e);
         }
     }
 
@@ -262,7 +262,11 @@ readonly class FileEntryStorage
                         file_exists($filePath)
                         || is_link($filePath)
                     ) {
-                        throw FileCacheException::deleteFailed($filePath, StreamContext::reason($e), $e);
+                        throw FileCacheException::deleteFailed(
+                            path: $filePath,
+                            reason: StreamContext::reason($e),
+                            previous: $e,
+                        );
                     }
                 }
             } elseif ($newData !== null) {
@@ -276,7 +280,10 @@ readonly class FileEntryStorage
                 );
 
                 if ($written !== strlen($envelope)) {
-                    throw FileCacheException::writeFailed($filePath, $reason ?? StreamContext::lastReason());
+                    throw FileCacheException::writeFailed(
+                        path: $filePath,
+                        reason: $reason ?? StreamContext::lastReason(),
+                    );
                 }
             }
         } finally {
@@ -338,17 +345,17 @@ readonly class FileEntryStorage
             try {
                 $fh = fopen($filePath, 'c+', false, StreamContext::throwing());
             } catch (StreamException $e) {
-                throw FileCacheException::openFailed($filePath, StreamContext::reason($e), $e);
+                throw FileCacheException::openFailed(path: $filePath, reason: StreamContext::reason($e), previous: $e);
             }
 
             if (!is_resource($fh)) {
-                throw FileCacheException::openFailed($filePath, StreamContext::lastReason());
+                throw FileCacheException::openFailed(path: $filePath, reason: StreamContext::lastReason());
             }
 
             if (!ErrorCapture::run($reason, fn (): bool => flock($fh, LOCK_EX))) {
                 fclose($fh);
 
-                throw FileCacheException::lockFailed($filePath, $reason);
+                throw FileCacheException::lockFailed(path: $filePath, reason: $reason);
             }
 
             $stat = fstat($fh);
@@ -384,7 +391,11 @@ readonly class FileEntryStorage
             mkdir($path, 0755, true, StreamContext::throwing());
         } catch (StreamException $e) {
             if (!is_dir($path)) {
-                throw FileCacheException::directoryNotCreatable($path, StreamContext::reason($e), $e);
+                throw FileCacheException::directoryNotCreatable(
+                    path: $path,
+                    reason: StreamContext::reason($e),
+                    previous: $e,
+                );
             }
         }
     }

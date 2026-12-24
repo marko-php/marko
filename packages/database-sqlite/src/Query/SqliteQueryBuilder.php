@@ -71,7 +71,7 @@ class SqliteQueryBuilder extends SqlQueryBuilder
         );
 
         if (!isset($result[0][$primaryKey])) {
-            throw InsertReturningException::missingPrimaryKeyColumn($table, $primaryKey);
+            throw InsertReturningException::missingPrimaryKeyColumn(table: $table, primaryKey: $primaryKey);
         }
 
         return (int) $result[0][$primaryKey];
@@ -100,12 +100,12 @@ class SqliteQueryBuilder extends SqlQueryBuilder
             )
         ) {
             throw UnsupportedFeatureException::fromUnsupportedFeature(new UnsupportedFeature(
-                feature: 'whereJsonContains() with an object or nested-array needle',
-                driver: 'SQLite',
-                suggestion: 'Compare a single path with where(\'column->>key\', \'=\', $value), or use whereRaw() '
+                'whereJsonContains() with an object or nested-array needle',
+                'SQLite',
+                'Compare a single path with where(\'column->>key\', \'=\', $value), or use whereRaw() '
                     . 'with json_extract()',
-                context: 'Compiling whereJsonContains() for SQLite, which has no JSON object containment operator',
-                message: 'whereJsonContains() on the SQLite driver supports a scalar or a list of scalars, not an '
+                'Compiling whereJsonContains() for SQLite, which has no JSON object containment operator',
+                'whereJsonContains() on the SQLite driver supports a scalar or a list of scalars, not an '
                     . 'object or nested array',
             ));
         }

@@ -39,14 +39,14 @@ class S3FilesystemFactory implements FilesystemDriverFactoryInterface
         $this->validateConfig($config);
 
         $s3Config = new S3Config(
-            bucket: (string) $config['bucket'],
-            region: (string) $config['region'],
-            key: (string) $config['key'],
-            secret: (string) $config['secret'],
-            prefix: (string) ($config['prefix'] ?? ''),
-            endpoint: isset($config['endpoint']) ? (string) $config['endpoint'] : null,
-            url: isset($config['url']) ? (string) $config['url'] : null,
-            pathStyleEndpoint: (bool) ($config['path_style_endpoint'] ?? false),
+            (string) $config['bucket'],
+            (string) $config['region'],
+            (string) $config['key'],
+            (string) $config['secret'],
+            (string) ($config['prefix'] ?? ''),
+            isset($config['endpoint']) ? (string) $config['endpoint'] : null,
+            isset($config['url']) ? (string) $config['url'] : null,
+            (bool) ($config['path_style_endpoint'] ?? false),
         );
 
         $client = new S3Client($s3Config->toClientOptions());

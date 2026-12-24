@@ -110,11 +110,11 @@ class MockS3Client extends S3Client
         string $prefix = '',
     ): S3Config {
         return new S3Config(
-            bucket: 'test-bucket',
-            region: 'us-east-1',
-            key: 'test-key',
-            secret: 'test-secret',
-            prefix: $prefix,
+            'test-bucket',
+            'us-east-1',
+            'test-key',
+            'test-secret',
+            $prefix,
         );
     }
 

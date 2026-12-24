@@ -40,8 +40,8 @@ class RestartSignalFactory
             self::DRIVER_FILE => $this->container->get(FileRestartSignal::class),
             self::DRIVER_CACHE => $this->cacheRestartSignal(),
             default => throw QueueException::unknownRestartSignalDriver(
-                $driver,
-                [self::DRIVER_FILE, self::DRIVER_CACHE],
+                driver: $driver,
+                drivers: [self::DRIVER_FILE, self::DRIVER_CACHE],
             ),
         };
     }

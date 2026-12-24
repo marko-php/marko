@@ -56,7 +56,7 @@ if (!function_exists('devserverWaitUntil')) {
      */
     function devserverEmptyPubSubDetector(): PubSubDetector
     {
-        return devserverPubSubDetector(subscriber: false, handler: false, channels: null);
+        return devserverPubSubDetector(false, false, null);
     }
 
     /**

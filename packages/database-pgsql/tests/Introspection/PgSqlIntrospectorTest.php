@@ -185,9 +185,9 @@ describe('PgSqlIntrospector', function (): void {
     it('produces no diff when entity declares json and database stores jsonb', function (): void {
         $entitySchema = [
             'products' => new Table(
-                name: 'products',
-                columns: [new Column(name: 'data', type: 'json')],
-                indexes: [],
+                'products',
+                [new Column('data', 'json')],
+                [],
             ),
         ];
 
@@ -460,12 +460,12 @@ describe('PgSqlIntrospector', function (): void {
     });
 
     it('produces an empty diff when the partial index already exists', function (): void {
-        $entityIndex = new Index(name: 'shows_live_idx', columns: ['status'], where: "status = 'live'");
+        $entityIndex = new Index('shows_live_idx', ['status'], where: "status = 'live'");
         $entitySchema = [
             'shows' => new Table(
-                name: 'shows',
-                columns: [new Column(name: 'status', type: 'varchar', length: 20)],
-                indexes: [$entityIndex],
+                'shows',
+                [new Column('status', 'varchar', 20)],
+                [$entityIndex],
             ),
         ];
         $generatedSql = new PgSqlGenerator()->generateAddIndex('shows', $entityIndex);

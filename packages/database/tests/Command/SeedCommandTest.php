@@ -82,20 +82,20 @@ function createSeedCommand(
     ?SeederDiscoveryInterface $discovery = null,
 ): SeedCommand {
     $appEnvironment = new AppEnvironment($appEnv === null ? [] : ['APP_ENV' => $appEnv]);
-    $discovery ??= createStubDiscovery(vendorDefinitions: $definitions);
+    $discovery ??= createStubDiscovery($definitions);
 
     $runner = new SeederRunner(
-        seeders: $seeders,
-        appEnvironment: $appEnvironment,
+        $seeders,
+        $appEnvironment,
     );
 
     return new SeedCommand(
-        discovery: $discovery,
-        runner: $runner,
-        paths: new ProjectPaths('/test'),
-        destructiveCommandGuard: new DestructiveCommandGuard(
-            appEnvironment: $appEnvironment,
-            confirmationPrompter: $prompter ?? new FakeConfirmationPrompter(interactive: false),
+        $discovery,
+        $runner,
+        new ProjectPaths('/test'),
+        new DestructiveCommandGuard(
+            $appEnvironment,
+            $prompter ?? new FakeConfirmationPrompter(interactive: false),
         ),
     );
 }
@@ -138,13 +138,13 @@ it('discovers all seeders from modules', function (): void {
     $seeder = createNoOpSeeder();
 
     $definitions = [
-        new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 10),
-        new SeederDefinition(seederClass: get_class($seeder), name: 'posts', order: 20),
+        new SeederDefinition(get_class($seeder), 'users', 10),
+        new SeederDefinition(get_class($seeder), 'posts', 20),
     ];
 
     $command = createSeedCommand(
-        definitions: $definitions,
-        seeders: [get_class($seeder) => $seeder],
+        $definitions,
+        [get_class($seeder) => $seeder],
     );
 
     ['output' => $output] = executeSeedCommand($command);
@@ -183,13 +183,13 @@ it('runs seeders in specified order', function (): void {
     };
 
     $definitions = [
-        new SeederDefinition(seederClass: get_class($seeder1), name: 'second', order: 20),
-        new SeederDefinition(seederClass: get_class($seeder2), name: 'first', order: 10),
+        new SeederDefinition(get_class($seeder1), 'second', 20),
+        new SeederDefinition(get_class($seeder2), 'first', 10),
     ];
 
     $command = createSeedCommand(
-        definitions: $definitions,
-        seeders: [
+        $definitions,
+        [
             get_class($seeder1) => $seeder1,
             get_class($seeder2) => $seeder2,
         ],
@@ -204,13 +204,13 @@ it('shows each seeder being run', function (): void {
     $seeder = createNoOpSeeder();
 
     $definitions = [
-        new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 10),
-        new SeederDefinition(seederClass: get_class($seeder), name: 'posts', order: 20),
+        new SeederDefinition(get_class($seeder), 'users', 10),
+        new SeederDefinition(get_class($seeder), 'posts', 20),
     ];
 
     $command = createSeedCommand(
-        definitions: $definitions,
-        seeders: [get_class($seeder) => $seeder],
+        $definitions,
+        [get_class($seeder) => $seeder],
     );
 
     ['output' => $output] = executeSeedCommand($command);
@@ -250,13 +250,13 @@ it('supports --class option to run specific seeder', function (): void {
     };
 
     $definitions = [
-        new SeederDefinition(seederClass: get_class($userSeeder), name: 'users', order: 10),
-        new SeederDefinition(seederClass: get_class($postSeeder), name: 'posts', order: 20),
+        new SeederDefinition(get_class($userSeeder), 'users', 10),
+        new SeederDefinition(get_class($postSeeder), 'posts', 20),
     ];
 
     $command = createSeedCommand(
-        definitions: $definitions,
-        seeders: [
+        $definitions,
+        [
             get_class($userSeeder) => $userSeeder,
             get_class($postSeeder) => $postSeeder,
         ],
@@ -272,8 +272,8 @@ it('accepts --class Name as well as --class=Name for db:seed', function (): void
     $seeder = createNoOpSeeder();
 
     $command = createSeedCommand(
-        definitions: [new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 10)],
-        seeders: [get_class($seeder) => $seeder],
+        [new SeederDefinition(get_class($seeder), 'users', 10)],
+        [get_class($seeder) => $seeder],
     );
 
     ['output' => $output] = executeSeedCommand($command, ['marko', 'db:seed', '--class', 'users']);
@@ -285,13 +285,13 @@ it('blocks execution in production environment', function (): void {
     $seeder = createNoOpSeeder();
 
     $definitions = [
-        new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 10),
+        new SeederDefinition(get_class($seeder), 'users', 10),
     ];
 
     $command = createSeedCommand(
-        definitions: $definitions,
-        seeders: [get_class($seeder) => $seeder],
-        appEnv: 'production',
+        $definitions,
+        [get_class($seeder) => $seeder],
+        'production',
     );
 
     ['exitCode' => $exitCode] = executeSeedCommand($command);
@@ -303,9 +303,9 @@ it('refuses to seed and exits 1 when APP_ENV is unset', function (): void {
     $seeder = createNoOpSeeder();
 
     $command = createSeedCommand(
-        definitions: [new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 10)],
-        seeders: [get_class($seeder) => $seeder],
-        appEnv: null,
+        [new SeederDefinition(get_class($seeder), 'users', 10)],
+        [get_class($seeder) => $seeder],
+        null,
     );
 
     ['output' => $output, 'exitCode' => $exitCode] = executeSeedCommand($command);
@@ -318,13 +318,13 @@ it('shows error message when blocked in production', function (): void {
     $seeder = createNoOpSeeder();
 
     $definitions = [
-        new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 10),
+        new SeederDefinition(get_class($seeder), 'users', 10),
     ];
 
     $command = createSeedCommand(
-        definitions: $definitions,
-        seeders: [get_class($seeder) => $seeder],
-        appEnv: 'production',
+        $definitions,
+        [get_class($seeder) => $seeder],
+        'production',
     );
 
     ['output' => $output] = executeSeedCommand($command);
@@ -336,13 +336,13 @@ it('refuses production even with --force', function (): void {
     $seeder = createNoOpSeeder();
 
     $definitions = [
-        new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 10),
+        new SeederDefinition(get_class($seeder), 'users', 10),
     ];
 
     $command = createSeedCommand(
-        definitions: $definitions,
-        seeders: [get_class($seeder) => $seeder],
-        appEnv: 'production',
+        $definitions,
+        [get_class($seeder) => $seeder],
+        'production',
     );
 
     // Even with --force, it should still block
@@ -367,12 +367,12 @@ it('returns 0 on success, 1 on failure', function (): void {
     $seeder = createNoOpSeeder();
 
     $definitions = [
-        new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 10),
+        new SeederDefinition(get_class($seeder), 'users', 10),
     ];
 
     $command = createSeedCommand(
-        definitions: $definitions,
-        seeders: [get_class($seeder) => $seeder],
+        $definitions,
+        [get_class($seeder) => $seeder],
     );
 
     ['exitCode' => $exitCode] = executeSeedCommand($command);
@@ -417,9 +417,9 @@ it('declares force as a value-less flag', function (): void {
 it('seeds in development and testing', function (string $environment): void {
     ['seeder' => $seeder, 'ran' => $ran] = createCountingSeeder();
     $command = createSeedCommand(
-        definitions: [new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 10)],
-        seeders: [get_class($seeder) => $seeder],
-        appEnv: $environment,
+        [new SeederDefinition(get_class($seeder), 'users', 10)],
+        [get_class($seeder) => $seeder],
+        $environment,
     );
 
     ['exitCode' => $exitCode] = executeSeedCommand($command);
@@ -433,9 +433,9 @@ it(
     function (string $environment): void {
         ['seeder' => $seeder, 'ran' => $ran] = createCountingSeeder();
         $command = createSeedCommand(
-            definitions: [new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 10)],
-            seeders: [get_class($seeder) => $seeder],
-            appEnv: $environment,
+            [new SeederDefinition(get_class($seeder), 'users', 10)],
+            [get_class($seeder) => $seeder],
+            $environment,
         );
 
         ['output' => $output, 'exitCode' => $exitCode] = executeSeedCommand($command);
@@ -449,9 +449,9 @@ it(
 it('seeds in staging with --force when nobody can answer', function (): void {
     ['seeder' => $seeder, 'ran' => $ran] = createCountingSeeder();
     $command = createSeedCommand(
-        definitions: [new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 10)],
-        seeders: [get_class($seeder) => $seeder],
-        appEnv: 'staging',
+        [new SeederDefinition(get_class($seeder), 'users', 10)],
+        [get_class($seeder) => $seeder],
+        'staging',
     );
 
     ['exitCode' => $exitCode] = executeSeedCommand($command, ['marko', 'db:seed', '--force']);
@@ -463,9 +463,9 @@ it('seeds in staging with --force when nobody can answer', function (): void {
 it('forwards --force to the runner for a single --class seeder in staging', function (): void {
     ['seeder' => $seeder, 'ran' => $ran] = createCountingSeeder();
     $command = createSeedCommand(
-        definitions: [new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 10)],
-        seeders: [get_class($seeder) => $seeder],
-        appEnv: 'staging',
+        [new SeederDefinition(get_class($seeder), 'users', 10)],
+        [get_class($seeder) => $seeder],
+        'staging',
     );
 
     ['exitCode' => $exitCode] = executeSeedCommand($command, ['marko', 'db:seed', '--force', '--class', 'users']);
@@ -476,12 +476,12 @@ it('forwards --force to the runner for a single --class seeder in staging', func
 
 it('asks for confirmation with --force when interactive', function (bool $answer): void {
     ['seeder' => $seeder, 'ran' => $ran] = createCountingSeeder();
-    $prompter = new FakeConfirmationPrompter(answers: [$answer]);
+    $prompter = new FakeConfirmationPrompter([$answer]);
     $command = createSeedCommand(
-        definitions: [new SeederDefinition(seederClass: get_class($seeder), name: 'users', order: 10)],
-        seeders: [get_class($seeder) => $seeder],
-        appEnv: 'staging',
-        prompter: $prompter,
+        [new SeederDefinition(get_class($seeder), 'users', 10)],
+        [get_class($seeder) => $seeder],
+        'staging',
+        $prompter,
     );
 
     ['exitCode' => $exitCode] = executeSeedCommand($command, ['marko', 'db:seed', '--force']);
