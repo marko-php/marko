@@ -908,7 +908,7 @@ public function load(string $filePath): array
 public function loadIfExists(string $filePath): ?array
 ```
 
-Load errors throw `ConfigLoadException`, whose message ends with `[file: <path>]`: a missing file, a file that doesn't return an array, a syntax error, and any Marko exception the file throws while it runs (an `Env` rejection, for example). For the last case the message, context and suggestion are the original's, and `getPrevious()` returns the original. Other throwables, such as `TypeError`, pass through unchanged.
+Load errors throw `ConfigLoadException`, whose message ends with `[file: <path>]`: a missing file, a file that doesn't return an array, a syntax error, and any exception implementing [`DetailedExceptionInterface`](/docs/packages/core/#detailedexceptioninterface), `MarkoException` included, that the file throws while it runs (an `Env` rejection, for example). For the last case the message, context and suggestion are the original's, and `getPrevious()` returns the original. Other throwables, such as `TypeError`, pass through unchanged.
 
 ### ConfigMerger
 

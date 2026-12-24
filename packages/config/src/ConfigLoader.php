@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Marko\Config;
 
 use Marko\Config\Exceptions\ConfigLoadException;
-use Marko\Core\Exceptions\MarkoException;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
 use ParseError;
 
 readonly class ConfigLoader
@@ -33,7 +33,7 @@ readonly class ConfigLoader
                 message: 'Configuration file contains invalid PHP syntax',
                 previous: $e,
             );
-        } catch (MarkoException $e) {
+        } catch (DetailedExceptionInterface $e) {
             throw ConfigLoadException::fromFileFailure(filePath: $filePath, previous: $e);
         }
 

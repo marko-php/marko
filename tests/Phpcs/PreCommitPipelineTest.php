@@ -96,6 +96,66 @@ function failingRectorPreCommitPass(): array
     }
 }
 
+/**
+ * Stages the combined fixture under a path with a space and runs the hook once.
+ *
+ * Memoised like the runs above.
+ *
+ * @return array{exitCode: int, output: string, working: string, staged: string}
+ */
+function spacedPathPreCommitPass(): array
+{
+    static $result = null;
+
+    if ($result !== null) {
+        return $result;
+    }
+
+    $repository = PreCommitRepository::create();
+    $path = 'packages/fixture/src/With Space/Combined.php';
+
+    try {
+        $repository->stage(PRE_COMMIT_FIXTURES . '/Combined.inc', $path);
+
+        return $result = [
+            ...$repository->runHook(),
+            'working' => $repository->workingContents($path),
+            'staged' => $repository->stagedContents($path),
+        ];
+    } finally {
+        $repository->remove();
+    }
+}
+
+/**
+ * Commits a file in a temp repository, renames it, stages a change, and runs the hook once.
+ *
+ * `status` is what was staged before the hook ran.
+ *
+ * @return array{status: string, exitCode: int, output: string, staged: string}
+ */
+function renamedFilePreCommitPass(): array
+{
+    $repository = PreCommitRepository::create();
+    $from = 'packages/fixture/src/Old/Combined.php';
+    $to = 'packages/fixture/src/New/Combined.php';
+
+    try {
+        $repository->stage(PRE_COMMIT_FIXTURES . '/BeforeRename.inc', $from);
+        $repository->commit();
+        $repository->move($from, $to);
+        $repository->stage(PRE_COMMIT_FIXTURES . '/Combined.inc', $to);
+
+        return [
+            'status' => $repository->stagedStatus(),
+            ...$repository->runHook(),
+            'staged' => $repository->stagedContents($to),
+        ];
+    } finally {
+        $repository->remove();
+    }
+}
+
 describe('phpcs.xml', function (): void {
     $sources = fn (): array => array_values(array_unique(array_column(
         new PhpcsRunner()->sniff(PRE_COMMIT_FIXTURES . '/PhpcsXml.inc'),
@@ -188,6 +248,37 @@ describe('pre-commit hook', function (): void {
         $pass = failingRectorPreCommitPass();
 
         expect($pass['staged'])->toBe(file_get_contents(PRE_COMMIT_FIXTURES . '/Clean.inc'), $pass['output']);
+    });
+
+    it('fixes a staged file whose path has a space', function (): void {
+        $pass = spacedPathPreCommitPass();
+
+        expect($pass['exitCode'])->toBe(0, $pass['output'])
+            ->and($pass['working'])->toBe(
+                file_get_contents(PRE_COMMIT_FIXTURES . '/Combined.expected.inc'),
+                $pass['output'],
+            );
+    });
+
+    it('re-stages a fixed file whose path has a space', function (): void {
+        $pass = spacedPathPreCommitPass();
+
+        expect($pass['staged'])->toBe(
+            file_get_contents(PRE_COMMIT_FIXTURES . '/Combined.expected.inc'),
+            $pass['output'],
+        );
+    });
+
+    it('fixes a staged file that was renamed', function (): void {
+        $pass = renamedFilePreCommitPass();
+
+        // Git must see a rename, not a delete and an add, or the file would be picked up as added
+        expect($pass['status'])->toStartWith('R')
+            ->and($pass['exitCode'])->toBe(0, $pass['output'])
+            ->and($pass['staged'])->toBe(
+                file_get_contents(PRE_COMMIT_FIXTURES . '/Combined.expected.inc'),
+                $pass['output'],
+            );
     });
 });
 
