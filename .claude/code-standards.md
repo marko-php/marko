@@ -394,7 +394,7 @@ return [$price, 10.0, $currency];
 Arguments are passed by position. Pass them by name only here:
 
 - **Attributes:** `#[Plugin(target: PriceCalculator::class)]`
-- **Marko exceptions:** `message:`, `context:`, `suggestion:` (see Exception Standards)
+- **Marko exceptions:** `message:`, `context:`, `suggestion:`, and the arguments of an exception's static factory (see Exception Standards)
 - **Building an object from several values** (a value object, DTO, definition or manifest): `new ModuleManifest(name: 'acme/blog', version: '1.0.0')`
 - **Skipping an optional parameter:** `createMockUserRepo(findReturn: $user)`
 
