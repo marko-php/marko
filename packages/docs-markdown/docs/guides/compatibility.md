@@ -24,7 +24,7 @@ A version reads `BREAKING.FEATURE.FIX`:
 Between two breaking releases, these keep working as they are:
 
 - **Classes and interfaces** in the `src` directory of every package: their names, and their public and protected methods, properties, and constants. Protected members are covered because a Preference extends the class.
-- **Method signatures:** parameter names, order, types, and return types. Parameter names are covered, so passing arguments by name is safe.
+- **Method signatures:** parameter names, order, types, and return types. Marko does not rename a parameter of its own between breaking releases. A Preference or a driver from another package may still name its parameters differently, so pass arguments by position when the object can be replaced.
 - **Attributes** and their parameters.
 - **`module.php` keys** and what they mean.
 - **Config keys,** their types, and their default values.
@@ -111,7 +111,7 @@ A deprecation is easy to miss, so Marko writes each one your app triggers to `st
 
 - Read it before you upgrade to a breaking release. The [upgrade assistant](/docs/ai-assisted-development/upgrading/) reads it for you.
 - It only records code that ran. A path your app rarely takes may be missing, so check the upgrade notes as well.
-- A deprecation that `error_reporting` hides is not recorded.
+- A deprecation that the `error_reporting` setting hides is still recorded, because a production `php.ini` hides them all. One that code suppresses with `@` is not.
 - To send deprecations somewhere else, bind your own `DeprecationLogInterface`. See the [deprecation log](/docs/packages/errors-simple/#deprecation-log).
 
 ## Requirements
