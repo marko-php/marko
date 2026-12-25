@@ -1632,5 +1632,5 @@ It resolves to the tag's own version, so every package of a release requires exa
 - Guardrails that guide, not wall
 - Every "no" has a "yes, this way instead"
 
-**Marko: Build things that last.**
+**Marko: The modular PHP framework. Pragmatically opinionated.**
 

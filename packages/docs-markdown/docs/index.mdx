@@ -1,9 +1,9 @@
 ---
 title: MARKO
-description: The Modular PHP Framework. Nothing is final. Everything is a module, and any module can be changed from another module, without touching the original code.
+description: The modular PHP framework. Build an application out of modules, and change any part of any module from your own code.
 template: splash
 hero:
-  tagline: The Modular PHP Framework. Nothing is final.
+  tagline: The modular PHP framework. Pragmatically opinionated.
   actions:
     - text: Get Started
       link: /docs/getting-started/introduction/
@@ -22,17 +22,36 @@ import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 ## Why Marko?
 
 <CardGrid>
-  <Card title="True Modularity" icon="puzzle">
-    Everything is a module: your code, the modules you install, and the framework itself. Interface and implementation are split, so you can swap any piece without touching the rest.
+  <Card title="Simple" icon="rocket">
+    Code is written by agents now, and read by people. Marko is plain PHP with one way to do each job: no XML, no YAML, and nothing hidden. Agents get it right, and you can read every line they wrote.
   </Card>
-  <Card title="Loud Errors" icon="warning">
-    No silent failures. Every error includes what went wrong, the context, and a suggestion for how to fix it.
+  <Card title="Extensible" icon="puzzle">
+    Build for your own use case, and change any part of the system from a module of your own. There's no proprietary language to learn and no hosted platform deciding what you're allowed to change.
   </Card>
-  <Card title="Explicit Over Implicit" icon="open-book">
-    No magic methods, no hidden conventions. Everything is discoverable and type-safe.
+  <Card title="Maintained" icon="approve-check-circle">
+    One major release a year from 1.0, so there's little to relearn. Security fixes ship on their own as soon as they're ready, and upgrades are guided by Marko's own tooling.
   </Card>
-  <Card title="Extensibility Built In" icon="setting">
-    Preferences, Plugins, Events, and Observers — customize any behavior without modifying vendor code.
+</CardGrid>
+
+## Principles
+
+Marko is pragmatically opinionated. It has opinions, and nothing is locked.
+
+<CardGrid>
+  <Card title="True modularity" icon="puzzle">
+    Everything is a module, including the framework. Install only the parts you need.
+  </Card>
+  <Card title="Extensibility built in" icon="setting">
+    Plugins and preferences work on every class, and observers react to any event. There's no list of approved extension points.
+  </Card>
+  <Card title="Explicit over implicit" icon="open-book">
+    No magic methods, no hidden conventions, and no generated code. What you write is what runs.
+  </Card>
+  <Card title="One opinionated way" icon="right-arrow">
+    Every job has one recommended way to do it, and the docs show that way. You still get sharp knives: when your project needs something else, you can do it.
+  </Card>
+  <Card title="Loud errors" icon="warning">
+    Nothing fails silently. Every error says what went wrong and how to fix it.
   </Card>
 </CardGrid>
 

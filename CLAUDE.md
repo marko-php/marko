@@ -1,14 +1,16 @@
 # Marko Framework
 
-Marko is a modular PHP 8.6+ framework combining Magento's extensibility with Laravel's developer experience.
+Marko is the modular PHP framework (PHP 8.6+). It is pragmatically opinionated: it guides toward better patterns, grounded in real-world needs, and nothing is locked.
 
 ## Core Principles
 
-1. **Loud errors** - No silent failures, helpful messages
-2. **Explicit over implicit** - No magic, everything discoverable
-3. **Pragmatically opinionated** - Guide toward better patterns, grounded in real-world needs
-4. **True modularity** - Interface/implementation split, clean boundaries
-5. **One way to do something** - Every job has one way to do it, and the docs show that way. Don't add a second form of an API, an alternative syntax, or an option that does what an existing one does, unless it replaces the first (which is then deprecated and removed at the next breaking release). Preferences and plugins are how a project does something else; they are not a reason to offer two forms
+The first five are the public principles, in the order and wording the README and docs use.
+
+1. **True modularity** - Everything is a module, including the framework. Interface/implementation split, clean boundaries
+2. **Extensibility built in** - Plugins and preferences work on every class, and observers react to any event. No list of approved extension points
+3. **Explicit over implicit** - No magic, no hidden conventions, no generated code. Everything discoverable
+4. **One opinionated way** - Every job has one recommended way to do it, and the docs show that way. Don't add a second form of an API, an alternative syntax, or an option that does what an existing one does, unless it replaces the first (which is then deprecated and removed at the next breaking release). Preferences and plugins are how a project does something else; they are not a reason to offer two forms
+5. **Loud errors** - No silent failures, helpful messages
 6. **No pseudo-functionality** - Don't build fake features to demonstrate concepts; only build real functionality when core supports it. If there's nothing meaningful to build, build nothing.
 
 ## Commands
