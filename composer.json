@@ -559,6 +559,7 @@
         "friendsofphp/php-cs-fixer": "^3.92",
         "guzzlehttp/guzzle": "^8.8.1",
         "marko/debugbar": "self.version",
+        "nikic/php-parser": "^5.10",
         "nyholm/psr7": "^1.8",
         "pestphp/pest": "^5.3",
         "php-amqplib/php-amqplib": "^3.7",
@@ -587,6 +588,7 @@
             "php bin/docs-sidebar-lint.php"
         ],
         "deps:check": "bash bin/deps-check.sh",
+        "api:check": "php tools/api-check.php",
         "ci": [
             "@test",
             "@cs:check",

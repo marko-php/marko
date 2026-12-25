@@ -447,6 +447,13 @@ Any of these can stop an app, a Preference, a plugin or a third-party driver fro
 - The message names the replacement. Never raise a deprecation with `@`: a suppressed one is not written to `storage/deprecations.log`, which is where apps and the upgrade assistant look.
 - Marko's own code must not call what it has deprecated (rule 10).
 
+### The Check That Enforces It
+`composer api:check -- origin/develop` lists the breaking changes a branch makes to the public and protected API of `packages/*/src`, and the `API compatibility` workflow runs the same check on every pull request. It fails unless the pull request is marked as breaking (`!` in the title, a `BREAKING CHANGE:` footer, or the `breaking` label). Run it before opening a pull request that touches a signature.
+
+- **It sees:** removed or renamed class-likes and members, changed kinds, `final`, `abstract`, `static` and `readonly` changes, visibility changes in either direction, lost parents and interfaces, every method signature change, changed property and constant types, and members added to an interface.
+- **It cannot see:** behaviour, the values of defaults and constants, config keys, `module.php` keys, CLI commands and options, events, templates, and stored data formats. Those rules above still depend on the author and the reviewer.
+- A class or member tagged `@internal` is not checked.
+
 ### Testing a Deprecation
 `phpunit.xml` fails the run on a deprecation that reaches PHPUnit, so a test that exercises deprecated code captures it with a handler of its own and asserts on the message:
 
