@@ -27,8 +27,10 @@ From 1.0.0 on:
 | Version | Security fixes |
 |---|---|
 | Newest release of the current major version | Yes |
-| Newest release of the previous major version | For six months after the new major version is released |
+| Newest release of the previous major version | Yes, until the next major version is released |
 | Anything older | No |
+
+A major version is released once a year, so each one gets security fixes for about two years.
 
 A security fix can break compatibility in any release when there is no other way to close the problem. The release notes say so.
 

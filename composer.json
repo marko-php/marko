@@ -1,6 +1,6 @@
 {
     "name": "marko/marko",
-    "description": "The Modular PHP Framework. Nothing is final.",
+    "description": "The modular PHP framework. Pragmatically opinionated.",
     "type": "project",
     "license": "MIT",
     "repositories": [
