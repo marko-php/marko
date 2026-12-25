@@ -32,6 +32,10 @@ composer test:all
 # Argument style check (positional arguments; the pre-commit hook fixes it, CI fails on it)
 composer rector:check
 
+# API compatibility check — lists breaking changes to the public and protected API of
+# packages/*/src since the branch left develop; a CI check runs it on every PR
+composer api:check -- origin/develop
+
 # Static analysis (PHPStan level 6) — NOT part of composer test; must be zero errors.
 # Covers the src directory of every package, not tests, module.php or config files
 composer phpstan

@@ -60,6 +60,14 @@ Labels are applied automatically from the PR title prefix:
 
 A PR title that doesn't follow the commit format fails the **Auto Label PR** check, because an unlabeled PR would land in "Other Changes" in the release notes. The `breaking` label is only ever added automatically, never removed, so maintainers can add it by hand.
 
+### The API compatibility check
+
+The **API compatibility** check compares the public and protected API of every package (`packages/*/src`) in your PR with the commit it merges into. It fails when the PR removes or renames a class or member, changes a method signature (a new parameter counts, even an optional one), adds a method to an interface, or otherwise changes something that code built on Marko depends on. The output names each symbol and what changed.
+
+When it fails, either change the code so nothing breaks (add a new method next to the old one and deprecate the old one), or mark the change as breaking: `!` in the title, a `BREAKING CHANGE:` footer, or the `breaking` label. The check then passes and still lists what breaks, which is what your "Breaking changes" section should cover.
+
+Run it locally with `composer api:check -- origin/develop`. It reads signatures only: it cannot see a change in behaviour, config keys, CLI options, events, or stored data, so a pass is not proof that nothing breaks.
+
 ## Release Process (Maintainers)
 
 From a clean `develop` branch:
