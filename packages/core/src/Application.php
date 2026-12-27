@@ -24,6 +24,7 @@ use Marko\Core\Discovery\ClassFileParser;
 use Marko\Core\Discovery\DevelopmentClassNames;
 use Marko\Core\Discovery\DiscoveryCache;
 use Marko\Core\Discovery\DiscoveryEnvironment;
+use Marko\Core\Discovery\DiscoveryScope;
 use Marko\Core\Discovery\ParsedFiles;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Error\BootstrapErrorHandler;
@@ -69,6 +70,7 @@ use Marko\Core\Plugin\PluginRegistry;
 use Marko\Core\Sleep\SleeperInterface;
 use Marko\Core\Sleep\UsleepSleeper;
 use Marko\Env\EnvLoader;
+use Marko\Env\Exceptions\EnvException;
 use Marko\Routing\Exceptions\RouteConflictException;
 use Marko\Routing\Exceptions\RouteException;
 use Marko\Routing\Http\Request;
@@ -158,11 +160,33 @@ class Application
      *                                and ActiveRequest are not registered yet, so it must not resolve a
      *                                service that needs them.
      *
-     * @throws Error|ModuleException|MissingDependencyException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|DiscoveryCacheException|ArgumentException|ArgumentConflictException
+     * @throws Error|ModuleException|MissingDependencyException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|DiscoveryCacheException|ArgumentException|ArgumentConflictException|EnvException
      */
     public function initialize(
         bool $useDiscoveryCache = true,
         ?Closure $configure = null,
+    ): void {
+        // Every scanner of this boot shares one walk of each directory and one read of each file
+        DiscoveryScope::open();
+
+        try {
+            $this->bootModules($useDiscoveryCache, $configure);
+        } finally {
+            // Also when the boot throws: nothing held may reach a later boot in this process
+            DiscoveryScope::close();
+        }
+    }
+
+    /**
+     * The boot itself, which initialize() runs inside a discovery scope.
+     *
+     * @param ?Closure(ContainerInterface): void $configure
+     *
+     * @throws Error|ModuleException|MissingDependencyException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|DiscoveryCacheException|ArgumentException|ArgumentConflictException|EnvException
+     */
+    private function bootModules(
+        bool $useDiscoveryCache,
+        ?Closure $configure,
     ): void {
         // Before anything else can throw: a boot-time exception must never reach PHP's native
         // "Uncaught ... Stack trace" output. An errors module's boot callback replaces this

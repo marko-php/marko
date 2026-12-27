@@ -42,6 +42,37 @@ class ClassFileParser
     public function readSource(
         string $filePath,
     ): string {
+        if (!DiscoveryScope::isOpen()) {
+            return $this->readFile($filePath);
+        }
+
+        clearstatcache(true, $filePath);
+
+        if (!is_file($filePath)) {
+            return $this->readFile($filePath);
+        }
+
+        // Taken before the source is read: a file edited in between is then read again
+        $modifiedTime = (int) filemtime($filePath);
+        $size = (int) filesize($filePath);
+        $source = DiscoveryScope::source($filePath, $modifiedTime, $size);
+
+        if ($source === null) {
+            $source = $this->readFile($filePath);
+            DiscoveryScope::rememberSource($filePath, $modifiedTime, $size, $source);
+        }
+
+        return $source;
+    }
+
+    /**
+     * @throws ModuleException
+     */
+    private function readFile(
+        string $filePath,
+    ): string {
+        DiscoveryScope::countRead();
+
         try {
             $contents = file_get_contents($filePath, false, StreamContext::throwing());
             $reason = StreamContext::lastReason();
@@ -417,6 +448,37 @@ class ClassFileParser
         if (!is_dir($directory)) {
             return;
         }
+
+        if (!DiscoveryScope::isOpen()) {
+            yield from $this->walkPhpFiles($directory);
+
+            return;
+        }
+
+        $paths = DiscoveryScope::listing($directory);
+
+        if ($paths === null) {
+            $paths = [];
+
+            foreach ($this->walkPhpFiles($directory) as $file) {
+                $paths[] = $file->getPathname();
+            }
+
+            DiscoveryScope::rememberListing($directory, $paths);
+        }
+
+        foreach ($paths as $path) {
+            yield new SplFileInfo($path);
+        }
+    }
+
+    /**
+     * @return iterable<SplFileInfo>
+     */
+    private function walkPhpFiles(
+        string $directory,
+    ): iterable {
+        DiscoveryScope::countWalk();
 
         $iterator = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($directory),
