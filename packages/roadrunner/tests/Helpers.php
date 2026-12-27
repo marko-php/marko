@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Marko\Roadrunner\Tests;
 
 use Closure;
+use Marko\Core\Discovery\DevelopmentClassNames;
+use Marko\Core\Exceptions\DiscoveryCacheException;
 use Marko\Core\Module\ModuleManifest;
 use Marko\Core\Module\ModuleRepositoryInterface;
 use Marko\Core\Path\ProjectPaths;
@@ -73,6 +75,18 @@ function catchThrowable(
 function inProcessHarnessFixturePath(): string
 {
     return __DIR__ . '/Fixtures/app';
+}
+
+/**
+ * Remove the store a development boot of the fixture app leaves in it, because the app is booted
+ * where it is. The empty storage directories stay: git does not see them, and another test
+ * process may be writing into them.
+ *
+ * @throws DiscoveryCacheException
+ */
+function removeFixtureDevelopmentStore(): void
+{
+    new DevelopmentClassNames(new ProjectPaths(inProcessHarnessFixturePath()))->clear();
 }
 
 /**

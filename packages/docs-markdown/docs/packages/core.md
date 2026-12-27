@@ -560,7 +560,7 @@ A version 4 UUID is an identifier, not a secret. For tokens that grant access, u
 
 ### Discovery Cache
 
-Without a cache, every boot discovers the application from scratch: it scans every `vendor/*/*` package and parses its `composer.json` to find modules, sorts them by dependency, scans every module PHP file for `#[Preference]`, `#[Plugin]`, `#[Observer]`, `#[Command]` and route attributes, resolves global middleware, and (with `marko/database`) scans for entities. Boot cost grows with every class in the app. In production all of this is compiled once into a single PHP file --- the discovery cache --- so a request skips every scan.
+Without a cache, every boot discovers the application from scratch: it scans every `vendor/*/*` package and parses its `composer.json` to find modules, sorts them by dependency, scans every module PHP file for `#[Preference]`, `#[Plugin]`, `#[Observer]`, `#[Command]` and route attributes, resolves global middleware, and (with `marko/database`) scans for entities. Boot cost grows with every class in the app. In production all of this is compiled once into a single PHP file --- the discovery cache --- so a request skips every scan. Development never uses this cache; it keeps only the [class names](#the-development-class-name-store) between requests.
 
 The cache holds:
 
@@ -667,7 +667,7 @@ marko discovery:clear
 
 If the cache file exists but cannot be removed, the command throws a `DiscoveryCacheException` (`notWritable()`) with the operating system's reason, instead of reporting success. A file that is already gone is not an error.
 
-Deletes the compiled cache file. Idempotent --- safe to run when no cache exists.
+Deletes the compiled cache file and the [development class name store](#the-development-class-name-store). Idempotent --- safe to run when neither exists. A store that exists but cannot be removed throws the same `DiscoveryCacheException`.
 
 #### How boot uses the cache
 
@@ -701,6 +701,16 @@ Before including the file, boot checks the file and the directory that holds it.
 Run `marko discovery:cache` as the same user that serves the application (for example `sudo -u www-data vendor/bin/marko discovery:cache`), and make sure that user (or root) owns the cache directory. Otherwise the ownership check refuses the file. Temp files written during `discovery:cache` get random names so other users cannot guess them, and are written under a `0077` umask so they are never readable by other users, even briefly.
 
 In a **development** environment (`development`, `dev`, or `local` --- the skeleton ships `APP_ENV=local`) the cache is always bypassed, so adding or editing a module, route, `#[Plugin]`, `#[Observer]`, `#[Preference]`, or `#[Command]` takes effect on the next request without any manual step.
+
+#### The development class name store
+
+Discovery runs live on every development request, but it does not parse unchanged files again to find their class names. Development keeps them in `storage/cache/discovery-development.json`, with the modified time and size of each file.
+
+- A new or edited file is parsed on the next request, and a deleted file is dropped, with no command to run.
+- Only class names are stored. Classes are still loaded and reflected live, so attribute edits apply at once.
+- An edit that keeps both the size and the modified time of a file is not noticed. This matters only when it renames a class; save the file again or run `marko discovery:clear`.
+- The file is JSON, never executed, and written atomically. A corrupt or unwritable store never stops a boot: it is reported in the PHP error log, and discovery parses the files live.
+- Production boots neither read nor write it.
 
 #### Stale cache detection
 
