@@ -560,7 +560,7 @@ A version 4 UUID is an identifier, not a secret. For tokens that grant access, u
 
 ### Discovery Cache
 
-Without a cache, every boot discovers the application from scratch: it scans every `vendor/*/*` package and parses its `composer.json` to find modules, sorts them by dependency, scans every module PHP file for `#[Preference]`, `#[Plugin]`, `#[Observer]`, `#[Command]` and route attributes, resolves global middleware, and (with `marko/database`) scans for entities. Boot cost grows with every class in the app. In production all of this is compiled once into a single PHP file --- the discovery cache --- so a request skips every scan. Development never uses this cache; it keeps only the [class names](#the-development-class-name-store) between requests.
+Without a cache, every boot discovers the application from scratch: it scans every `vendor/*/*` package and parses its `composer.json` to find modules, sorts them by dependency, scans every module PHP file for `#[Preference]`, `#[Plugin]`, `#[Observer]`, `#[Command]` and route attributes, resolves global middleware, and (with `marko/database`) scans for entities. Boot cost grows with every class in the app. Within one boot, the discovery scanners share their work, so each directory is walked once and each file is read once. Nothing is shared between requests, and there is nothing to clear. In production all of this is compiled once into a single PHP file --- the discovery cache --- so a request skips every scan. Development never uses this cache; it keeps only the [class names](#the-development-class-name-store) between requests.
 
 The cache holds:
 

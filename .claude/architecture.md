@@ -1475,6 +1475,8 @@ Outside development, `marko discovery:cache` compiles steps 3-6 plus attribute, 
 
 In every environment, `ParsedFiles` records what each tokenization found, so a file is parsed once per boot however many `ClassFileParser` instances ask; `Application::initialize()` clears the record at the start of every boot, and a lookup misses when the file's modified time or size changed. In development only, `DevelopmentClassNames` carries the class names between requests in `storage/cache/discovery-development.json` (path, modified time, size, and class names): it seeds `ParsedFiles` with unchanged files at boot and is saved atomically after a successful boot when something changed. It is JSON and never included as PHP. A corrupt or unwritable store is reported with `error_log()` and discovery parses live. Classes are still loaded and reflected on every request. `marko discovery:clear` removes the store, and production neither reads nor writes it.
 
+In every environment, `DiscoveryScope` is open while `Application::initialize()` runs, so `ClassFileParser` walks each directory once and reads each file once, shared by all scanners and parser instances, and a shared source is served only while the file's modified time and size still match. The scope closes when boot ends, also when the boot throws, which releases the listings and sources, so nothing is shared outside a boot and there is nothing to clear.
+
 ### Web Entry Point
 
 ```
