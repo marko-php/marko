@@ -99,6 +99,26 @@ it('returns exit code 0 and reports success when no cache file exists', function
     rmdir($dir);
 });
 
+it('removes the development store on discovery clear', function (): void {
+    $dir = sys_get_temp_dir() . '/marko_clear_test_' . bin2hex(random_bytes(8));
+    $store = $dir . '/storage/cache/discovery-development.json';
+    mkdir(dirname($store), 0755, true);
+    file_put_contents($store, '{}');
+    $setup = makeDiscoveryClearSetup($dir);
+
+    // No discovery cache file: the store is removed all the same
+    $exitCode = $setup['command']->execute($setup['input'], $setup['output']);
+    clearstatcache(true, $store);
+
+    expect($exitCode)->toBe(0)
+        ->and(file_exists($store))->toBeFalse();
+
+    fclose($setup['stream']);
+    rmdir(dirname($store));
+    rmdir($dir . '/storage');
+    rmdir($dir);
+});
+
 it('leaves DiscoveryCache exists() false after running', function (): void {
     $dir = sys_get_temp_dir() . '/marko_clear_test_' . uniqid('', true);
     mkdir($dir, 0755, true);

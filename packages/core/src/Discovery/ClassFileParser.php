@@ -74,18 +74,13 @@ class ClassFileParser
     public function declaredNamespace(
         string $filePath,
     ): string {
-        $tokens = token_get_all($this->readSource($filePath));
+        $known = ParsedFiles::find($filePath)?->namespace;
 
-        foreach ($tokens as $position => $token) {
-            if (
-                is_array($token)
-                && $token[0] === T_NAMESPACE
-            ) {
-                return $this->readNamespace($tokens, $position + 1);
-            }
+        if ($known !== null) {
+            return $known;
         }
 
-        return '';
+        return is_file($filePath) ? (string) $this->parse($filePath)->namespace : '';
     }
 
     /**
@@ -113,12 +108,30 @@ class ClassFileParser
     public function extractClassNames(
         string $filePath,
     ): array {
-        if (!is_file($filePath)) {
-            return [];
+        $known = ParsedFiles::find($filePath);
+
+        if ($known !== null) {
+            return $known->classNames;
         }
+
+        return is_file($filePath) ? $this->parse($filePath)->classNames : [];
+    }
+
+    /**
+     * Tokenize a file and record what it declares.
+     *
+     * @throws ModuleException
+     */
+    private function parse(
+        string $filePath,
+    ): ParsedFile {
+        // Taken before the source is read: a file edited in between is then parsed again
+        $modifiedTime = (int) filemtime($filePath);
+        $size = (int) filesize($filePath);
 
         $tokens = token_get_all($this->readSource($filePath));
         $namespace = '';
+        $firstNamespace = null;
         $classNames = [];
         $prevSignificant = null;
         $tokenCount = count($tokens);
@@ -140,6 +153,7 @@ class ClassFileParser
 
             if ($id === T_NAMESPACE) {
                 $namespace = $this->readNamespace($tokens, $i + 1);
+                $firstNamespace ??= $namespace;
                 $prevSignificant = $token;
                 continue;
             }
@@ -160,7 +174,10 @@ class ClassFileParser
             $prevSignificant = $token;
         }
 
-        return $classNames;
+        $parsed = new ParsedFile($filePath, $modifiedTime, $size, $classNames, $firstNamespace ?? '');
+        ParsedFiles::record($parsed);
+
+        return $parsed;
     }
 
     /**

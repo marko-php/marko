@@ -1473,6 +1473,8 @@ Every Marko application starts with `Marko\Core\Application::boot($basePath)`. `
 
 Outside development, `marko discovery:cache` compiles steps 3-6 plus attribute, route, global middleware and entity discovery into `storage/cache/discovery.php`. A boot from that cache scans nothing: it requires each cached module's `module.php` (closures stay live) and hydrates everything else. Packages add their own sections through `DiscoveryCacheContributorInterface` (declared under `discovery` in `module.php`). A fingerprint of `vendor/composer/installed.json` and the `modules/`/`app/` module directories makes a stale cache fail loudly; it is never rebuilt silently. So does a `module.php` that now disables its cached module, or whose `sequence`, `globalMiddleware`, `plugins`, `disabledPlugins`, or `enabledPlugins` changed since the compile.
 
+In every environment, `ParsedFiles` records what each tokenization found, so a file is parsed once per boot however many `ClassFileParser` instances ask; `Application::initialize()` clears the record at the start of every boot, and a lookup misses when the file's modified time or size changed. In development only, `DevelopmentClassNames` carries the class names between requests in `storage/cache/discovery-development.json` (path, modified time, size, and class names): it seeds `ParsedFiles` with unchanged files at boot and is saved atomically after a successful boot when something changed. It is JSON and never included as PHP. A corrupt or unwritable store is reported with `error_log()` and discovery parses live. Classes are still loaded and reflected on every request. `marko discovery:clear` removes the store, and production neither reads nor writes it.
+
 ### Web Entry Point
 
 ```

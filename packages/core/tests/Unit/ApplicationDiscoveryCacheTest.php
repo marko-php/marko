@@ -9,6 +9,7 @@ use Marko\Core\Command\CommandRunner;
 use Marko\Core\Container\PreferenceRecord;
 use Marko\Core\Discovery\DiscoveryCache;
 use Marko\Core\Discovery\DiscoveryEnvironment;
+use Marko\Core\Discovery\ParsedFiles;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Event\ObserverDefinition;
 use Marko\Core\Exceptions\DiscoveryCacheException;
@@ -889,3 +890,65 @@ it(
             ->and($restoredEnabled)->toBe($originalEnabled);
     },
 );
+
+it('parses each file at most once during one boot', function (): void {
+    $restore = cacheTestSnapshotEnv();
+
+    try {
+        $uniqueId = bin2hex(random_bytes(8));
+        $baseDir = sys_get_temp_dir() . '/marko-cache-test-' . $uniqueId;
+        $vendorDir = $baseDir . '/vendor';
+        $source = $vendorDir . '/acme/core/src';
+        cacheTestCreateCommandModule($vendorDir . '/acme/core', 'acme/core', $uniqueId);
+        $ns = "CacheTestBoot$uniqueId";
+
+        $classes = [
+            'TargetService' => "class TargetService\n{\n    public function process(): void {}\n}",
+            'OriginalService' => 'class OriginalService {}',
+            'ReplacementService' => "#[\\Marko\\Core\\Attributes\\Preference(replaces: OriginalService::class)]\n"
+                . 'class ReplacementService extends OriginalService {}',
+            'ServicePlugin' => "#[\\Marko\\Core\\Attributes\\Plugin(target: TargetService::class)]\n"
+                . "class ServicePlugin\n{\n    #[\\Marko\\Core\\Attributes\\Before]\n"
+                . "    public function process(): void {}\n}",
+            'BootEvent' => 'class BootEvent extends \\Marko\\Core\\Event\\Event {}',
+            'BootObserver' => "#[\\Marko\\Core\\Attributes\\Observer(event: BootEvent::class)]\n"
+                . "class BootObserver\n{\n    public function handle(BootEvent \$event): void {}\n}",
+        ];
+
+        foreach ($classes as $name => $body) {
+            file_put_contents(
+                "$source/$name.php",
+                "<?php\n\ndeclare(strict_types=1);\n\nnamespace $ns;\n\n$body\n",
+            );
+        }
+
+        // The temporary module has no autoloader, and these two must exist when they are referred to
+        require_once "$source/TargetService.php";
+        require_once "$source/OriginalService.php";
+
+        $_ENV['APP_ENV'] = 'testing';
+        ParsedFiles::clear();
+
+        $app = new Application(
+            $vendorDir,
+            '',
+            '',
+        );
+        $app->initialize();
+
+        // The command module's file and the classes above
+        $fileCount = count($classes) + 1;
+
+        expect($app->preferenceRegistry->getPreference("$ns\\OriginalService"))->toBe("$ns\\ReplacementService")
+            ->and($app->pluginRegistry->hasPluginsFor("$ns\\TargetService"))->toBeTrue()
+            ->and($app->observerRegistry->getObserversFor("$ns\\BootEvent"))->toHaveCount(1)
+            ->and($app->commandRegistry->has("cache:test-$uniqueId"))->toBeTrue()
+            ->and(ParsedFiles::all())->toHaveCount($fileCount)
+            ->and(ParsedFiles::parseCount())->toBe($fileCount);
+
+        cacheTestCleanupDirectory($baseDir);
+    } finally {
+        ParsedFiles::clear();
+        $restore();
+    }
+});

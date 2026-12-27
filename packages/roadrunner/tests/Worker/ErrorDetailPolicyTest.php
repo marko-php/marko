@@ -7,6 +7,7 @@ namespace Marko\Roadrunner\Tests\Worker;
 use Marko\Core\Application;
 
 use function Marko\Roadrunner\Tests\inProcessHarnessFixturePath;
+use function Marko\Roadrunner\Tests\removeFixtureDevelopmentStore;
 
 use Marko\Roadrunner\Worker\ErrorDetailPolicy;
 
@@ -47,6 +48,7 @@ function errorDetailsShown(
     $app = Application::boot(inProcessHarnessFixturePath());
     $showsDetails = ErrorDetailPolicy::forApplication($app)->showsDetails();
     $app->shutdown();
+    removeFixtureDevelopmentStore();
 
     return $showsDetails;
 }

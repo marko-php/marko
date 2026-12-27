@@ -21,8 +21,10 @@ use Marko\Core\Container\PreferenceRecord;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Discovery\DevelopmentClassNames;
 use Marko\Core\Discovery\DiscoveryCache;
 use Marko\Core\Discovery\DiscoveryEnvironment;
+use Marko\Core\Discovery\ParsedFiles;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Error\BootstrapErrorHandler;
 use Marko\Core\Error\LoggedExceptions;
@@ -167,6 +169,9 @@ class Application
         // handler; without one it is removed again once boot completes.
         $this->bootstrapErrorHandler->register();
 
+        // The record of parsed files lasts one boot, so no names are left over from an earlier one
+        ParsedFiles::clear();
+
         // Project paths derive from the vendor path
         $basePath = dirname($this->vendorPath);
         $projectPaths = new ProjectPaths($basePath);
@@ -181,6 +186,12 @@ class Application
 
         // One shared answer to "which environment is this?" for the whole application
         $appEnvironment = new AppEnvironment();
+
+        // Development only: class names an earlier request found, so an unchanged file is not parsed again
+        $developmentClassNames = $appEnvironment->isDevelopment()
+            ? new DevelopmentClassNames($projectPaths)
+            : null;
+        $developmentClassNames?->load();
 
         // Decide before module discovery whether to hydrate from the cache or run live scans.
         // The gate reads DiscoveryEnvironment ($_ENV with getenv() fallback) — no marko/config dependency.
@@ -311,6 +322,9 @@ class Application
 
         // Observers that check what any module's boot callback set up run once everything has booted.
         $this->eventDispatcher->dispatch(new ApplicationBooted());
+
+        // Saved here only, never in shutdown(): a boot that throws saves nothing
+        $developmentClassNames?->save();
 
         // Boot succeeded; the bootstrap handler is only meant to cover boot itself
         $this->bootstrapErrorHandler->unregister();
