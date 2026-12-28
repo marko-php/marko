@@ -82,12 +82,16 @@ class DiscoveryCache
     }
 
     /**
-     * Removes the cache file if it exists. Idempotent — safe to call when absent.
+     * Removes the cache file and the development stores (class names and vendor files), when they exist.
+     * Idempotent — safe to call when absent.
      *
-     * @throws DiscoveryCacheException When the file exists and cannot be removed
+     * @throws DiscoveryCacheException When a file exists and cannot be removed
      */
     public function clear(): void
     {
+        new DevelopmentClassNames($this->projectPaths)->clear();
+        new DevelopmentVendorFiles($this->projectPaths)->clear();
+
         $path = $this->resolveCachePath();
         if (file_exists($path)) {
             try {

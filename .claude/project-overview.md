@@ -3,7 +3,7 @@
 ## Identity
 
 - **Name**: Marko Framework
-- **Tagline**: Enterprise-grade extensibility with modern developer experience
+- **Tagline**: The modular PHP framework. Pragmatically opinionated.
 - **Website**: marko.build
 - **License**: MIT
 

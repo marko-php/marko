@@ -236,6 +236,8 @@ The `dependencies` job in `.github/workflows/nightly.yml` ("Dependency advisorie
 
 The required checks on `develop` are `Tests`, `Lint`, `Static analysis` and `Integration`.
 
+The `API compatibility` workflow (`.github/workflows/api-compatibility.yml`) also runs on every pull request, but is not a required check. It runs `php tools/api-check.php 'HEAD^1' HEAD` on GitHub's merge commit, which lists breaking changes to the public and protected API of `packages/*/src`, and fails unless the pull request is marked as breaking (the `breaking` label, `!` in the title, or a `BREAKING CHANGE:` footer). Run it locally with `composer api:check -- origin/develop`. The checker lives in `tools/api-check/` and its tests in `tests/ApiCheck/`; a pull request that changes the checker runs its own version of it, so review such a change like a change to CI.
+
 The `Static analysis` job runs `composer phpstan`: PHPStan at level 6 over the `src` directory of every package. `phpstan-paths.php` finds them, so a new package needs no entry, and `tests/StaticAnalysisCoverageTest.php` checks that none is left out. Tests, `module.php` and `config/` files are not analysed.
 
 The required `Tests` job runs `composer test` on PHP 8.6, with imagick built from a pinned upstream commit in its own "Build imagick" step, because no tagged imagick release compiles on PHP 8.6 yet (Imagick/imagick#804). Once a release does, replace the step with `imagick` in the setup-php `extensions` list. The `Lint`, `Static analysis` and `Integration` jobs install with `--ignore-platform-req=ext-imagick`, since they never load the extension. The composer test scripts pass `--passthru-php="-d memory_limit=2G"` so the paratest workers get the same memory limit as the parent process.

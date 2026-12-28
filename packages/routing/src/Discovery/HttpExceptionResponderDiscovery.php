@@ -74,7 +74,7 @@ readonly class HttpExceptionResponderDiscovery
 
         $definitions = [];
 
-        foreach ($this->classFileParser->findPhpFiles($srcPath) as $file) {
+        foreach ($this->classFileParser->findPhpFilesWithAttributes($srcPath) as $file) {
             $filePath = $file->getPathname();
             $content = $this->classFileParser->readSource($filePath);
 

@@ -11,6 +11,10 @@ use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Support\StreamContext;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReflectionClass;
+use ReflectionClassConstant;
+use ReflectionMethod;
+use ReflectionProperty;
 use SplFileInfo;
 use StreamException;
 
@@ -42,6 +46,37 @@ class ClassFileParser
     public function readSource(
         string $filePath,
     ): string {
+        if (!DiscoveryScope::isOpen()) {
+            return $this->readFile($filePath);
+        }
+
+        clearstatcache(true, $filePath);
+
+        if (!is_file($filePath)) {
+            return $this->readFile($filePath);
+        }
+
+        // Taken before the source is read: a file edited in between is then read again
+        $modifiedTime = (int) filemtime($filePath);
+        $size = (int) filesize($filePath);
+        $source = DiscoveryScope::source($filePath, $modifiedTime, $size);
+
+        if ($source === null) {
+            $source = $this->readFile($filePath);
+            DiscoveryScope::rememberSource($filePath, $modifiedTime, $size, $source);
+        }
+
+        return $source;
+    }
+
+    /**
+     * @throws ModuleException
+     */
+    private function readFile(
+        string $filePath,
+    ): string {
+        DiscoveryScope::countRead();
+
         try {
             $contents = file_get_contents($filePath, false, StreamContext::throwing());
             $reason = StreamContext::lastReason();
@@ -74,18 +109,13 @@ class ClassFileParser
     public function declaredNamespace(
         string $filePath,
     ): string {
-        $tokens = token_get_all($this->readSource($filePath));
+        $known = ParsedFiles::find($filePath)?->namespace;
 
-        foreach ($tokens as $position => $token) {
-            if (
-                is_array($token)
-                && $token[0] === T_NAMESPACE
-            ) {
-                return $this->readNamespace($tokens, $position + 1);
-            }
+        if ($known !== null) {
+            return $known;
         }
 
-        return '';
+        return is_file($filePath) ? (string) $this->parse($filePath)->namespace : '';
     }
 
     /**
@@ -113,12 +143,30 @@ class ClassFileParser
     public function extractClassNames(
         string $filePath,
     ): array {
-        if (!is_file($filePath)) {
-            return [];
+        $known = ParsedFiles::find($filePath);
+
+        if ($known !== null) {
+            return $known->classNames;
         }
+
+        return is_file($filePath) ? $this->parse($filePath)->classNames : [];
+    }
+
+    /**
+     * Tokenize a file and record what it declares.
+     *
+     * @throws ModuleException
+     */
+    private function parse(
+        string $filePath,
+    ): ParsedFile {
+        // Taken before the source is read: a file edited in between is then parsed again
+        $modifiedTime = (int) filemtime($filePath);
+        $size = (int) filesize($filePath);
 
         $tokens = token_get_all($this->readSource($filePath));
         $namespace = '';
+        $firstNamespace = null;
         $classNames = [];
         $prevSignificant = null;
         $tokenCount = count($tokens);
@@ -140,6 +188,7 @@ class ClassFileParser
 
             if ($id === T_NAMESPACE) {
                 $namespace = $this->readNamespace($tokens, $i + 1);
+                $firstNamespace ??= $namespace;
                 $prevSignificant = $token;
                 continue;
             }
@@ -160,7 +209,10 @@ class ClassFileParser
             $prevSignificant = $token;
         }
 
-        return $classNames;
+        $parsed = new ParsedFile($filePath, $modifiedTime, $size, $classNames, $firstNamespace ?? '');
+        ParsedFiles::record($parsed);
+
+        return $parsed;
     }
 
     /**
@@ -400,6 +452,139 @@ class ClassFileParser
         if (!is_dir($directory)) {
             return;
         }
+
+        if (!DiscoveryScope::isOpen()) {
+            yield from $this->walkPhpFiles($directory);
+
+            return;
+        }
+
+        $paths = DiscoveryScope::listing($directory);
+
+        if ($paths === null) {
+            $paths = [];
+
+            foreach ($this->walkPhpFiles($directory) as $file) {
+                $paths[] = $file->getPathname();
+            }
+
+            DiscoveryScope::rememberListing($directory, $paths);
+        }
+
+        foreach ($paths as $path) {
+            yield new SplFileInfo($path);
+        }
+    }
+
+    /**
+     * The PHP files of a directory that can carry an attribute.
+     *
+     * Every PHP file, except that in a Composer-installed vendor package in development only those that
+     * can carry an attribute, own or inherited, are returned. A scanner that selects through an attribute
+     * on a class or a member asks this method; one that selects in any other way asks findPhpFiles().
+     *
+     * @return iterable<SplFileInfo>
+     * @throws Error|ModuleException
+     */
+    public function findPhpFilesWithAttributes(
+        string $directory,
+    ): iterable {
+        if (!VendorAttributeFiles::covers($directory)) {
+            yield from $this->findPhpFiles($directory);
+
+            return;
+        }
+
+        $paths = VendorAttributeFiles::find($directory);
+
+        if ($paths === null) {
+            $paths = $this->buildAttributeFileList($directory);
+            VendorAttributeFiles::record($directory, $paths);
+        }
+
+        foreach ($paths as $path) {
+            if (is_file($path)) {
+                yield new SplFileInfo($path);
+            }
+        }
+    }
+
+    /**
+     * @return list<string>
+     * @throws Error|ModuleException
+     */
+    private function buildAttributeFileList(
+        string $directory,
+    ): array {
+        $paths = [];
+
+        foreach ($this->findPhpFiles($directory) as $file) {
+            $path = $file->getPathname();
+
+            if ($this->canCarryAttribute($path)) {
+                $paths[] = $path;
+            }
+        }
+
+        return $paths;
+    }
+
+    /**
+     * Whether the file has to be on the list of its directory. No scanner's own filter is applied, so the
+     * list is the same whoever asks first.
+     *
+     * @throws Error|ModuleException
+     */
+    private function canCarryAttribute(
+        string $filePath,
+    ): bool {
+        // The scanners load such a file themselves
+        if (str_contains($this->readSource($filePath), '#[')) {
+            return true;
+        }
+
+        // A plain script is never required
+        $className = $this->extractClassName($filePath);
+
+        if ($className === null) {
+            return false;
+        }
+
+        if ($this->loadClass($filePath, $className)) {
+            return $this->hasAttributedMember($className);
+        }
+
+        // Kept so that the skip is recorded again on the next boot. Asked of DiscoverySkips, because
+        // require_once does not run a file again that another parser already tried
+        return array_any(
+            DiscoverySkips::all(),
+            fn (DiscoverySkip $skip): bool => $skip->filePath === $filePath
+                && $skip->className === $className,
+        );
+    }
+
+    /**
+     * Whether a method, property or constant of the class, its own or inherited, has an attribute.
+     */
+    private function hasAttributedMember(
+        string $className,
+    ): bool {
+        $class = new ReflectionClass($className);
+
+        return array_any(
+            [...$class->getMethods(), ...$class->getProperties(), ...$class->getReflectionConstants()],
+            fn (ReflectionMethod|ReflectionProperty|ReflectionClassConstant $member): bool
+                => $member->getAttributes() !== [],
+        );
+    }
+
+    /**
+     * @return iterable<SplFileInfo>
+     */
+    private function walkPhpFiles(
+        string $directory,
+    ): iterable {
+        DiscoveryScope::countWalk();
 
         $iterator = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($directory),

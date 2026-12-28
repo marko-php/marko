@@ -103,7 +103,7 @@ class EntityDiscovery
 
         $entities = [];
 
-        foreach ($this->classFileParser->findPhpFiles($path) as $file) {
+        foreach ($this->classFileParser->findPhpFilesWithAttributes($path) as $file) {
             $filePath = $file->getPathname();
             $className = $this->classFileParser->extractClassName($filePath);
 

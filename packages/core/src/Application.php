@@ -21,8 +21,13 @@ use Marko\Core\Container\PreferenceRecord;
 use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Core\Discovery\ClassFileParser;
+use Marko\Core\Discovery\DevelopmentClassNames;
+use Marko\Core\Discovery\DevelopmentVendorFiles;
 use Marko\Core\Discovery\DiscoveryCache;
 use Marko\Core\Discovery\DiscoveryEnvironment;
+use Marko\Core\Discovery\DiscoveryScope;
+use Marko\Core\Discovery\ParsedFiles;
+use Marko\Core\Discovery\VendorAttributeFiles;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Error\BootstrapErrorHandler;
 use Marko\Core\Error\LoggedExceptions;
@@ -67,6 +72,7 @@ use Marko\Core\Plugin\PluginRegistry;
 use Marko\Core\Sleep\SleeperInterface;
 use Marko\Core\Sleep\UsleepSleeper;
 use Marko\Env\EnvLoader;
+use Marko\Env\Exceptions\EnvException;
 use Marko\Routing\Exceptions\RouteConflictException;
 use Marko\Routing\Exceptions\RouteException;
 use Marko\Routing\Http\Request;
@@ -156,16 +162,42 @@ class Application
      *                                and ActiveRequest are not registered yet, so it must not resolve a
      *                                service that needs them.
      *
-     * @throws Error|ModuleException|MissingDependencyException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|DiscoveryCacheException|ArgumentException|ArgumentConflictException
+     * @throws Error|ModuleException|MissingDependencyException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|DiscoveryCacheException|ArgumentException|ArgumentConflictException|EnvException
      */
     public function initialize(
         bool $useDiscoveryCache = true,
         ?Closure $configure = null,
     ): void {
+        // Every scanner of this boot shares one walk of each directory and one read of each file
+        DiscoveryScope::open();
+
+        try {
+            $this->bootModules($useDiscoveryCache, $configure);
+        } finally {
+            // Also when the boot throws: nothing held may reach a later boot in this process
+            DiscoveryScope::close();
+        }
+    }
+
+    /**
+     * The boot itself, which initialize() runs inside a discovery scope.
+     *
+     * @param ?Closure(ContainerInterface): void $configure
+     *
+     * @throws Error|ModuleException|MissingDependencyException|CircularDependencyException|BindingConflictException|BindingException|PluginException|PreferenceConflictException|EventException|ContainerExceptionInterface|RouteException|RouteConflictException|CommandException|ReflectionException|DiscoveryCacheException|ArgumentException|ArgumentConflictException|EnvException
+     */
+    private function bootModules(
+        bool $useDiscoveryCache,
+        ?Closure $configure,
+    ): void {
         // Before anything else can throw: a boot-time exception must never reach PHP's native
         // "Uncaught ... Stack trace" output. An errors module's boot callback replaces this
         // handler; without one it is removed again once boot completes.
         $this->bootstrapErrorHandler->register();
+
+        // The records of parsed files and vendor lists last one boot, so nothing is left over from an earlier one
+        ParsedFiles::clear();
+        VendorAttributeFiles::clear();
 
         // Project paths derive from the vendor path
         $basePath = dirname($this->vendorPath);
@@ -181,6 +213,19 @@ class Application
 
         // One shared answer to "which environment is this?" for the whole application
         $appEnvironment = new AppEnvironment();
+
+        // Development only: class names an earlier request found, so an unchanged file is not parsed again
+        $developmentClassNames = $appEnvironment->isDevelopment()
+            ? new DevelopmentClassNames($projectPaths)
+            : null;
+        $developmentClassNames?->load();
+
+        // Development only: the vendor files an earlier boot listed, so vendor/ is not walked again. Before
+        // any scanner, because the first one to ask for a directory builds its list when there is none
+        $developmentVendorFiles = $appEnvironment->isDevelopment()
+            ? new DevelopmentVendorFiles($projectPaths)
+            : null;
+        $developmentVendorFiles?->load();
 
         // Decide before module discovery whether to hydrate from the cache or run live scans.
         // The gate reads DiscoveryEnvironment ($_ENV with getenv() fallback) — no marko/config dependency.
@@ -312,6 +357,10 @@ class Application
         // Observers that check what any module's boot callback set up run once everything has booted.
         $this->eventDispatcher->dispatch(new ApplicationBooted());
 
+        // Saved here only, never in shutdown(): a boot that throws saves nothing
+        $developmentClassNames?->save();
+        $developmentVendorFiles?->save();
+
         // Boot succeeded; the bootstrap handler is only meant to cover boot itself
         $this->bootstrapErrorHandler->unregister();
     }
@@ -337,6 +386,9 @@ class Application
         }
 
         $this->shutDown = true;
+
+        // The vendor lists belong to this boot: without them, a later scan in this process is live
+        VendorAttributeFiles::clear();
 
         // initialize() never ran (or failed before the container existed): nothing booted
         if (isset($this->container)) {

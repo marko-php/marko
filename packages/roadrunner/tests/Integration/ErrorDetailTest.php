@@ -6,6 +6,7 @@ namespace Marko\Roadrunner\Tests\Integration;
 
 use function Marko\Roadrunner\Tests\inProcessHarnessFixturePath;
 use function Marko\Roadrunner\Tests\locateRoadRunnerBinary;
+use function Marko\Roadrunner\Tests\removeFixtureDevelopmentStore;
 use function Marko\Roadrunner\Tests\roadRunnerSkipReason;
 use function Marko\Roadrunner\Tests\roadRunnerUnavailable;
 
@@ -25,6 +26,8 @@ it('shows the exception in the 500 body when APP_ENV is local', function (): voi
         $response = $server->client()->get('/session/throw');
     } finally {
         $server->stop();
+
+        removeFixtureDevelopmentStore();
     }
 
     expect($response->statusCode)->toBe(500)

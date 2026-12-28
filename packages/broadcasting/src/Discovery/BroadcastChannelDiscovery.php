@@ -41,7 +41,7 @@ readonly class BroadcastChannelDiscovery
                 continue;
             }
 
-            foreach ($this->classFileParser->findPhpFiles($srcPath) as $file) {
+            foreach ($this->classFileParser->findPhpFilesWithAttributes($srcPath) as $file) {
                 $definition = $this->discoverFromFile($file->getPathname());
 
                 if ($definition === null) {

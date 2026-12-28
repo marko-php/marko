@@ -123,6 +123,36 @@ it('returns empty iterator for non-existent directory', function (): void {
     expect($files)->toBeEmpty();
 });
 
+it('lists every PHP file of a directory through findPhpFilesWithAttributes', function (): void {
+    $tempDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
+    mkdir($tempDir . '/subdir', 0755, true);
+
+    file_put_contents($tempDir . '/Attributed.php', '<?php #[Attribute] class Attributed {}');
+    file_put_contents($tempDir . '/subdir/Plain.php', '<?php class Plain {}');
+    file_put_contents($tempDir . '/readme.txt', 'Not a PHP file');
+
+    $files = iterator_to_array(new ClassFileParser()->findPhpFilesWithAttributes($tempDir), false);
+
+    $filenames = array_map(fn (SplFileInfo $file): string => $file->getFilename(), $files);
+
+    expect($files)->toHaveCount(2)
+        ->and($filenames)->toContain('Attributed.php')
+        ->toContain('Plain.php');
+
+    unlink($tempDir . '/Attributed.php');
+    unlink($tempDir . '/subdir/Plain.php');
+    unlink($tempDir . '/readme.txt');
+    rmdir($tempDir . '/subdir');
+    rmdir($tempDir);
+});
+
+it('yields nothing from findPhpFilesWithAttributes for a directory that does not exist', function (): void {
+    $parser = new ClassFileParser();
+    $files = iterator_to_array($parser->findPhpFilesWithAttributes('/nonexistent/directory'), false);
+
+    expect($files)->toBeEmpty();
+});
+
 it('extracts the class name when a docblock above the class contains the word "class"', function (): void {
     $tempDir = sys_get_temp_dir() . '/marko_test_' . bin2hex(random_bytes(8));
     mkdir($tempDir, 0755, true);

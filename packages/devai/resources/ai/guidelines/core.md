@@ -16,7 +16,7 @@ Avoid `__get`, `__set`, `__call`. Be explicit.
 All parameters, return types, and properties require type declarations. Use the narrowest type.
 
 ## Loud Errors
-All exceptions extend `MarkoException` with `message`, `context`, `suggestion` named parameters. An exception that must extend another class implements `DetailedExceptionInterface` (`getContext()`, `getSuggestion()`) instead.
+All exceptions extend `MarkoException` and take a `message`, a `context`, and a `suggestion`. Pass them by name (`message:`, `context:`, `suggestion:`): three strings in a row are easy to swap. Other calls pass their arguments by position. An exception that must extend another class implements `DetailedExceptionInterface` (`getContext()`, `getSuggestion()`) instead.
 
 ## Unsupported Features
 A driver that cannot do what its interface declares throws `UnsupportedFeatureException::forDriver()` (or a package subclass implementing `UnsupportedFeatureExceptionInterface`), naming feature, driver and a suggestion. A silent no-op is allowed only when the method's promise still holds, and it is documented.

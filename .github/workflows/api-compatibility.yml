@@ -1,0 +1,53 @@
+name: API compatibility
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-compatibility-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api-compatibility:
+    name: API compatibility
+    runs-on: ubuntu-latest
+    steps:
+      # No ref: this is GitHub's merge of the pull request into its base branch, and
+      # depth 2 includes both parents. HEAD^1 is the base commit that was merged.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          extensions: sockets
+          coverage: none
+
+      # The check loads no imagick code, so ext-imagick is not built here.
+      - name: Install dependencies
+        uses: ramsey/composer-install@v4
+        with:
+          composer-options: --ignore-platform-req=ext-imagick
+
+      # A breaking change passes (and is still listed) with the breaking label, or when the
+      # title or body declares it. The script is checked too because a label that
+      # auto-label.yml adds starts no workflow and is missing from the opened event.
+      - name: Check the public and protected API
+        env:
+          HAS_BREAKING_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'breaking') }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          declared="$(bash .github/scripts/is-breaking-pr.sh)"
+          flags=()
+          if [ "$HAS_BREAKING_LABEL" = true ] || [ "$declared" = true ]; then
+              flags+=(--allow-breaking)
+          fi
+          php tools/api-check.php "${flags[@]}" 'HEAD^1' HEAD

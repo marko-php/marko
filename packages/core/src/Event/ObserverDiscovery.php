@@ -54,7 +54,7 @@ readonly class ObserverDiscovery
     ): array {
         $observers = [];
 
-        foreach ($this->classFileParser->findPhpFiles($directory) as $file) {
+        foreach ($this->classFileParser->findPhpFilesWithAttributes($directory) as $file) {
             $filePath = $file->getPathname();
             $className = $this->classFileParser->extractClassName($filePath);
 

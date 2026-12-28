@@ -260,6 +260,7 @@ Before merging any package PR:
 - [ ] No defensive `instanceof` checks on container resolutions
 - [ ] No silent fallbacks (HTML comments, swallowed exceptions, default returns on missing config)
 - [ ] New or changed drivers follow the four driver-capability rules (code-standards "Driver Capability"): unsupported features throw an `UnsupportedFeatureExceptionInterface` type, no-ops keep the method's promise and are documented; `tests/UnsupportedFeatureStandardTest.php` must pass
+- [ ] The `API compatibility` check passes, or the PR is marked as breaking and its "Breaking changes" section covers every line the check lists; also look for breaks the check cannot see (behaviour, config keys, CLI options, events, stored data)
 - [ ] No second way to do something that already has one (a second syntax, return shape or option); see "One Way to Do Something" in `.claude/architecture.md`
 - [ ] No pseudo-functionality (in-memory-only stubs pretending to be backed)
 - [ ] Strict types, type declarations everywhere

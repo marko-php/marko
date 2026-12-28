@@ -6,11 +6,11 @@
 ██      ██  ██    ██  ██    ██  ██   ██   ██████
 ```
 
-**The Modular PHP Framework.** Nothing is final.
+**The modular PHP framework.** Pragmatically opinionated.
 
-In Marko, everything is a module: your code, the modules you buy or install, and the framework itself. Any module can be changed from another module, without touching the original code.
+Build an application out of modules, and change any part of any module from your own code: yours, one you installed, or the framework's own.
 
-[Documentation](https://marko.build/docs/) · [Watch the intro](https://shu.st/IdMa1L) · [Get started](https://marko.build/docs/getting-started/introduction/) · [Why Marko?](#why-marko) · [Packages](#packages)
+[Watch the intro](https://shu.st/IdMa1L) · [Documentation](https://marko.build/docs/) · [Get started](https://marko.build/docs/getting-started/introduction/) · [Packages](https://marko.build/docs/packages/)
 
 [![PHP 8.6.0+](https://img.shields.io/badge/PHP-8.6.0%2B-7A86B8?style=flat-square)](https://www.php.net/releases/8.6/en.php)
 [![License: MIT](https://img.shields.io/badge/License-MIT-E8B931?style=flat-square)](LICENSE)
@@ -18,50 +18,17 @@ In Marko, everything is a module: your code, the modules you buy or install, and
 [![Latest Version](https://img.shields.io/packagist/v/marko/core?style=flat-square)](https://packagist.org/packages/marko/core)
 [![Total Downloads](https://img.shields.io/packagist/dt/marko/core?style=flat-square)](https://packagist.org/packages/marko/core)
 
----
+## Why Marko
 
-## Why Marko?
+**Simple.** Code is written by agents now, and read by people. Marko is plain PHP with one way to do each job: no XML, no YAML, and nothing hidden. Agents get it right, and you can read every line they wrote.
 
-Some applications are never finished by one team. A store adds a payment module, a shipping module, and a theme from three different vendors, then a developer has to make them behave as one. That is the world of Magento, Drupal, and WordPress: platforms built on modules that other people wrote.
+**Extensible.** Build for your own use case, and change any part of the system from a module of your own. There's no proprietary language to learn and no hosted platform deciding what you're allowed to change. It runs on your server, and the code is yours.
 
-Marko is a framework for building applications like that, without the kitchen sink: you install only the parts you need.
+**Maintained.** One major release a year from 1.0, so there's little to relearn. Security fixes ship on their own as soon as they're ready. Upgrades are guided by Marko's own tooling, including major versions.
 
-### "Can't I do that with Symfony components?"
+[![Introducing Marko](https://img.youtube.com/vi/P_1TtSBQ2vo/maxresdefault.jpg)](https://shu.st/IdMa1L)
 
-Components and modules solve different problems.
-
-A **component** is a library. Your code calls it. Symfony's are excellent, but a pile of components doesn't say how one finished feature changes another.
-
-A **module** is a finished feature: its routes, entities, templates, config, and commands in one folder. And in Marko, every module can be changed from the outside by any other.
-
-Say you buy a third-party module, and your client needs one step to work differently:
-
-| | What you do |
-|---|---|
-| **Most frameworks** | Look for a hook, an event, a setting, or a service you can swap. If the author didn't leave one in the right place, fork the package and maintain it yourself |
-| **Marko** | Write a small module that changes that one method. The third-party module stays as it is, and you can still update it |
-
-The author doesn't have to plan for it, and there is no list of approved extension points. It works on every module, and **the framework is made of modules too**, so it works on the router, the cache, and the mailer in exactly the same way.
-
-That's what modular means here: not just "split into packages", but "every part of a module can be replaced or changed by a part in another module".
-
-[![Introducing Marko: The Truly Modular PHP Framework](https://img.youtube.com/vi/P_1TtSBQ2vo/maxresdefault.jpg)](https://shu.st/IdMa1L)
-
-*Prefer to watch? [Introducing Marko](https://shu.st/IdMa1L) explains what it is and how it works.*
-
-## Everything is a module
-
-A module is a folder with a `composer.json`. Marko finds it and wires it in. Modules load from three places, and later ones win:
-
-| Location | What goes there | Priority |
-|----------|-----------------|----------|
-| `vendor/` | The framework, and packages you install with Composer | Lowest |
-| `modules/` | Modules you bought or downloaded. Drop the folder in | Middle |
-| `app/` | Your own modules | Highest |
-
-That order is the whole idea: **your code always has the last word.**
-
-## Quick Start
+## Simple: your first route
 
 ```bash
 composer create-project marko/skeleton my-app
@@ -76,10 +43,18 @@ composer global require marko/cli
 marko up
 ```
 
-Open [http://localhost:8000](http://localhost:8000). You're looking at your first module, `app/hello`:
+Open [http://localhost:8000](http://localhost:8000). You're looking at your first module, `app/hello`. Its one class is `src/Controller/HelloController.php`:
 
 ```php
-// app/hello/src/Controller/HelloController.php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Hello\Controller;
+
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Http\Response;
+
 class HelloController
 {
     #[Get('/')]
@@ -92,7 +67,16 @@ class HelloController
 
 That's the whole route. No route file, no base class, no registration.
 
-## Change any module from your own
+Your editor and your coding agent see the project the same way you do:
+
+```bash
+composer require --dev marko/devai
+marko devai:install
+```
+
+That adds a language server for your editor, and a project index that agents can query for your modules, routes, plugins and observers. [Read more](https://marko.build/docs/ai-assisted-development/).
+
+## Extensible: change it without editing it
 
 Now change that page without editing it. Add a second module, `app/shout`, with two files. First `composer.json`:
 
@@ -139,7 +123,7 @@ class ShoutPlugin
 
 Reload the page: `HELLO FROM MARKO!`. Delete the folder and the original is back.
 
-Here both modules are yours. It works the same when the first one is a module you bought, or part of Marko. You have three tools:
+It works the same when the first module is one you bought or installed, or part of Marko. The author doesn't have to plan for it, and there's no list of approved extension points.
 
 | Tool | What it does |
 |---|---|
@@ -147,33 +131,9 @@ Here both modules are yours. It works the same when the first one is a module yo
 | **Preference** | Replaces a whole class with yours, everywhere |
 | **Observer** | Reacts when something happens |
 
-Next: [build your first application](https://marko.build/docs/getting-started/first-application/).
+Modules load from `vendor/`, then `modules/`, then `app/`, and later ones win. **Your code always has the last word,** and an update never overwrites it.
 
-## What you get
-
-### Upgrades don't overwrite your work
-
-Your changes live in your own modules. Update a package and they are still there. No patched vendor files, no fork to maintain.
-
-### Only what you need
-
-Every feature is its own package. A new app starts with a small core and nothing it doesn't use. Add a database, a queue, or an admin panel when you want one. Less code means less to load, less to upgrade, and less to understand.
-
-### It's just PHP
-
-No XML, no YAML, and no domain-specific language to wire it all together. Routes, plugins, and observers are PHP attributes. Settings are PHP arrays. If you know PHP, you can read all of Marko.
-
-### Opinionated, with sharp knives
-
-Marko has opinions, and the docs always show the recommended way. Nothing is locked, though: every class can be replaced and every method changed, so when your project needs something else, you can do it.
-
-### No magic
-
-No facades, no magic methods, no hidden conventions. Dependencies are in the constructor and every class can be opened and read. And when a plugin does change a class, you can see it: Marko's editor support shows the plugins and observers of a class right above it. You never have to guess what happens or where.
-
-### Errors that tell you the fix
-
-Marko doesn't stop at what went wrong. Misspell a method in the plugin above and you get this:
+Misspell a method in that plugin, and Marko tells you the fix:
 
 ```
 Error: Plugin 'App\Shout\Plugin\ShoutPlugin' hooks
@@ -186,72 +146,68 @@ Error: Plugin 'App\Shout\Plugin\ShoutPlugin' hooks
               or use #[After(method: 'index')]
 ```
 
-Marko's rule is that nothing fails silently. If it can't do what your code says, it stops and tells you why.
+Nothing fails silently.
 
-### Made for AI agents
+Next: [build your first application](https://marko.build/docs/getting-started/first-application/).
 
-Marko comes with its own tools for AI-assisted development, so an agent works from your real project instead of guessing:
+## Maintained: a schedule you can plan around
 
-```bash
-composer require --dev marko/devai
-marko devai:install
-```
+| | |
+|---|---|
+| **Releases** | One major version a year, starting with 1.0 |
+| **Security fixes** | Released on their own as soon as they're ready, for the current major version and the one before it |
+| **Breaking changes** | Every change is checked against the public API before it merges |
+| **Dependencies** | Checked for security advisories every night |
+| **Upgrades** | Tell your agent to upgrade. It reads the release notes, checks your code, makes the changes on a new branch, and reports what it did. [How it works](https://marko.build/docs/ai-assisted-development/upgrading/) |
+| **Reporting a problem** | Privately, through the [security policy](SECURITY.md) |
 
-- An **MCP server** lets the agent look up your modules, routes, config, plugins, and observers.
-- A **language server** gives your editor completions, definitions, and errors for Marko code.
-- **Guidelines and skills** teach it how Marko does things, and any package can bring its own.
+Marko is pre-1.0 today, so fixes go into the newest release only.
 
-It sets up Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, and JetBrains Junie. Explicit code and clear errors help agents as much as they help you. [Read more](https://marko.build/docs/ai-assisted-development/).
+## Principles
+
+Marko is pragmatically opinionated. It has opinions, and nothing is locked.
+
+- **True modularity.** Everything is a module, including the framework. Install only the parts you need.
+- **Extensibility built in.** Plugins and preferences work on every class, and observers react to any event. There's no list of approved extension points.
+- **Explicit over implicit.** No magic methods, no hidden conventions, and no generated code. What you write is what runs.
+- **One opinionated way.** Every job has one recommended way to do it, and the docs show that way. You still get sharp knives: when your project needs something else, you can do it.
+- **Loud errors.** Nothing fails silently. Every error says what went wrong and how to fix it.
 
 ## Where you might be coming from
 
 | If you know | You'll recognize | What's different |
 |---|---|---|
 | **Magento** | Modules, plugins, preferences, and observers | No XML, no generated code to manage, and a small core instead of a whole platform |
+| **Shopify** | A store assembled from a theme and apps | Plain PHP instead of Liquid, your own server instead of a rented one, and nothing you can't change |
 | **Laravel** | Clean APIs and a fast start | Dependencies you can see instead of facades, and packages you can change from the outside |
 | **Drupal** | A site assembled from modules | Plain PHP instead of YAML files, and no hook names to learn |
 | **WordPress** | Features you add by dropping in a folder | Change any class, not only the places that offer a hook |
 
-In one line: **Magento's extensibility, with Laravel's developer experience.** There are guides for [Magento](https://marko.build/docs/guides/coming-from-magento/) and [Laravel](https://marko.build/docs/guides/coming-from-laravel/) developers.
+There are guides for [Magento](https://marko.build/docs/guides/coming-from-magento/) and [Laravel](https://marko.build/docs/guides/coming-from-laravel/) developers.
 
 ## Packages
 
-Marko has packages for databases, caching, queues, mail, authentication, real-time updates, search, an admin panel, testing, and more. Most come as an interface with several drivers; for example, you can start with files and move to Redis later without changing your code.
-
-[Browse all packages](https://marko.build/docs/packages/)
-
-## Requirements
-
-- PHP 8.6.0+
-- Composer 2.x
+Start with a small core and add what you need: databases, caching, queues, mail, authentication, search, an admin panel, and more. [Browse all packages](https://marko.build/docs/packages/).
 
 ## Status
 
-Marko is in **active development**. The architecture is stable, but APIs may evolve before the 1.0 release. We welcome early adopters and feedback.
+Marko needs PHP 8.6.0+ and Composer 2.x. It is in **active development**: the architecture is settled, and APIs may still change before 1.0.
+
+## Sponsors
+
+Marko is free and MIT licensed. [Sponsor its development](https://github.com/sponsors/markshust).
 
 ## Contributing
 
-Marko is developed as a monorepo. All packages live under `packages/` and are tested together.
+All packages live under `packages/` and are tested together.
 
 ```bash
-# Clone the repository
 git clone https://github.com/marko-php/marko.git
 cd marko
-
-# Install dependencies
 composer install
-
-# Run tests
 composer test
-
-# Check code style
-./vendor/bin/phpcs
 ```
 
 ## Credits
 
-Created by [Mark Shust](https://markshust.com).
-
-## License
-
-Marko is open-source software licensed under the [MIT License](LICENSE).
+Created by [Mark Shust](https://markshust.com). Licensed under the [MIT License](LICENSE).
