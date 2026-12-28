@@ -111,7 +111,7 @@ Pre-flight (manual):
 
 1. Make sure `develop` is up to date and pushed.
 2. Audit labels on every PR merged since the last tag. The `.github/release.yml` config buckets PRs into release-notes sections by label (`breaking`, `enhancement`, `bug`, `documentation`, `refactor`, `testing`, `ci`, `maintenance`). Anything unlabeled lands in a generic "Other Changes" bucket — fix that before tagging.
-3. For every **minor** or major release, write the page of upgrade notes, `packages/docs-markdown/docs/guides/upgrading/X-Y.md` (for `0.19.0`: `0-19.md`), and add it to the table in `guides/upgrading.md`. It must be on `develop` before the tag. Do this also when nothing breaks: a short page that says so.
+3. For every **minor** or major release, write or refresh the page of upgrade notes, `packages/docs-markdown/docs/guides/upgrading/X-Y.md` (for `0.19.0`: `0-19.md`), and add it to the table in `guides/upgrading.md`. Do this also when nothing breaks: a short page that says so. This is a step of the release, not work done ahead of it: the `/release` skill writes the page from every PR merged since the last tag and from `composer api:check -- <last tag>`, lands it in a docs PR merged at once, and only then runs the script. Never open an upgrade-page PR between releases. `bin/release.sh` refuses an `X.Y.0` release when the page is missing or not listed; it cannot tell whether the page is complete, which is why the skill always refreshes it.
 
 **The upgrade pages are read by programs.** Installed copies of the MCP tool `upgrade_guide` download `guides/upgrading/X-Y.md` for every minor release they pass, at the tag of the target version, and stop with an error when one is missing. `release-announce.py` reads the page of the release too. So never move, rename, or delete these pages, and keep their form:
 
@@ -130,7 +130,7 @@ Then run the release script from `develop`:
 The script does everything else, in order:
 
 1. Validates semver `X.Y.Z` (no `v` prefix, no pre-release suffix)
-2. Confirms working directory is clean
+2. Confirms working directory is clean and, for an `X.Y.0` release, that the page of upgrade notes exists and is linked from `guides/upgrading.md` (before any branch is switched)
 3. Checks out `main`, pulls, and merges `develop` into `main`
 4. Confirms the tag does not already exist
 5. Verifies PHP 8.6 (8.6.0 or later on the 8.6 line) is the active interpreter (override with `PHP_BIN`)
@@ -329,6 +329,10 @@ The split token holds Administration write on `marko-php/marko` itself (all repo
 **`./bin/release.sh` says "not on main branch"**
 - Run: `git checkout main && git merge develop && git push origin main`
 - Then re-run: `./bin/release.sh X.Y.Z`
+
+**`./bin/release.sh` says the release "needs its page of upgrade notes", or that the index "does not list the upgrade page"**
+- A minor or major release (`X.Y.0`) needs `packages/docs-markdown/docs/guides/upgrading/X-Y.md`, linked from `guides/upgrading.md`. The script stopped before switching branches, so nothing changed.
+- Run the `/release` skill: its step "Write or refresh the upgrade page" writes the page and merges it. Then run the script again.
 
 **`./bin/release.sh` says "tag already exists"**
 - You already released that version. Increment the version number.

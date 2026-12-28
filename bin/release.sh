@@ -30,6 +30,30 @@ if (( PHP_VERSION_ID < 80600 || PHP_VERSION_ID >= 80700 )); then
     exit 1
 fi
 
+# A minor or major release needs its page of upgrade notes
+if [[ "$VERSION" == *.0 ]]; then
+    UPGRADE_SERIES="${VERSION%.*}"
+    UPGRADE_SLUG="${UPGRADE_SERIES/./-}"
+    UPGRADE_PAGE="packages/docs-markdown/docs/guides/upgrading/${UPGRADE_SLUG}.md"
+    UPGRADE_INDEX="packages/docs-markdown/docs/guides/upgrading.md"
+    UPGRADE_LINK="/docs/guides/upgrading/${UPGRADE_SLUG}/"
+    UPGRADE_PAGE_HINT='Run the /release skill, whose step "Write or refresh the upgrade page" writes it.'
+
+    if [[ ! -f "$UPGRADE_PAGE" ]]; then
+        echo "Error: Release ${VERSION} needs its page of upgrade notes: ${UPGRADE_PAGE} not found."
+        echo "$UPGRADE_PAGE_HINT"
+        exit 1
+    fi
+
+    if ! grep -qF -- "$UPGRADE_LINK" "$UPGRADE_INDEX" 2>/dev/null; then
+        echo "Error: ${UPGRADE_INDEX} does not list the upgrade page (expected a link to ${UPGRADE_LINK})."
+        echo "$UPGRADE_PAGE_HINT"
+        exit 1
+    fi
+
+    echo "  ✓ Upgrade page: ${UPGRADE_PAGE}"
+fi
+
 # Checkout main and merge develop
 echo "Merging develop into main..."
 git checkout main

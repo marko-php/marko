@@ -78,6 +78,8 @@ From a clean `develop` branch:
 
 The script handles everything: merges develop into main, runs tests, tags, pushes, creates a GitHub Release with auto-generated notes, and returns develop to sync with main. Version format is `X.Y.Z` — no `v` prefix.
 
+A minor or major release (`X.Y.0`) first needs its page of upgrade notes, `packages/docs-markdown/docs/guides/upgrading/X-Y.md`, linked from `guides/upgrading.md`. The script refuses to release without it. See [Cutting a Release](.claude/release-process.md#cutting-a-release).
+
 ## GitHub Actions
 
 When adding or editing workflows under `.github/workflows/`:

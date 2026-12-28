@@ -15,13 +15,15 @@ description: >
 merge-back to `develop`. It does not decide *whether* to release or *what to call it*.
 That judgment is this skill's only job.
 
-Two things must be right before a tag is pushed, and both are listed as manual in
+Three things must be right before a tag is pushed, and all are listed as manual in
 `.claude/release-process.md`:
 
 1. **Every merged PR is labeled**, or its changes vanish into a generic "Other Changes"
    bucket in the release notes.
 2. **The version number is correct**, because all 70 packages share it and Composer
    constraints downstream depend on it.
+3. **A minor or major release has its page of upgrade notes, up to date**, because installed
+   apps download that page at the tag when they upgrade. This skill writes it, in step 4.
 
 There is exactly **one approval gate**: present the recommendation, stop, and wait. Do not
 tag on your own initiative — not even for an obviously-correct patch bump.
@@ -192,12 +194,33 @@ bug being fixed makes a released version unusable — that is the difference bet
 releasing now" and "wait for more to accumulate", and the user should hear which one this
 is.
 
-### A minor needs a page of upgrade notes
+### Write or refresh the upgrade page
 
-For a minor or major release, check that `packages/docs-markdown/docs/guides/upgrading/X-Y.md` exists on
-`develop` and is listed in `guides/upgrading.md`. If not, write it from the "Breaking changes" sections of the
-merged PRs and merge it before the release. Installed apps read this page when they upgrade, and fail without
-it. See `.claude/release-process.md` for its form.
+Do this for every minor or major release, as part of this run, before the gate in step 5. Skip it for a
+patch. The page is `packages/docs-markdown/docs/guides/upgrading/X-Y.md` (for `0.19.0`: `0-19.md`).
+Installed apps download it at the tag when they upgrade, and fail without it, so `bin/release.sh` refuses
+an `X.Y.0` release when the page is missing or not listed in `guides/upgrading.md`.
+
+**The page is written here, during the release, and nowhere else.** Never open an upgrade-page PR ahead
+of a release, and never leave one open as a draft "until the release". A page that already exists on
+`develop` is not proof it is complete: always bring it up to date.
+
+1. **Collect the changes** from every PR since the last tag (the list from step 2). Read the bodies,
+   not only the `breaking` label: a PR with no label can still change what an app sees. Take each PR's
+   "Breaking changes" section as the starting text.
+2. **Cross-check the API.** Run `composer api:check -- <last tag>`. Every class it reports must be named
+   on the page, in a section of its own or in the table of changed classes.
+3. **Write the page**, or add what is missing to the existing one. Keep its form (see "The upgrade pages
+   are read by programs" in `.claude/release-process.md`). When nothing breaks, write a short page that
+   says so. Include what is new only where it helps someone who upgrades.
+4. **List it** in the table in `packages/docs-markdown/docs/guides/upgrading.md`, newest first.
+5. **Check it:** `composer docs:lint`.
+6. **Land it now.** In a worktree, on a `feature/upgrade-X-Y` branch, commit, push, open a
+   `documentation` PR, and merge it at once with `gh pr merge <N> --merge --admin --delete-branch` (a
+   docs-only PR does not wait for CI). Then `git pull` on `develop` in the main checkout, so step 1's
+   preconditions hold again. If nothing on the page changed, there is no PR.
+
+Report at the gate what the page covers and which PR landed it.
 
 ## Step 5 — Present the recommendation, then stop
 
@@ -210,10 +233,12 @@ Show, concisely:
 3. **Recommended version + rationale** — including whether this is urgent enough to ship
    now. If any `enhancement` in the batch did *not* escalate the bump, say so explicitly and
    why, rather than leaving the user to wonder whether it was overlooked.
-4. **What will happen on approval** — merge `develop` into `main`, run the full suite
+4. **The upgrade page** (minor or major only) — what it covers, the PR that landed it in this
+   run, or "already complete, nothing to add".
+5. **What will happen on approval** — check the upgrade page is present and listed, merge `develop` into `main`, run the full suite
    *including* the `integration-destructive` group, generate `CHANGELOG.md`, commit, tag,
    push, create the GitHub Release, merge back to `develop`.
-5. **Security advisories** — which drafts will be published after the release, and which
+6. **Security advisories** — which drafts will be published after the release, and which
    stay open because they are not fixed. Say "none" when there are none. Approving the
    release approves publishing the listed ones; there is no second question.
 
@@ -308,6 +333,9 @@ so the posted summary can differ from an earlier preview.
   gate did not list.
 
 - **Never tag without explicit approval of a specific version number.**
+- **Never tag a minor or major release before its upgrade page is refreshed and merged in this
+  run**, and never work around the script's upgrade page check. Never open that page's PR ahead
+  of a release.
 - **Never hand-edit `CHANGELOG.md`.** `bin/release.sh` generates and commits it; a manual
   edit produces a duplicate section and a redundant commit.
 - **Never run the script from a branch other than `develop`**, and never commit directly to
