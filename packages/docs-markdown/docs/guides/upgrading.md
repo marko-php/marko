@@ -40,6 +40,7 @@ https://raw.githubusercontent.com/marko-php/marko/develop/packages/claude-plugin
 
 | Upgrade | In short |
 |---|---|
+| [From 0.18 to 0.19](/docs/guides/upgrading/0-19/) | Plugins are ordered by lists instead of `sortOrder`, and all plugins of an object run |
 | [From 0.17 to 0.18](/docs/guides/upgrading/0-18/) | JSON holds more than before, many config classes have properties, and more mistakes stop the boot |
 | [From 0.16 to 0.17](/docs/guides/upgrading/0-17/) | PHP 8.6 and its new types, and many silent mistakes are errors now |
 | [From 0.15 to 0.16](/docs/guides/upgrading/0-16/) | PHP 8.5.13, and stricter, safer defaults |
