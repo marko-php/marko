@@ -8,6 +8,44 @@ Entries from `0.4.0` onward are generated automatically by `bin/release.sh` from
 
 <!-- new-entries-below — do not remove this marker; bin/release.sh inserts new versions directly below it -->
 
+## [0.19.0] - 2026-12-28
+
+### Breaking Changes
+* feat: order plugins with lists in module.php and turn them on or off by @markshust in https://github.com/marko-php/marko/pull/1236
+* feat: run every plugin of an object, on its class and all its interfaces by @markshust in https://github.com/marko-php/marko/pull/1240
+* feat: state env ranges with a range object by @markshust in https://github.com/marko-php/marko/pull/1246
+* feat: record every deprecation once in storage/deprecations.log by @markshust in https://github.com/marko-php/marko/pull/1249
+### New Features
+* feat: repair the slack release announcement and reply in its thread by @markshust in https://github.com/marko-php/marko/pull/1233
+* feat: upgrade a site from one sentence, with upgrade notes per release by @markshust in https://github.com/marko-php/marko/pull/1237
+* feat: pass arguments by position, enforced by a rector rule by @markshust in https://github.com/marko-php/marko/pull/1245
+* feat: check the public and protected api for breaking changes by @markshust in https://github.com/marko-php/marko/pull/1253
+* feat: parse each PHP file once per development boot by @markshust in https://github.com/marko-php/marko/pull/1259
+* feat: walk each directory and read each file once per boot by @markshust in https://github.com/marko-php/marko/pull/1260
+* feat: skip unchanged vendor files in development discovery by @markshust in https://github.com/marko-php/marko/pull/1261
+* feat: keep development store paths relative to the project root by @markshust in https://github.com/marko-php/marko/pull/1262
+* feat: refuse a minor release without its upgrade page by @markshust in https://github.com/marko-php/marko/pull/1264
+### Bug Fixes
+* fix: find the announcement bot's own slack posts by bot_id by @markshust in https://github.com/marko-php/marko/pull/1234
+* fix: send slack read methods form-encoded in the release announcement by @markshust in https://github.com/marko-php/marko/pull/1235
+* fix: forget built services on reset in four registries by @markshust in https://github.com/marko-php/marko/pull/1241
+* fix: sign s3 temporary urls for the exact requested lifetime by @markshust in https://github.com/marko-php/marko/pull/1243
+* fix: handle more file names in the pre-commit hook and name the config file for any detailed exception by @markshust in https://github.com/marko-php/marko/pull/1247
+* fix: read the deprecation log once per process by @markshust in https://github.com/marko-php/marko/pull/1251
+* fix: no notice when a process exits while its /proc entry is read by @markshust in https://github.com/marko-php/marko/pull/1263
+### Documentation
+* docs: read the upgrade skill from develop in the upgrade prompt by @markshust in https://github.com/marko-php/marko/pull/1239
+* docs: add the upgrade page for 0.19 by @markshust in https://github.com/marko-php/marko/pull/1242
+* docs: make one way to do something a core principle by @markshust in https://github.com/marko-php/marko/pull/1244
+* docs: add a production guide and a security policy by @markshust in https://github.com/marko-php/marko/pull/1248
+* docs: add the versioning and compatibility page by @markshust in https://github.com/marko-php/marko/pull/1250
+* docs: state the security support window from 1.0 and the reply time by @markshust in https://github.com/marko-php/marko/pull/1252
+* docs: new positioning: simple, extensible, maintained by @markshust in https://github.com/marko-php/marko/pull/1254
+### Maintenance
+* chore(deps): Bump astro from 7.5.2 to 7.5.3 in /docs by @dependabot[bot] in https://github.com/marko-php/marko/pull/1255
+* chore(deps): Bump @astrojs/starlight from 0.43.3 to 0.43.4 in /docs by @dependabot[bot] in https://github.com/marko-php/marko/pull/1256
+
+
 ## [0.18.0] - 2026-12-19
 
 ### Breaking Changes
