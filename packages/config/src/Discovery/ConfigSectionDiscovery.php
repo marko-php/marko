@@ -33,7 +33,7 @@ readonly class ConfigSectionDiscovery
         $classes = [];
 
         foreach ($modules as $module) {
-            foreach ($this->classFileParser->findPhpFiles($module->path . '/src') as $file) {
+            foreach ($this->classFileParser->findPhpFilesWithAttributes($module->path . '/src') as $file) {
                 $filePath = $file->getPathname();
 
                 if (!str_contains($this->classFileParser->readSource($filePath), 'ConfigSection')) {

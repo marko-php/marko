@@ -68,7 +68,7 @@ readonly class DiscoveringComponentCollector implements ComponentCollectorInterf
                 continue;
             }
 
-            foreach ($this->classFileParser->findPhpFiles($srcPath) as $file) {
+            foreach ($this->classFileParser->findPhpFilesWithAttributes($srcPath) as $file) {
                 $filePath = $file->getPathname();
                 $className = $this->classFileParser->extractClassName($filePath);
 

@@ -560,7 +560,7 @@ A version 4 UUID is an identifier, not a secret. For tokens that grant access, u
 
 ### Discovery Cache
 
-Without a cache, every boot discovers the application from scratch: it scans every `vendor/*/*` package and parses its `composer.json` to find modules, sorts them by dependency, scans every module PHP file for `#[Preference]`, `#[Plugin]`, `#[Observer]`, `#[Command]` and route attributes, resolves global middleware, and (with `marko/database`) scans for entities. Boot cost grows with every class in the app. Within one boot, the discovery scanners share their work, so each directory is walked once and each file is read once. Nothing is shared between requests, and there is nothing to clear. In production all of this is compiled once into a single PHP file --- the discovery cache --- so a request skips every scan. Development never uses this cache; it keeps only the [class names](#the-development-class-name-store) between requests.
+Without a cache, every boot discovers the application from scratch: it scans every `vendor/*/*` package and parses its `composer.json` to find modules, sorts them by dependency, scans every module PHP file for `#[Preference]`, `#[Plugin]`, `#[Observer]`, `#[Command]` and route attributes, resolves global middleware, and (with `marko/database`) scans for entities. Boot cost grows with every class in the app. Within one boot, the discovery scanners share their work, so each directory is walked once and each file is read once. Nothing is shared between requests, and there is nothing to clear. In production all of this is compiled once into a single PHP file --- the discovery cache --- so a request skips every scan. Development never uses this cache; between requests it keeps only the [class names](#the-development-class-name-store) and the [list of vendor files that can carry an attribute](#the-development-vendor-file-store).
 
 The cache holds:
 
@@ -667,7 +667,7 @@ marko discovery:clear
 
 If the cache file exists but cannot be removed, the command throws a `DiscoveryCacheException` (`notWritable()`) with the operating system's reason, instead of reporting success. A file that is already gone is not an error.
 
-Deletes the compiled cache file and the [development class name store](#the-development-class-name-store). Idempotent --- safe to run when neither exists. A store that exists but cannot be removed throws the same `DiscoveryCacheException`.
+Deletes the compiled cache file, the [development class name store](#the-development-class-name-store), and the [development vendor file store](#the-development-vendor-file-store). Idempotent --- safe to run when none of them exists. A store that exists but cannot be removed throws the same `DiscoveryCacheException`.
 
 #### How boot uses the cache
 
@@ -707,10 +707,29 @@ In a **development** environment (`development`, `dev`, or `local` --- the skele
 Discovery runs live on every development request, but it does not parse unchanged files again to find their class names. Development keeps them in `storage/cache/discovery-development.json`, with the modified time and size of each file.
 
 - A new or edited file is parsed on the next request, and a deleted file is dropped, with no command to run.
-- Only class names are stored. Classes are still loaded and reflected live, so attribute edits apply at once.
+- Only class names are stored. Classes are still loaded and reflected live, so attribute edits apply at once, except in a vendor file that is not on the [vendor file list](#the-development-vendor-file-store).
 - An edit that keeps both the size and the modified time of a file is not noticed. This matters only when it renames a class; save the file again or run `marko discovery:clear`.
 - The file is JSON, never executed, and written atomically. A corrupt or unwritable store never stops a boot: it is reported in the PHP error log, and discovery parses the files live.
 - Production boots neither read nor write it.
+
+#### The development vendor file store
+
+Most PHP files in a vendor package carry no attribute, so development does not scan them again on every request. It keeps a second store, `storage/cache/discovery-development-vendor.json`, which lists these PHP files for each scanned directory of a Composer-installed vendor package:
+
+- files that contain `#[`
+- files whose class has an attributed method, property, or constant, declared or inherited from a parent class or a trait
+- files that were skipped because a [suggested package is missing](#skipped-files)
+
+The first development boot after Composer changes `vendor/` builds the lists and loads every class in those directories. Later boots do not walk, read, or load the unlisted files for attribute discovery. Code that selects classes in another way still scans every file.
+
+- The lists are rebuilt when the content or the modified time of `vendor/composer/installed.json` changes.
+- `app/`, `modules/`, and packages that Composer symlinks from a path repository are always scanned live.
+- If you edit a file in `vendor/` by hand, changed code in a listed file still runs. A new file, or a file that gains its first attribute, is not noticed until you run `marko discovery:clear`.
+- A vendor class whose parent class or trait is in `app/`, `modules/`, or a symlinked package is not checked again when that parent or trait gains its first attribute. Run `marko discovery:clear`.
+- `marko discovery:cache` always compiles from a full live scan, also in development. Production boots neither read nor write the store.
+- The store is JSON, never included as PHP, and written atomically. A corrupt or unwritable store never stops a boot: it is reported in the PHP error log, and discovery scans live.
+
+A scanner of your own that selects classes by an attribute on the class or one of its members can call `ClassFileParser::findPhpFilesWithAttributes()` to use these lists. A scanner that selects by interface, or by anything other than an attribute, must call `ClassFileParser::findPhpFiles()`, which returns every PHP file.
 
 #### Stale cache detection
 

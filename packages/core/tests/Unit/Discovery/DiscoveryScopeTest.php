@@ -80,6 +80,26 @@ it('walks a directory once when two parsers list its files inside a scope', func
     });
 });
 
+it(
+    'shares the walk of a directory between findPhpFiles and findPhpFilesWithAttributes inside a scope',
+    function (): void {
+        discoveryScopeWithFiles(['One.php' => '<?php', 'Nested/Two.php' => '<?php'], function (string $dir): void {
+            DiscoveryScope::open();
+            $walksBefore = DiscoveryScope::walkCount();
+
+            $every = discoveryScopeListedPaths($dir);
+            $withAttributes = array_map(
+                fn (SplFileInfo $file): string => $file->getPathname(),
+                iterator_to_array(new ClassFileParser()->findPhpFilesWithAttributes($dir), false),
+            );
+
+            expect(DiscoveryScope::walkCount() - $walksBefore)->toBe(1)
+                ->and($every)->toHaveCount(2)
+                ->and($withAttributes)->toBe($every);
+        });
+    },
+);
+
 it('returns the same files in the same order from the scope as from a walk', function (): void {
     $files = [
         'Zeta.php' => '<?php',

@@ -60,6 +60,9 @@ readonly class DiscoveryCompiler
     public function compile(
         array $modules,
     ): array {
+        // The record outlives a boot, and the cache is never compiled from its lists
+        VendorAttributeFiles::clear();
+
         $preferenceRegistry = new PreferenceRegistry();
         $preferences = $this->runPreferenceDiscovery($modules, $preferenceRegistry);
         $pluginArrangement = $this->runPluginDiscovery($modules, $preferenceRegistry);
