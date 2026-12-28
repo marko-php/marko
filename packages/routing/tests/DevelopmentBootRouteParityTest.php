@@ -167,7 +167,7 @@ it(
                 true,
                 flags: JSON_THROW_ON_ERROR,
             );
-            $listed = array_map(basename(?), $store['directories']["$base/vendor/acme/blog/src"]);
+            $listed = array_map(basename(?), $store['directories']['vendor/acme/blog/src']);
             $paths = array_column($live['routes'], 1);
             // The order of routes within a module is the order of the filesystem walk
             sort($paths);

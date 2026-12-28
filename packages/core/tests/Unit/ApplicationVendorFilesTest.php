@@ -309,9 +309,9 @@ function vendorBootPlantStore(
     $installed = "$base/vendor/composer/installed.json";
     mkdir(dirname(vendorBootStorePath($base)), 0755, true);
     file_put_contents(vendorBootStorePath($base), json_encode([
-        'version' => 1,
+        'version' => 2,
         'installed' => ['hash' => hash_file('xxh128', $installed), 'modifiedTime' => filemtime($installed)],
-        'directories' => ["$base/vendor/acme/blog/src" => []],
+        'directories' => ['vendor/acme/blog/src' => []],
     ], JSON_THROW_ON_ERROR));
 }
 
@@ -395,7 +395,7 @@ it('scans a symlinked vendor package live on every development boot', function (
         expect($second->commandRegistry->has('linked:second'))->toBeTrue()
             ->and($third->commandRegistry->has('linked:third'))->toBeTrue()
             // The installed package has a list, the symlinked one and the app module have none
-            ->and(array_keys($stored['directories']))->toBe(["$base/vendor/acme/blog/src"]);
+            ->and(array_keys($stored['directories']))->toBe(['vendor/acme/blog/src']);
     } finally {
         vendorBootRemoveDirectory($base);
     }
@@ -410,7 +410,7 @@ it('rebuilds the vendor lists when installed.json changes', function (Closure $c
         // Leave the command out of the stored list, so only a rebuilt list can find it
         $store = vendorBootStorePath($base);
         $stored = json_decode((string) file_get_contents($store), true, flags: JSON_THROW_ON_ERROR);
-        $stored['directories']["$base/vendor/acme/blog/src"] = [];
+        $stored['directories']['vendor/acme/blog/src'] = [];
         file_put_contents($store, json_encode($stored, JSON_THROW_ON_ERROR));
 
         $unchanged = vendorBootRun($base);
@@ -502,8 +502,10 @@ it('records the skip of a vendor file without an attribute again on a second dev
         );
         $second = vendorBootSubprocess($base);
 
-        expect($stored['directories']["$extra/src"])->toBe(["$extra/src/NopeExtender.php"], $first['output'])
-            ->and($stored['directories']["$blog/src"])->toBe(["$blog/src/BlogRunCommand.php"], $first['output'])
+        expect($stored['directories']['vendor/acme/extra/src'])
+            ->toBe(['vendor/acme/extra/src/NopeExtender.php'], $first['output'])
+            ->and($stored['directories']['vendor/acme/blog/src'])
+            ->toBe(['vendor/acme/blog/src/BlogRunCommand.php'], $first['output'])
             ->and($first['skipped'])->toBe(["$namespace\\Extra\\NopeExtender"], $first['output'])
             ->and($second['skipped'])->toBe(["$namespace\\Extra\\NopeExtender"], $second['output']);
     } finally {

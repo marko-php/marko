@@ -141,9 +141,9 @@ function parsedBootPlantStore(
     clearstatcache(true, $path);
     $store = parsedBootStorePath($basePath);
     mkdir(dirname($store), 0755, true);
-    file_put_contents($store, json_encode(['version' => 1, 'files' => [
-        $path => ['modifiedTime' => filemtime($path), 'size' => filesize($path), 'classNames' => [$className]],
-    ]], JSON_THROW_ON_ERROR));
+    $entry = ['modifiedTime' => filemtime($path), 'size' => filesize($path), 'classNames' => [$className]];
+    $key = substr($path, strlen("$basePath/"));
+    file_put_contents($store, json_encode(['version' => 2, 'files' => [$key => $entry]], JSON_THROW_ON_ERROR));
 }
 
 function parsedBootRemoveDirectory(
@@ -441,7 +441,7 @@ it('no longer discovers a class whose file was deleted between two development b
 
         expect($app->commandRegistry->has('parsed:doomed'))->toBeFalse()
             ->and(array_keys(ParsedFiles::all()))->toBe(["$project/app/demo/src/Alpha.php"])
-            ->and(array_keys($stored['files']))->toBe(["$project/app/demo/src/Alpha.php"]);
+            ->and(array_keys($stored['files']))->toBe(['app/demo/src/Alpha.php']);
     } finally {
         parsedBootRemoveDirectory($project);
         $restore();

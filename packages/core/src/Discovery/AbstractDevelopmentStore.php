@@ -133,6 +133,37 @@ abstract class AbstractDevelopmentStore
     }
 
     /**
+     * A path as the store file keeps it: relative to the project root when it is inside it, so
+     * the same project under another root can use the entry. No separator is rewritten, because
+     * the records are looked up by the exact string.
+     */
+    protected function storedPath(
+        string $path,
+    ): string {
+        $prefix = $this->projectPaths->base . '/';
+
+        if (!str_starts_with($path, $prefix)) {
+            return $path;
+        }
+
+        $relative = substr($path, strlen($prefix));
+
+        // A root given with a trailing slash leaves "/...", which would read back as another file
+        return ProjectPaths::isAbsolute($relative)
+            ? $path
+            : $relative;
+    }
+
+    /**
+     * The path of this project that a path of the store file stands for; the reverse of storedPath().
+     */
+    protected function projectPath(
+        string $stored,
+    ): string {
+        return $this->projectPaths->resolve($stored);
+    }
+
+    /**
      * Create the store's directory.
      *
      * @throws StreamException

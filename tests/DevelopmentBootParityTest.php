@@ -308,7 +308,7 @@ function devParityBoots(): array
     $lists = [];
 
     foreach ($store['directories'] as $directory => $files) {
-        $lists[substr($directory, strlen("$base/"))] = array_map(basename(?), $files);
+        $lists[$directory] = array_map(basename(?), $files);
     }
 
     return $boots = ['live' => $live, 'building' => $building, 'stored' => $stored, 'lists' => $lists];

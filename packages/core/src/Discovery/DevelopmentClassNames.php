@@ -13,8 +13,11 @@ namespace Marko\Core\Discovery;
  */
 class DevelopmentClassNames extends AbstractDevelopmentStore
 {
-    /** Raise when the parser changes what it finds, so names stored by an older Marko are dropped */
-    private const int VERSION = 1;
+    /**
+     * Raise when the parser changes what it finds or the format of the file changes, so a store
+     * written by an older Marko is dropped
+     */
+    private const int VERSION = 2;
 
     /** @var array<string, array{modifiedTime: int, size: int, classNames: list<string>}> the store file as load() read it */
     private array $stored = [];
@@ -29,7 +32,9 @@ class DevelopmentClassNames extends AbstractDevelopmentStore
         $this->stored = $this->read();
         clearstatcache();
 
-        foreach ($this->stored as $path => $entry) {
+        foreach ($this->stored as $storedPath => $entry) {
+            $path = $this->projectPath($storedPath);
+
             if (
                 !is_file($path)
                 || filemtime($path) !== $entry['modifiedTime']
@@ -50,14 +55,17 @@ class DevelopmentClassNames extends AbstractDevelopmentStore
 
     public function save(): void
     {
-        $files = array_map(
-            fn (ParsedFile $file): array => [
+        $files = [];
+
+        foreach (ParsedFiles::all() as $file) {
+            $files[$this->storedPath($file->path)] = [
                 'modifiedTime' => $file->modifiedTime,
                 'size' => $file->size,
                 'classNames' => $file->classNames,
-            ],
-            ParsedFiles::all(),
-        );
+            ];
+        }
+
+        // Compared and written in the form of the file, sorted by its keys
         ksort($files);
         ksort($this->stored);
 
