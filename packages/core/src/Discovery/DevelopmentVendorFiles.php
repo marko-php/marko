@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Marko\Core\Discovery;
 
+use Marko\Core\Path\ProjectPaths;
+
 /**
  * Keeps the lists of VendorAttributeFiles between development boots, in a JSON file (never
  * included as PHP) that holds while vendor/composer/installed.json does not change.
@@ -14,8 +16,11 @@ namespace Marko\Core\Discovery;
  */
 class DevelopmentVendorFiles extends AbstractDevelopmentStore
 {
-    /** Raise when the rule that builds a list changes, so lists stored by an older Marko are dropped */
-    private const int VERSION = 1;
+    /**
+     * Raise when the rule that builds a list changes or the format of the file changes, so a store
+     * written by an older Marko is dropped
+     */
+    private const int VERSION = 2;
 
     /** @var array{hash: string, modifiedTime: int}|null installed.json as load() saw it */
     private ?array $installed = null;
@@ -59,7 +64,7 @@ class DevelopmentVendorFiles extends AbstractDevelopmentStore
         $this->stored = $data;
 
         foreach ($data['directories'] as $directory => $files) {
-            VendorAttributeFiles::record($directory, $files);
+            VendorAttributeFiles::record($this->projectPath($directory), array_map($this->projectPath(?), $files));
         }
     }
 
@@ -69,7 +74,13 @@ class DevelopmentVendorFiles extends AbstractDevelopmentStore
             return;
         }
 
-        $directories = VendorAttributeFiles::all();
+        $directories = [];
+
+        foreach (VendorAttributeFiles::all() as $directory => $files) {
+            $directories[$this->storedPath($directory)] = array_map($this->storedPath(?), $files);
+        }
+
+        // Compared and written in the form of the file, sorted by its keys
         ksort($directories);
         $data = ['version' => self::VERSION, 'installed' => $this->installed, 'directories' => $directories];
 
@@ -93,8 +104,8 @@ class DevelopmentVendorFiles extends AbstractDevelopmentStore
     }
 
     /**
-     * The store file, with every entry validated. A missing store, one of another version and a
-     * corrupt one (which is reported) give null.
+     * The store file, with every entry validated and its paths as written. A missing store, one of
+     * another version or written on Windows, and a corrupt one (which is reported) give null.
      *
      * @return array{version: int, installed: mixed, directories: array<string, list<string>>}|null
      */
@@ -116,6 +127,13 @@ class DevelopmentVendorFiles extends AbstractDevelopmentStore
             }
         }
 
+        if (
+            DIRECTORY_SEPARATOR === '/'
+            && $this->hasWindowsSeparators($data['directories'])
+        ) {
+            return null;
+        }
+
         return [
             'version' => $data['version'],
             'installed' => $data['installed'] ?? null,
@@ -124,7 +142,27 @@ class DevelopmentVendorFiles extends AbstractDevelopmentStore
     }
 
     /**
-     * The files are loaded with require_once, so each one must be a .php file inside its directory.
+     * Whether a relative file has a "\": the store was written on Windows, and where the separator
+     * is "/" every such file would be skipped as missing.
+     *
+     * @param array<string, list<string>> $directories
+     */
+    private function hasWindowsSeparators(
+        array $directories,
+    ): bool {
+        return array_any(
+            $directories,
+            fn (array $files): bool => array_any(
+                $files,
+                fn (string $file): bool => !ProjectPaths::isAbsolute($file)
+                    && str_contains($file, '\\'),
+            ),
+        );
+    }
+
+    /**
+     * The files are loaded with require_once, so each one must be a .php file inside its directory,
+     * and relative or absolute like it. Checked on the paths as the store holds them.
      */
     private function isValidEntry(
         int|string $directory,
@@ -142,7 +180,9 @@ class DevelopmentVendorFiles extends AbstractDevelopmentStore
                         || str_starts_with($file, $directory . '\\')
                     )
                     && str_ends_with($file, '.php')
-                    && !in_array('..', explode('/', str_replace('\\', '/', $file)), true),
+                    && !in_array('..', explode('/', str_replace('\\', '/', $file)), true)
+                    // The directory "" passes the prefix rule for an absolute file
+                    && ProjectPaths::isAbsolute($file) === ProjectPaths::isAbsolute($directory),
             );
     }
 }

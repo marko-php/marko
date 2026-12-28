@@ -106,14 +106,26 @@ function developmentStoreSource(
 }
 
 /**
+ * A path below the project root as the store file keeps it.
+ */
+function developmentStoreKey(
+    string $base,
+    string $path,
+): string {
+    return str_starts_with($path, "$base/")
+        ? substr($path, strlen("$base/"))
+        : $path;
+}
+
+/**
  * Write the store file the way a previous boot would have.
  *
- * @param array<string, mixed> $files
+ * @param array<string, mixed> $files keyed by the path of the file as it is in the project
  */
 function developmentStoreWrite(
     string $base,
     array $files,
-    int $version = 1,
+    int $version = 2,
 ): string {
     $store = $base . '/storage/cache/discovery-development.json';
 
@@ -121,7 +133,13 @@ function developmentStoreWrite(
         mkdir(dirname($store), 0755, true);
     }
 
-    file_put_contents($store, json_encode(['version' => $version, 'files' => $files], JSON_THROW_ON_ERROR));
+    $stored = [];
+
+    foreach ($files as $path => $entry) {
+        $stored[developmentStoreKey($base, $path)] = $entry;
+    }
+
+    file_put_contents($store, json_encode(['version' => $version, 'files' => $stored], JSON_THROW_ON_ERROR));
 
     return $store;
 }
@@ -249,7 +267,7 @@ it('seeds nothing and reports nothing when the store has another version', funct
     developmentStoreWrite(
         $this->base,
         [$source => developmentStoreEntry($source, ['Stored\\Name']), 'other' => 'a shape this version rejects'],
-        2,
+        1,
     );
 
     $reports = developmentStoreReports($this->base, fn () => $this->store->load());
@@ -270,12 +288,81 @@ it('saves the modified time, size and class names of every parsed file', functio
     $stored = developmentStoreRead($this->store);
 
     expect($stored)->toBe([
-        'version' => 1,
+        'version' => 2,
         'files' => [
-            $first => developmentStoreEntry($first, ['Source']),
-            $second => developmentStoreEntry($second, ['Source']),
+            'First.php' => developmentStoreEntry($first, ['Source']),
+            'Second.php' => developmentStoreEntry($second, ['Source']),
         ],
     ]);
+});
+
+it(
+    'stores a file inside the project root relative to it and any other file with its absolute path',
+    function (): void {
+        // A sibling whose name starts with the root's name is outside the root
+        $other = $this->base . '-other';
+        mkdir($other, 0755, true);
+
+        try {
+            $inside = developmentStoreSource($this->base, 'Source.php');
+            $sibling = developmentStoreSource($other, 'Other.php');
+            // As a root given with a trailing slash builds it: relative, it would read as "/Double.php"
+            $doubled = developmentStoreSource($this->base, '/Double.php');
+            // A legal name on macOS and Linux, whose "\" must not be rewritten
+            $backslashed = developmentStoreSource($this->base, 'Back\\Slash.php');
+            $paths = [$sibling, $doubled, $backslashed, $inside];
+            $parser = new ClassFileParser();
+
+            foreach ($paths as $path) {
+                $parser->extractClassNames($path);
+            }
+
+            $this->store->save();
+            $stored = developmentStoreRead($this->store);
+            ParsedFiles::clear();
+            new DevelopmentClassNames(new ProjectPaths($this->base))->load();
+            $seeded = array_keys(ParsedFiles::all());
+            sort($seeded);
+            sort($paths);
+
+            expect(array_keys($stored['files']))->toBe([$sibling, $doubled, 'Back\\Slash.php', 'Source.php'])
+                ->and($seeded)->toBe($paths);
+        } finally {
+            developmentStoreRemove($other);
+        }
+    },
+);
+
+it('seeds a file stored under another project root', function (): void {
+    $source = developmentStoreSource($this->base, 'Source.php');
+    new ClassFileParser()->extractClassNames($source);
+    $this->store->save();
+    // The same project at another path, as a container and its host see one checkout
+    $moved = $this->base . '_moved';
+    mkdir(dirname($moved . '/storage/cache/discovery-development.json'), 0755, true);
+
+    try {
+        copy($source, "$moved/Source.php");
+        touch("$moved/Source.php", filemtime($source));
+        $store = new DevelopmentClassNames(new ProjectPaths($moved));
+        copy($this->store->path(), $store->path());
+        $writtenAt = time() - 3600;
+        touch($store->path(), $writtenAt);
+        ParsedFiles::clear();
+        clearstatcache();
+
+        $store->load();
+        $seeded = ParsedFiles::all();
+        $store->save();
+        clearstatcache(true, $store->path());
+
+        expect(array_keys($seeded))->toBe(["$moved/Source.php"])
+            ->and($seeded["$moved/Source.php"]->path)->toBe("$moved/Source.php")
+            ->and($seeded["$moved/Source.php"]->classNames)->toBe(['Source'])
+            ->and(filemtime($store->path()))->toBe($writtenAt);
+    } finally {
+        developmentStoreRemove($moved);
+    }
 });
 
 it('saves the modified time a file had when it was parsed, not when the store is saved', function (): void {
@@ -288,7 +375,7 @@ it('saves the modified time a file had when it was parsed, not when the store is
 
     $stored = developmentStoreRead($this->store);
 
-    expect($stored['files'][$source]['modifiedTime'])->toBe($parsedTime);
+    expect($stored['files']['Source.php']['modifiedTime'])->toBe($parsedTime);
 });
 
 it('keeps a seeded file in the store when another file is added', function (): void {
@@ -303,8 +390,8 @@ it('keeps a seeded file in the store when another file is added', function (): v
     $stored = developmentStoreRead($this->store);
 
     expect($stored['files'])->toHaveCount(2)
-        ->and($stored['files'][$seeded])->toBe(developmentStoreEntry($seeded, ['Stored\\Name']))
-        ->and($stored['files'][$added])->toBe(developmentStoreEntry($added, ['Source']));
+        ->and($stored['files']['Seeded.php'])->toBe(developmentStoreEntry($seeded, ['Stored\\Name']))
+        ->and($stored['files']['Added.php'])->toBe(developmentStoreEntry($added, ['Source']));
 });
 
 it('writes nothing when no entry changed since load', function (): void {
@@ -341,7 +428,7 @@ it('drops a deleted file from the store on the next save', function (): void {
 
     $stored = developmentStoreRead($this->store);
 
-    expect(array_keys($stored['files']))->toBe([$kept]);
+    expect(array_keys($stored['files']))->toBe(['Kept.php']);
 });
 
 it('reports a corrupt store and seeds nothing', function (string $content, string $reason): void {
@@ -361,29 +448,29 @@ it('reports a corrupt store and seeds nothing', function (string $content, strin
         ->and($reports[0])->toContain($store)
         ->toContain($reason);
 })->with([
-    'invalid JSON' => ['{"version":1,', 'Syntax error'],
+    'invalid JSON' => ['{"version":2,', 'Syntax error'],
     'not an object' => ['"a string"', 'not an object'],
     'no version' => ['{"files":{}}', "'version'"],
-    'files not an object' => ['{"version":1,"files":"none"}', "'files'"],
-    'an entry that is not an object' => ['{"version":1,"files":{%s,"/bad.php":1}}', '/bad.php'],
+    'files not an object' => ['{"version":2,"files":"none"}', "'files'"],
+    'an entry that is not an object' => ['{"version":2,"files":{%s,"/bad.php":1}}', '/bad.php'],
     'a path that is not a string' => [
-        '{"version":1,"files":{%s,"7":{"modifiedTime":1,"size":1,"classNames":[]}}}',
+        '{"version":2,"files":{%s,"7":{"modifiedTime":1,"size":1,"classNames":[]}}}',
         '7',
     ],
     'an entry with a wrong type' => [
-        '{"version":1,"files":{%s,"/bad.php":{"modifiedTime":"1","size":1,"classNames":[]}}}',
+        '{"version":2,"files":{%s,"/bad.php":{"modifiedTime":"1","size":1,"classNames":[]}}}',
         '/bad.php',
     ],
     'a size with a wrong type' => [
-        '{"version":1,"files":{%s,"/bad.php":{"modifiedTime":1,"size":null,"classNames":[]}}}',
+        '{"version":2,"files":{%s,"/bad.php":{"modifiedTime":1,"size":null,"classNames":[]}}}',
         '/bad.php',
     ],
     'class names that are not a list' => [
-        '{"version":1,"files":{%s,"/bad.php":{"modifiedTime":1,"size":1,"classNames":{"a":"A"}}}}',
+        '{"version":2,"files":{%s,"/bad.php":{"modifiedTime":1,"size":1,"classNames":{"a":"A"}}}}',
         '/bad.php',
     ],
     'a class name that is not a string' => [
-        '{"version":1,"files":{%s,"/bad.php":{"modifiedTime":1,"size":1,"classNames":[1]}}}',
+        '{"version":2,"files":{%s,"/bad.php":{"modifiedTime":1,"size":1,"classNames":[1]}}}',
         '/bad.php',
     ],
 ]);

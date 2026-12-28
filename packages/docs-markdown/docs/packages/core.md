@@ -707,6 +707,7 @@ In a **development** environment (`development`, `dev`, or `local` --- the skele
 Discovery runs live on every development request, but it does not parse unchanged files again to find their class names. Development keeps them in `storage/cache/discovery-development.json`, with the modified time and size of each file.
 
 - A new or edited file is parsed on the next request, and a deleted file is dropped, with no command to run.
+- Files inside the project root are stored by their path relative to it, so one project booted under two paths that share `storage/` (PHP in a container at `/var/www`, and `marko` on the host) uses one set of entries. A file outside the root is stored by its absolute path.
 - Only class names are stored. Classes are still loaded and reflected live, so attribute edits apply at once, except in a vendor file that is not on the [vendor file list](#the-development-vendor-file-store).
 - An edit that keeps both the size and the modified time of a file is not noticed. This matters only when it renames a class; save the file again or run `marko discovery:clear`.
 - The file is JSON, never executed, and written atomically. A corrupt or unwritable store never stops a boot: it is reported in the PHP error log, and discovery parses the files live.
@@ -723,6 +724,7 @@ Most PHP files in a vendor package carry no attribute, so development does not s
 The first development boot after Composer changes `vendor/` builds the lists and loads every class in those directories. Later boots do not walk, read, or load the unlisted files for attribute discovery. Code that selects classes in another way still scans every file.
 
 - The lists are rebuilt when the content or the modified time of `vendor/composer/installed.json` changes.
+- Paths are stored as in the [class name store](#the-development-class-name-store), but two environments share the lists only when both see the same `vendor/` install. A container with its own `vendor/` rebuilds them after each switch, and so do Windows and Linux, because their path separators differ.
 - `app/`, `modules/`, and packages that Composer symlinks from a path repository are always scanned live.
 - If you edit a file in `vendor/` by hand, changed code in a listed file still runs. A new file, or a file that gains its first attribute, is not noticed until you run `marko discovery:clear`.
 - A vendor class whose parent class or trait is in `app/`, `modules/`, or a symlinked package is not checked again when that parent or trait gains its first attribute. Run `marko discovery:clear`.

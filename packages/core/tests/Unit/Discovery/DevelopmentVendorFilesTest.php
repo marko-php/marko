@@ -71,6 +71,28 @@ class DevelopmentVendorFullDisk
 }
 
 /**
+ * Remove a temporary project and everything in it.
+ */
+function developmentVendorRemove(
+    string $base,
+): void {
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST,
+    );
+
+    foreach ($iterator as $entry) {
+        if ($entry->isDir()) {
+            rmdir($entry->getPathname());
+        } else {
+            unlink($entry->getPathname());
+        }
+    }
+
+    rmdir($base);
+}
+
+/**
  * Write vendor/composer/installed.json of the temporary project.
  */
 function developmentVendorInstalled(
@@ -178,20 +200,7 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     VendorAttributeFiles::clear();
-    $iterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($this->base, FilesystemIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::CHILD_FIRST,
-    );
-
-    foreach ($iterator as $entry) {
-        if ($entry->isDir()) {
-            rmdir($entry->getPathname());
-        } else {
-            unlink($entry->getPathname());
-        }
-    }
-
-    rmdir($this->base);
+    developmentVendorRemove($this->base);
 });
 
 it('restores the saved lists in their order when installed.json is unchanged', function (): void {
@@ -207,10 +216,56 @@ it('restores the saved lists in their order when installed.json is unchanged', f
         ->and(VendorAttributeFiles::isEnabled())->toBeTrue()
         ->and($this->store->path())->toBe($this->base . '/storage/cache/discovery-development-vendor.json')
         ->and($stored)->toBe([
-            'version' => 1,
+            'version' => 2,
             'installed' => ['hash' => hash_file('xxh128', $installed), 'modifiedTime' => filemtime($installed)],
-            'directories' => $lists,
+            'directories' => [
+                'vendor/acme/blog/src' => ['vendor/acme/blog/src/Post.php', 'vendor/acme/blog/src/Comment.php'],
+                'vendor/acme/shop/src' => ['vendor/acme/shop/src/Zeta.php', 'vendor/acme/shop/src/Alpha.php'],
+            ],
         ]);
+});
+
+it('stores vendor directories and files relative to the project root', function (): void {
+    developmentVendorInstalled($this->base);
+    developmentVendorBoot($this->base, developmentVendorLists($this->base));
+
+    $stored = json_decode(file_get_contents($this->store->path()), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($stored['directories'])->toBe([
+        'vendor/acme/blog/src' => ['vendor/acme/blog/src/Post.php', 'vendor/acme/blog/src/Comment.php'],
+        'vendor/acme/shop/src' => ['vendor/acme/shop/src/Zeta.php', 'vendor/acme/shop/src/Alpha.php'],
+    ]);
+});
+
+it('restores vendor lists stored under another project root with paths of the current root', function (): void {
+    $installed = developmentVendorInstalled($this->base);
+    developmentVendorBoot($this->base, developmentVendorLists($this->base));
+    // The same project at another path, as a container and its host see one checkout
+    $moved = $this->base . '_moved';
+    $copy = developmentVendorInstalled($moved, file_get_contents($installed));
+
+    try {
+        touch($copy, filemtime($installed));
+        $store = new DevelopmentVendorFiles(new ProjectPaths($moved));
+        mkdir(dirname($store->path()), 0755, true);
+        copy($this->store->path(), $store->path());
+        $writtenAt = time() - 3600;
+        touch($store->path(), $writtenAt);
+        VendorAttributeFiles::clear();
+        clearstatcache();
+
+        $store->load();
+        $restored = VendorAttributeFiles::all();
+        $store->save();
+        clearstatcache(true, $store->path());
+        $expected = developmentVendorLists($moved);
+        ksort($expected);
+
+        expect($restored)->toBe($expected)
+            ->and(filemtime($store->path()))->toBe($writtenAt);
+    } finally {
+        developmentVendorRemove($moved);
+    }
 });
 
 it('restores lists whose file paths use a backslash separator', function (): void {
@@ -229,6 +284,29 @@ it('restores lists whose file paths use a backslash separator', function (): voi
     expect(VendorAttributeFiles::all())->toBe($lists)
         ->and($reports)->toBeEmpty();
 });
+
+it('restores nothing and reports nothing when relative files use the separator of Windows', function (): void {
+    $installed = developmentVendorInstalled($this->base);
+    mkdir(dirname($this->store->path()), 0755, true);
+    // Written on Windows for the same installed.json: here none of these files would be found
+    file_put_contents($this->store->path(), json_encode([
+        'version' => 2,
+        'installed' => ['hash' => hash_file('xxh128', $installed), 'modifiedTime' => filemtime($installed)],
+        'directories' => [
+            'vendor/acme/shop/src' => ['vendor/acme/shop/src/Zeta.php'],
+            'vendor/acme/blog/src' => ['vendor/acme/blog/src\\Post.php'],
+        ],
+    ], JSON_THROW_ON_ERROR));
+
+    $reports = developmentVendorReports($this->base, fn () => $this->store->load());
+    $restored = VendorAttributeFiles::all();
+    $this->store->save();
+    $stored = json_decode(file_get_contents($this->store->path()), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($restored)->toBeEmpty()
+        ->and($reports)->toBeEmpty()
+        ->and($stored['directories'])->toBeEmpty();
+})->skipOnWindows();
 
 it('restores nothing when installed.json changed', function (Closure $change): void {
     $installed = developmentVendorInstalled($this->base);
@@ -269,11 +347,11 @@ it('restores nothing and reports nothing without a usable store', function (?str
         ->and($reports)->toBeEmpty();
 })->with([
     'no file' => [null],
-    'another version' => ['{"version":2,"installed":%s,"directories":{"/a":["/a/A.php"],"/bad":1}}'],
+    'another version' => ['{"version":1,"installed":%s,"directories":{"/a":["/a/A.php"],"/bad":1}}'],
 ]);
 
 it('leaves the record disabled and writes nothing when installed.json does not exist', function (): void {
-    $content = '{"version":1,"installed":{},"directories":{}}';
+    $content = '{"version":2,"installed":{},"directories":{}}';
     mkdir(dirname($this->store->path()), 0755, true);
     file_put_contents($this->store->path(), $content);
     // Left over from an earlier boot: load() has to drop both
@@ -329,17 +407,17 @@ it('reports a corrupt store and restores nothing', function (string $content, st
         ->toContain($reason);
 })->with(function (): array {
     $entry = fn (string $json): array => [
-        '{"version":1,"installed":%key,"directories":{%good,' . $json . '}}',
+        '{"version":2,"installed":%key,"directories":{%good,' . $json . '}}',
         "the entry '/bad'",
     ];
 
     return [
-        'invalid JSON' => ['{"version":1,', 'Syntax error'],
+        'invalid JSON' => ['{"version":2,', 'Syntax error'],
         'not an object' => ['"a string"', 'not an object'],
         'no version' => ['{"installed":%key,"directories":{%good}}', "'version'"],
-        'directories not an object' => ['{"version":1,"installed":%key,"directories":"none"}', "'directories'"],
+        'directories not an object' => ['{"version":2,"installed":%key,"directories":"none"}', "'directories'"],
         'a directory that is not a string' => [
-            '{"version":1,"installed":%key,"directories":{%good,"7":[]}}',
+            '{"version":2,"installed":%key,"directories":{%good,"7":[]}}',
             "the entry '7'",
         ],
         'an entry with a wrong type' => $entry('"/bad":"/bad/A.php"'),
@@ -349,6 +427,19 @@ it('reports a corrupt store and restores nothing', function (string $content, st
         'a path with a .. segment' => $entry('"/bad":["/bad/../etc/A.php"]'),
         'a path with a .. segment between backslashes' => $entry('"/bad":["/bad\\\\..\\\\etc\\\\A.php"]'),
         'a file that is not .php' => $entry('"/bad":["/bad/A.txt"]'),
+        'a relative directory with a .. segment' => [
+            '{"version":2,"installed":%key,"directories":{%good,"vendor/../etc":["vendor/../etc/A.php"]}}',
+            "the entry 'vendor/../etc'",
+        ],
+        'a relative file with a .. segment' => [
+            '{"version":2,"installed":%key,"directories":{%good,"vendor/bad":["vendor/bad/../../A.php"]}}',
+            "the entry 'vendor/bad'",
+        ],
+        // Passes the prefix rule, although the directory is relative and the file is not
+        'an absolute file in a relative directory' => [
+            '{"version":2,"installed":%key,"directories":{%good,"":["/etc/A.php"]}}',
+            "the entry ''",
+        ],
     ];
 });
 
