@@ -22,10 +22,12 @@ use Marko\Core\Container\PreferenceRegistry;
 use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Core\Discovery\ClassFileParser;
 use Marko\Core\Discovery\DevelopmentClassNames;
+use Marko\Core\Discovery\DevelopmentVendorFiles;
 use Marko\Core\Discovery\DiscoveryCache;
 use Marko\Core\Discovery\DiscoveryEnvironment;
 use Marko\Core\Discovery\DiscoveryScope;
 use Marko\Core\Discovery\ParsedFiles;
+use Marko\Core\Discovery\VendorAttributeFiles;
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Core\Error\BootstrapErrorHandler;
 use Marko\Core\Error\LoggedExceptions;
@@ -193,8 +195,9 @@ class Application
         // handler; without one it is removed again once boot completes.
         $this->bootstrapErrorHandler->register();
 
-        // The record of parsed files lasts one boot, so no names are left over from an earlier one
+        // The records of parsed files and vendor lists last one boot, so nothing is left over from an earlier one
         ParsedFiles::clear();
+        VendorAttributeFiles::clear();
 
         // Project paths derive from the vendor path
         $basePath = dirname($this->vendorPath);
@@ -216,6 +219,13 @@ class Application
             ? new DevelopmentClassNames($projectPaths)
             : null;
         $developmentClassNames?->load();
+
+        // Development only: the vendor files an earlier boot listed, so vendor/ is not walked again. Before
+        // any scanner, because the first one to ask for a directory builds its list when there is none
+        $developmentVendorFiles = $appEnvironment->isDevelopment()
+            ? new DevelopmentVendorFiles($projectPaths)
+            : null;
+        $developmentVendorFiles?->load();
 
         // Decide before module discovery whether to hydrate from the cache or run live scans.
         // The gate reads DiscoveryEnvironment ($_ENV with getenv() fallback) — no marko/config dependency.
@@ -349,6 +359,7 @@ class Application
 
         // Saved here only, never in shutdown(): a boot that throws saves nothing
         $developmentClassNames?->save();
+        $developmentVendorFiles?->save();
 
         // Boot succeeded; the bootstrap handler is only meant to cover boot itself
         $this->bootstrapErrorHandler->unregister();
@@ -375,6 +386,9 @@ class Application
         }
 
         $this->shutDown = true;
+
+        // The vendor lists belong to this boot: without them, a later scan in this process is live
+        VendorAttributeFiles::clear();
 
         // initialize() never ran (or failed before the container existed): nothing booted
         if (isset($this->container)) {

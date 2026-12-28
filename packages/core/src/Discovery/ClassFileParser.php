@@ -11,6 +11,10 @@ use Marko\Core\Exceptions\ModuleException;
 use Marko\Core\Support\StreamContext;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReflectionClass;
+use ReflectionClassConstant;
+use ReflectionMethod;
+use ReflectionProperty;
 use SplFileInfo;
 use StreamException;
 
@@ -470,6 +474,108 @@ class ClassFileParser
         foreach ($paths as $path) {
             yield new SplFileInfo($path);
         }
+    }
+
+    /**
+     * The PHP files of a directory that can carry an attribute.
+     *
+     * Every PHP file, except that in a Composer-installed vendor package in development only those that
+     * can carry an attribute, own or inherited, are returned. A scanner that selects through an attribute
+     * on a class or a member asks this method; one that selects in any other way asks findPhpFiles().
+     *
+     * @return iterable<SplFileInfo>
+     * @throws Error|ModuleException
+     */
+    public function findPhpFilesWithAttributes(
+        string $directory,
+    ): iterable {
+        if (!VendorAttributeFiles::covers($directory)) {
+            yield from $this->findPhpFiles($directory);
+
+            return;
+        }
+
+        $paths = VendorAttributeFiles::find($directory);
+
+        if ($paths === null) {
+            $paths = $this->buildAttributeFileList($directory);
+            VendorAttributeFiles::record($directory, $paths);
+        }
+
+        foreach ($paths as $path) {
+            if (is_file($path)) {
+                yield new SplFileInfo($path);
+            }
+        }
+    }
+
+    /**
+     * @return list<string>
+     * @throws Error|ModuleException
+     */
+    private function buildAttributeFileList(
+        string $directory,
+    ): array {
+        $paths = [];
+
+        foreach ($this->findPhpFiles($directory) as $file) {
+            $path = $file->getPathname();
+
+            if ($this->canCarryAttribute($path)) {
+                $paths[] = $path;
+            }
+        }
+
+        return $paths;
+    }
+
+    /**
+     * Whether the file has to be on the list of its directory. No scanner's own filter is applied, so the
+     * list is the same whoever asks first.
+     *
+     * @throws Error|ModuleException
+     */
+    private function canCarryAttribute(
+        string $filePath,
+    ): bool {
+        // The scanners load such a file themselves
+        if (str_contains($this->readSource($filePath), '#[')) {
+            return true;
+        }
+
+        // A plain script is never required
+        $className = $this->extractClassName($filePath);
+
+        if ($className === null) {
+            return false;
+        }
+
+        if ($this->loadClass($filePath, $className)) {
+            return $this->hasAttributedMember($className);
+        }
+
+        // Kept so that the skip is recorded again on the next boot. Asked of DiscoverySkips, because
+        // require_once does not run a file again that another parser already tried
+        return array_any(
+            DiscoverySkips::all(),
+            fn (DiscoverySkip $skip): bool => $skip->filePath === $filePath
+                && $skip->className === $className,
+        );
+    }
+
+    /**
+     * Whether a method, property or constant of the class, its own or inherited, has an attribute.
+     */
+    private function hasAttributedMember(
+        string $className,
+    ): bool {
+        $class = new ReflectionClass($className);
+
+        return array_any(
+            [...$class->getMethods(), ...$class->getProperties(), ...$class->getReflectionConstants()],
+            fn (ReflectionMethod|ReflectionProperty|ReflectionClassConstant $member): bool
+                => $member->getAttributes() !== [],
+        );
     }
 
     /**

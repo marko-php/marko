@@ -71,7 +71,7 @@ readonly class DashboardWidgetDiscovery
     ): array {
         $widgetClasses = [];
 
-        foreach ($this->classFileParser->findPhpFiles($manifest->path . '/src') as $file) {
+        foreach ($this->classFileParser->findPhpFilesWithAttributes($manifest->path . '/src') as $file) {
             $filePath = $file->getPathname();
             $content = $this->classFileParser->readSource($filePath);
 

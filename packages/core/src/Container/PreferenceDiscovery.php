@@ -38,7 +38,7 @@ class PreferenceDiscovery
         $records = [];
         $parser = new ClassFileParser();
 
-        foreach ($parser->findPhpFiles($srcDir) as $file) {
+        foreach ($parser->findPhpFilesWithAttributes($srcDir) as $file) {
             $filepath = $file->getPathname();
 
             // Cheap pre-filter: the short name is in every valid spelling (full class

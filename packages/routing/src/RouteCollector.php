@@ -179,7 +179,7 @@ readonly class RouteCollector
 
         $classes = ['controllers' => [], 'others' => []];
 
-        foreach ($this->classFileParser->findPhpFiles($srcPath) as $file) {
+        foreach ($this->classFileParser->findPhpFilesWithAttributes($srcPath) as $file) {
             $filePath = $file->getPathname();
             $className = $this->classFileParser->extractClassName($filePath);
 
