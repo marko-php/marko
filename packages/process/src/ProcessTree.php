@@ -249,12 +249,21 @@ class ProcessTree
     protected function scan(): array
     {
         $processes = [];
+        $directory = $this->procDirectory();
 
-        foreach (PHP_OS_FAMILY === 'Linux' ? $this->readProc() : $this->readPs() as $process) {
+        foreach ($directory === null ? $this->readPs() : $this->readProc($directory) as $process) {
             $processes[$process->pid] = $process;
         }
 
         return $processes;
+    }
+
+    /**
+     * Where the process table is mounted, or null where there is none and ps is asked instead.
+     */
+    protected function procDirectory(): ?string
+    {
+        return PHP_OS_FAMILY === 'Linux' ? '/proc' : null;
     }
 
     protected function sendSignal(
@@ -283,13 +292,14 @@ class ProcessTree
      * @return list<ScannedProcess>
      * @throws ProcessException
      */
-    private function readProc(): array
-    {
+    private function readProc(
+        string $directory,
+    ): array {
         try {
-            $entries = scandir('/proc', context: StreamContext::throwing());
+            $entries = scandir($directory, context: StreamContext::throwing());
         } catch (StreamException $exception) {
             throw ProcessException::processTableUnreadable(
-                reason: '/proc cannot be read (' . StreamContext::reason($exception) . ')',
+                reason: "$directory cannot be read (" . StreamContext::reason($exception) . ')',
                 previous: $exception,
             );
         }
@@ -301,9 +311,21 @@ class ProcessTree
                 continue;
             }
 
-            // false when the process ended since the listing.
-            $stat = file_get_contents("/proc/$entry/stat", context: StreamContext::silent());
-            $process = $stat === false ? null : $this->parseStat((int) $entry, $stat);
+            // The process may have ended since the listing: then the open fails, which returns false, or the read
+            // after it does, which raises a notice that no stream context stops and may leave half a line.
+            $stat = ErrorCapture::run(
+                $reason,
+                fn (): string|false => file_get_contents("$directory/$entry/stat", context: StreamContext::silent()),
+            );
+
+            if (
+                $stat === false
+                || $reason !== null
+            ) {
+                continue;
+            }
+
+            $process = $this->parseStat((int) $entry, $stat);
 
             if ($process !== null) {
                 $processes[] = $process;
