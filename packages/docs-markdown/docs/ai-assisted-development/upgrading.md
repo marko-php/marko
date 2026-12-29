@@ -6,7 +6,7 @@ description: Let your AI agent upgrade a Marko app — it reads the upgrade note
 Tell your agent what you want, in your own words:
 
 ```text
-Upgrade my site to the latest version
+Upgrade my site to the latest version of Marko
 ```
 
 The `upgrade-marko` skill does the rest. You can name a version too, such as "upgrade to 0.19". In Claude Code you can also call it as `/marko-skills:upgrade-marko`.

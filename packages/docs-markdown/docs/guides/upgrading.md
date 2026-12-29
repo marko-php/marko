@@ -10,7 +10,7 @@ Each minor release from 0.15 on has its own page of upgrade notes. A patch relea
 If your app has the [AI tooling](/docs/ai-assisted-development/), tell your agent:
 
 ```text
-Upgrade my site to the latest version
+Upgrade my site to the latest version of Marko
 ```
 
 It reads the notes, checks your app, and shows you a summary before it changes anything. See [Upgrading with an Agent](/docs/ai-assisted-development/upgrading/).
