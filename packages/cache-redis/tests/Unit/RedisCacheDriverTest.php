@@ -147,10 +147,14 @@ class MockRedisClient extends Client
         return $count;
     }
 
+    /** @var list<array<int|string, mixed>> */
+    public array $delArgs = [];
+
     public function del(
         ...$keys,
     ): int {
         $this->delCount++;
+        $this->delArgs[] = $keys;
         $count = 0;
         $flatKeys = [];
 
@@ -172,10 +176,14 @@ class MockRedisClient extends Client
         return $count;
     }
 
+    /** @var list<array<int|string, mixed>> */
+    public array $mgetArgs = [];
+
     public function mget(
         ...$keys,
     ): array {
         $this->mgetCount++;
+        $this->mgetArgs[] = $keys;
         $flatKeys = [];
 
         foreach ($keys as $key) {
@@ -1042,6 +1050,27 @@ describe('RedisCacheDriver', function (): void {
         expect($mockClient->mgetCount)->toBe(1);
     });
 
+    it('passes the keys to MGET as one list when getMultiple receives a string-keyed array', function (): void {
+        $mockClient = createMockClient();
+        $driver = createDriver($mockClient);
+
+        $driver->getMultiple(['first' => 'key1', 'second' => 'key2']);
+
+        expect($mockClient->mgetArgs)->toBe([[['marko:cache:key1', 'marko:cache:key2']]]);
+    });
+
+    it('returns the stored values when getMultiple receives a string-keyed array', function (): void {
+        $mockClient = createMockClient();
+        $driver = createDriver($mockClient);
+
+        $driver->set('key1', 'value1');
+        $driver->set('key2', 'value2');
+
+        $result = $driver->getMultiple(['first' => 'key1', 'second' => 'key2']);
+
+        expect($result)->toBe(['key1' => 'value1', 'key2' => 'value2']);
+    });
+
     it('verifies the HMAC envelope on each value read by getMultiple', function (): void {
         $mockClient = createMockClient();
         $driver = createDriver($mockClient);
@@ -1132,7 +1161,7 @@ describe('RedisCacheDriver', function (): void {
             ->and($driver->has('key3'))->toBeTrue();
     });
 
-    it('issues a single variadic DEL for deleteMultiple', function (): void {
+    it('issues a single DEL for deleteMultiple', function (): void {
         $mockClient = createMockClient();
         $driver = createDriver($mockClient);
 
@@ -1144,6 +1173,15 @@ describe('RedisCacheDriver', function (): void {
         $driver->deleteMultiple(['key1', 'key2']);
 
         expect($mockClient->delCount)->toBe(1);
+    });
+
+    it('passes the keys to DEL as one list when deleteMultiple receives a string-keyed array', function (): void {
+        $mockClient = createMockClient();
+        $driver = createDriver($mockClient);
+
+        $driver->deleteMultiple(['first' => 'key1', 'second' => 'key2']);
+
+        expect($mockClient->delArgs)->toBe([[['marko:cache:key1', 'marko:cache:key2']]]);
     });
 
     it('validates every key in the multi-key operations', function (): void {

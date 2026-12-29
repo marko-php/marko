@@ -77,9 +77,9 @@ describe('queue-redis module', function (): void {
             ->and($composer)->not->toHaveKey('version');
     });
 
-    it('requires predis/predis ^3.8.1', function (): void {
+    it('requires predis/predis ^3.9.0', function (): void {
         $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
 
-        expect($composer['require']['predis/predis'])->toBe('^3.8.1');
+        expect($composer['require']['predis/predis'])->toBe('^3.9.0');
     });
 });

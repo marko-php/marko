@@ -193,8 +193,9 @@ readonly class RedisCacheDriver implements CacheInterface
             $this->validateKey($key);
         }
 
+        $keys = array_values($keys);
         $prefixedKeys = array_map(fn ($k) => $this->prefixKey($k), $keys);
-        $raw = $this->connection->client()->mget(...$prefixedKeys);
+        $raw = $this->connection->client()->mget($prefixedKeys);
 
         $result = [];
 
@@ -253,7 +254,7 @@ readonly class RedisCacheDriver implements CacheInterface
 
         $prefixedKeys = array_map(fn ($k) => $this->prefixKey($k), $keys);
 
-        $this->connection->client()->del(...$prefixedKeys);
+        $this->connection->client()->del(array_values($prefixedKeys));
 
         return true;
     }
