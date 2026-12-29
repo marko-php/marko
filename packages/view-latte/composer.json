@@ -6,7 +6,7 @@
     "require": {
         "php": "^8.6.0",
         "marko/view": "self.version",
-        "latte/latte": "^3.0",
+        "latte/latte": "^3.1.12",
         "marko/routing": "self.version",
         "marko/config": "self.version",
         "marko/core": "self.version"
