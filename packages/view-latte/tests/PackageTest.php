@@ -26,6 +26,6 @@ describe('marko/view-latte package', function (): void {
         $composer = json_decode(file_get_contents($composerPath), true);
 
         expect($composer['require'])->toHaveKey('latte/latte')
-            ->and($composer['require']['latte/latte'])->toBe('^3.0');
+            ->and($composer['require']['latte/latte'])->toBe('^3.1.12');
     });
 });
