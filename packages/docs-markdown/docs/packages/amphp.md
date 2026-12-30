@@ -16,6 +16,10 @@ composer require marko/amphp
 ## Configuration
 
 ```php title="config/amphp.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -39,6 +43,12 @@ The `channels` key is required for `pubsub:listen` to function. If it is empty, 
 The package ships no message handler. Implement `MessageHandlerInterface` and bind it, or `pubsub:listen` fails with a `BindingException`:
 
 ```php title="app/mymodule/src/OrderMessageHandler.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Mymodule;
+
 use Marko\Amphp\Command\MessageHandlerInterface;
 use Marko\PubSub\Message;
 
@@ -53,6 +63,11 @@ class OrderMessageHandler implements MessageHandlerInterface
 ```
 
 ```php title="app/mymodule/module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Mymodule\OrderMessageHandler;
 use Marko\Amphp\Command\MessageHandlerInterface;
 
 return [
@@ -71,6 +86,10 @@ AMPHP_CHANNELS=orders,notifications marko pubsub:listen
 Or set `channels` in `config/amphp.php`:
 
 ```php title="config/amphp.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'shutdown_timeout' => 30,
     'channels'         => ['orders', 'notifications'],
@@ -103,7 +122,13 @@ Most applications do not interact with `EventLoopRunner` or `AmphpConfig` direct
 - Testing code that needs to control event loop start/stop
 - Configuring the shutdown timeout via `AMPHP_SHUTDOWN_TIMEOUT` environment variable
 
-```php
+```php title="app/mymodule/src/MyAsyncDriver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Mymodule;
+
 use Marko\Amphp\EventLoopRunner;
 use Revolt\EventLoop;
 

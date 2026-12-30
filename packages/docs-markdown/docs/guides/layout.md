@@ -117,7 +117,18 @@ Controllers with `#[Layout]` don't return responses — the layout system assemb
 
 A method-level `#[Layout]` overrides the class-level one:
 
-```php
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
+use App\Theme\Component\DefaultLayout;
+use App\Theme\Component\PrintLayout;
+use Marko\Layout\Attributes\Layout;
+use Marko\Routing\Attributes\Get;
+
 #[Layout(component: DefaultLayout::class)]
 class PostController
 {
@@ -161,6 +172,15 @@ class PostList
 The `data()` method provides template variables. Route parameters are injected by name automatically:
 
 ```php title="app/blog/src/Component/PostDetail.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Component;
+
+use App\Blog\Controller\PostController;
+use Marko\Layout\Attributes\Component;
+
 #[Component(
     template: 'blog::components/post-detail',
     handle: [PostController::class, 'show'],
@@ -194,13 +214,31 @@ A trailing `_*` enables prefix matching — `'posts_*'` catches `posts_post_inde
 
 Multiple components in the same slot are sorted by `sortOrder` (lower renders first). The default is `0`, and negative values are supported. Two components in the same slot with the same `sortOrder` throw an `AmbiguousSortOrderException`, unless one of them sets `before` or `after`:
 
-```php
+```php title="app/blog/src/Component/SearchWidget.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Component;
+
+use Marko\Layout\Attributes\Component;
+
 #[Component(
     template: 'blog::components/search-widget',
     slot: 'sidebar',
     sortOrder: 10,
 )]  // Renders first
 class SearchWidget {}
+```
+
+```php title="app/blog/src/Component/RecentPosts.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Component;
+
+use Marko\Layout\Attributes\Component;
 
 #[Component(
     template: 'blog::components/recent-posts',
@@ -212,7 +250,15 @@ class RecentPosts {}
 
 For explicit ordering, use `before` and `after` — they take priority over `sortOrder`:
 
-```php
+```php title="app/blog/src/Component/AdWidget.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Component;
+
+use Marko\Layout\Attributes\Component;
+
 #[Component(
     template: 'blog::components/ad-widget',
     slot: 'sidebar',
@@ -227,6 +273,15 @@ class AdWidget {}
 Components can define their own sub-slots for deeper composition:
 
 ```php title="app/blog/src/Component/PostTabs.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Component;
+
+use App\Blog\Controller\PostController;
+use Marko\Layout\Attributes\Component;
+
 #[Component(
     template: 'blog::components/tabs',
     handle: [PostController::class, 'show'],
@@ -255,7 +310,16 @@ The same template in Twig:
 
 Other components target the sub-slots using dot-notation. Use a handle that matches only pages where the parent component appears, because filling a slot that does not exist on the page throws a `SlotNotFoundException`:
 
-```php
+```php title="app/blog/src/Component/ReviewsList.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Component;
+
+use App\Blog\Controller\PostController;
+use Marko\Layout\Attributes\Component;
+
 #[Component(
     template: 'blog::components/reviews',
     handle: [PostController::class, 'show'],
@@ -277,6 +341,14 @@ Parent components render first, then their sub-slots are filled — this happens
 Any module can inject components into any page. A shipping module can add a component to the product page without modifying the product module:
 
 ```php title="app/shipping/src/Component/ShippingEstimate.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shipping\Component;
+
+use Marko\Layout\Attributes\Component;
+
 #[Component(
     template: 'shipping::components/estimate',
     handle: 'products_product_show',
@@ -294,10 +366,17 @@ class ShippingEstimate
 To remove or reorder another module's component, use an `#[After]` plugin on `ComponentCollectorInterface::collect()`:
 
 ```php title="app/shipping/src/Plugin/RemoveVendorWidgetPlugin.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shipping\Plugin;
+
 use Marko\Core\Attributes\After;
 use Marko\Core\Attributes\Plugin;
 use Marko\Layout\ComponentCollection;
 use Marko\Layout\ComponentCollectorInterface;
+use Vendor\Shipping\Component\VendorWidget;
 
 #[Plugin(target: ComponentCollectorInterface::class)]
 class RemoveVendorWidgetPlugin

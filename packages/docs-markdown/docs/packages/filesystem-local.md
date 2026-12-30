@@ -20,6 +20,10 @@ This automatically installs `marko/filesystem`, `marko/routing` and `marko/confi
 Add a local disk to your filesystem config:
 
 ```php title="config/filesystem.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'default' => 'local',
     'disks' => [
@@ -42,7 +46,13 @@ A relative `path` resolves against the project root (`ProjectPaths->base`), not 
 
 Once configured, inject `FilesystemInterface` as usual --- the local driver is used automatically:
 
-```php
+```php title="app/reports/src/Service/ReportService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Reports\Service;
+
 use Marko\Filesystem\Contracts\FilesystemInterface;
 
 class ReportService
@@ -195,7 +205,13 @@ An upload that nobody touched for 7 days is removed. The next `beginUpload()` on
 
 Replace the local filesystem with a Preference for custom behavior:
 
-```php
+```php title="app/files/src/Filesystem/AuditedLocalFilesystem.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Files\Filesystem;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Filesystem\Local\Filesystem\LocalFilesystem;
 

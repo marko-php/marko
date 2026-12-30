@@ -33,7 +33,15 @@ Most users do not install this directly — it arrives automatically as a depend
 
 Inject the concrete `IndexCache` to use the high-level query API. The cache lazy-loads on first read and re-checks staleness on every subsequent read:
 
-```php
+```php title="app/tools/src/MyTool.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tools;
+
+use App\Account\Event\UserCreated;
+use App\Catalog\Repository\ProductRepository;
 use Marko\CodeIndexer\Cache\IndexCache;
 
 class MyTool
@@ -64,7 +72,13 @@ class MyTool
 
 `TemplateLookup::find()` returns the entries a template name refers to, the one the renderer picks first. It accepts `web::page`, the full `app/web::page`, and names that go through `extra.marko.templates_for`.
 
-```php
+```php title="app/tools/src/TemplatePath.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tools;
+
 use Marko\CodeIndexer\Cache\IndexCache;
 use Marko\CodeIndexer\Views\TemplateLookup;
 

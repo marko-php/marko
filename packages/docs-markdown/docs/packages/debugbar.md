@@ -20,6 +20,10 @@ The package auto-registers as a Marko module. By default it enables itself when 
 Configure via `config/debugbar.php`. The package ships defaults; an app-level `config/debugbar.php` can override them.
 
 ```php title="config/debugbar.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -254,7 +258,14 @@ Top-level entries (e.g. `key`, `password`) match root config keys directly. Wild
 ## API Reference
 
 ```php
+<?php
+
+declare(strict_types=1);
+
 namespace Marko\Debugbar;
+
+use Closure;
+use Marko\Core\Contracts\ResettableInterface;
 
 class Debugbar implements ResettableInterface
 {

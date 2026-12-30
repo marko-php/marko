@@ -83,7 +83,13 @@ return [
 
 The `MediaConfig` class gives typed access to these values as public properties:
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Media\Config\MediaConfig;
 
 class MyService
@@ -107,7 +113,13 @@ class MyService
 
 Build an `UploadedFile` value object from the PHP `$_FILES` superglobal and pass it to `MediaManager::upload()`:
 
-```php
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
 use Marko\Media\Contracts\MediaManagerInterface;
 use Marko\Media\Value\UploadedFile;
 use Marko\Media\Exceptions\UploadException;
@@ -174,7 +186,14 @@ The URL is the `url` of the disk recorded on `Media::$disk` (from `config/filesy
 
 `AttachmentManager` provides a polymorphic join so any entity type can own media without schema changes:
 
-```php
+```php title="app/blog/src/Service/PostService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Service;
+
+use App\Blog\Entity\Post;
 use Marko\Media\Contracts\AttachmentInterface;
 use Marko\Media\Entity\Media;
 
@@ -247,7 +266,13 @@ composer require marko/media-imagick
 
 Once installed, the driver is automatically wired as the `ImageProcessorInterface` implementation:
 
-```php
+```php title="app/blog/src/Service/ThumbnailService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Service;
+
 use Marko\Media\Contracts\ImageProcessorInterface;
 
 class ThumbnailService
@@ -286,6 +311,10 @@ class ThumbnailService
 Switch to a different [filesystem](/docs/packages/filesystem/) disk (S3, or a disk with your own driver) by defining the disk in `config/filesystem.php` (with its driver package installed) and pointing `disk` in `config/media.php` at it. Give the disk `'public' => true` and a `url` so `UrlGenerator` can build links to it:
 
 ```php title="config/filesystem.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'disks' => [
         's3' => [
@@ -299,6 +328,10 @@ return [
 ```
 
 ```php title="config/media.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'disk' => 's3',
     // ...
@@ -309,7 +342,13 @@ return [
 
 Override the URL format by replacing `UrlGenerator` via a [Preference](/docs/packages/core/):
 
-```php
+```php title="app/web/src/Media/CdnUrlGenerator.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Media;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Media\Contracts\UrlGeneratorInterface;
 use Marko\Media\Entity\Media;
@@ -331,6 +370,11 @@ readonly class CdnUrlGenerator extends UrlGenerator implements UrlGeneratorInter
 Implement `ImageProcessorInterface` and bind it in an app module instead of installing a driver package:
 
 ```php title="app/my-app/module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Web\Media\VipsImageProcessor;
 use Marko\Media\Contracts\ImageProcessorInterface;
 
 return [
@@ -340,7 +384,13 @@ return [
 ];
 ```
 
-```php
+```php title="app/web/src/Media/VipsImageProcessor.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Media;
+
 use Marko\Media\Contracts\ImageProcessorInterface;
 
 class VipsImageProcessor implements ImageProcessorInterface
@@ -378,7 +428,11 @@ class VipsImageProcessor implements ImageProcessorInterface
 ### UploadedFile
 
 ```php
-use Marko\Media\Value\UploadedFile;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Media\Value;
 
 readonly class UploadedFile
 {
@@ -577,7 +631,13 @@ $registry->reset();                         // clears the paths between requests
 ### Media Entity
 
 ```php
-use Marko\Media\Entity\Media;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Media\Entity;
+
+use Marko\Database\Entity\Entity;
 
 class Media extends Entity
 {

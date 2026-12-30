@@ -71,6 +71,10 @@ An agent can be steered by content it reads, and it controls the command name an
 To allow more commands, override the list in your app's `config/mcp.php`:
 
 ```php title="config/mcp.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'console' => [
         'allowed_commands' => ['list', 'module:list', 'route:list', 'db:status', 'cache:clear'],
@@ -112,6 +116,10 @@ MCP_ALLOW_WRITES=true
 or set it in your app's `config/mcp.php`:
 
 ```php title="config/mcp.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'database' => [
         'allow_writes' => true,
@@ -128,6 +136,10 @@ For the strongest guarantee, run `query_database` on a least-privilege database 
 The SQL check is defence in depth, and the read-only transaction blocks writes but not reads, so a privileged user can still read anything the connection can see. The durable protection is a database user that can only read what the agent needs. Set `mcp.database.connection` and `query_database` runs on that user instead of the app's main connection:
 
 ```php title="config/mcp.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [

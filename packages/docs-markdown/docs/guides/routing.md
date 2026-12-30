@@ -183,6 +183,12 @@ In PHP, inject `UrlGeneratorInterface` and call `route('posts.show', ['post' => 
 Inject `RedirectorInterface` to redirect to a named route:
 
 ```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
 use App\Blog\Service\PostService;
 use Marko\Routing\Attributes\FromBody;
 use Marko\Routing\Attributes\Post;
@@ -216,10 +222,17 @@ return $this->messageResponder->success('Post saved.', redirectTo: 'posts.index'
 
 Apply middleware to a route with the `#[Middleware]` attribute:
 
-```php
+```php title="app/admin/src/Controller/AdminController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Controller;
+
+use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
-use Marko\Authentication\Middleware\AuthMiddleware;
+use Marko\Routing\Http\Response;
 
 class AdminController
 {
@@ -250,6 +263,12 @@ public function settings(): Response
 Put `#[Middleware]` on the class to apply it to every route of the controller. Classes that extend it inherit the middleware, so a base controller can protect a whole area:
 
 ```php title="app/account/src/Controller/AccountController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Controller;
+
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Routing\Attributes\Middleware;
 
@@ -258,6 +277,12 @@ abstract class AccountController {}
 ```
 
 ```php title="app/account/src/Controller/OrderController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Controller;
+
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
 
@@ -301,7 +326,13 @@ Marko detects route conflicts at boot time, not at request time. If two controll
 
 To override a vendor package's route, replace its controller with a [Preference](/docs/concepts/preferences/) and redeclare the route on your method. Defining the same route in an unrelated controller is a conflict, whatever the module priority:
 
-```php
+```php title="app/web/src/Controller/CustomPostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Acme\Blog\Controller\PostController;
 use Marko\Core\Attributes\Preference;
 use Marko\Routing\Attributes\Get;
@@ -324,7 +355,13 @@ Routes you don't override are inherited from the vendor controller.
 
 To remove a vendor route, replace the controller with a Preference and put `#[DisableRoute]` on an override of the method whose route you want to drop. The attribute takes no parameters, and the override needs no route attribute:
 
-```php
+```php title="app/web/src/Controller/CustomFeedController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Acme\Blog\Controller\FeedController;
 use Marko\Core\Attributes\Preference;
 use Marko\Routing\Attributes\DisableRoute;

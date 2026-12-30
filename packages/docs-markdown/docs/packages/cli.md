@@ -32,7 +32,13 @@ marko db:migrate            # Run migrations (if database module installed)
 
 Register commands in your modules using the `#[Command]` attribute:
 
-```php
+```php title="app/web/src/Command/GreetCommand.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Command;
+
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
@@ -86,7 +92,13 @@ Single-character names refer to short options (`-d`), longer names to long optio
 
 A command accepts only the options it declares on its `#[Command]` attribute. Declare options that take a value in `options` and value-less boolean flags in `flags`:
 
-```php
+```php title="app/reports/src/Command/SendReportCommand.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Reports\Command;
+
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
@@ -201,7 +213,12 @@ Global `marko` now refuses projects it does not trust, where it used to load any
 ### CommandInterface
 
 ```php
-use Marko\Core\Command\CommandInterface;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Command;
+
 use Marko\Core\Command\Input;
 use Marko\Core\Command\Output;
 
@@ -217,7 +234,11 @@ interface CommandInterface
 ### Input
 
 ```php
-use Marko\Core\Command\Input;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Command;
 
 class Input
 {
@@ -246,7 +267,11 @@ class Input
 ### Output
 
 ```php
-use Marko\Core\Command\Output;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Command;
 
 class Output
 {

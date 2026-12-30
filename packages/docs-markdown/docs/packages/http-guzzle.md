@@ -18,6 +18,10 @@ This automatically installs `marko/http`.
 Every request gets a timeout by default, so a slow or unresponsive upstream can't tie up a PHP worker indefinitely. The defaults live in `config/http-guzzle.php`:
 
 ```php title="config/http-guzzle.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -44,7 +48,13 @@ A `timeout` or `connect_timeout` passed on an individual request (or in the `guz
 
 Installing the package binds `HttpClientInterface` to `GuzzleHttpClient`, so there is nothing to add to your `module.php`. Inject `HttpClientInterface` anywhere:
 
-```php
+```php title="app/web/src/Service/ApiClient.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Http\Contracts\HttpClientInterface;
 
 class ApiClient
@@ -161,7 +171,13 @@ foreach ($response->headerValues('set-cookie') as $cookie) {
 
 Extend `GuzzleHttpClient` via Preference to customize the underlying Guzzle client:
 
-```php
+```php title="app/web/src/Http/CustomGuzzleClient.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Http;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Http\Guzzle\GuzzleHttpClient;
 use GuzzleHttp\Client;

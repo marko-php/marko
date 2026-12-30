@@ -18,6 +18,10 @@ Requires [`marko/cache`](/docs/packages/cache/) and one of its drivers, such as 
 Publish the default config and add it to your project:
 
 ```php title="config/ratelimiter.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'default_max_attempts' => 60,
     'default_decay_seconds' => 60,
@@ -39,7 +43,13 @@ Behind a reverse proxy, list the proxy in `routing.trusted_proxies`. That one se
 
 Apply `RateLimitMiddleware` to the routes that need throttling. With no other settings, each route allows `default_max_attempts` requests per `default_decay_seconds` window for each client:
 
-```php
+```php title="app/api/src/Controller/ApiController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Api\Controller;
+
 use Marko\RateLimiter\Middleware\RateLimitMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
@@ -62,7 +72,13 @@ Each route keeps its own counter: the bucket key is `{controller}::{action}|{cli
 
 Add `#[RateLimit]` to a controller class or method to set that route's limits. A method attribute wins over a class attribute. Any value the attribute leaves unset falls back to config:
 
-```php
+```php title="app/web/src/Controller/AccountController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\RateLimiter\Attributes\RateLimit;
 use Marko\RateLimiter\Middleware\RateLimitMiddleware;
 use Marko\Routing\Attributes\Get;
@@ -108,6 +124,10 @@ Behind a cloud load balancer whose addresses change, trust its subnet with a CID
 To limit routes by user instead of IP, pass your own resolver to the middleware in your module's `module.php`:
 
 ```php title="app/myapp/module.php"
+<?php
+
+declare(strict_types=1);
+
 use App\MyApp\RateLimit\UserKeyResolver;
 use Marko\Core\Container\ContainerInterface;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
@@ -126,6 +146,12 @@ return [
 Don't bind a resolver that injects `AuthManager` to `RateLimitKeyResolverInterface` itself. `AuthManager`'s login throttle uses that binding, so building either one throws a `CircularDependencyException`, and login throttling should keep counting by client IP.
 
 ```php title="app/myapp/src/RateLimit/UserKeyResolver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Myapp\RateLimit;
+
 use Marko\Authentication\AuthManager;
 use Marko\RateLimiter\ClientIpKeyResolver;
 use Marko\RateLimiter\Contracts\RateLimitKeyResolverInterface;
@@ -256,7 +282,13 @@ $rateLimiter->assertAttempted('login:ada@example.com', 1);
 
 Replace `RateLimiter` via [Preferences](/docs/packages/core/) to change the counting strategy:
 
-```php
+```php title="app/web/src/RateLimit/SlidingWindowRateLimiter.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\RateLimit;
+
 use Marko\Core\Attributes\Preference;
 use Marko\RateLimiter\RateLimiter;
 use Marko\RateLimiter\RateLimitResult;

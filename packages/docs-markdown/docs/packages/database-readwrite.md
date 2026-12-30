@@ -136,7 +136,13 @@ The sticky flag is set by:
 
 Leading whitespace and any number of leading comments (`-- ...`, `# ...`, `/* ... */`) are skipped before the first keyword is read, so a comment cannot hide a write. A `WITH` query is always treated as a write, because a CTE can end in `INSERT`, `UPDATE`, `DELETE` or `MERGE`: a read-only CTE is served by the primary, which is the safe side of the trade.
 
-```php
+```php title="app/shop/src/Service/OrderService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
 use Marko\Database\Connection\ConnectionInterface;
 
 class OrderService
@@ -218,7 +224,13 @@ In PHP-FPM every request starts non-sticky, because each request builds a new co
 
 Beyond clearing the sticky flag, `reset()` also rolls back any transaction left open by a request that called `beginTransaction()` directly and then threw before `commit()`/`rollback()`. When the write connection is itself resettable (the MySQL and PostgreSQL drivers are), `reset()` delegates to it, which rolls back every nested level and drops pending after-commit callbacks. Otherwise it calls `rollback()` once per open level, innermost first. Without this, the underlying write connection stays mid-transaction on the pooled connection, and the next request's writes would silently land inside the previous request's abandoned transaction. The rollback only runs when a transaction is actually open; if the rollback itself throws, the sticky flag is still cleared before the exception propagates, so the connection is never left permanently sticky even when a reset only partially succeeds.
 
-```php
+```php title="app/shop/src/Service/JobWorker.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
 use Marko\Database\ReadWrite\Connection\ReadWriteConnection;
 use Marko\Database\Connection\ConnectionInterface;
 use Marko\Queue\JobInterface;

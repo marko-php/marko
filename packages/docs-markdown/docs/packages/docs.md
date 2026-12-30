@@ -29,7 +29,13 @@ composer require marko/docs
 
 Type-hint `DocsSearchInterface` and let the installed driver handle the backend:
 
-```php
+```php title="app/web/src/Controller/DocsController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Docs\Contract\DocsSearchInterface;
 use Marko\Docs\ValueObject\DocsQuery;
 
@@ -52,6 +58,11 @@ class DocsController
 Implement `DocsSearchInterface` and bind your implementation in the `module.php` of an app module. The binding replaces an installed driver, and it also works when no driver is installed:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Web\Docs\MyDocsSearch;
 use Marko\Docs\Contract\DocsSearchInterface;
 
 return [
@@ -61,7 +72,13 @@ return [
 ];
 ```
 
-```php
+```php title="app/web/src/Docs/MyDocsSearch.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Docs;
+
 use Marko\Docs\Contract\DocsSearchInterface;
 use Marko\Docs\ValueObject\DocsPage;
 use Marko\Docs\ValueObject\DocsQuery;

@@ -26,6 +26,10 @@ composer require marko/media-imagick
 The package ships with a `config/media-imagick.php` file that controls which raster formats the processor accepts and the ImageMagick resource limits applied to every read:
 
 ```php title="config/media-imagick.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'allowed_raster_formats' => ['JPEG', 'PNG', 'GIF', 'WEBP', 'AVIF'],
 
@@ -92,7 +96,13 @@ Adjust the allowed coder list to match `allowed_raster_formats`. ImageMagick als
 
 ### Resize an Image
 
-```php
+```php title="app/web/src/Service/ThumbnailService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Media\Contracts\ImageProcessorInterface;
 
 class ThumbnailService

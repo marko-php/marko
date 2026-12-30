@@ -69,6 +69,10 @@ Both `max_jobs` and `max_worker_memory` exist because a worker running under thi
 The generated `.rr.yaml` sets `http.max_request_size` (in megabytes) from the `roadrunner.max_request_size` config key, which reads the `ROADRUNNER_MAX_REQUEST_SIZE` environment variable and defaults to `16`:
 
 ```php title="config/roadrunner.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'max_request_size' => 16,
 ];
@@ -153,6 +157,10 @@ Server-sent events need a connection that stays open, which a buffered worker ca
 Server-sent events stream a response for the life of the connection via `ob_end_flush()`/`flush()` — incompatible with a worker that must return control to the accept loop after each response. `Marko\Roadrunner\GuardRails\UnsafePackageChecker` refuses to boot when `marko/sse` is installed, unless the package is explicitly acknowledged:
 
 ```php title="config/roadrunner.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'acknowledged_unsafe_packages' => ['marko/sse'],
 ];

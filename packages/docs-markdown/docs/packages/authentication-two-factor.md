@@ -18,6 +18,10 @@ The redemption guarantee holds only when every app server uses the same cache st
 ## Configuration
 
 ```php title="config/authentication-two-factor.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -50,6 +54,10 @@ Every number must be 1 or more; anything else throws `TwoFactorException` when i
 Then list the login challenge on each session guard that should ask for a code:
 
 ```php title="config/authentication.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\AuthenticationTwoFactor\TwoFactorLoginChallenge;
 
 return [
@@ -70,6 +78,12 @@ return [
 Implement `TwoFactorAuthenticatableInterface` on your user entity. Changes are saved through the `UserPersisterInterface` you already bind for marko/authentication (see [Saving Changed Users](/docs/packages/authentication/#saving-changed-users)); there is no second persistence contract.
 
 ```php title="app/web/src/Entity/User.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Entity;
+
 use DateTimeImmutable;
 use Marko\AuthenticationTwoFactor\Contracts\TwoFactorAuthenticatableInterface;
 use Marko\Core\Attributes\Hidden;
@@ -124,6 +138,12 @@ class User extends Entity implements TwoFactorAuthenticatableInterface
 Setup takes two steps. `enable()` stores a new secret and recovery codes but does not activate them: logins are only challenged once the user proves their authenticator works by entering a first code to `confirm()`.
 
 ```php title="app/web/src/Controller/TwoFactorSetupController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use App\Web\Entity\User;
 use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\Middleware\AuthMiddleware;
@@ -203,6 +223,12 @@ Also show `$setup->secret` for users who type the key into their app by hand.
 With `TwoFactorLoginChallenge` on the guard, `attempt()` returns `false` for a user with confirmed two-factor even when the password is right: the user is held at the challenge, not logged in, and no `LoginEvent` fires yet. `TwoFactorChallenge` handles the code step:
 
 ```php title="app/web/src/Controller/LoginController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\AuthenticationTwoFactor\TwoFactorChallenge;
@@ -309,6 +335,12 @@ When `confirm()` activates two-factor, it also ends the user's other sessions an
 `RequireTwoFactorMiddleware` lets through only users with confirmed two-factor. Put it after `AuthMiddleware`:
 
 ```php title="app/web/src/Controller/BillingController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\AuthenticationTwoFactor\Middleware\RequireTwoFactorMiddleware;
 use Marko\Routing\Attributes\Get;
@@ -333,6 +365,10 @@ While an administrator [impersonates](/docs/packages/authentication/#impersonati
 The middleware checks the default guard. For another guard, set the `guard` constructor argument with the `arguments` key. The other parameters still autowire (see [Argument Substitution](/docs/concepts/dependency-injection/#argument-substitution)):
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\AuthenticationTwoFactor\Middleware\RequireTwoFactorMiddleware;
 
 return [
@@ -365,6 +401,12 @@ All events live in `Marko\AuthenticationTwoFactor\Event`. None carries a secret 
 | `TwoFactorLockedOutEvent` | `TwoFactorChallenge::verify()`, when wrong codes trigger a lockout | `user`, `guard`, `lockout` (a `Duration`, read with `getLockout()`) |
 
 ```php title="app/web/src/Observer/LowRecoveryCodesObserver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Observer;
+
 use Marko\AuthenticationTwoFactor\Event\RecoveryCodeUsedEvent;
 use Marko\Core\Attributes\Observer;
 

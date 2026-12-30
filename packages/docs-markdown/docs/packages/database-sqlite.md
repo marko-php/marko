@@ -41,6 +41,10 @@ return [
 Driver-specific options live in a `sqlite` sub-array:
 
 ```php title="config/database.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'driver' => 'sqlite',
     'database' => 'storage/database.sqlite',

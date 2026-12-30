@@ -54,6 +54,12 @@ DB_PASSWORD=your_password
 MySQL verifies the server certificate against `ssl_ca`. Setting `ssl_ca` turns verification on (`ssl_verify_server_cert` defaults to `true` when it is set):
 
 ```php title="config/database.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\Config\Env;
+
 return [
     'driver' => 'mysql',
     // ...
@@ -243,7 +249,13 @@ MySQL has no partial indexes. Generating SQL for an `#[Index]` with `where:` thr
 
 Once configured, the MySQL driver is automatically used when you interact with the database. See [`marko/database`](/docs/packages/database/) for entity definition and repository usage.
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Database\Connection\ConnectionInterface;
 
 class MyService
@@ -283,7 +295,13 @@ class MyService
 
 `MySqlServer` tells MySQL and MariaDB apart for SQL whose syntax differs between them and for `supportsReturning()`. Each `MySqlConnection` owns one (`server()`), and the container shares the shared connection's instance. When the shared `ConnectionInterface` is a decorator (the `ReadWriteConnection` when `marko/database-readwrite` is installed), the container builds one on the decorator instead, and the write connection keeps its own for `supportsReturning()`. It reads `SELECT VERSION()` the first time it is asked and keeps the answer. `MySqlQueryBuilder`, `MySqlQueryBuilderFactory` and `MySqlIntrospector` take it as an optional last constructor argument (`server`) and build their own from their connection when it is omitted.
 
-```php
+```php title="app/web/src/Service/DatabaseInfo.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Database\MySql\Connection\MySqlServer;
 
 class DatabaseInfo

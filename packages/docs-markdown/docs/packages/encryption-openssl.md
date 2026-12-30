@@ -20,6 +20,10 @@ This automatically installs `marko/encryption`. Requires the `ext-openssl` PHP e
 Set the encryption key and cipher in your config:
 
 ```php title="config/encryption.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -42,7 +46,13 @@ The key must be base64-encoded and exactly as long as the cipher's key: 32 bytes
 
 Once configured, inject `EncryptorInterface` as usual --- the OpenSSL driver is used automatically:
 
-```php
+```php title="app/web/src/Service/SecureStorage.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Encryption\Contracts\EncryptorInterface;
 
 class SecureStorage
@@ -86,7 +96,13 @@ An `EncryptionException` is thrown at construction time if the key or a previous
 
 Replace the encryptor with a Preference to use a different cipher or add logging:
 
-```php
+```php title="app/web/src/Encryption/LoggingEncryptor.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Encryption;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Encryption\OpenSsl\OpenSslEncryptor;
 use SensitiveParameter;

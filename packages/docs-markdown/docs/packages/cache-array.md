@@ -24,6 +24,10 @@ This automatically installs `marko/cache`.
 Installing the package binds `CacheInterface` to the array driver; there is no driver setting. The default lifetime comes from `config/cache.php`:
 
 ```php title="config/cache.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'default_ttl' => 3600,
 ];
@@ -33,7 +37,13 @@ return [
 
 Once configured, inject `CacheInterface` as usual --- the array driver is used automatically:
 
-```php
+```php title="app/web/src/Service/ExpensiveService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Cache\Contracts\CacheInterface;
 
 class ExpensiveService

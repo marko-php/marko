@@ -26,6 +26,10 @@ For local development, or a container with no cron daemon, run `marko schedule:w
 Register tasks in a module's boot callback by injecting `Schedule` and calling its `call()` method with a closure:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Scheduler\Schedule;
 
 return [
@@ -48,6 +52,10 @@ Each `call()` returns a `ScheduledTask` instance with a fluent interface for set
 To schedule a console command, pass its name and argv-style arguments to `command()`:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Scheduler\Schedule;
 
 return [
@@ -137,7 +145,13 @@ A closure task must have a `description()`, which keys its mutex; a command task
 
 You can programmatically check which tasks are due at a given time using `dueTasksAt()`:
 
-```php
+```php title="app/maintenance/src/Service/MaintenanceService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Maintenance\Service;
+
 use Marko\Scheduler\Schedule;
 use DateTimeImmutable;
 

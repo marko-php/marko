@@ -16,6 +16,10 @@ composer require marko/routing
 `url` is the base URL used for absolute URLs from the [URL generator](#named-routes-and-url-generation). It reads `APP_URL`. `signing` holds the key for [signed URLs](#signed-urls). `file_offload` hands [file responses](#file-and-streamed-responses) to the web server; it is off unless you set it. `trusted_proxies` and `trusted_proxy_headers` tell the app which proxies in front of it to believe, see [Behind a Proxy](#behind-a-proxy). `error_reporters` names the classes that receive every unexpected exception, see [Reporting and rendering unexpected exceptions](#reporting-and-rendering-unexpected-exceptions):
 
 ```php title="config/routing.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -53,7 +57,13 @@ The base URL is never guessed from the request's `Host` header: that header is c
 
 Add route attributes to controller methods:
 
-```php title="ProductController.php"
+```php title="app/catalog/src/Controller/ProductController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Controller;
+
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Response;
@@ -143,7 +153,15 @@ A value that is not a case, or does not fit the backing type, is a `400` that li
 
 An attribute that implements `ResolvesParameterInterface` supplies the value of the controller parameter it is on. The router asks it first, before the `Request` type hint, the input attributes, the route parameters and the container, so it also wins over a route parameter of the same name. `#[CurrentUser]` in [marko/authentication](/docs/packages/authentication/#the-current-user-in-controllers) is one: it hands the action the logged-in user. `#[BindEntity]` in [marko/database](/docs/packages/database/#entities-from-route-parameters) is another: it hands the action the entity that a route parameter names.
 
-```php
+```php title="app/web/src/Routing/Tenant.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Routing;
+
+use App\Web\Tenant\TenantContext;
+use App\Web\Tenant\TenantResolver;
 use Attribute;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Routing\Attributes\ResolvesParameterInterface;
@@ -309,7 +327,13 @@ public function show(int $id): Response { /* ... */ }
 
 Inject `RedirectorInterface` to redirect to a named route:
 
-```php title="ShowController.php"
+```php title="app/web/src/Controller/ShowController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Response;
 use Marko\Routing\RedirectorInterface;
@@ -364,7 +388,13 @@ Route names must be unique across the application. A duplicate name throws `Rout
 
 A signed URL can't be tampered with, and can expire. Use one for links that leave the app: email verification, one-click unsubscribe or approve links, time-limited share links. Inject `UrlSignerInterface`:
 
-```php title="NewsletterMailer.php"
+```php title="app/newsletter/src/Service/NewsletterMailer.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Newsletter\Service;
+
 use DateTimeImmutable;
 use Marko\Routing\Signing\UrlSignerInterface;
 
@@ -535,6 +565,12 @@ Leave `host` out of `Forwarded` and let the proxy pass the visitor's `Host` head
 `#[RoutePrefix]` on a controller prefixes every route the class declares. The optional `namePrefix` is prepended to each route name:
 
 ```php title="app/api/src/Controller/ShowController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Api\Controller;
+
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\RoutePrefix;
 use Marko\Routing\Http\Response;
@@ -559,6 +595,12 @@ The prefix belongs to the class that declares the method. A [`#[Preference]`](#o
 Pass `config:` to read the prefix from a config key, so the app decides where the routes live:
 
 ```php title="app/admin/src/Controller/DashboardController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Controller;
+
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\RoutePrefix;
 use Marko\Routing\Http\Response;
@@ -572,6 +614,10 @@ class DashboardController
 ```
 
 ```php title="config/admin.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'route_prefix' => '/backstage',
 ];
@@ -626,6 +672,12 @@ Because no session and no authentication run, the 404 and 405 pages are rendered
 To run your own global middleware on 404/405 responses (request logging, security headers), opt in on the class:
 
 ```php title="app/web/src/Http/Middleware/SecurityHeadersMiddleware.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Http\Middleware;
+
 use Marko\Routing\Attributes\RunsOnUnmatched;
 use Marko\Routing\Middleware\MiddlewareInterface;
 
@@ -647,7 +699,14 @@ Because session and auth middleware do not run, a custom error page (an `Excepti
 
 ### Adding Middleware
 
-```php title="AdminController.php"
+```php title="app/admin/src/Controller/AdminController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Controller;
+
+use App\Web\Http\Middleware\AuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
 use Marko\Routing\Http\Response;
@@ -665,7 +724,13 @@ class AdminController
 
 Middleware classes implement `MiddlewareInterface`:
 
-```php title="AuthMiddleware.php"
+```php title="app/web/src/Http/Middleware/AuthMiddleware.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Http\Middleware;
+
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
@@ -692,7 +757,15 @@ class AuthMiddleware implements MiddlewareInterface
 To bundle middleware under one name, extend `#[Middleware]`:
 
 ```php title="app/web/src/Attributes/SignedIn.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Attributes;
+
+use App\Web\Http\Middleware\AuthMiddleware;
 use Attribute;
+use Marko\Authentication\Middleware\EnsureEmailVerifiedMiddleware;
 use Marko\Routing\Attributes\Middleware;
 
 #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD)]
@@ -706,6 +779,12 @@ readonly class SignedIn extends Middleware
 ```
 
 ```php title="app/web/src/Controller/AccountController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use App\Web\Attributes\SignedIn;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
@@ -736,6 +815,12 @@ A method attribute is also checked on a class that has no other route. The boot 
 Modules register **global** middleware that runs on every route. `marko/session-file` and `marko/session-database` register the session middleware, for example. `#[WithoutMiddleware]` removes middleware from one route, or from every route in a class. It accepts a class name or an array, and it works on global and route middleware alike:
 
 ```php title="app/api/src/Controller/WebhookController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Api\Controller;
+
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Attributes\WithoutMiddleware;
 use Marko\Routing\Http\Response;
@@ -760,6 +845,12 @@ If a route excludes middleware that is neither global nor on the route, boot fai
 Global middleware normally wraps every route middleware. A global middleware that turns the controller's result into the final response (layout rendering in [`marko/layout`](/docs/packages/layout/), for example) needs the opposite: it should run directly around the controller, so route middleware sees, and can decorate, the final response. The same holds for a check that should only reach requests the route's own middleware let through, such as `CsrfMiddleware` in [`marko/security`](/docs/packages/security/). Mark it `#[RunsInnermost]`:
 
 ```php title="app/web/src/Http/Middleware/WrapInFrameMiddleware.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Http\Middleware;
+
 use Marko\Routing\Attributes\RunsInnermost;
 use Marko\Routing\Middleware\MiddlewareInterface;
 
@@ -776,7 +867,13 @@ For a matched route the stack becomes: global middleware, route middleware, then
 
 Middleware that adds headers, cookies, or changes the status code should decorate the response returned by `$next()` rather than construct a new one:
 
-```php title="SecurityHeadersMiddleware.php"
+```php title="app/web/src/Http/Middleware/SecurityHeadersMiddleware.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Http\Middleware;
+
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;
@@ -1188,7 +1285,13 @@ Extend `AbstractStreamedResponse` and implement `sendBody()`, writing through `$
 
 Use [Preferences](/docs/packages/core/) to replace a vendor's controller:
 
-```php title="MyPostController.php"
+```php title="app/web/src/Controller/MyPostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
@@ -1219,7 +1322,15 @@ An `#[InheritRoute]` override keeps the parent's path and name, and also picks u
 
 To drop inherited middleware on purpose, exclude it on the override:
 
-```php title="MyAdminController.php"
+```php title="app/web/src/Controller/MyAdminController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
+use App\Admin\Controller\AdminController;
+use App\Admin\Middleware\LegacyAuditMiddleware;
 use Marko\Core\Attributes\Preference;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\WithoutMiddleware;
@@ -1250,10 +1361,17 @@ Upgrade note: a subclass that previously dropped a parent's `#[Can]`, `#[RateLim
 
 Explicitly remove an inherited route:
 
-```php title="MyPostController.php"
+```php title="app/web/src/Controller/MyPostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Routing\Attributes\DisableRoute;
 use Marko\Routing\Http\Response;
+use Vendor\Blog\PostController;
 
 #[Preference(replaces: PostController::class)]
 class MyPostController extends PostController
@@ -1344,8 +1462,15 @@ These framework exceptions implement `HttpExceptionInterface`, so they render wi
 
 Your own exceptions can implement the interface too --- useful for domain exceptions in packages that should not depend on `marko/routing`:
 
-```php
+```php title="app/billing/src/Exceptions/SubscriptionExpiredException.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing\Exceptions;
+
 use Marko\Core\Exceptions\HttpExceptionInterface;
+use RuntimeException;
 
 class SubscriptionExpiredException extends RuntimeException implements HttpExceptionInterface
 {
@@ -1386,6 +1511,12 @@ One rule decides whether a response is JSON. `Request::wantsJson()`, `ExceptionR
 A responder answers some HTTP exceptions with a response of its own instead of the error page --- for example [marko/forms](/docs/packages/forms/) redirects a failed HTML form back with its errors flashed, and, when you turn it on, a form posted with an expired CSRF token back with a message instead of the `419`. Implement `HttpExceptionResponderInterface` and mark the class with `#[HttpExceptionResponder]`; it is discovered in any module's `src/`. Return a `Response` to handle the exception, or `null` to pass:
 
 ```php title="app/billing/src/Http/SubscriptionExpiredResponder.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing\Http;
+
 use App\Billing\Exceptions\SubscriptionExpiredException;
 use Marko\Core\Exceptions\HttpExceptionInterface;
 use Marko\Routing\Attributes\HttpExceptionResponder;
@@ -1439,6 +1570,12 @@ A `#[Preference]` for `ExceptionRenderer` that declares its own constructor must
 Replace `ExceptionRenderer` with a `#[Preference]` to render branded pages. Override `renderHtml()` to change only the HTML output, `renderJson()` for JSON, or `render()` for both:
 
 ```php title="app/web/src/Http/BrandedExceptionRenderer.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Http;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Routing\Http\ExceptionRenderer;
 use Marko\Routing\Http\Response;
@@ -1472,6 +1609,10 @@ With [`marko/log`](/docs/packages/log/#unexpected-exceptions) installed, these e
 To send them to a service such as Sentry too, add your reporters in `config/routing.php`. They must implement `Marko\Errors\Contracts\ErrorReporterInterface` from [marko/errors](/docs/packages/errors/), which `marko/routing` only suggests, so install it:
 
 ```php title="config/routing.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'error_reporters' => [
         'sentry' => App\Monitoring\SentryReporter::class,
@@ -1488,6 +1629,12 @@ return [
 `render()` returns `null` by default, so the exception reaches the global error handler as before. To send your own page, extend `UnhandledExceptionHandler` and override `render()`:
 
 ```php title="app/web/src/Http/PageUnhandledExceptionHandler.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Http;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
@@ -1581,6 +1728,17 @@ marko route:list --method=GET --path=blog
 ### ResolvesParameterInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Routing\Attributes;
+
+use Marko\Core\Container\ContainerInterface;
+use Marko\Routing\Http\Request;
+use Marko\Routing\RouteDefinition;
+use ReflectionParameter;
+
 interface ResolvesParameterInterface
 {
     /** @throws RouteException */
@@ -1607,6 +1765,12 @@ Put it on a parameter attribute (`Attribute::TARGET_PARAMETER`). See [Parameter 
 ### UrlGeneratorInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Routing;
+
 interface UrlGeneratorInterface
 {
     /** @throws UrlGenerationException */
@@ -1623,6 +1787,14 @@ Bound to `UrlGenerator` as a singleton.
 ### RedirectorInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Routing;
+
+use Marko\Routing\Http\Response;
+
 interface RedirectorInterface
 {
     /** @throws UrlGenerationException */
@@ -1639,6 +1811,15 @@ Bound to `Redirector` as a singleton. The parameters are those of `UrlGeneratorI
 ### UrlSignerInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Routing\Signing;
+
+use DateTimeImmutable;
+use Marko\Routing\Http\Request;
+
 interface UrlSignerInterface
 {
     public function signedRoute(
@@ -1663,6 +1844,12 @@ Bound to `HmacUrlSigner` as a singleton. `InvalidSignatureException::invalid()` 
 ### RouteCollection
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Routing;
+
 class RouteCollection
 {
     public function named(string $name): ?RouteDefinition;
@@ -1703,6 +1890,12 @@ public function withMiddleware(
 Resolves a route-guard attribute across the controller's class hierarchy: the method-level attribute from the nearest class (child first) that declares the action with it, otherwise the class-level attribute from the nearest class carrying it. Returns `null` when none is found.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Routing;
+
 class ControllerAttributeReader
 {
     public function first(
@@ -1725,6 +1918,12 @@ public static function join(
 ### Request
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Routing\Http;
+
 class Request
 {
     public function method(): string;
@@ -1847,6 +2046,12 @@ public function guessExtension(): ?string;
 ### Response
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Routing\Http;
+
 class Response
 {
     public function __construct(
@@ -1894,8 +2099,11 @@ class Response
 ### StreamedResponseInterface and AbstractStreamedResponse
 
 ```php
-use Marko\Routing\Http\AbstractStreamedResponse;
-use Marko\Routing\Http\StreamedResponseInterface;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Routing\Http;
 
 interface StreamedResponseInterface
 {
@@ -2083,6 +2291,15 @@ public function toSetCookieString(): string;
 ### MiddlewareInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Routing\Middleware;
+
+use Marko\Routing\Http\Request;
+use Marko\Routing\Http\Response;
+
 interface MiddlewareInterface
 {
     public function handle(
@@ -2139,6 +2356,14 @@ public static function tooManyRequests(
 `HttpException` implements `Marko\Core\Exceptions\HttpExceptionInterface`:
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Exceptions;
+
+use Throwable;
+
 interface HttpExceptionInterface extends Throwable
 {
     public function getStatusCode(): int;

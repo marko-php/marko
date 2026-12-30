@@ -23,7 +23,13 @@ Note: You typically install a driver package (like `marko/encryption-openssl`) w
 
 Inject `EncryptorInterface` wherever you need encryption:
 
-```php
+```php title="app/web/src/Service/TokenService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use JsonException;
 use Marko\Encryption\Contracts\EncryptorInterface;
 
@@ -156,7 +162,13 @@ To store an entity property encrypted, mark it `#[Encrypted]` instead of encrypt
 
 The `EncryptionConfig` class provides typed access to encryption configuration values as public properties:
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Encryption\Config\EncryptionConfig;
 
 class MyService
@@ -178,6 +190,10 @@ class MyService
 Set the encryption key and cipher in your config:
 
 ```php title="config/encryption.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [

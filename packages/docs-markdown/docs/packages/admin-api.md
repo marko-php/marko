@@ -135,7 +135,13 @@ Response:
 
 Return success responses with `ApiResponse` and throw [`HttpException`](/docs/packages/routing/#errors-and-http-exceptions) for errors, so your endpoints answer in the same shapes as the built-in ones:
 
-```php
+```php title="app/shop/src/Controller/OrderApiController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Controller;
+
 use Marko\AdminApi\ApiResponse;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\Routing\Attributes\Get;
@@ -179,7 +185,12 @@ class OrderApiController
 ### ApiResponse
 
 ```php
-use Marko\AdminApi\ApiResponse;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\AdminApi;
+
 use Marko\Routing\Http\Response;
 
 class ApiResponse

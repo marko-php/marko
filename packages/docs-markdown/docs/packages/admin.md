@@ -17,7 +17,13 @@ composer require marko/admin
 
 Create a class that implements `AdminSectionInterface` and mark it with `#[AdminSection]`:
 
-```php
+```php title="app/catalog/src/Admin/CatalogSection.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Admin;
+
 use Marko\Admin\Attributes\AdminSection;
 use Marko\Admin\Config\AdminConfigInterface;
 use Marko\Admin\Contracts\AdminSectionInterface;
@@ -110,7 +116,13 @@ In production, `marko discovery:cache` stores the section list in the discovery 
 
 Use `#[AdminPermission]` to declare permissions that your section requires. The attribute is repeatable, so you can stack multiple permissions on a single class:
 
-```php
+```php title="app/catalog/src/Admin/CatalogSection.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Admin;
+
 use Marko\Admin\Attributes\AdminPermission;
 use Marko\Admin\Attributes\AdminSection;
 use Marko\Admin\Contracts\AdminSectionInterface;
@@ -130,7 +142,13 @@ marko/admin only reads these attributes; permissions belong to [marko/admin-auth
 
 `AdminSectionRegistryInterface` is a shared singleton, so every class that injects it sees the sections registered at boot. Inject it to access all registered sections. `all()` builds every section that isn't built yet and sorts them by `getSortOrder()`. `get()` builds only the section you ask for:
 
-```php
+```php title="app/admin/src/Service/NavigationBuilder.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Service;
+
 use Marko\Admin\Contracts\AdminSectionInterface;
 use Marko\Admin\Contracts\AdminSectionRegistryInterface;
 
@@ -159,7 +177,13 @@ readonly class NavigationBuilder
 
 Create a class that implements `DashboardWidgetInterface` and mark it with `#[DashboardWidget]`. Put it anywhere under a module's `src/` directory and it appears on the admin dashboard by itself, with no registration:
 
-```php
+```php title="app/shop/src/Admin/RecentOrdersWidget.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Admin;
+
 use Marko\Admin\Attributes\DashboardWidget;
 use Marko\Admin\Contracts\DashboardWidgetInterface;
 use Marko\View\ViewInterface;
@@ -200,13 +224,23 @@ Boot and `marko discovery:cache` fail loudly with an `AdminException` when two c
 The `AdminConfigInterface` provides access to admin panel settings such as the route prefix and display name. It reads from [marko/config](/docs/packages/config/) under the `admin` namespace:
 
 ```php title="config/admin.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'route_prefix' => '/admin',
     'name' => 'My Admin Panel',
 ];
 ```
 
-```php
+```php title="app/admin/src/Service/AdminRouter.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Service;
+
 use Marko\Admin\Config\AdminConfigInterface;
 
 readonly class AdminRouter
@@ -233,7 +267,13 @@ The framework does not rewrite your own URLs. Your admin code follows the prefix
 
 - **Controllers.** Put `#[RoutePrefix(config: 'admin.route_prefix')]` on the class and write short paths on the routes:
 
-```php
+```php title="app/catalog/src/Controller/ProductController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Controller;
+
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\RoutePrefix;
 use Marko\Routing\Http\Response;
@@ -277,6 +317,12 @@ The routes and the config are both cached. After changing `route_prefix`, run `m
 ### AdminSectionInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Admin\Contracts;
+
 interface AdminSectionInterface
 {
     public function getId(): string;
@@ -290,6 +336,14 @@ interface AdminSectionInterface
 ### AdminSectionRegistryInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Admin\Contracts;
+
+use Marko\Admin\Discovery\AdminSectionDefinition;
+
 interface AdminSectionRegistryInterface
 {
     public function register(AdminSectionInterface $section): void;
@@ -306,6 +360,12 @@ interface AdminSectionRegistryInterface
 ### MenuItemInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Admin\Contracts;
+
 interface MenuItemInterface
 {
     public function getId(): string;
@@ -324,6 +384,12 @@ A concrete `MenuItem` class is provided with all properties accepted as construc
 ### DashboardWidgetInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Admin\Contracts;
+
 interface DashboardWidgetInterface
 {
     public function render(): string;
@@ -335,6 +401,14 @@ interface DashboardWidgetInterface
 ### DashboardWidgetRegistryInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Admin\Contracts;
+
+use Marko\Admin\Discovery\DashboardWidgetDefinition;
+
 interface DashboardWidgetRegistryInterface
 {
     public function registerDefinition(DashboardWidgetDefinition $definition): void;
@@ -352,6 +426,12 @@ interface DashboardWidgetRegistryInterface
 ### AdminConfigInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Admin\Config;
+
 interface AdminConfigInterface
 {
     public function getRoutePrefix(): string;

@@ -32,6 +32,10 @@ Rule of thumb: keep concurrent SSE streams at or below *(FPM workers − the wor
 The optional connection guard caps concurrent streams across **all** PHP workers. It is off by default.
 
 ```php title="config/sse.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 

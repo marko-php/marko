@@ -123,7 +123,13 @@ public function list(
 
 Extend `OffsetPaginator` or `CursorPaginator` to add custom serialization or metadata, and create your class where you would have created the original. Paginators are built with `new`, not by the container, so a [Preference](/docs/packages/core/) does not replace them.
 
-```php
+```php title="app/web/src/Pagination/MyPaginator.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Pagination;
+
 use Marko\Pagination\OffsetPaginator;
 
 class MyPaginator extends OffsetPaginator

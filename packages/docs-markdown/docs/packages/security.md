@@ -20,6 +20,10 @@ Requires [marko/session](/docs/packages/session/) for CSRF token management. It 
 Both middleware classes read from `config/security.php`:
 
 ```php title="config/security.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'csrf' => [
         'session_key' => '_csrf_token',
@@ -43,7 +47,13 @@ return [
 
 Installing `marko/security` protects every route. Its `module.php` registers `CsrfMiddleware` as **global** middleware (running inside the session middleware), so a `POST`, `PUT`, `PATCH` or `DELETE` to any matched route must carry a valid token or it is rejected with `419`. Nothing has to be added to your controllers:
 
-```php
+```php title="app/web/src/Controller/FormController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Response;
 
@@ -92,7 +102,13 @@ In earlier releases, `CsrfMiddleware` only ran on routes that declared `#[Middle
 
 Webhook receivers, token-authenticated APIs and other routes that are not driven by a browser session opt out explicitly with [`#[WithoutMiddleware]`](/docs/packages/routing/#skipping-middleware), on one route or on a whole controller:
 
-```php
+```php title="app/billing/src/Controller/StripeWebhookController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing\Controller;
+
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Attributes\WithoutMiddleware;
 use Marko\Routing\Http\Response;
@@ -118,7 +134,13 @@ Issuing a token (`CsrfTokenManagerInterface::get()` the first time) writes it to
 
 Include the token in forms:
 
-```php
+```php title="app/web/src/Controller/ContactController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Routing\Http\Response;
 use Marko\Security\Contracts\CsrfTokenManagerInterface;
 
@@ -160,7 +182,13 @@ Headers are configured in `config/security.php` under the `headers` key (see [Co
 - `Strict-Transport-Security` is sent only on HTTPS responses: when the request is secure (`Request::isSecure()`): the server reports `HTTPS` (anything but `off`), `REQUEST_SCHEME` is `https`, or a trusted proxy reports `https`. Behind a proxy that terminates TLS, list the proxy in `routing.trusted_proxies`, see [Behind a Proxy](/docs/packages/routing/#behind-a-proxy), or have the web server set `HTTPS=on`. An `X-Forwarded-Proto` header from an address that is not trusted is ignored. With a trusted proxy, the last value of the header counts, and `http` from the proxy wins over `HTTPS=on`.
 - `X-XSS-Protection` defaults to `0`, which turns off the legacy browser XSS auditor. The old `1; mode=block` value is deprecated and opened XS-Leak attacks in the browsers that still honoured it. Set the value to `''` to omit the header.
 
-```php
+```php title="app/reports/src/Controller/ReportController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Reports\Controller;
+
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
 
@@ -180,6 +208,10 @@ class ReportController
 To allow a CDN or storage endpoint whose URL is configured elsewhere, add its origin to the policy. `UriReader::origin()` from [marko/core](/docs/packages/core/#reading-a-url) reads it from the URL, and returns `null` for an empty value or one without a scheme:
 
 ```php title="config/security.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Core\Support\UriReader;
 
@@ -249,7 +281,13 @@ Without `withCsrfToken()`, the same POST gets the CSRF error response.
 
 Replace `CsrfTokenManager` via [Preferences](/docs/packages/core/) to change token generation or storage:
 
-```php
+```php title="app/web/src/Security/MyCsrfTokenManager.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Security;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Security\CsrfTokenManager;
 
@@ -311,7 +349,11 @@ public function handle(
 ### RouteCsrfMiddleware
 
 ```php
-use Marko\Security\Middleware\RouteCsrfMiddleware;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Security\Middleware;
 
 class RouteCsrfMiddleware extends CsrfMiddleware {} // the same check, at the position a route lists it
 ```

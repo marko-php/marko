@@ -47,6 +47,8 @@ If you're swapping which implementation an **interface** resolves to, use a bind
 ```php title="app/my-app/module.php"
 <?php
 
+declare(strict_types=1);
+
 use Marko\Cache\Contracts\CacheInterface;
 use Marko\Cache\Redis\Driver\RedisCacheDriver;
 
@@ -70,6 +72,13 @@ Class 'App\Cache\MyCacheDriver' in module 'app/cache' has a #[Preference] that r
 The fix is to remove the attribute and add the interface to `bindings` in the module's `module.php`:
 
 ```php title="app/cache/module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Cache\Driver\MyCacheDriver;
+use Marko\Cache\Contracts\CacheInterface;
+
 return [
     'bindings' => [
         CacheInterface::class => MyCacheDriver::class,

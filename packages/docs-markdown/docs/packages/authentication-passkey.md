@@ -16,6 +16,10 @@ Then run `marko db:migrate` to create the `passkey_credentials` table.
 ## Configuration
 
 ```php title="config/authentication-passkey.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -81,6 +85,12 @@ await postJson('/login/passkey', { credential: await getPasskey(requestOptions) 
 ### Registering a Passkey
 
 ```php title="app/web/src/Controller/PasskeyController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use App\Web\Entity\User;
 use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\Middleware\AuthMiddleware;
@@ -131,6 +141,12 @@ A passkey outlives the session and skips both the password and the two-factor ch
 ### Signing In
 
 ```php title="app/web/src/Controller/PasskeyLoginController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\Middleware\GuestMiddleware;
 use Marko\AuthenticationPasskey\Service\PasskeyAuthentication;
 use Marko\Routing\Attributes\Middleware;
@@ -194,6 +210,12 @@ $passkeyAuthentication->confirm($credentialJson);
 ### Managing Passkeys
 
 ```php title="app/web/src/Controller/PasskeySettingsController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Authentication\Middleware\RequirePasswordConfirmationMiddleware;
 use Marko\AuthenticationPasskey\Entity\PasskeyCredential;
@@ -257,6 +279,12 @@ Every method acts on the signed-in user's own passkeys; another user's credentia
 `PasskeyLoginFailedEvent` carries no secret (a credential id is a public identifier), so it is safe to log:
 
 ```php title="app/security/src/Observer/LogFailedPasskeyLogin.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Security\Observer;
+
 use Marko\AuthenticationPasskey\Event\PasskeyLoginFailedEvent;
 use Marko\Core\Attributes\Observer;
 use Psr\Log\LoggerInterface;
@@ -309,6 +337,10 @@ To store passkeys elsewhere, bind your own `PasskeyCredentialRepositoryInterface
 Challenges, the client data checks (type, challenge, exact origin), the signature counter, the user handle and throttling all live in the package, outside the engine. To use another library, implement the interface's four methods and bind it:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use App\Passkeys\WebAuthnLibVerifier;
 use Marko\AuthenticationPasskey\Contracts\PasskeyVerifierInterface;
 

@@ -56,6 +56,12 @@ Earlier versions shipped hand-written MySQL migrations in `database/migrations/`
 The admin area authenticates on its own guard, never the application's default guard. The package merges this guard into `authentication` config:
 
 ```php title="vendor/marko/admin-auth/config/authentication.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\AdminAuth\AdminUserProvider;
+
 return [
     'guards' => [
         'admin' => ['driver' => 'session', 'provider' => 'admins'],
@@ -69,6 +75,10 @@ return [
 `admin-auth.guard` names the guard the admin area uses (`admin` by default):
 
 ```php title="config/admin-auth.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'guard' => 'admin',
 ];
@@ -80,7 +90,13 @@ return [
 
 Resolve the admin guard in your own admin code the same way:
 
-```php title="ReportController.php"
+```php title="app/reports/src/Controller/ReportController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Reports\Controller;
+
 use Marko\AdminAuth\AdminGuardResolver;
 use Marko\Routing\Http\Response;
 
@@ -101,6 +117,10 @@ readonly class ReportController
 To serve the admin area through a token guard instead, for example a headless admin on [`marko/admin-api`](/docs/packages/admin-api/), define a token guard on the `admins` provider and point `admin-auth.guard` at it:
 
 ```php title="config/authentication.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'guards' => [
         'admin-api' => ['driver' => 'token', 'provider' => 'admins'],
@@ -109,6 +129,10 @@ return [
 ```
 
 ```php title="config/admin-auth.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'guard' => 'admin-api',
 ];
@@ -120,7 +144,13 @@ In tests, authenticate an admin on the admin guard with the [HTTP test client](/
 
 Add `AdminAuthMiddleware` to controller methods or classes to require authentication:
 
-```php title="CatalogController.php"
+```php title="app/catalog/src/Controller/CatalogController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Controller;
+
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
@@ -164,7 +194,13 @@ Use `#[RequiresPermission]` to enforce specific permissions on a route. `AdminAu
 
 The required permission is never sent to the client. It is only in the exception's context, for logs. To render admin denials differently (a branded page, another JSON shape), replace `ExceptionRenderer` with a `#[Preference]`; see [Custom error pages](/docs/packages/routing/#custom-error-pages). Admin denials go through it like any other HTTP error.
 
-```php title="ProductController.php"
+```php title="app/catalog/src/Controller/ProductController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Controller;
+
 use Marko\AdminAuth\Attributes\RequiresPermission;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\Routing\Attributes\Get;
@@ -185,7 +221,13 @@ class ProductController
 
 Put `#[RequiresPermission]` on the controller class to protect every action at once. A method-level attribute replaces the class-level one for that action, it does not add to it:
 
-```php title="SettingsController.php"
+```php title="app/admin/src/Controller/SettingsController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Controller;
+
 use Marko\AdminAuth\Attributes\RequiresPermission;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\Routing\Attributes\Get;
@@ -218,6 +260,12 @@ class SettingsController
 The usual way to declare a permission is `#[AdminPermission]` on an admin section class (see [marko/admin](/docs/packages/admin/)):
 
 ```php title="app/catalog/src/Admin/CatalogSection.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Admin;
+
 use Marko\Admin\Attributes\AdminPermission;
 use Marko\Admin\Attributes\AdminSection;
 use Marko\Admin\Contracts\AdminSectionInterface;
@@ -240,6 +288,10 @@ You don't register these yourself. `marko/admin-auth`'s boot callback registers 
 For a permission that doesn't belong to a section, call `PermissionRegistryInterface::register()` from your module's `boot` callback:
 
 ```php title="app/catalog/module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\AdminAuth\Contracts\PermissionRegistryInterface;
 
 return [
@@ -260,6 +312,12 @@ Both ways register in memory only, and boot never touches the database. Roles ar
 To replace the registry, put a `#[Preference]` on a class that replaces `PermissionRegistry`. A Preference applies to the class the interface is bound to, so injecting the interface gives your class, and the replacement is still shared:
 
 ```php title="app/admin/src/AppPermissionRegistry.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin;
+
 use Marko\AdminAuth\PermissionRegistry;
 use Marko\Core\Attributes\Preference;
 
@@ -378,7 +436,13 @@ $permissionRegistry->matches('catalog.products.*', 'catalog.orders'); // false
 
 `AdminUserInterface` provides methods for checking permissions and roles. `hasPermission()` honours wildcard permissions: a user granted `orders.*` passes a check for `orders.cancel`, and a user granted `*` passes every check.
 
-```php title="OrderService.php"
+```php title="app/shop/src/Service/OrderService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
 use Marko\AdminAuth\Entity\AdminUserInterface;
 use Marko\Routing\Exceptions\HttpException;
 
@@ -403,7 +467,13 @@ class OrderService
 
 `AdminUser` implements `AdminUserInterface` and integrates with the [authentication](/docs/packages/authentication/) system. Its `password` and `rememberToken` are marked [`#[Hidden]`](/docs/packages/database/#hidden-properties), so they stay out of JSON:
 
-```php title="DashboardController.php"
+```php title="app/admin/src/Controller/DashboardController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Controller;
+
 use Marko\AdminAuth\AdminGuardResolver;
 use Marko\AdminAuth\Entity\AdminUserInterface;
 use Marko\Routing\Http\Response;
@@ -434,6 +504,12 @@ readonly class DashboardController
 `admin-auth:permissions:sync` dispatches `PermissionsSynced` once per run, after the sync and any prune, with the time from the injected `ClockInterface`. It fires even when `--prune` is refused or cancelled, because the sync has already been written; `getPrunedCount()` is then `0`. Observe it to audit permission changes:
 
 ```php title="app/admin/src/Observers/AuditPermissionSync.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Observers;
+
 use Marko\AdminAuth\Events\PermissionsSynced;
 use Marko\Core\Attributes\Observer;
 use Marko\Log\Contracts\LoggerInterface;
@@ -473,6 +549,14 @@ readonly class AuditPermissionSync
 ### AdminUserInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\AdminAuth\Entity;
+
+use Marko\Authentication\AuthenticatableInterface;
+
 interface AdminUserInterface extends AuthenticatableInterface
 {
     public function getEmail(): string;
@@ -491,6 +575,12 @@ interface AdminUserInterface extends AuthenticatableInterface
 ### PermissionRegistryInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\AdminAuth\Contracts;
+
 interface PermissionRegistryInterface
 {
     public function register(
@@ -545,6 +635,21 @@ Targets classes and methods. A method-level attribute replaces a class-level one
 ### AdminAuthMiddleware
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\AdminAuth\Middleware;
+
+use Marko\Admin\Config\AdminConfigInterface;
+use Marko\AdminAuth\AdminGuardResolver;
+use Marko\AdminAuth\Contracts\PermissionRegistryInterface;
+use Marko\AdminAuth\Http\AdminIntendedUrl;
+use Marko\Routing\ControllerAttributeReader;
+use Marko\Routing\Http\Request;
+use Marko\Routing\Http\Response;
+use Marko\Routing\Middleware\MiddlewareInterface;
+
 class AdminAuthMiddleware implements MiddlewareInterface
 {
     public function __construct(
@@ -571,6 +676,14 @@ Permission enforcement relies on the router attaching route context to the reque
 ### AdminIntendedUrl
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\AdminAuth\Http;
+
+use Marko\Authentication\Http\IntendedUrl;
+
 readonly class AdminIntendedUrl extends IntendedUrl // implements IntendedUrlInterface
 {
     public const string SESSION_KEY = 'auth.admin_intended_url';
@@ -579,7 +692,13 @@ readonly class AdminIntendedUrl extends IntendedUrl // implements IntendedUrlInt
 
 The same service as [`IntendedUrlInterface`](/docs/packages/authentication/#intendedurlinterface), kept under the admin session key. An app with its own admin login page injects `AdminIntendedUrl`, not the interface, and redirects to `pull($default)` after a successful login:
 
-```php
+```php title="app/admin/src/Controller/AdminLoginController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Controller;
+
 use Marko\AdminAuth\Http\AdminIntendedUrl;
 use Marko\Routing\Http\Response;
 
@@ -599,6 +718,18 @@ class AdminLoginController
 ### Repository Interfaces
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\AdminAuth\Repository;
+
+use Marko\AdminAuth\Contracts\PermissionRegistryInterface;
+use Marko\AdminAuth\Entity\AdminUser;
+use Marko\AdminAuth\Entity\Permission;
+use Marko\AdminAuth\Entity\Role;
+use Marko\Database\Repository\RepositoryInterface;
+
 interface AdminUserRepositoryInterface extends RepositoryInterface
 {
     public function findByEmail(string $email): ?AdminUser;
@@ -642,6 +773,12 @@ interface PermissionRepositoryInterface extends RepositoryInterface
 `syncFromRegistry()` inserts the registered permissions that are missing from the table, updates the label and group of rows that changed and renames rows whose key differs from a registered key only in case, in one transaction. It deletes nothing. It returns a `PermissionSyncResult`:
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\AdminAuth\Repository;
+
 readonly class PermissionSyncResult
 {
     public int $registeredCount;
@@ -674,6 +811,14 @@ readonly class UnregisteredPermission
 ### AdminGuardResolver
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\AdminAuth;
+
+use Marko\Authentication\Contracts\GuardInterface;
+
 readonly class AdminGuardResolver
 {
     public function guard(): GuardInterface; // AuthManager::guard(admin-auth.guard)
@@ -683,6 +828,12 @@ readonly class AdminGuardResolver
 ### AdminAuthConfigInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\AdminAuth\Config;
+
 interface AdminAuthConfigInterface
 {
     public function getGuardName(): string;

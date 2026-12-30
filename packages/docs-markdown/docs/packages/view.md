@@ -19,7 +19,13 @@ Note: You also need a view driver. Install `marko/view-latte` for Latte template
 
 Inject `ViewInterface` in your controller and call `render()`:
 
-```php
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
 use Marko\View\ViewInterface;
@@ -90,7 +96,13 @@ The file extension depends on the installed driver (`.latte` for `marko/view-lat
 
 `TemplateResolverInterface` converts template names to absolute file paths:
 
-```php
+```php title="app/web/src/Service/TemplateFinder.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\View\TemplateResolverInterface;
 
 readonly class TemplateFinder
@@ -142,7 +154,13 @@ A module you add is only seen after `marko discovery:cache` runs again when the 
 
 The `ViewConfig` class provides typed access to view configuration values:
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\View\ViewConfig;
 
 class MyService
@@ -164,6 +182,10 @@ class MyService
 Template engines compile views to PHP files and `include` them, so the cache directory is code-execution sensitive. `view.cache_directory` defaults to `storage/views`:
 
 ```php title="config/view.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'cache_directory' => 'storage/views', // relative to the project root
     'auto_refresh' => true,
@@ -182,7 +204,13 @@ The ownership check requires the `posix` extension; without it only the world-wr
 
 Template functions are written once and work in every engine. A provider implements `TemplateFunctionProviderInterface`, carries the `#[TemplateFunctions]` attribute, and returns a list of `TemplateFunction` objects. The installed driver registers each one with its engine:
 
-```php
+```php title="app/web/src/View/MoneyFunctionProvider.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\View;
+
 use Marko\View\Attributes\TemplateFunctions;
 use Marko\View\TemplateFunction;
 use Marko\View\TemplateFunctionProviderInterface;
@@ -226,7 +254,13 @@ readonly class MoneyFunctionProvider implements TemplateFunctionProviderInterfac
 
 A view data provider adds variables to every render. Implement `ViewDataProviderInterface` and add the `#[ViewData]` attribute:
 
-```php
+```php title="app/web/src/View/SiteViewData.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\View;
+
 use Marko\View\Attributes\ViewData;
 use Marko\View\ViewDataProviderInterface;
 
@@ -270,6 +304,10 @@ marko view:cache
 ```
 
 ```php title="config/view.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'auto_refresh' => false, // templates are compiled by view:cache on deploy
 ];
@@ -287,7 +325,13 @@ marko view:clear
 
 A driver implements precompilation by compiling one template name and wrapping its engine's compile error in `TemplatePrecompileException`:
 
-```php
+```php title="app/web/src/View/MyEnginePrecompiler.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\View;
+
 use Marko\View\Exceptions\TemplatePrecompileException;
 use Marko\View\TemplatePrecompilerInterface;
 
@@ -318,7 +362,13 @@ expect($view->renderToString('blog::post/show', ['title' => 'Hello world']))->to
 
 Replace the template resolver via [Preferences](/docs/packages/core/) to customize how templates are located:
 
-```php
+```php title="app/theme/src/View/ThemeTemplateResolver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Theme\View;
+
 use Marko\Core\Attributes\Preference;
 use Marko\View\ModuleTemplateResolver;
 

@@ -20,6 +20,10 @@ composer require marko/queue-sync
 Installing the package is enough. Its `module.php` binds `SyncQueue` as the `QueueInterface` implementation for you:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Queue\QueueInterface;
 use Marko\Queue\Sync\SyncQueue;
 
@@ -59,6 +63,10 @@ The failed-job handler [logs](/docs/packages/queue/#worker-logs) why the job fai
 The sync driver includes `NullFailedJobRepository` since jobs either succeed or throw immediately. The failed-job handler still calls `failed()` and dispatches `JobFailedEvent`; only the storing step does nothing:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Queue\FailedJobRepositoryInterface;
 use Marko\Queue\Sync\NullFailedJobRepository;
 

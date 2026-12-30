@@ -32,6 +32,10 @@ mymodule/
 Each file returns an array of key-value pairs:
 
 ```php title="lang/en/messages.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'welcome' => 'Welcome to our site!',
     'hello' => 'Hello, :name!',
@@ -42,6 +46,10 @@ return [
 Nested keys are supported:
 
 ```php title="lang/en/messages.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'auth' => [
         'login' => 'Log in',
@@ -84,6 +92,10 @@ A namespaced lookup reads only the modules with that short name. The project's o
 You only need `addNamespace()` for a translation folder that is not inside a module. Register it in a `boot` callback in your `module.php`:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Translation\File\Loader\FileTranslationLoader;
 
 return [
@@ -104,7 +116,13 @@ A registered path wins over the automatic namespace of a module with the same na
 
 You do not need to interact with the loader directly. Place your translation files in the `lang/` directory and use `TranslatorInterface` to retrieve them:
 
-```php
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
 use Marko\Translation\Contracts\TranslatorInterface;
 
 readonly class PostController
@@ -127,7 +145,12 @@ readonly class PostController
 `FileTranslationLoader` implements `TranslationLoaderInterface`. The module wiring fills in the constructor arguments, so you rarely build it yourself.
 
 ```php
-use Marko\Translation\File\Loader\FileTranslationLoader;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Translation\File\Loader;
+
 use Marko\Translation\File\Loader\NamespaceRegistry;
 use Marko\Translation\Contracts\TranslationLoaderInterface;
 

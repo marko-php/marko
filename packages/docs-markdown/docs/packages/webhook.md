@@ -18,6 +18,10 @@ Requires [marko/http](/docs/packages/http/) for the HTTP client, [marko/queue](/
 Override defaults in your config file:
 
 ```php title="config/webhook.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'timeout'             => 30,  // seconds before an outgoing webhook request is abandoned; must be > 0
     'max_retries'         => 3,   // maximum delivery attempts (including the first)
@@ -217,6 +221,10 @@ Retries go back onto the queue with `retry_delay * 2^attempt` seconds of delay u
 The simplest way to receive webhooks is to mark a routed controller action with `#[WebhookEndpoint]`, naming the config key that holds the shared secret:
 
 ```php title="config/webhook.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -226,7 +234,13 @@ return [
 ];
 ```
 
-```php
+```php title="app/shop/src/Controller/OrderWebhookController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Controller;
+
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
@@ -305,6 +319,10 @@ public function handle(
 A signed request stays valid for `timestamp_tolerance` seconds, so anyone who captures one can send it again within that window. Set `replay_protection` to `true` to reject a delivery ID the receiver has already accepted:
 
 ```php title="config/webhook.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'replay_protection' => true,
 ];
@@ -744,7 +762,12 @@ InvalidWebhookSecretException::emptyConfigKey();
 ### Interfaces
 
 ```php
-use Marko\Webhook\Contracts\WebhookDispatcherInterface;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Webhook\Contracts;
+
 use Marko\Webhook\Value\WebhookPayload;
 use Marko\Webhook\Value\WebhookResponse;
 
@@ -754,7 +777,11 @@ interface WebhookDispatcherInterface {
 ```
 
 ```php
-use Marko\Webhook\Contracts\WebhookUrlPolicyInterface;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Webhook\Contracts;
 
 interface WebhookUrlPolicyInterface {
     // Returns the approved IP address to connect to
@@ -764,7 +791,11 @@ interface WebhookUrlPolicyInterface {
 ```
 
 ```php
-use Marko\Webhook\Contracts\HostResolverInterface;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Webhook\Contracts;
 
 interface HostResolverInterface {
     // Every IPv4 and IPv6 address the host resolves to; empty when it does not resolve
@@ -773,9 +804,13 @@ interface HostResolverInterface {
 ```
 
 ```php
-use Marko\Routing\Http\Request;
-use Marko\Webhook\Contracts\WebhookReceiverInterface;
+<?php
 
+declare(strict_types=1);
+
+namespace Marko\Webhook\Contracts;
+
+use Marko\Routing\Http\Request;
 interface WebhookReceiverInterface {
     public function receive(
         Request $request,
@@ -785,7 +820,12 @@ interface WebhookReceiverInterface {
 ```
 
 ```php
-use Marko\Webhook\Contracts\WebhookReplayGuardInterface;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Webhook\Contracts;
+
 use Time\Duration;
 
 interface WebhookReplayGuardInterface {
@@ -798,6 +838,12 @@ interface WebhookReplayGuardInterface {
 ```
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Webhook\Contracts;
+
 use Marko\Database\Repository\RepositoryInterface;
 use Marko\Webhook\Entity\WebhookAttempt;
 

@@ -40,7 +40,13 @@ Login and logout run on the [admin guard](/docs/packages/admin-auth/#the-admin-g
 
 `AdminMenuBuilderInterface` produces a navigation structure filtered by the user's permissions:
 
-```php
+```php title="app/admin/src/Service/LayoutHelper.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Service;
+
 use Marko\AdminPanel\Menu\AdminMenuBuilderInterface;
 use Marko\AdminAuth\Entity\AdminUserInterface;
 
@@ -173,6 +179,10 @@ Both ways are searched by the [template search order](/docs/packages/view/#templ
 `config/admin-panel.php` sets the browser title of the dashboard. `DashboardController` passes it to the template as `pageTitle`:
 
 ```php title="config/admin-panel.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'page_title' => 'Marko Admin',
 ];
@@ -182,7 +192,13 @@ return [
 
 Replace the menu builder via Preferences to customize navigation behavior:
 
-```php
+```php title="app/admin/src/Menu/CustomMenuBuilder.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Menu;
+
 use Marko\Core\Attributes\Preference;
 use Marko\AdminPanel\Menu\AdminMenuBuilder;
 use Marko\AdminAuth\Entity\AdminUserInterface;
@@ -206,6 +222,14 @@ class CustomMenuBuilder extends AdminMenuBuilder
 ### AdminMenuBuilderInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\AdminPanel\Menu;
+
+use Marko\AdminAuth\Entity\AdminUserInterface;
+
 interface AdminMenuBuilderInterface
 {
     public function build(
@@ -256,6 +280,12 @@ public function render(AdminUserInterface $user): array; // list<RenderedDashboa
 ### AdminPanelConfigInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\AdminPanel\Config;
+
 interface AdminPanelConfigInterface
 {
     public function getPageTitle(): string;

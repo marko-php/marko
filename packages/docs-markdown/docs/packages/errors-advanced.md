@@ -75,6 +75,10 @@ These appear as `********` in the error output. Masking is handled by `RequestDa
 `AdvancedErrorHandler` builds its formatters itself, so customize the page by passing your own formatter. This package only sets the `prettyHtmlFormatter` argument of `AdvancedErrorHandler` to `null`; every other constructor parameter autowires. Override just that argument in your app module (app arguments take priority over vendor ones):
 
 ```php title="app/web/module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\ErrorsAdvanced\AdvancedErrorHandler;
 use App\Web\Errors\CustomHtmlFormatter;
 
@@ -98,10 +102,19 @@ A `PrettyHtmlFormatter` subclass takes the same `AppEnvironment`. When none is p
 The main error handler. Implements `ErrorHandlerInterface` from [marko/errors](/docs/packages/errors/) and delegates to the appropriate formatter based on environment. It stamps each `ErrorReport` it builds with the time from the injected PSR-20 `ClockInterface` ([`marko/clock`](/docs/packages/clock/)), so a [`FakeClock`](/docs/packages/testing/#fakeclock) freezes report timestamps in tests.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\ErrorsAdvanced;
+
 use Marko\Errors\Contracts\DeprecationLogInterface;
 use Marko\Errors\Contracts\ErrorHandlerInterface;
+use Marko\Errors\Contracts\FormatterInterface;
 use Marko\Errors\ErrorReport;
+use Marko\ErrorsSimple\Environment;
 use Psr\Clock\ClockInterface;
+use Throwable;
 
 class AdvancedErrorHandler implements ErrorHandlerInterface
 {
@@ -130,6 +143,12 @@ class AdvancedErrorHandler implements ErrorHandlerInterface
 Renders the rich HTML error page in development and a safe generic page in production. Implements `FormatterInterface` from [marko/errors](/docs/packages/errors/).
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\ErrorsAdvanced;
+
 use Marko\Core\Environment\AppEnvironment;
 use Marko\Errors\Contracts\FormatterInterface;
 use Marko\Errors\ErrorReport;
@@ -152,6 +171,12 @@ class PrettyHtmlFormatter implements FormatterInterface
 Tokenizes PHP source code and wraps tokens in styled `<span>` elements. Supports light and dark mode via `prefers-color-scheme`.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\ErrorsAdvanced;
+
 class SyntaxHighlighter
 {
     public function getCss(): string;
@@ -169,6 +194,12 @@ class SyntaxHighlighter
 Collects request data (method, URI, headers, query, POST, cookies, server info) and masks sensitive fields before display.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\ErrorsAdvanced;
+
 class RequestDataCollector
 {
     public function collect(): array;

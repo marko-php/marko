@@ -14,6 +14,10 @@ composer require marko/hashing
 ## Configuration
 
 ```php title="config/hashing.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -42,7 +46,13 @@ Out-of-range or non-numeric values throw a `ConfigException` at boot (`BCRYPT_CO
 
 Inject `HashManager` and use it directly:
 
-```php
+```php title="app/account/src/Service/UserService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Service;
+
 use Marko\Hashing\HashManager;
 
 class UserService
@@ -119,7 +129,13 @@ $hash = $argonHasher->hash($password);
 
 Replace the `HashManager` via [Preference](/docs/packages/core/) to add custom hashers or change selection logic:
 
-```php
+```php title="app/account/src/Hashing/MyHashManager.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Hashing;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Hashing\HashManager;
 
@@ -132,7 +148,13 @@ class MyHashManager extends HashManager
 
 You can also replace a single hasher. The container builds `BcryptHasher` and `Argon2Hasher`, so a Preference on either one takes effect in `HashManager` and `HasherInterface`:
 
-```php
+```php title="app/account/src/Hashing/MyBcryptHasher.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Hashing;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Hashing\Hash\BcryptHasher;
 
@@ -169,7 +191,11 @@ public function has(string $name): bool;
 ### HasherInterface
 
 ```php
-use Marko\Hashing\Contracts\HasherInterface;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Hashing\Contracts;
 
 interface HasherInterface
 {

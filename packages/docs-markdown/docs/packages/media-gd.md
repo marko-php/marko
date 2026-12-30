@@ -27,7 +27,13 @@ Installing the package binds `GdImageProcessor` as the `ImageProcessorInterface`
 
 Resize an image to fit within 800x600, preserving the original proportions:
 
-```php
+```php title="app/web/src/Service/ImageService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Media\Contracts\ImageProcessorInterface;
 
 class ImageService
@@ -112,6 +118,10 @@ The same limits apply to requested output sizes: `resize()`, `crop()`, and `thum
 Defaults ship in the package's `config/media-gd.php`; override them in your app's `config/media-gd.php`:
 
 ```php title="config/media-gd.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'max_pixels' => 50_000_000, // 50 MP total (~250 MB decoded)
     'max_dimension' => 16384,   // max width or height in pixels
@@ -129,7 +139,13 @@ Raise `memory_limit` alongside these if you need to process larger images. Both 
 
 Extend `GdImageProcessor` with a Preference to change how it works:
 
-```php
+```php title="app/web/src/Media/CustomImageProcessor.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Media;
+
 use Marko\Core\Attributes\Preference;
 use Marko\MediaGd\Driver\GdImageProcessor;
 

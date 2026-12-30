@@ -27,7 +27,15 @@ The driver package you install is the one that runs. There is no setting to choo
 
 Inject `CacheInterface` wherever you need caching:
 
-```php
+```php title="app/catalog/src/Service/ProductService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Service;
+
+use App\Catalog\Entity\Product;
+use App\Catalog\Repository\ProductRepository;
 use Marko\Cache\Contracts\CacheInterface;
 use Time\Duration;
 
@@ -166,7 +174,13 @@ $valid = InvalidKeyException::isValidKey('lock:video');      // false
 
 The `CacheConfig` class provides typed access to cache configuration values:
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Cache\Config\CacheConfig;
 
 class MyService
@@ -231,7 +245,13 @@ A driver that keeps its data in the PHP process can extend `Marko\Cache\Abstract
 
 An atomic lock is a mutex that worker processes share: only one owner holds a named lock at a time. A `has()` followed by `set()` is a race. A lock claims the name in one atomic step, so use one when work must never run twice at once, such as advancing one video's pipeline or approving a review that was double-clicked. Inject `LockFactoryInterface`; there is no facade:
 
-```php
+```php title="app/web/src/Service/AdvancePipeline.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Cache\Contracts\LockFactoryInterface;
 use Time\Duration;
 

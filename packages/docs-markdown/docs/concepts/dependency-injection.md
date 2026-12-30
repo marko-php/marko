@@ -108,6 +108,13 @@ Ask yourself: am I choosing the implementation, or only providing a backup? If y
 `marko/errors-simple` is a backup. It handles errors when nothing better is installed, and `marko/errors-advanced` is the better handler. So `errors-simple` declares a fallback:
 
 ```php title="packages/errors-simple/module.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\Errors\Contracts\ErrorHandlerInterface;
+use Marko\ErrorsSimple\SimpleErrorHandler;
+
 return [
     'fallbacks' => [
         ErrorHandlerInterface::class => SimpleErrorHandler::class,
@@ -119,6 +126,13 @@ return [
 `errors-advanced` binds the interface:
 
 ```php title="packages/errors-advanced/module.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\Errors\Contracts\ErrorHandlerInterface;
+use Marko\ErrorsAdvanced\AdvancedErrorHandler;
+
 return [
     'bindings' => [
         ErrorHandlerInterface::class => AdvancedErrorHandler::class,
@@ -193,6 +207,10 @@ The container reads each value from the declared type of the parameter it is for
 | A nullable type | `null` | Passed as `null`, even for a class-typed parameter |
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\DocsMarkdown\MarkdownRepository;
 use Marko\ErrorsAdvanced\AdvancedErrorHandler;
 
@@ -258,6 +276,10 @@ Arguments are validated at the end of every boot, after the `boot` callbacks hav
 Arguments merge **per argument** across module priority: `vendor` < `modules` < `app`. An `app` module that sets one argument of a class overrides only that argument and leaves the ones a vendor module set.
 
 ```php title="app/web/module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Translation\Translator;
 
 return [
@@ -421,7 +443,15 @@ Shared instances are keyed by the requested name. An interface and the class it 
 
 If you request a concrete class with no special bindings, the container just builds it:
 
-```php
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
+use App\Blog\Service\PostService;
+
 // No binding needed — container sees the constructor and resolves dependencies
 readonly class PostController
 {
@@ -487,6 +517,14 @@ Because this is an explicit call inside your own `module.php`, the intent is cle
 Boot callbacks run in module sequence order. A variant module that `require`s its parent in `composer.json` automatically boots after it — no extra configuration needed. Use `sequence.after` only when there is no `require` relationship:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
+use Acme\Database\CockroachDb\Diff\CockroachDbGenerator;
+use Marko\Core\Container\ContainerInterface;
+use Marko\Database\Diff\SqlGeneratorInterface;
+
 return [
     'sequence' => [
         'after' => ['marko/database-pgsql'],

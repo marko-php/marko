@@ -93,7 +93,13 @@ The development trace is trimmed to the first 20 frames. In production the body 
 
 If you need direct access to the handler, type-hint the interface:
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 
 class MyService
@@ -132,6 +138,10 @@ The log only knows about code that has run. A missing or empty file does not pro
 The log is a `DeprecationLogInterface` from [marko/errors](/docs/packages/errors/#deprecationloginterface). This module declares `FileDeprecationLog` as a shared [fallback](/docs/concepts/dependency-injection/#fallbacks), so a binding in your app or in a module replaces it. On several servers, for example, you can send deprecations to your log aggregator instead of keeping a file on each one:
 
 ```php title="app/my-app/module.php"
+<?php
+
+declare(strict_types=1);
+
 use App\MyApp\Errors\ErrorLogDeprecationLog;
 use Marko\Errors\Contracts\DeprecationLogInterface;
 
@@ -185,7 +195,13 @@ The shipped handlers record from their `handleError()`. A handler of your own th
 
 Extend the built-in formatters:
 
-```php
+```php title="app/web/src/Errors/MyTextFormatter.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Errors;
+
 use Marko\ErrorsSimple\Formatters\TextFormatter;
 
 class MyTextFormatter extends TextFormatter
@@ -214,6 +230,11 @@ $handler = new SimpleErrorHandler(
 When building a custom handler, delegate failures to this one. Bind your handler in `module.php`:
 
 ```php title="app/my-app/module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Web\Errors\FancyErrorHandler;
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 
 return [
@@ -223,7 +244,13 @@ return [
 ];
 ```
 
-```php
+```php title="app/web/src/Errors/FancyErrorHandler.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Errors;
+
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\Errors\ErrorReport;
 use Marko\ErrorsSimple\SimpleErrorHandler;
@@ -256,11 +283,20 @@ class FancyErrorHandler implements ErrorHandlerInterface
 The handler stamps each `ErrorReport` it builds with the time from the injected PSR-20 `ClockInterface` ([`marko/clock`](/docs/packages/clock/)), so a [`FakeClock`](/docs/packages/testing/#fakeclock) freezes report timestamps in tests.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\ErrorsSimple;
+
 use Marko\Errors\Contracts\DeprecationLogInterface;
+use Marko\Errors\Contracts\ErrorHandlerInterface;
+use Marko\Errors\ErrorReport;
 use Marko\ErrorsSimple\Environment;
 use Marko\ErrorsSimple\Formatters\BasicHtmlFormatter;
 use Marko\ErrorsSimple\Formatters\TextFormatter;
 use Psr\Clock\ClockInterface;
+use Throwable;
 
 class SimpleErrorHandler implements ErrorHandlerInterface
 {
@@ -290,6 +326,12 @@ class SimpleErrorHandler implements ErrorHandlerInterface
 The default `DeprecationLogInterface`. See [Deprecation Log](#deprecation-log).
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\ErrorsSimple;
+
 use Marko\Core\Path\ProjectPaths;
 use Marko\Errors\Contracts\DeprecationLogInterface;
 use Marko\Errors\ErrorReport;
@@ -305,6 +347,12 @@ class FileDeprecationLog implements DeprecationLogInterface
 ### Environment
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\ErrorsSimple;
+
 use Marko\Core\Environment\AppEnvironment;
 
 class Environment
@@ -328,6 +376,17 @@ class Environment
 ### Formatters
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\ErrorsSimple\Formatters;
+
+use Marko\Errors\Contracts\FormatterInterface;
+use Marko\Errors\ErrorReport;
+use Marko\ErrorsSimple\CodeSnippetExtractor;
+use Marko\ErrorsSimple\Environment;
+
 class TextFormatter
 {
     public function __construct(
@@ -367,6 +426,12 @@ class JsonFormatter implements FormatterInterface
 ### CodeSnippetExtractor
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\ErrorsSimple;
+
 class CodeSnippetExtractor
 {
     public function extract(

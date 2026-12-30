@@ -31,10 +31,12 @@ return [
 
 Use the `ConfigRepositoryInterface` with dot notation:
 
-```php
+```php title="app/web/src/Service/DatabaseService.php"
 <?php
 
 declare(strict_types=1);
+
+namespace App\Web\Service;
 
 use Marko\Config\ConfigRepositoryInterface;
 
@@ -55,10 +57,12 @@ readonly class DatabaseService
 
 To read a whole section, describe it as a class. Each constructor parameter reads the key with its name in snake_case, and a missing key or a wrong type stops the boot:
 
-```php
+```php title="app/blog/src/Config/BlogConfig.php"
 <?php
 
 declare(strict_types=1);
+
+namespace App\Blog\Config;
 
 use Marko\Config\Attributes\ConfigSection;
 
@@ -105,6 +109,10 @@ Put a value that contains a space followed by `#` in quotes. See the [.env file 
 Read them with the `Marko\Config\Env` reader, which parses each value to the right type and fails the boot with a `ConfigException` when a value is invalid. See [Environment Variables](/docs/packages/config/#environment-variables) for every method. Variable names must not start with `HTTP_`: request headers reach PHP under that prefix, so `Env` rejects those names.
 
 ```php title="config/app.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [

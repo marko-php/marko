@@ -16,6 +16,10 @@ This installs `marko/broadcasting` and `marko/http`. You also need an HTTP clien
 ## Configuration
 
 ```php title="config/broadcasting-pusher.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -166,6 +170,12 @@ $broadcaster->broadcast(new PresenceChannel('rooms.3'), 'message.posted', ['text
 Package routes are always discovered. To change the path or add middleware, replace the controller with a [`#[Preference]`](/docs/concepts/preferences/) subclass:
 
 ```php title="app/shop/src/Controller/BroadcastAuthController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Controller;
+
 use Marko\Broadcasting\Pusher\Controller\PusherAuthController;
 use Marko\Core\Attributes\Preference;
 use Marko\Routing\Attributes\Middleware;

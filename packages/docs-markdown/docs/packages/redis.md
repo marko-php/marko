@@ -20,6 +20,10 @@ Packages that need Redis, such as `marko/cache-redis`, require it for you. It in
 The package ships `config/redis.php` with one connection, `default`, read from the `REDIS_*` environment variables:
 
 ```php title="config/redis.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -51,6 +55,10 @@ Every connection needs all five keys. The connection class has no built-in defau
 Add entries under `connections` to put a consumer on its own database or server. Your app's `config/redis.php` is merged over the package file, so `default` stays as it is:
 
 ```php title="config/redis.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -77,7 +85,13 @@ Use `tls` for any Redis reached over a network you do not control (managed Redis
 
 Inject `RedisConnectionFactoryInterface` and ask it for a connection by name. Each name resolves to one shared `RedisConnection` for the life of the process:
 
-```php
+```php title="app/web/src/Service/VisitCounter.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Redis\RedisConnectionFactoryInterface;
 
 class VisitCounter
@@ -143,6 +157,10 @@ class TimeoutRedisConnection extends RedisConnection
 Add the matching `timeout` key at the top level of your app's `config/redis.php`, next to `connections`:
 
 ```php title="config/redis.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'timeout' => 1.5,
 ];

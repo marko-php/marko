@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace Marko\Tests\Support\DocsClassReference;
 
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use RuntimeException;
+use SplFileInfo;
+
+require_once __DIR__ . '/MarkdownPhpBlocks.php';
 
 /**
  * Finds `Marko\...` class references inside fenced PHP code blocks of Markdown
@@ -33,19 +39,23 @@ class DocsClassReferenceScanner
      *
      * @return list<string>
      */
-    public static function discoverMarkdownFiles(string $packagesRoot): array
-    {
+    public static function discoverMarkdownFiles(
+        string $packagesRoot,
+    ): array {
         $files = glob($packagesRoot . '/*/README.md') ?: [];
 
         $docsRoot = $packagesRoot . '/docs-markdown/docs';
 
         if (is_dir($docsRoot)) {
-            $iterator = new \RecursiveIteratorIterator(
-                new \RecursiveDirectoryIterator($docsRoot, \FilesystemIterator::SKIP_DOTS),
+            $iterator = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($docsRoot, FilesystemIterator::SKIP_DOTS),
             );
 
             foreach ($iterator as $file) {
-                if ($file instanceof \SplFileInfo && in_array($file->getExtension(), ['md', 'mdx'], true)) {
+                if (
+                    $file instanceof SplFileInfo
+                    && in_array($file->getExtension(), ['md', 'mdx'], true)
+                ) {
                     $files[] = $file->getPathname();
                 }
             }
@@ -61,38 +71,16 @@ class DocsClassReferenceScanner
      *
      * @return list<array{file: string, line: int, class: string}>
      */
-    public function extractReferences(string $file): array
-    {
-        $lines = file($file, FILE_IGNORE_NEW_LINES);
-
-        if ($lines === false) {
-            throw new RuntimeException("Unable to read Markdown file: $file");
-        }
-
+    public function extractReferences(
+        string $file,
+    ): array {
         $references = [];
-        $inPhpBlock = false;
-        $fence = '';
 
-        foreach ($lines as $index => $line) {
-            $trimmed = ltrim($line);
-
-            if (!$inPhpBlock) {
-                if (preg_match('/^(`{3,}|~{3,})\s*php\b/i', $trimmed, $match) === 1) {
-                    $inPhpBlock = true;
-                    $fence = $match[1];
+        foreach (MarkdownPhpBlocks::read($file) as $block) {
+            foreach ($block['code'] as $number => $line) {
+                foreach ($this->referencesOnLine($line) as $class) {
+                    $references[] = ['file' => $file, 'line' => $number, 'class' => $class];
                 }
-
-                continue;
-            }
-
-            if (str_starts_with($trimmed, $fence) && trim(substr($trimmed, strlen($fence))) === '') {
-                $inPhpBlock = false;
-
-                continue;
-            }
-
-            foreach ($this->referencesOnLine($line) as $class) {
-                $references[] = ['file' => $file, 'line' => $index + 1, 'class' => $class];
             }
         }
 
@@ -105,13 +93,17 @@ class DocsClassReferenceScanner
      * @param list<string> $files
      * @return list<array{file: string, line: int, class: string}>
      */
-    public function findUnresolved(array $files): array
-    {
+    public function findUnresolved(
+        array $files,
+    ): array {
         $unresolved = [];
 
         foreach ($files as $file) {
             foreach ($this->extractReferences($file) as $reference) {
-                if ($this->isAllowed($reference['class']) || $this->resolves($reference['class'])) {
+                if (
+                    $this->isAllowed($reference['class'])
+                    || $this->resolves($reference['class'])
+                ) {
                     continue;
                 }
 
@@ -122,8 +114,9 @@ class DocsClassReferenceScanner
         return $unresolved;
     }
 
-    public function resolves(string $class): bool
-    {
+    public function resolves(
+        string $class,
+    ): bool {
         foreach ($this->psr4Map as $prefix => $directories) {
             if (!str_starts_with($class, $prefix)) {
                 continue;
@@ -141,22 +134,18 @@ class DocsClassReferenceScanner
         return false;
     }
 
-    private function isAllowed(string $class): bool
-    {
-        foreach ($this->allowedPrefixes as $prefix) {
-            if (str_starts_with($class, $prefix)) {
-                return true;
-            }
-        }
-
-        return false;
+    private function isAllowed(
+        string $class,
+    ): bool {
+        return array_any($this->allowedPrefixes, fn ($prefix) => str_starts_with($class, $prefix));
     }
 
     /**
      * @return list<string>
      */
-    private function referencesOnLine(string $line): array
-    {
+    private function referencesOnLine(
+        string $line,
+    ): array {
         $code = ltrim($line);
 
         // Namespace declarations name a namespace, not a class. `use function`
@@ -194,8 +183,9 @@ class DocsClassReferenceScanner
     /**
      * @return array<string, list<string>>
      */
-    private function buildPsr4Map(string $packagesRoot): array
-    {
+    private function buildPsr4Map(
+        string $packagesRoot,
+    ): array {
         $map = [];
 
         foreach (glob($packagesRoot . '/*/composer.json') ?: [] as $composerFile) {

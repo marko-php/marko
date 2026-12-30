@@ -138,6 +138,8 @@ For package pages, this is typically the package one-liner followed by a sentenc
 
 ### PHP Code Examples
 
+- **A whole file is a complete file.** An example that declares a class, interface, enum, or trait, or that shows a config file or `module.php`, starts with `<?php` and `declare(strict_types=1);`. A class also has its `namespace`, every `use` statement it needs (built-in classes such as `RuntimeException` too), and, when it belongs to the reader's app, its path in `title`. Someone can then paste it into an editor or an AI tool as it is. Show one class per block.
+- **A piece of a file stays a piece.** A single method, a few array lines, or loose statements get no `<?php`: they go into a file the reader already has. `composer docs:lint` checks both rules on the docs pages.
 - **Always use `use` statements at the top of code blocks.** Never use fully-qualified class names (FQCNs) inline. Write `use Marko\Core\Attributes\Preference;` at the top, then reference `Preference` in the code body.
 - This applies to all PHP code blocks across all sections (Getting Started, Concepts, Packages, Guides, Tutorials).
 - Short snippets showing a single method call may omit the `use` statement if the class is obvious from context, but full file examples and class definitions must always include them.

@@ -44,6 +44,10 @@ MERCURE_TOPIC_PREFIX=https://example.com/
 ```
 
 ```php title="config/broadcasting-mercure.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -133,7 +137,13 @@ Mercure has no presence protocol, so this driver does not support [presence chan
 
 The usual way to hand the token to the browser is the `mercureAuthorization` cookie, which the hub reads automatically:
 
-```php
+```php title="app/shop/src/Controller/ShowController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Controller;
+
 use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Broadcasting\Mercure\Subscriber\MercureSubscriberToken;

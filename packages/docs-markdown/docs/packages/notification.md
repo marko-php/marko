@@ -19,7 +19,13 @@ The `mail` channel needs [`marko/mail`](/docs/packages/mail/) and a mail driver.
 
 Implement `NotificationInterface` to define what channels to use and how to format the notification for each:
 
-```php
+```php title="app/shop/src/Notification/OrderShippedNotification.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Notification;
+
 use Marko\Mail\Message;
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
@@ -62,7 +68,13 @@ The channels come only from `channels()`. There is no default list in config.
 
 Implement `NotifiableInterface` on any entity that should receive notifications:
 
-```php
+```php title="app/shop/src/Entity/User.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Entity;
+
 use Marko\Notification\Contracts\NotifiableInterface;
 
 class User implements NotifiableInterface
@@ -97,7 +109,15 @@ class User implements NotifiableInterface
 
 Inject `NotificationSenderInterface` and dispatch:
 
-```php
+```php title="app/shop/src/Service/OrderService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
+use App\Shop\Entity\User;
+use App\Shop\Notification\OrderShippedNotification;
 use Marko\Notification\Contracts\NotificationSenderInterface;
 
 class OrderService
@@ -156,7 +176,13 @@ The job takes the concrete `NotificationSender` (never whatever is bound to `Not
 
 Implement `OnceNotificationInterface` instead of `NotificationInterface` when the same notification must not reach a recipient twice, also when the code that sends it runs twice. `onceKey()` names what makes it the same notification:
 
-```php
+```php title="app/shop/src/Notification/OrderShippedNotification.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Notification;
+
 use Marko\Mail\Message;
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\OnceNotificationInterface;
@@ -230,7 +256,13 @@ $byChannel = new ChannelResolver()->resolve([$user1, $user2], $notification);
 
 A `#[Preference]` on `ChannelResolver` is the hook for user preferences. This one drops the channels a user switched off. `ChannelPreferences` stands for your own service:
 
-```php
+```php title="app/web/src/Notification/PreferenceAwareChannelResolver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Notification;
+
 use App\Notification\ChannelPreferences;
 use Marko\Core\Attributes\Preference;
 use Marko\Notification\ChannelResolver;
@@ -316,7 +348,13 @@ $notificationManager->register(
 
 Bind your own `NotificationSenderInterface` implementation, or replace `NotificationSender` via [Preference](/docs/packages/core/) to add custom behavior like logging or rate limiting. Override `sendOn()`: every delivery goes through it, direct or queued. `send()` runs only for direct sends, because a queued job calls `sendOn()` on the worker.
 
-```php
+```php title="app/web/src/Notification/LoggingNotificationSender.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Notification;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Notification\NotificationSender;
 use Marko\Notification\Contracts\NotifiableInterface;
@@ -347,7 +385,12 @@ A plugin works the same way: put it on `NotificationSender::sendOn()` to cover d
 Implemented by `NotificationSender` (the real sender) and `Marko\Testing\Fake\FakeNotificationSender`.
 
 ```php
-use Marko\Notification\Contracts\NotificationSenderInterface;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Notification\Contracts;
+
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
 
@@ -397,10 +440,14 @@ public function getRegisteredChannels(): array;
 ### NotificationInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Notification\Contracts;
+
 use Marko\Mail\Message;
 use Marko\Notification\Contracts\NotifiableInterface;
-use Marko\Notification\Contracts\NotificationInterface;
-
 interface NotificationInterface
 {
     public function channels(NotifiableInterface $notifiable): array;
@@ -414,6 +461,12 @@ interface NotificationInterface
 Extends `NotificationInterface`. See [Sending a Notification Once](#sending-a-notification-once).
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Notification\Contracts;
+
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
 
@@ -430,6 +483,12 @@ interface OnceNotificationInterface extends NotificationInterface
 Remembers which once notifications were sent. The store decides how long it keeps a claim.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Notification\Contracts;
+
 use Marko\Notification\Contracts\NotifiableInterface;
 
 interface NotificationClaimStoreInterface
@@ -468,7 +527,11 @@ public function __construct(
 ### NotifiableInterface
 
 ```php
-use Marko\Notification\Contracts\NotifiableInterface;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Notification\Contracts;
 
 interface NotifiableInterface
 {
@@ -481,7 +544,12 @@ interface NotifiableInterface
 ### ChannelInterface
 
 ```php
-use Marko\Notification\Contracts\ChannelInterface;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Notification\Contracts;
+
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
 
@@ -500,7 +568,13 @@ Channels may opt into batch delivery by implementing `BatchChannelInterface` in 
 
 A queued batch is one job that retries as a whole. `sendMany()` should deliver to all recipients or to none. A failure that leaves part of the batch delivered would deliver that part again on the retry. For a [once notification](#sending-a-notification-once), the sender releases all claims of the batch when `sendMany()` throws, so a partial delivery is sent again.
 
-```php
+```php title="app/sms/src/SmsChannel.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Sms;
+
 use Marko\Notification\Contracts\BatchChannelInterface;
 use Marko\Notification\Contracts\ChannelInterface;
 use Marko\Notification\Contracts\NotifiableInterface;
@@ -527,7 +601,12 @@ class SmsChannel implements ChannelInterface, BatchChannelInterface
 The built-in `DatabaseChannel` implements `BatchChannelInterface` and persists multiple recipients via chunked multi-row INSERTs inside one transaction, so a batch is stored whole or not at all. It stamps `created_at` from the injected PSR-20 [`ClockInterface`](/docs/packages/clock/), so a test that passes a [`FakeClock`](/docs/packages/testing/#fakeclock) gets a known timestamp. The time is converted to the [database timezone](/docs/packages/database/#datetimes-and-timezones) (`database.timezone`, UTC by default) before it is written, whatever timezone the clock is in. The `id` of each row comes from core's [`UuidGeneratorInterface`](/docs/packages/core/#generating-uuids).
 
 ```php
-use Marko\Notification\Contracts\BatchChannelInterface;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Notification\Contracts;
+
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
 

@@ -29,6 +29,10 @@ The driver package you install is the one that runs. There is no setting to choo
 ## Configuration
 
 ```php title="config/pubsub.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -44,7 +48,14 @@ return [
 
 Inject `PublisherInterface` and call `publish()` with a channel name and a `Message`:
 
-```php
+```php title="app/shop/src/Service/OrderService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
+use App\Shop\Entity\Order;
 use Marko\PubSub\Message;
 use Marko\PubSub\PublisherInterface;
 
@@ -73,7 +84,13 @@ class OrderService
 
 Inject `SubscriberInterface`, call `subscribe()`, and iterate the returned `Subscription`:
 
-```php
+```php title="app/shop/src/Service/OrderListener.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
 use Marko\PubSub\SubscriberInterface;
 
 class OrderListener

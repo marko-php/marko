@@ -24,6 +24,10 @@ composer require marko/view marko/view-latte
 Configure via `config/vite.php`:
 
 ```php title="config/vite.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Core\Environment\AppEnvironment;
 
@@ -116,7 +120,13 @@ In development, the dev server answers an unknown path with a 404, so a wrong pa
 
 Inject `Vite` when you build HTML in PHP. `tags()` takes any number of entries, and `headTags()` still works for a single entry:
 
-```php
+```php title="app/web/src/Controller/LayoutController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Vite\Vite;
 
 readonly class LayoutController
@@ -196,6 +206,10 @@ It is also thrown, in any mode, when:
 ## API Reference
 
 ```php
+<?php
+
+declare(strict_types=1);
+
 namespace Marko\Vite;
 
 class Vite

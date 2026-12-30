@@ -18,6 +18,10 @@ It needs a session driver ([marko/session-file](/docs/packages/session-file/) or
 ## Configuration
 
 ```php title="config/forms.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     // Input fields that are never flashed back into the form after a failed
     // submission. Dot paths reach nested fields (for example 'user.password').
@@ -55,6 +59,12 @@ These are the defaults. Your own file only needs the keys you change. `fallback_
 The controller validates with `validateOrFail()`. On success it redirects as usual. On failure `ValidationErrorResponder` turns the `ValidationException` into the redirect back; the controller needs nothing extra:
 
 ```php title="app/account/src/Controller/RegisterController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Controller;
+
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Request;
@@ -177,6 +187,10 @@ To handle validation failures differently, register your own responder with a hi
 A form that sits open until the session expires posts a stale token. By default the user sees the bare `419` page. To send them back to the form instead, turn on the redirect:
 
 ```php title="config/forms.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'csrf_expired' => [
         'redirect' => true,
@@ -208,6 +222,12 @@ A failed CSRF check may be a forged cross-site post, so the old input is flashed
 To translate the message, replace the responder with a `#[Preference]` that overrides `message()`. The class is `readonly`, so the subclass must be too:
 
 ```php title="app/account/src/Forms/TranslatedExpiredCsrfTokenResponder.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Forms;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Forms\ExpiredCsrfTokenResponder;
 

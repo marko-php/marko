@@ -78,7 +78,13 @@ Override any value via environment variables (`LOG_HANDLERS`, `LOG_FORMATTER`, `
 
 Inject `LoggerInterface` and call level-specific methods:
 
-```php
+```php title="app/shop/src/Service/OrderService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
 use Marko\Log\Contracts\LoggerInterface;
 
 class OrderService
@@ -240,6 +246,10 @@ Config is compiled into the [discovery cache](/docs/packages/core/#deploying-to-
 Replace the default daily rotation with size-based rotation by binding the interface in your app module. The limit comes from `LOG_MAX_FILE_SIZE`:
 
 ```php title="app/logging/module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Log\File\Rotation\RotationStrategyInterface;
 use Marko\Log\File\Rotation\SizeRotation;
 
@@ -252,7 +262,13 @@ return [
 
 To fix the size in code instead, use a [Preference](/docs/packages/core/). A subclass that passes its own `maxSize` ignores `LOG_MAX_FILE_SIZE`:
 
-```php
+```php title="app/logging/src/Rotation/LargeFileRotation.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Logging\Rotation;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Log\File\Rotation\DailyRotation;
 use Marko\Log\File\Rotation\SizeRotation;
@@ -272,6 +288,12 @@ readonly class LargeFileRotation extends SizeRotation
 For JSON output, set `LOG_FORMATTER=json` --- the built-in `JsonFormatter` redacts the same keys as `LineFormatter` and safely encodes objects, exceptions and invalid UTF-8. When upgrading, note that JSON output now shows an object's public properties where it used to show the class name, line-format dates print as ISO-8601 strings, and more keys are redacted by default (`cookie`, and credential words inside longer keys). For any other format, implement `LogFormatterInterface`:
 
 ```php title="app/logging/src/CompactFormatter.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Logging;
+
 use Marko\Log\Contracts\LogFormatterInterface;
 use Marko\Log\LogRecord;
 
@@ -288,6 +310,10 @@ class CompactFormatter implements LogFormatterInterface
 Then bind the interface to it in your app module. The binding replaces the formatter for both built-in handlers, whatever `log.formatter` says:
 
 ```php title="app/logging/module.php"
+<?php
+
+declare(strict_types=1);
+
 use App\Logging\CompactFormatter;
 use Marko\Log\Contracts\LogFormatterInterface;
 
@@ -301,6 +327,8 @@ return [
 To change one of the built-in formatters instead, replace its class with a Preference. The module still passes it the `log.*` settings:
 
 ```php title="app/logging/src/PrefixedLineFormatter.php"
+<?php
+
 declare(strict_types=1);
 
 namespace App\Logging;
@@ -326,7 +354,13 @@ See [marko/log](/docs/packages/log/) for details.
 
 Implement `LogHandlerInterface` to write records somewhere new --- for example, a database table. The `Logger` has already applied the level threshold and built the record, so a handler only writes it:
 
-```php
+```php title="app/logging/src/Handler/DatabaseLogHandler.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Logging\Handler;
+
 use Marko\Log\Contracts\LogHandlerInterface;
 use Marko\Log\LogRecord;
 

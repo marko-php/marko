@@ -42,7 +42,8 @@ composer api:check -- origin/develop
 # Covers the src directory of every package, not tests, module.php or config files
 composer phpstan
 
-# Docs lint — fails on any Marko class in a README/docs PHP example that does not exist
+# Docs lint — fails on any Marko class in a README/docs PHP example that does not exist, and on
+# a whole-file example in the docs without <?php, strict types, or a namespace
 composer docs:lint
 
 # Everything the CI gate runs (tests + lint + static analysis + docs lint)
