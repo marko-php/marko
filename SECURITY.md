@@ -24,13 +24,14 @@ Before 1.0.0, a fix is released only for the newest version. Follow the [upgrade
 
 From 1.0.0 on:
 
-| Version | Security fixes |
-|---|---|
-| Newest release of the current major version | Yes |
-| Newest release of the previous major version | Yes, until the next major version is released |
-| Anything older | No |
+| Version | Bug fixes | Security fixes |
+|---|---|---|
+| Newest release of the current major version | Yes | Yes |
+| Newest release of the previous major version | Yes | Yes |
+| Newest release of the major version before that | No | Yes |
+| Anything older | No | No |
 
-A major version is released once a year, so each one gets security fixes for about two years.
+A major version is released once a year, so each one gets bug fixes for about two years and security fixes for about three. For example, 1.x stops getting bug fixes when 3.0 is released, and security fixes when 4.0 is released.
 
 A security fix can break compatibility in any release when there is no other way to close the problem. The release notes say so.
 
