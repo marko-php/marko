@@ -54,7 +54,7 @@ from typing import NoReturn
 import anthropic
 
 MODEL = "claude-opus-5-5"
-SENDER_NAME = "The Marko Knight"
+SENDER_NAME = "Sir Marko"
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 ACTIONS = ("announce", "repair", "reply")
 # Slack's read methods take form-encoded arguments; the write methods take a JSON body.

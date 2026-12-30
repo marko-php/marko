@@ -268,10 +268,10 @@ class MessageTest(unittest.TestCase):
             if element["type"] == "rich_text_section":
                 self.assertFalse(element["elements"][-1]["text"].endswith("\n"))
 
-    def test_message_posts_as_the_marko_knight(self) -> None:
+    def test_message_posts_as_sir_marko(self) -> None:
         payload = release_announce.message("0.14.0", "First.", [self.NOTES], False)
 
-        self.assertEqual("The Marko Knight", payload["username"])
+        self.assertEqual("Sir Marko", payload["username"])
 
     def test_message_keeps_the_other_post_options(self) -> None:
         payload = release_announce.message("0.14.0", "First.", [self.NOTES], True)
@@ -866,7 +866,7 @@ class SlackActionTest(unittest.TestCase):
 
     def bot_id_post(self, ts: str = "1.1", text: str = "<!channel> Marko 0.17.0 release\n\nOld text.", **extra: str) -> dict:
         """A post made with a custom username: a bot_message item with a bot_id and no user."""
-        return {"subtype": "bot_message", "bot_id": self.BOT_ID, "username": "The Marko Knight", "ts": ts, "text": text, **extra}
+        return {"subtype": "bot_message", "bot_id": self.BOT_ID, "username": "Sir Marko", "ts": ts, "text": text, **extra}
 
     def test_repair_finds_a_bot_message_post_that_has_a_bot_id_and_no_user(self) -> None:
         result = self.run_main(action="repair", history={"C1": [self.bot_id_post()]})
@@ -905,12 +905,23 @@ class SlackActionTest(unittest.TestCase):
         self.assertIn("#releases already has the 0.17.0 announcement, skipping", result.output)
         self.assertNotIn("chat.postMessage", self.methods(result))
 
+    def test_an_announcement_posted_under_the_old_name_is_still_found_as_the_bots_own(self) -> None:
+        old = self.bot_id_post(username="The Marko Knight")
+        bot = {"user_id": self.BOT, "bot_id": self.BOT_ID}
+
+        with mock.patch.object(release_announce, "slack", lambda *_: {"ok": True, "messages": [old]}):
+            posts = release_announce.bot_posts("C1", bot, "0.17.0")
+            posted = release_announce.already_posted("C1", bot, "0.17.0")
+
+        self.assertEqual([old], posts)
+        self.assertTrue(posted)
+
     def test_messages_of_another_bot_or_a_person_are_never_the_bots(self) -> None:
         text = "Marko 0.17.0 release"
         impostors = [
-            {"subtype": "bot_message", "bot_id": "BOTHER", "username": "The Marko Knight", "ts": "1.1", "text": text},
-            {"user": "U9", "username": "The Marko Knight", "ts": "2.2", "text": text},
-            {"username": "The Marko Knight", "ts": "3.3", "text": text},
+            {"subtype": "bot_message", "bot_id": "BOTHER", "username": "Sir Marko", "ts": "1.1", "text": text},
+            {"user": "U9", "username": "Sir Marko", "ts": "2.2", "text": text},
+            {"username": "Sir Marko", "ts": "3.3", "text": text},
         ]
         for name, bot in (
             ("user and bot id", {"user_id": self.BOT, "bot_id": self.BOT_ID}),
@@ -1248,7 +1259,7 @@ class SlackActionTest(unittest.TestCase):
                     "channel": "C1",
                     "thread_ts": "1.1",
                     "text": text,
-                    "username": "The Marko Knight",
+                    "username": "Sir Marko",
                     "unfurl_links": False,
                     "unfurl_media": False,
                 },
@@ -1256,7 +1267,7 @@ class SlackActionTest(unittest.TestCase):
                     "channel": "C2",
                     "thread_ts": "7.7",
                     "text": text,
-                    "username": "The Marko Knight",
+                    "username": "Sir Marko",
                     "unfurl_links": False,
                     "unfurl_media": False,
                 },
