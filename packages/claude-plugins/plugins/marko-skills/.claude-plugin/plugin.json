@@ -4,7 +4,7 @@
   "description": "Marko-specific skills (create-module, create-plugin, upgrade-marko) for Claude Code.",
   "author": {
     "name": "Marko Framework",
-    "email": "mark@shust.com"
+    "email": "mark@marko.build"
   },
   "homepage": "https://marko.dev",
   "repository": "https://github.com/marko-php/marko",

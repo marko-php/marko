@@ -4,7 +4,7 @@
   "description": "Official Marko framework Claude Code plugins.",
   "owner": {
     "name": "Mark Shust",
-    "email": "mark@shust.com"
+    "email": "mark@marko.build"
   },
   "plugins": [
     {
@@ -13,7 +13,7 @@
       "description": "Marko-specific skills (create-module, create-plugin, upgrade-marko) for Claude Code.",
       "author": {
         "name": "Mark Shust",
-        "email": "mark@shust.com"
+        "email": "mark@marko.build"
       },
       "category": "development"
     },
@@ -23,7 +23,7 @@
       "description": "Marko language server for Claude Code: config keys, templates, translations and attributes.",
       "author": {
         "name": "Mark Shust",
-        "email": "mark@shust.com"
+        "email": "mark@marko.build"
       },
       "category": "development"
     },
@@ -33,7 +33,7 @@
       "description": "Marko MCP server (codeindexer, docs-fts) for Claude Code.",
       "author": {
         "name": "Mark Shust",
-        "email": "mark@shust.com"
+        "email": "mark@marko.build"
       },
       "category": "development"
     }
