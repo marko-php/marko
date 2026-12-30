@@ -10,7 +10,13 @@ composer require marko/http-guzzle
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Service/ApiClient.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Http\Contracts\HttpClientInterface;
 
 class ApiClient

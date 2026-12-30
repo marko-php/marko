@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Tests\Support\DocsClassReference\DocsWholeExampleScanner;
 
 require_once __DIR__ . '/Support/DocsClassReference/DocsWholeExampleScanner.php';
+require_once __DIR__ . '/Support/DocsClassReference/runDocsLint.php';
 
 /*
  * Tests the whole-example check of `composer docs:lint` against fixtures. Tests
@@ -58,14 +59,12 @@ it('asks for strict types in any example that has an opening tag', function (): 
     ]);
 });
 
-it('checks docs pages and leaves READMEs alone', function (): void {
-    $packagesRoot = __DIR__ . '/Fixtures/DocsWholeExample/packages';
+it('checks docs pages, package READMEs, and the repository README', function (): void {
+    $result = runDocsLint('--docs-root=' . __DIR__ . '/Fixtures/DocsWholeExample/packages');
 
-    expect(DocsWholeExampleScanner::discoverDocsPages($packagesRoot))->toBe([
-        $packagesRoot . '/docs-markdown/docs/bare-class.md',
-        $packagesRoot . '/docs-markdown/docs/complete.md',
-        $packagesRoot . '/docs-markdown/docs/config-file.md',
-        $packagesRoot . '/docs-markdown/docs/opening-tag.md',
-        $packagesRoot . '/docs-markdown/docs/pieces.md',
-    ]);
+    expect($result['exitCode'])->toBe(1)
+        ->and($result['output'])
+        ->toContain('docs-markdown/docs/bare-class.md:3 has no namespace')
+        ->toContain('packages/demo/README.md:5 has no namespace')
+        ->toContain('DocsWholeExample/README.md:5 has no namespace');
 });

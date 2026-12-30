@@ -12,7 +12,14 @@ The included driver needs a Marko database driver, such as `marko/database-pgsql
 
 ## Quick Example
 
-```php
+```php title="app/blog/src/Service/PostFinder.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Service;
+
+use App\Blog\Entity\Post;
 use Marko\Search\Contracts\SearchDriverFactoryInterface;
 use Marko\Search\Value\SearchCriteria;
 use Marko\Search\Value\SearchResult;

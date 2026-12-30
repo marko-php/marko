@@ -12,8 +12,15 @@ Most applications install this via `marko/framework`.
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Core\Attributes\Preference;
+use Vendor\Package\OriginalService;
 
 #[Preference(replaces: OriginalService::class)]
 class MyService extends OriginalService

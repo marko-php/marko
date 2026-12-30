@@ -12,7 +12,13 @@ This automatically installs `marko/filesystem`, `marko/routing` and `marko/confi
 
 ## Quick Example
 
-```php
+```php title="app/reports/src/Service/ReportService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Reports\Service;
+
 use Marko\Filesystem\Contracts\FilesystemInterface;
 
 class ReportService

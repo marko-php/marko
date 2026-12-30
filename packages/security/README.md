@@ -14,7 +14,13 @@ You also need a session driver, such as `marko/session-file`, for the CSRF token
 
 `CsrfMiddleware` and `SecurityHeadersMiddleware` are registered globally, so every state-changing route is protected and every response carries security headers. Opt a route out explicitly:
 
-```php
+```php title="app/billing/src/Controller/WebhookController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing\Controller;
+
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Attributes\WithoutMiddleware;
 use Marko\Routing\Http\Response;

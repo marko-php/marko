@@ -12,7 +12,13 @@ Session guards need a session driver (such as `marko/session-file`). Login throt
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Controller/LoginController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\AuthManager;
 use Marko\Routing\Attributes\FromBody;
 use Marko\Routing\Attributes\Post;

@@ -8,7 +8,6 @@ use CompileError;
 use PhpToken;
 use RuntimeException;
 
-require_once __DIR__ . '/DocsClassReferenceScanner.php';
 require_once __DIR__ . '/MarkdownPhpBlocks.php';
 
 /**
@@ -21,20 +20,6 @@ require_once __DIR__ . '/MarkdownPhpBlocks.php';
  */
 class DocsWholeExampleScanner
 {
-    /**
-     * The pages under the docs-markdown docs tree. Package READMEs are not checked.
-     *
-     * @return list<string>
-     */
-    public static function discoverDocsPages(
-        string $packagesRoot,
-    ): array {
-        return array_values(array_filter(
-            DocsClassReferenceScanner::discoverMarkdownFiles($packagesRoot),
-            fn (string $file): bool => str_starts_with($file, $packagesRoot . '/docs-markdown/docs/'),
-        ));
-    }
-
     /**
      * @param list<string> $files
      * @return list<array{file: string, line: int, problem: string}>

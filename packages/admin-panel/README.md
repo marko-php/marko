@@ -12,7 +12,13 @@ You also need a template package matching your view engine: `marko/admin-panel-l
 
 ## Quick Example
 
-```php
+```php title="app/admin/src/Service/LayoutHelper.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Service;
+
 use Marko\AdminPanel\Menu\AdminMenuBuilderInterface;
 use Marko\AdminAuth\Entity\AdminUserInterface;
 

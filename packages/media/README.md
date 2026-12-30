@@ -10,7 +10,13 @@ composer require marko/media
 
 ## Quick Example
 
-```php
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
 use Marko\Media\Contracts\MediaManagerInterface;
 use Marko\Media\Value\UploadedFile;
 

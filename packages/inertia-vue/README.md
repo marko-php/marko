@@ -10,7 +10,13 @@ composer require marko/inertia-vue
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Controller/DashboardController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Inertia\Inertia;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;

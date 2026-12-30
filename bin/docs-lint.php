@@ -3,14 +3,13 @@
 declare(strict_types=1);
 
 /*
- * docs:lint — checks the fenced PHP code blocks of the Markdown files:
+ * docs:lint — checks the fenced PHP code blocks of the repository README, the
+ * package READMEs, and the docs pages:
  *
- * 1. In the repository README, a package README or a docs page, a `Marko\...`
- *    class that is referenced has to exist.
- * 2. In a docs page (docs-markdown/docs/), an example that is a whole file has to
- *    start with `<?php`, declare strict types, and have a namespace when it
- *    declares a class. See DocsWholeExampleScanner for what a whole file is.
- *    READMEs are not checked.
+ * 1. A `Marko\...` class that is referenced has to exist.
+ * 2. An example that is a whole file has to start with `<?php`, declare strict
+ *    types, and have a namespace when it declares a class. See
+ *    DocsWholeExampleScanner for what a whole file is.
  *
  * Classes resolve through the PSR-4 maps in packages/*\/composer.json (file
  * existence only, nothing is autoloaded), so the result depends only on the
@@ -57,7 +56,7 @@ if ($files === []) {
 
 $scanner = new DocsClassReferenceScanner($packagesRoot, ALLOWED_FICTIONAL_PREFIXES);
 $unresolved = $scanner->findUnresolved($files);
-$incomplete = new DocsWholeExampleScanner()->findProblems(DocsWholeExampleScanner::discoverDocsPages($docsRoot));
+$incomplete = new DocsWholeExampleScanner()->findProblems($files);
 
 $location = fn (array $problem): string => sprintf(
     '%s:%d',
@@ -95,6 +94,6 @@ if (
 }
 
 echo sprintf(
-    "docs:lint passed: %d Markdown files, every Marko class reference resolves and every whole-file example in the docs pages is complete.\n",
+    "docs:lint passed: %d Markdown files, every Marko class reference resolves and every whole-file example is complete.\n",
     count($files),
 );

@@ -46,7 +46,11 @@ $subscription = $subscriber->psubscribe('orders.*');
 
 The driver package you install is the one that runs; there is no setting to choose it. Every driver applies the channel prefix:
 
-```php
+```php title="config/pubsub.php"
+<?php
+
+declare(strict_types=1);
+
 // config/pubsub.php
 return [
     'prefix' => 'marko:',  // channel prefix (PUBSUB_PREFIX)
@@ -58,6 +62,12 @@ return [
 ### `PublisherInterface`
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\PubSub;
+
 interface PublisherInterface
 {
     public function publish(
@@ -70,6 +80,12 @@ interface PublisherInterface
 ### `SubscriberInterface`
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\PubSub;
+
 interface SubscriberInterface
 {
     public function subscribe(string ...$channels): Subscription;
@@ -80,6 +96,12 @@ interface SubscriberInterface
 ### `Message`
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\PubSub;
+
 readonly class Message
 {
     public function __construct(
@@ -93,6 +115,16 @@ readonly class Message
 ### `Subscription`
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\PubSub;
+
+use Generator;
+use IteratorAggregate;
+use Time\Duration;
+
 interface Subscription extends IteratorAggregate
 {
     /**

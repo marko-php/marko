@@ -10,7 +10,13 @@ composer require marko/media-gd
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Service/ImageService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Media\Contracts\ImageProcessorInterface;
 
 class ImageService

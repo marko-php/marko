@@ -16,7 +16,13 @@ LOG_HANDLERS=stream
 LOG_FORMATTER=json
 ```
 
-```php
+```php title="app/import/src/Service/ImportService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Import\Service;
+
 use Marko\Log\Contracts\LoggerInterface;
 
 class ImportService

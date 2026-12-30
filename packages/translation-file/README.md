@@ -12,7 +12,11 @@ This package provides the file-based implementation for `marko/translation`.
 
 ## Quick Example
 
-```php
+```php title="lang/en/messages.php"
+<?php
+
+declare(strict_types=1);
+
 // lang/en/messages.php
 return [
     'welcome' => 'Welcome to our site!',

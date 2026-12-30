@@ -10,7 +10,13 @@ composer require marko/redis
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Service/VisitCounter.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Redis\RedisConnectionFactoryInterface;
 
 class VisitCounter

@@ -12,7 +12,13 @@ Note: You typically install a driver package (like `marko/encryption-openssl`) w
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Service/TokenService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Encryption\Contracts\EncryptorInterface;
 
 class TokenService

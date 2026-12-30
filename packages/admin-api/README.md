@@ -12,7 +12,13 @@ Requires `marko/admin` and `marko/admin-auth`.
 
 ## Quick Example
 
-```php
+```php title="app/shop/src/Controller/OrderApiController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Controller;
+
 use Marko\AdminApi\ApiResponse;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\Routing\Attributes\Get;

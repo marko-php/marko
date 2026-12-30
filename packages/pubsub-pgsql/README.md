@@ -46,7 +46,11 @@ $subscription->cancel();
 
 Publish configuration in `config/pubsub-pgsql.php`:
 
-```php
+```php title="config/pubsub-pgsql.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'host'     => '127.0.0.1',
     'port'     => 5432,

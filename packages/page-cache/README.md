@@ -12,7 +12,13 @@ Note: This package defines contracts only --- install a driver such as `marko/pa
 
 ## Quick Example
 
-```php
+```php title="app/catalog/src/Controller/ProductController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Controller;
+
 use Marko\PageCache\Attributes\Cacheable;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;

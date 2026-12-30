@@ -12,7 +12,13 @@ You also need a cache driver, such as `marko/cache-file`.
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Controller/LoginController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\RateLimiter\Attributes\RateLimit;
 use Marko\RateLimiter\Middleware\RateLimitMiddleware;
 use Marko\Routing\Attributes\Middleware;
