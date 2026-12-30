@@ -371,6 +371,10 @@ $loaded->startsAt->getTimezone()->getName(); // 'UTC'
 The database timezone defaults to UTC. Set the optional `timezone` key to change it:
 
 ```php title="config/database.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     // ...driver, host, port, database, username, password
     'timezone' => 'UTC',
@@ -519,6 +523,12 @@ public Money $total;
 `#[Timestamps]` on an entity fills its creation and update times:
 
 ```php title="app/blog/src/Entity/Comment.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Entity;
+
 use DateTimeImmutable;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
@@ -606,7 +616,13 @@ composer require marko/encryption-openssl
 
 `#[Hidden]` keeps a public property out of JSON. The property is left out wherever its entity is written as JSON:
 
-```php
+```php title="app/billing/src/Entity/Account.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing\Entity;
+
 use Marko\Core\Attributes\Hidden;
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
@@ -646,6 +662,16 @@ Objects that are not entities can use the attribute too. See [Hidden Properties]
 Any module can add columns to another module's entity table without touching the original entity class. Declare a plain `Entity` subclass with `#[Table(extends: ParentEntity::class)]` — the framework merges its columns/indexes/foreign-keys into the parent's table schema and hydrates the extender from the same row as a *companion* on the parent entity.
 
 ```php title="vendor/acme/auth/src/Entity/User.php"
+<?php
+
+declare(strict_types=1);
+
+namespace Acme\Auth\Entity;
+
+use Marko\Database\Attributes\Column;
+use Marko\Database\Attributes\Table;
+use Marko\Database\Entity\Entity;
+
 #[Table(name: 'users')]
 class User extends Entity
 {
@@ -658,6 +684,17 @@ class User extends Entity
 ```
 
 ```php title="app/billing/src/Entity/UserBilling.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing\Entity;
+
+use Acme\Auth\Entity\User;
+use Marko\Database\Attributes\Column;
+use Marko\Database\Attributes\Table;
+use Marko\Database\Entity\Entity;
+
 #[Table(extends: User::class)]
 class UserBilling extends Entity
 {
@@ -2107,7 +2144,13 @@ Retrying has one trade-off. If the reply to a statement was lost, the statement 
 
 Nothing is retried, because the transaction ended on the server with the session. The statement that found the loss throws `LostConnectionException`, and the connection is marked lost. Until you roll back every open level, each further statement, `commit()`, nested `beginTransaction()` and `lastInsertId()` throws `LostConnectionException` without sending any SQL. `rollback()` sends no SQL on a lost transaction. A `commit()` that throws this way also closes its level, as a failed commit always does, so don't call `rollback()` for that level again. `transaction()` rolls back by itself when the callback throws. Once every level is closed, the next statement reconnects.
 
-```php
+```php title="app/billing/src/Service/LedgerService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing\Service;
+
 use Marko\Database\Connection\TransactionInterface;
 use Marko\Database\Exceptions\LostConnectionException;
 
@@ -2623,7 +2666,17 @@ The shortened name is the same on every run and on both drivers, and two long na
 
 `name:` is optional on `#[Index]` and `#[ForeignKey]`, and it is the last parameter. Leave it out and Marko derives the name above, scoped to the table, so two entities never collide by accident:
 
-```php
+```php title="app/blog/src/Entity/Post.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Entity;
+
+use Marko\Database\Attributes\Index;
+use Marko\Database\Attributes\Table;
+use Marko\Database\Entity\Entity;
+
 #[Table('posts')]
 #[Index(['status', 'created_at'])]                  // posts_status_created_at_index
 #[Index(['slug'], unique: true)]                    // posts_slug_unique
@@ -2724,6 +2777,16 @@ The entities that ship with Marko (`marko/admin-auth`, `marko/authentication-dat
 Add `where:` to `#[Index]` to create a partial index. The predicate is raw SQL, copied into the `CREATE INDEX` statement:
 
 ```php title="app/catalog/src/Entity/Show.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Entity;
+
+use Marko\Database\Attributes\Index;
+use Marko\Database\Attributes\Table;
+use Marko\Database\Entity\Entity;
+
 #[Table('shows')]
 #[Index(['status'], where: "status = 'live'", name: 'shows_live_idx')]
 class Show extends Entity
@@ -2741,6 +2804,15 @@ Indexes are matched by name. Changing an existing index's `where:` (or columns) 
 Indexes the entity cannot express (expression, GIN/GiST, covering indexes) belong in a hand-written migration. Tell the diff to leave them alone, per table:
 
 ```php title="app/catalog/src/Entity/Show.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Entity;
+
+use Marko\Database\Attributes\Table;
+use Marko\Database\Entity\Entity;
+
 #[Table('shows', unmanagedIndexes: ['shows_search_gin_idx'])]
 class Show extends Entity
 {
@@ -2751,6 +2823,10 @@ class Show extends Entity
 or project-wide, in `config/database.php`:
 
 ```php title="config/database.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     // ...driver, host, port, database, username, password
     'migrations' => [
@@ -2807,6 +2883,10 @@ composer require marko/database-pgsql
 3. Update your database config:
 
 ```php title="config/database.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'driver' => 'pgsql',
     'host' => '127.0.0.1',
@@ -2867,7 +2947,13 @@ A wire-compatible variant inherits the parent's `ConnectionInterface` and `Conne
 
 A driver package also binds `Marko\Database\Testing\DatabaseCreatorInterface`. `marko/testing` uses it to create the database of each worker in a `pest --parallel` run (see [Parallel runs](/docs/packages/testing/#parallel-runs)). The pgsql, mysql and sqlite drivers bind one. A driver package of your own extends `Marko\Database\Testing\AbstractDatabaseCreator` and binds it, or `TestDatabase` throws under a parallel run.
 
-```php
+```php title="src/Testing/AcmeDatabaseCreator.php"
+<?php
+
+declare(strict_types=1);
+
+namespace Acme\Database\Testing;
+
 use Marko\Database\Config\DatabaseConfig;
 use Marko\Database\Testing\AbstractDatabaseCreator;
 
@@ -2886,6 +2972,11 @@ readonly class AcmeDatabaseCreator extends AbstractDatabaseCreator
 ```
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
+use Acme\Database\Testing\AcmeDatabaseCreator;
 use Marko\Database\Testing\DatabaseCreatorInterface;
 
 return [

@@ -21,7 +21,13 @@ Note: You typically install an implementation package (like `marko/translation-f
 
 Inject `TranslatorInterface` and call `get()` with a dot-notation key:
 
-```php
+```php title="app/web/src/Controller/WelcomeController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Translation\Contracts\TranslatorInterface;
 
 readonly class WelcomeController
@@ -64,6 +70,10 @@ $this->translator->choice(
 Plural strings use pipe-separated labeled forms:
 
 ```php title="lang/en/messages.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'items' => 'zero:No items|one:One item|other::count items',
 ];
@@ -101,7 +111,13 @@ $greeting = $this->translator->get(
 
 The `TranslationConfig` class provides typed access to translation configuration values:
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Translation\Config\TranslationConfig;
 
 class MyService
@@ -122,7 +138,13 @@ class MyService
 
 Replace the `Translator` with a custom implementation via [Preferences](/docs/packages/core/):
 
-```php
+```php title="app/web/src/Translation/MyTranslator.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Translation;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Translation\Translator;
 

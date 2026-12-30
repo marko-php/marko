@@ -99,12 +99,32 @@ Observers are discovered automatically from module `src/` directories — no man
 
 When multiple observers listen to the same event, they run by priority (higher values first). Use the `priority` parameter to control order:
 
-```php
+```php title="app/blog/src/Observer/HighPriorityObserver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Observer;
+
+use App\Blog\Events\Post\PostCreated;
+use Marko\Core\Attributes\Observer;
+
 #[Observer(event: PostCreated::class, priority: 10)]
 class HighPriorityObserver
 {
     public function handle(PostCreated $event): void { /* ... */ }
 }
+```
+
+```php title="app/blog/src/Observer/DefaultPriorityObserver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Observer;
+
+use App\Blog\Events\Post\PostCreated;
+use Marko\Core\Attributes\Observer;
 
 #[Observer(event: PostCreated::class, priority: 0)]
 class DefaultPriorityObserver
@@ -117,7 +137,14 @@ class DefaultPriorityObserver
 
 Add `async: true` to push the observer to the queue instead of running it inline. The event is serialized, dispatched as an `AsyncObserverJob`, and executed by a queue worker. The worker resolves the observer from the container so all normal constructor injection works.
 
-```php
+```php title="app/blog/src/Observer/SendPostNotification.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Observer;
+
+use App\Blog\Events\Post\PostCreated;
 use Marko\Core\Attributes\Observer;
 
 #[Observer(event: PostCreated::class, async: true)]

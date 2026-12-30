@@ -17,7 +17,13 @@ composer require marko/api
 
 Extend `JsonResource` and implement `toArray()` to define the field mapping:
 
-```php
+```php title="app/blog/src/Resource/PostResource.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Resource;
+
 use Marko\Api\Resource\JsonResource;
 
 class PostResource extends JsonResource
@@ -42,7 +48,15 @@ A resource reads the properties itself, so it can include a property marked [`#[
 
 Call `toResponse()` to get a `Response` with the data wrapped in `{"data": {...}}`:
 
-```php
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
+use App\Blog\Repository\PostRepository;
+use App\Blog\Resource\PostResource;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
 
@@ -82,7 +96,15 @@ The response body:
 
 Pass an array of items and the resource class to `ResourceCollection`. Chain `withPagination()` to append pagination meta automatically:
 
-```php
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
+use App\Blog\Repository\PostRepository;
+use App\Blog\Resource\PostResource;
 use Marko\Api\Resource\ResourceCollection;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
@@ -161,7 +183,13 @@ return Response::json([
 
 Use `when()` to include a field only when a condition is true. When false, the field is omitted entirely from the response:
 
-```php
+```php title="app/blog/src/Resource/PostResource.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Resource;
+
 use Marko\Api\Resource\JsonResource;
 
 class PostResource extends JsonResource
@@ -188,7 +216,13 @@ When `isEditable` is `false`, `edit_url` does not appear in the output at all.
 
 Use `missing()` as a sentinel to unconditionally exclude a field. This is useful when building resources dynamically:
 
-```php
+```php title="app/blog/src/Resource/PostResource.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Resource;
+
 use Marko\Api\Resource\JsonResource;
 
 class PostResource extends JsonResource
@@ -215,7 +249,13 @@ class PostResource extends JsonResource
 - A resource or a `ResourceCollection` nested in other response data, a list or a [paginator](/docs/packages/pagination/) is written in its own form, the same as `toResponse()` gives. The `data` key, and the `meta` from `withPagination()` and `additional()`, are only added by `toResponse()`. This also applies to Inertia props, broadcasts, webhooks and plain `json_encode()`.
 - Filtering recurses into nested plain arrays. Hidden entries removed from a list are re-indexed, so the list still encodes as a JSON array.
 
-```php
+```php title="app/blog/src/Resource/UserResource.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Resource;
+
 use Marko\Api\Resource\JsonResource;
 use Marko\Api\Resource\ResourceCollection;
 
@@ -249,7 +289,13 @@ Resources whose `toArray()` contain each other without end never finish. Leave o
 
 To change the resource response format application-wide, put it in an abstract base class and extend that from your resources instead of `JsonResource`. A [Preference](/docs/packages/core/) has no effect on `JsonResource` or `ResourceCollection`: your code creates them with `new`, not through the container.
 
-```php
+```php title="app/api/src/Resource/WrappedJsonResource.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Api\Resource;
+
 use Marko\Api\Resource\JsonResource;
 use Marko\Routing\Http\Response;
 
@@ -270,6 +316,13 @@ abstract class WrappedJsonResource extends JsonResource
 ### JsonResource (abstract)
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Api\Resource;
+
+use JsonSerializable;
 use Marko\Api\Contracts\ResourceInterface;
 use Marko\Api\Value\ConditionalValue;
 use Marko\Api\Value\MissingValue;
@@ -294,6 +347,13 @@ abstract class JsonResource implements ResourceInterface, JsonSerializable
 ### ResourceCollection
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Api\Resource;
+
+use JsonSerializable;
 use Marko\Api\Contracts\ResourceCollectionInterface;
 use Marko\Pagination\Contracts\PaginatorInterface;
 use Marko\Routing\Http\Response;
@@ -315,6 +375,12 @@ class ResourceCollection implements ResourceCollectionInterface, JsonSerializabl
 ### ResourceInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Api\Contracts;
+
 use Marko\Routing\Http\Response;
 
 interface ResourceInterface
@@ -327,6 +393,12 @@ interface ResourceInterface
 ### ResourceCollectionInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Api\Contracts;
+
 use Marko\Pagination\Contracts\PaginatorInterface;
 use Marko\Routing\Http\Response;
 
@@ -350,6 +422,14 @@ public function jsonSerialize(): mixed
 ### ConditionalValue
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Api\Value;
+
+use JsonSerializable;
+
 readonly class ConditionalValue implements JsonSerializable
 {
     public function __construct(
@@ -364,6 +444,14 @@ readonly class ConditionalValue implements JsonSerializable
 ### MissingValue
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Api\Value;
+
+use JsonSerializable;
+
 class MissingValue implements JsonSerializable
 {
     public function jsonSerialize(): never; // throws ApiResourceException
@@ -373,7 +461,12 @@ class MissingValue implements JsonSerializable
 ### ApiResourceException
 
 ```php
-use Marko\Api\Exceptions\ApiResourceException;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Api\Exceptions;
+
 use Marko\Core\Exceptions\MarkoException;
 
 class ApiResourceException extends MarkoException

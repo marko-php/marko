@@ -16,6 +16,10 @@ composer require marko/cache-redis
 This automatically installs `marko/cache`, [`marko/redis`](/docs/packages/redis/) (which brings `predis/predis`), and [`marko/encryption`](/docs/packages/encryption/). A non-empty `encryption.key` is required; reads and writes throw `Marko\Cache\Exceptions\TamperedCacheValueException` if the key is empty, an entry in `encryption.previous_keys` is malformed, or a stored value's HMAC does not verify with the current key or a listed previous key (see [Rotating the Key](/docs/packages/encryption/#rotating-the-key)). Values are signed by the shared [`CacheValueSigner`](/docs/packages/cache/#cachevaluesigner) from `marko/cache`.
 
 ```php title="config/encryption.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -34,6 +38,10 @@ marko encryption:key --write
 Installing the package binds `CacheInterface` to the Redis driver; there is no driver setting. The default lifetime comes from `config/cache.php`:
 
 ```php title="config/cache.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'default_ttl' => 3600,
 ];
@@ -42,6 +50,10 @@ return [
 The package ships `config/cache-redis.php`. It names the [`marko/redis`](/docs/packages/redis/) connection to use and the key prefix; the connection settings themselves live in `config/redis.php`. No hand-written binding is needed:
 
 ```php title="config/cache-redis.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -62,6 +74,10 @@ Set `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_DATABASE` and `REDIS_SC
 To keep the cache on its own database (what `REDIS_CACHE_DATABASE` used to do), add a `cache` connection and point the cache at it:
 
 ```php title="config/redis.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -79,6 +95,10 @@ return [
 ```
 
 ```php title="config/cache-redis.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -97,7 +117,13 @@ The connection opens on first use. If the connection cannot be opened (the serve
 
 Once configured, inject `CacheInterface` as usual --- the Redis driver is used automatically:
 
-```php
+```php title="app/web/src/Service/SessionStore.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Cache\Contracts\CacheInterface;
 use Time\Duration;
 

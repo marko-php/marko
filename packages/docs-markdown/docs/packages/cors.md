@@ -20,6 +20,10 @@ composer require marko/cors
 All options are set via environment variables and default values are defined in `config/cors.php`:
 
 ```php title="config/cors.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -152,6 +156,12 @@ Processes the request: checks `paths` and the `Origin` header, answers preflight
 ### CorsConfig
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Cors\Config;
+
 use Marko\Config\Attributes\ConfigSection;
 use Marko\Config\Attributes\ListOf;
 

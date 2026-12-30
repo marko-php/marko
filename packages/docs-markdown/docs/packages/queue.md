@@ -35,6 +35,10 @@ Without it, every other job works as usual, and pushing a unique job throws a `Q
 `marko/queue` requires [`marko/encryption`](/docs/packages/encryption/) and a non-empty `encryption.key` in your config. Job payloads are HMAC-signed when enqueued and verified before deserialization; if the key is empty, a previous key is malformed, or the signature does not match, a `SerializationException` is thrown loudly. New jobs are signed with the current key. A job signed with a key in `ENCRYPTION_PREVIOUS_KEYS` is also accepted (see [Rotating the Key](/docs/packages/encryption/#rotating-the-key)).
 
 ```php title="config/encryption.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -109,7 +113,13 @@ See [Jobs Take Services in handle()](/docs/guides/upgrading/0-17/#jobs-take-serv
 
 Extend the `Job` base class and implement `handle()`:
 
-```php
+```php title="app/account/src/Job/SendWelcomeEmail.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Job;
+
 use Marko\Queue\Job;
 
 class SendWelcomeEmail extends Job
@@ -127,7 +137,13 @@ class SendWelcomeEmail extends Job
 
 By default a job is attempted `queue.max_attempts` times (see [Configuration](#configuration)). Override `maxAttempts` on a job to give it its own limit. The property is `?int`: `null` (the default on `Job`) means "use the config value".
 
-```php
+```php title="app/catalog/src/Job/ImportProducts.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Job;
+
 use Marko\Queue\Job;
 
 class ImportProducts extends Job
@@ -155,7 +171,13 @@ The backoff is how many seconds the worker waits before a failed job runs again.
 | `list<int>` | The delay per attempt: the first entry after attempt 1 fails, the second after attempt 2, and so on. The last value repeats once the list runs out |
 | `null` | Fall through: a job with `null` uses `queue.backoff`, and `queue.backoff => null` uses `2^attempts * 10` seconds (20, 40, 80, ...). The built-in curve is capped at 24 hours (86400 seconds): attempt 13 waits 81920 seconds, and attempt 14 and above wait 24 hours. Values you set yourself are not capped |
 
-```php
+```php title="app/shop/src/Job/DeliverPartnerWebhook.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Job;
+
 use Marko\Queue\Job;
 
 class DeliverPartnerWebhook extends Job
@@ -207,7 +229,13 @@ Counting attempts is the wrong measure for a job that polls or waits on somethin
 
 **Retry deadline.** Implement `RetryUntilInterface` to retry until a time instead of for a number of attempts. While the deadline is ahead, the attempt limit is ignored, so the job may release itself as often as it needs:
 
-```php
+```php title="app/video/src/Job/WaitForRender.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Video\Job;
+
 use DateTimeImmutable;
 use Marko\Queue\Job;
 use Marko\Queue\RetryUntilInterface;
@@ -265,7 +293,13 @@ A job that threw is failed with its own exception, and the reason it wasn't retr
 
 Extending `Job` is the recommended way to write a job. A class that implements `JobInterface` itself must declare every property and method of the interface (see [JobInterface](#jobinterface)), including the per-job state above, and a public `handle()`:
 
-```php
+```php title="app/web/src/Job/CustomJob.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Job;
+
 use DateTimeImmutable;
 use Marko\Core\Time\Durations;
 use Marko\Queue\JobInterface;
@@ -349,7 +383,13 @@ class CustomJob implements JobInterface
 
 If your job needs a service (like a mailer or repository), type-hint it on `handle()` instead of serializing it. The container resolves each parameter for that call only, so the job keeps nothing but its own data:
 
-```php
+```php title="app/shop/src/Job/SendOrderEmail.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Job;
+
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Message;
 use Marko\Queue\Job;
@@ -454,7 +494,13 @@ How each caller reacts:
 
 Implement `FailableJobInterface` to put domain state back when a job gives up, so records don't stay stuck in an in-progress state:
 
-```php
+```php title="app/video/src/Job/RegenerateTranscript.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Video\Job;
+
 use Marko\Log\Contracts\LoggerInterface;
 use Marko\Queue\FailableJobInterface;
 use Marko\Queue\Job;
@@ -502,7 +548,14 @@ The worker and the sync driver both run jobs through `JobRunner`, so the process
 
 Inject `QueueInterface` and push jobs:
 
-```php
+```php title="app/account/src/Service/RegistrationService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Service;
+
+use App\Account\Job\SendWelcomeEmail;
 use Marko\Queue\QueueInterface;
 use Time\Duration;
 
@@ -550,7 +603,13 @@ Only these jobs need [`marko/cache`](/docs/packages/cache/). Checking "is a copy
 composer require marko/cache marko/cache-redis
 ```
 
-```php
+```php title="app/video/src/Job/ProposeStyleJob.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Video\Job;
+
 use Marko\Queue\Job;
 use Marko\Queue\UniqueJobInterface;
 use Marko\Queue\UniqueUntil;
@@ -760,7 +819,13 @@ $reason = $worker->work(
 
 A job that needs a different timeout from the rest sets `$timeout`. The worker uses it instead of `--timeout` / `queue.timeout`, whether it is shorter or longer; `0` turns the timeout off for that job, and `null` (the default) uses the worker's value. `$timeout` and `$backoff` stay ints in seconds, not `Duration` values: a property default cannot be a `Duration`, and these properties are stored in the payload of queued jobs, so jobs queued or failed before an upgrade still load and run.
 
-```php
+```php title="app/video/src/Job/RenderVideo.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Video\Job;
+
 use Marko\Queue\Job;
 
 class RenderVideo extends Job
@@ -798,7 +863,13 @@ The memory, job-count and run-time limits are stop conditions: classes that impl
 
 To stop on something else, implement the interface and pass it through `stopConditions`. Conditions run in order after the built-in ones:
 
-```php
+```php title="app/maintenance/src/Queue/MaintenanceStopCondition.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Maintenance\Queue;
+
 use Marko\Queue\WorkerOptions;
 use Marko\Queue\WorkerRunState;
 use Marko\Queue\WorkerStopConditionInterface;
@@ -915,7 +986,14 @@ $worker->work(queues: ['high', 'default', 'low']);
 
 `marko/queue` binds `Marko\Core\Event\AsyncObserverDispatcherInterface` to `QueueAsyncObserverDispatcher`. Installing the package and a driver is all it takes for `#[Observer(async: true)]` observers to be queued instead of run during the request:
 
-```php
+```php title="app/shop/src/Observer/SendShippingEmail.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Observer;
+
+use App\Shop\Event\OrderShipped;
 use Marko\Core\Attributes\Observer;
 
 #[Observer(event: OrderShipped::class, async: true)]
@@ -985,6 +1063,10 @@ Drivers that schedule delayed or reserved jobs, such as [`marko/queue-database`]
 Queue behavior is controlled by `config/queue.php`:
 
 ```php title="config/queue.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'queue'        => 'default',
     'retry_after'  => 90,           // seconds before a reserved-but-unfinished job is reclaimed
@@ -1010,7 +1092,13 @@ return [
 
 The `QueueConfig` class provides typed access to these values:
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Queue\QueueConfig;
 
 class MyService
@@ -1038,6 +1126,10 @@ class MyService
 `retry_after` is how long a reservation lasts, so it has to outlast the longest job on the queue. When one queue runs hour-long jobs next to a queue of short ones, give that queue its own `retry_after` instead of raising the global one, so a crashed short job is still reclaimed quickly:
 
 ```php title="config/queue.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'retry_after' => 90,
     'queues' => [

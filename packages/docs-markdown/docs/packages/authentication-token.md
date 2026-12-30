@@ -18,6 +18,10 @@ An API that only uses token guards needs no session driver.
 Override defaults in `config/authentication-token.php`:
 
 ```php title="config/authentication-token.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     // Default lifetime, in days, of a token created without expiresAt.
     // A positive integer, or null for tokens that never expire.
@@ -30,6 +34,10 @@ return [
 To issue tokens that never expire by default, set it to `null`:
 
 ```php title="config/authentication-token.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'token_expiration_days' => null,
 ];
@@ -38,6 +46,10 @@ return [
 Any other value (`0`, a negative number, text such as `'thirty'`) stops the boot with a `ConfigException`. To drive the value from the environment, read it with `Env::int()`, which returns a real integer and enforces the minimum:
 
 ```php title="config/authentication-token.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -52,7 +64,13 @@ return [
 
 Inject `TokenManager` and call `createToken()`. Capture `plainTextToken` immediately --- it is never retrievable again.
 
-```php title="ApiTokenController.php"
+```php title="app/api/src/Controller/ApiTokenController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Api\Controller;
+
 use DateTimeImmutable;
 use Marko\AuthenticationToken\Service\TokenManager;
 use Marko\Authentication\AuthenticatableInterface;
@@ -109,6 +127,10 @@ The `expiresAt` parameter is optional. Without it, the token expires `token_expi
 Installing the package registers the `token` guard driver with `AuthManager` (through `GuardDriverRegistry`, from the package's `module.php` `boot` callback). Any guard configured with `'driver' => 'token'` resolves to `Marko\AuthenticationToken\Guard\TokenGuard`, so `AuthManager::guard()`, `GuardInterface`, `AuthMiddleware`, `#[Can]` and the `Gate` all use it, with expiry enforced. Point a guard at the driver in `config/authentication.php`:
 
 ```php title="config/authentication.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'default' => [
         'guard' => 'api',
@@ -140,7 +162,13 @@ Authorization: Bearer <plain-text-token>
 
 `TokenGuard` hashes the token, looks it up in `personal_access_tokens`, rejects it once `expires_at` has passed, and resolves the user through the configured user provider by `tokenable_id`. The resolved user must be an instance of the token's `tokenable_type` (the class the token was issued for, or a subclass of it); otherwise the request is a guest, so a token issued for a `Customer` with id 1 never authenticates an `AdminUser` with id 1. Point each token guard at the provider for the model its tokens are issued to. `expires_at` and `created_at` are written by `TokenManager` and read by `TokenGuard` in the [database timezone](/docs/packages/database/#datetimes-and-timezones) (`database.timezone`, UTC by default), so an expiry passed in any timezone is honoured to the second whatever the server's PHP default timezone. Protect routes with `AuthMiddleware` on the token guard:
 
-```php title="ApiController.php"
+```php title="app/api/src/Controller/ApiController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Api\Controller;
+
 use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Middleware\AuthMiddleware;
@@ -251,7 +279,13 @@ The package dispatches token lifecycle [events](/docs/concepts/events/) through 
 
 All events live in `Marko\AuthenticationToken\Event`.
 
-```php title="NotifyNewTokenObserver.php"
+```php title="app/api/src/Observer/NotifyNewTokenObserver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Api\Observer;
+
 use Marko\AuthenticationToken\Event\TokenCreatedEvent;
 use Marko\Core\Attributes\Observer;
 
@@ -266,7 +300,13 @@ class NotifyNewTokenObserver
 }
 ```
 
-```php title="ThrottleBadTokensObserver.php"
+```php title="app/api/src/Observer/ThrottleBadTokensObserver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Api\Observer;
+
 use Marko\AuthenticationToken\Event\TokenAuthenticationFailedEvent;
 use Marko\Core\Attributes\Observer;
 

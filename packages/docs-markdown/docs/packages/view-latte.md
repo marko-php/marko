@@ -18,6 +18,10 @@ This automatically installs `marko/view`. Note: `marko/view-latte` conflicts wit
 Configure via the `view` config key. Settings from `marko/view` (`cache_directory`, `auto_refresh`) apply to all drivers. The following are Latte-specific defaults:
 
 ```php title="config/view.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'cache_directory' => 'storage/views', // relative to the project root; created 0700
     'auto_refresh' => true,  // false in production, with view:cache on deploy

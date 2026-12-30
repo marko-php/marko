@@ -23,6 +23,10 @@ The driver package you install decides where sessions are stored. There is no se
 ## Configuration
 
 ```php title="config/session.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'lifetime' => 120, // minutes
     'expire_on_close' => false,
@@ -42,7 +46,13 @@ return [
 
 The `SessionConfig` class provides typed access to all configuration values as public properties:
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Session\Config\SessionConfig;
 
 class MyService
@@ -114,7 +124,13 @@ $this->session->flash()->has('error'); // false
 
 Many actions end the same way: do something, then tell the user. `MessageResponderInterface` does that in one call:
 
-```php title="PostController.php"
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Response;
 use Marko\Session\Contracts\MessageResponderInterface;
@@ -273,6 +289,12 @@ This matters for [`marko/page-cache`](/docs/packages/page-cache/): responses car
 Because the session middleware is global, every matched route starts a session by default. It reads the session file or row, and writes it back for visitors who already have a session. A JSON API, a webhook receiver or a health check doesn't need any of that. Skip the middleware with [`#[WithoutMiddleware]`](/docs/packages/routing/#skipping-middleware), on one route or on a whole controller:
 
 ```php title="app/api/src/Controller/ShowApiController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Api\Controller;
+
 use App\Api\Repository\ShowRepository;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\RoutePrefix;
@@ -294,6 +316,19 @@ class ShowApiController
         return Response::json($this->showRepository->findOrFail($id));
     }
 }
+```
+
+```php title="app/web/src/Controller/HealthController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
+use Marko\Routing\Attributes\Get;
+use Marko\Routing\Attributes\WithoutMiddleware;
+use Marko\Routing\Http\Response;
+use Marko\Session\Middleware\SessionMiddleware;
 
 class HealthController
 {
@@ -349,7 +384,13 @@ PHP rolls the `gc_probability`/`gc_divisor` dice only when a session starts. Bec
 
 Replace `Session` via [Preferences](/docs/packages/core/) to add custom behavior (e.g., logging, encryption):
 
-```php
+```php title="app/web/src/Session/AuditedSession.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Session;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Session\Session;
 
@@ -523,6 +564,12 @@ To store sessions somewhere else, implement `SessionHandlerInterface` and bind i
 - `update(string $id, string $data): bool` --- replace the payload and refresh the expiry of a session that still exists, and return `true`. When the store no longer holds the ID, create nothing and return `false`. Marko calls it instead of `write()` for every session the request resumed; `write()` only gets new IDs. Checking and writing must be one atomic step (an SQL `UPDATE`, Redis `SET ... XX`), not a `validateId()` followed by a `write()`, or a session destroyed in between comes back. Throw when the storage fails; `false` only means the session is gone.
 
 ```php title="app/sessions/src/Handler/RedisSessionHandler.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Sessions\Handler;
+
 use Marko\Core\Time\Durations;
 use Marko\Session\Config\SessionConfig;
 use Marko\Session\Contracts\SessionHandlerInterface;

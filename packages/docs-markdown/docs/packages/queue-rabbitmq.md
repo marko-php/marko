@@ -20,6 +20,10 @@ This automatically installs `marko/queue` and `php-amqplib/php-amqplib`. A non-e
 Installing the package binds `QueueInterface`, `FailedJobRepositoryInterface`, a shared `RabbitmqConnection` and the `ExchangeConfig` from `config/queue-rabbitmq.php`. No hand-written bindings are needed. Set the environment variables, or override the file in your app:
 
 ```php title="config/queue-rabbitmq.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -58,6 +62,10 @@ The default queue name comes from `queue.queue` in [`marko/queue`](/docs/package
 To enable TLS, set `tls` to an array. Peer and host name verification are on by default; add SSL context options as needed:
 
 ```php title="config/queue-rabbitmq.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     // ...
     'port' => 5671,
@@ -96,7 +104,13 @@ The connection opens on the first call to `channel()`. Credentials are checked e
 
 To change how the AMQP connection is made, extend `RabbitmqConnection` with a Preference and override `createConnection()`, for example to turn on heartbeats:
 
-```php
+```php title="app/shop/src/Queue/HeartbeatRabbitmqConnection.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Queue;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Queue\Rabbitmq\RabbitmqConnection;
 use PhpAmqpLib\Connection\AbstractConnection;
@@ -132,7 +146,15 @@ If your replacement has its own constructor, keep the configured parameter names
 
 Use `QueueInterface` as usual --- the RabbitMQ driver handles persistent message publishing and dead-letter routing transparently:
 
-```php
+```php title="app/shop/src/Service/OrderProcessor.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
+use App\Shop\Job\ProcessPayment;
+use App\Shop\Job\SendReceipt;
 use Marko\Queue\QueueInterface;
 use Time\Duration;
 
@@ -237,7 +259,12 @@ Reads fetch every message without acknowledging it, then requeue them all with `
 ### ExchangeConfig
 
 ```php
-use Marko\Queue\Rabbitmq\Exchange\ExchangeConfig;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Queue\Rabbitmq\Exchange;
+
 use Marko\Queue\Rabbitmq\Exchange\ExchangeType;
 
 readonly class ExchangeConfig
@@ -256,6 +283,12 @@ readonly class ExchangeConfig
 ### ExchangeType
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Queue\Rabbitmq\Exchange;
+
 enum ExchangeType: string
 {
     case Direct = 'direct';

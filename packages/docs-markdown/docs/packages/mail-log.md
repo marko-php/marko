@@ -24,6 +24,10 @@ This automatically installs [`marko/mail`](/docs/packages/mail/) and [`marko/log
 Installing the package binds `MailerInterface` to `LogMailer` --- no configuration is needed. Its `module.php` does the binding for you:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Log\LogMailer;
 
@@ -39,6 +43,10 @@ Use a real driver such as [`marko/mail-smtp`](/docs/packages/mail-smtp/) in prod
 In development both packages are then installed, and two drivers that bind `MailerInterface` fail at boot with a `BindingConflictException`. Settle it in an app module:
 
 ```php title="app/mail/module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Log\LogMailer;
 use Marko\Mail\Smtp\SmtpMailer;
@@ -58,6 +66,10 @@ If `marko/mail-log` is installed while the application runs in production (`MARK
 To log mail in production deliberately, opt in:
 
 ```php title="config/mail-log.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'allow_production' => true,
 ];
@@ -82,7 +94,13 @@ Outside development, only the `info` entries are written.
 
 Your code stays the same regardless of driver:
 
-```php
+```php title="app/account/src/Mail/WelcomeMailer.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Mail;
+
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Message;
 
@@ -109,6 +127,10 @@ class WelcomeMailer
 ## Configuration
 
 ```php title="config/mail-log.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [

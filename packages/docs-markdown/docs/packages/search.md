@@ -19,7 +19,13 @@ This installs `marko/database`, but not a database driver. `DatabaseSearchDriver
 
 Make any entity searchable by implementing `getSearchableFields()`. Return a map of field names to boost weights. The weights are there for drivers that rank by relevance: `DatabaseSearchDriver` ignores them and returns rows in the order `withSort()` asks for.
 
-```php
+```php title="app/blog/src/Entity/Post.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Entity;
+
 use Marko\Search\Contracts\SearchableInterface;
 
 class Post implements SearchableInterface
@@ -39,7 +45,13 @@ class Post implements SearchableInterface
 
 `DatabaseSearchDriver` only touches columns the entity declares. By default the searchable fields are the only columns a search can filter on, sort by, or return. Implement any of three optional interfaces to widen a list --- each one replaces the default for that list, so name every column it should allow:
 
-```php
+```php title="app/blog/src/Entity/Post.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Entity;
+
 use Marko\Search\Contracts\FilterableInterface;
 use Marko\Search\Contracts\SearchableInterface;
 use Marko\Search\Contracts\SelectableInterface;
@@ -110,7 +122,14 @@ $criteria = SearchCriteria::create('php tutorial')
 
 A search driver belongs to one table and one searchable, so `marko/search` binds no shared `SearchInterface`. Inject `SearchDriverFactoryInterface`, call `create()` with the table name and the searchable, then call `search()` on the driver it returns:
 
-```php
+```php title="app/blog/src/Service/PostFinder.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Service;
+
+use App\Blog\Entity\Post;
 use Marko\Search\Contracts\SearchDriverFactoryInterface;
 use Marko\Search\Value\SearchCriteria;
 use Marko\Search\Value\SearchResult;
@@ -135,6 +154,11 @@ readonly class PostFinder
 An application with one searchable can bind `SearchInterface` in its own `module.php` with a closure that calls the factory, and then inject `SearchInterface` directly:
 
 ```php title="app/shop/module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Blog\Entity\Post;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Search\Contracts\SearchDriverFactoryInterface;
 use Marko\Search\Contracts\SearchInterface;
@@ -223,6 +247,11 @@ Your app's `config/search.php` is merged over this default, so set `max_offset` 
 To use another engine, write a driver that implements `SearchInterface` and a factory that returns it. The shipped factory is a [fallback](/docs/concepts/dependency-injection/#fallbacks), so binding `SearchDriverFactoryInterface` replaces it, and call sites that inject `SearchDriverFactoryInterface` do not change:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Search\Driver\MeilisearchDriverFactory;
 use Marko\Search\Contracts\SearchDriverFactoryInterface;
 
 return [
@@ -232,9 +261,14 @@ return [
 ];
 ```
 
-```php
+```php title="app/search/src/Driver/MeilisearchDriver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Search\Driver;
+
 use Marko\Search\Contracts\SearchableInterface;
-use Marko\Search\Contracts\SearchDriverFactoryInterface;
 use Marko\Search\Contracts\SearchInterface;
 use Marko\Search\Value\SearchCriteria;
 use Marko\Search\Value\SearchResult;
@@ -253,6 +287,18 @@ readonly class MeilisearchDriver implements SearchInterface
         // Meilisearch implementation
     }
 }
+```
+
+```php title="app/search/src/Driver/MeilisearchDriverFactory.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Search\Driver;
+
+use Marko\Search\Contracts\SearchableInterface;
+use Marko\Search\Contracts\SearchDriverFactoryInterface;
+use Marko\Search\Contracts\SearchInterface;
 
 readonly class MeilisearchDriverFactory implements SearchDriverFactoryInterface
 {

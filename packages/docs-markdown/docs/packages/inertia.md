@@ -22,6 +22,10 @@ composer require marko/session-file
 Configure via `config/inertia.php`:
 
 ```php title="config/inertia.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -45,7 +49,13 @@ return [
 
 Inject `Inertia` into a controller and return `render()` from route actions:
 
-```php
+```php title="app/web/src/Controller/DashboardController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Inertia\Inertia;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
@@ -211,7 +221,13 @@ This returns a `409` response with the `X-Inertia-Location` header.
 
 Add `InertiaMiddleware` to controllers that return Inertia responses:
 
-```php
+```php title="app/web/src/Controller/DashboardController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Inertia\Inertia;
 use Marko\Inertia\Middleware\InertiaMiddleware;
 use Marko\Routing\Attributes\Get;
@@ -276,6 +292,10 @@ The transport returns `null` only when there was no HTTP answer (server down, ti
 ## API Reference
 
 ```php
+<?php
+
+declare(strict_types=1);
+
 namespace Marko\Inertia;
 
 use Marko\Core\Contracts\ResettableInterface;
@@ -306,6 +326,10 @@ class Inertia implements ResettableInterface
 ```
 
 ```php
+<?php
+
+declare(strict_types=1);
+
 namespace Marko\Inertia\Ssr;
 
 interface SsrTransportInterface

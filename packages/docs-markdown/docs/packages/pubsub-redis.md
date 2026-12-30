@@ -20,6 +20,10 @@ This automatically installs `marko/pubsub` and `amphp/redis`. To use the `pubsub
 The package ships `config/pubsub-redis.php`, and its module binding builds a single shared `RedisPubSubConnection` from it. Set the environment variables, or override the file in your app:
 
 ```php title="config/pubsub-redis.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -79,7 +83,13 @@ When Redis cannot be reached, the driver throws `PubSubException::connectionFail
 
 Inject `PublisherInterface` --- the Redis driver is used automatically:
 
-```php
+```php title="app/shop/src/Service/NotificationService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
 use Marko\PubSub\Message;
 use Marko\PubSub\PublisherInterface;
 
@@ -108,7 +118,13 @@ class NotificationService
 
 Inject `SubscriberInterface` and iterate the `Subscription`. Pass multiple channel names to receive from all of them in a single subscription; its channels are read at the same time, and each channel's messages arrive in order:
 
-```php
+```php title="app/shop/src/Service/NotificationListener.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
 use Marko\PubSub\SubscriberInterface;
 
 class NotificationListener
@@ -190,7 +206,13 @@ public function stream(int $userId): StreamingResponse
 
 To change how the connection is built (for example, to connect over a Unix socket), extend `RedisPubSubConnection` with a Preference and override `redisConfig()`, which both the client and the connector use:
 
-```php
+```php title="app/web/src/PubSub/SocketRedisPubSubConnection.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\PubSub;
+
 use Amp\Redis\RedisConfig;
 use Marko\Core\Attributes\Preference;
 use Marko\PubSub\Redis\RedisPubSubConnection;

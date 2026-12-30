@@ -25,7 +25,13 @@ Note: This package does not install a driver. `marko/page-cache-file` requires t
 
 Annotate any controller action method with `#[Cacheable]` to make its response eligible for caching:
 
-```php
+```php title="app/catalog/src/Controller/ProductController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Controller;
+
 use Marko\PageCache\Attributes\Cacheable;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
@@ -137,7 +143,13 @@ The `Vary` rule keeps variants of one URL apart. For example, an Inertia JSON re
 
 `CacheabilityChecker` determines whether a given request/response pair is eligible for caching. Override it via a [Preference](/docs/packages/core/) to add custom rules --- for example, skipping the cache based on a custom request header:
 
-```php
+```php title="app/web/src/PageCache/PreviewAwareCacheabilityChecker.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\PageCache;
+
 use Marko\Core\Attributes\Preference;
 use Marko\PageCache\CacheabilityChecker;
 use Marko\Routing\Http\Request;
@@ -162,11 +174,16 @@ Call `parent::isRequestCacheable()` so the credential, cookie and trusted-host r
 
 Use the `provider` parameter on `#[Cacheable]` to append tags at runtime based on the current request:
 
-```php
+```php title="app/catalog/src/Controller/ProductController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Controller;
+
+use App\Catalog\PageCache\ProductTagProvider;
 use Marko\PageCache\Attributes\Cacheable;
-use Marko\PageCache\Contracts\CacheTagProviderInterface;
 use Marko\Routing\Attributes\Get;
-use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 
 class ProductController
@@ -178,6 +195,18 @@ class ProductController
         return Response::json($this->productRepository->findOrFail($id));
     }
 }
+```
+
+```php title="app/catalog/src/PageCache/ProductTagProvider.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\PageCache;
+
+use Marko\PageCache\Attributes\Cacheable;
+use Marko\PageCache\Contracts\CacheTagProviderInterface;
+use Marko\Routing\Http\Request;
 
 final class ProductTagProvider implements CacheTagProviderInterface
 {
@@ -199,7 +228,13 @@ Provider tags are appended to the static `tags` array and deduplicated. The prov
 
 Entities can declare which cache tags they own by implementing `IdentityInterface`:
 
-```php
+```php title="app/catalog/src/Entity/Product.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Entity;
+
 use Marko\PageCache\Contracts\IdentityInterface;
 
 class Product implements IdentityInterface
@@ -218,6 +253,10 @@ class Product implements IdentityInterface
 The driver package you install is the one that runs; there is no setting to choose it. Add `config/page-cache.php` to your application:
 
 ```php title="config/page-cache.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -301,7 +340,13 @@ public function clear(): bool;
 ### `#[Cacheable]` Attribute
 
 ```php
-use Marko\PageCache\Attributes\Cacheable;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\PageCache\Attributes;
+
+use Attribute;
 
 #[Attribute(Attribute::TARGET_METHOD)]
 readonly class Cacheable

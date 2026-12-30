@@ -54,7 +54,13 @@ LOG_HANDLERS=file,stream
 
 Inject `LoggerInterface` as usual. Nothing in application code changes when you switch handlers:
 
-```php
+```php title="app/import/src/Service/ImportService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Import\Service;
+
 use Marko\Log\Contracts\LoggerInterface;
 
 class ImportService

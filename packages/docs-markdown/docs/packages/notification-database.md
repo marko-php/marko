@@ -25,7 +25,13 @@ marko db:migrate
 
 Inject the repository to fetch notifications for a notifiable entity. Use `paginate()` for an inbox page and `latest()` for a badge or a dropdown:
 
-```php
+```php title="app/shop/src/Controller/NotificationController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Controller;
+
 use App\Entity\User;
 use App\Notifications\OrderShippedNotification;
 use Marko\Authentication\Attributes\CurrentUser;
@@ -138,6 +144,10 @@ The store keeps one row per claim in the `notification_claims` table. `claim()` 
 `config/notification-database.php` sets how long claims are kept:
 
 ```php title="config/notification-database.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'claim_retention_days' => 30,
 ];
@@ -159,7 +169,13 @@ A claim made inside a database transaction is part of that transaction. It disap
 
 Replace the repository via Preference to add custom query logic:
 
-```php
+```php title="app/web/src/Notification/CustomNotificationRepository.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Notification;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Database\Repository\DatabaseNotificationRepository;

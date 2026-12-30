@@ -22,7 +22,13 @@ Usually installed automatically as a dependency of a search driver (`marko/docs-
 
 Inject `MarkdownRepository` to read documentation content:
 
-```php
+```php title="app/tools/src/DocsTool.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tools;
+
 use Marko\DocsMarkdown\MarkdownRepository;
 
 class DocsTool

@@ -403,7 +403,11 @@ $pidFile->killProcessGroup(int $pgid): void;
 ### ProcessEntry
 
 ```php
-use Marko\DevServer\Process\ProcessEntry;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\DevServer\Process;
 
 readonly class ProcessEntry
 {

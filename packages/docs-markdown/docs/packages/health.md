@@ -20,6 +20,10 @@ composer require marko/health
 Once installed, `GET /health` is available automatically. The route is registered via the `#[Get('/health')]` attribute on `HealthController`. No check runs by default, so a fresh install returns an empty `checks` list. Turn on the built-in checks in `config/health.php`:
 
 ```php title="config/health.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Health\Checks\CacheHealthCheck;
 use Marko\Health\Checks\DatabaseHealthCheck;
 use Marko\Health\Checks\FilesystemHealthCheck;
@@ -66,6 +70,12 @@ Status values: `healthy`, `degraded`, `unhealthy`. HTTP 200 for healthy/degraded
 The path is fixed at `/health` by the route attribute; there is no config key for it. To serve the report somewhere else, replace the controller with a [Preference](/docs/concepts/preferences/) that overrides `index()` with its own route attribute:
 
 ```php title="app/ops/src/Controller/OpsHealthController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Ops\Controller;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Health\Controller\HealthController;
 use Marko\Routing\Attributes\Get;
@@ -119,6 +129,10 @@ composer require marko/cache marko/cache-redis
 Building a check whose package is missing throws an exception that names the missing interface and the fix. It is a `BindingException` from the container, or the package's own `NoDriverException` when the interface is there but no driver is installed (for example, `marko/database` without a database driver). List the checks you want in the `checks` key of `config/health.php`:
 
 ```php title="config/health.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Health\Checks\CacheHealthCheck;
 use Marko\Health\Checks\DatabaseHealthCheck;
 use Marko\Health\Checks\FilesystemHealthCheck;
@@ -138,7 +152,13 @@ The checks are built on the first request to `/health`, not at boot, so a missin
 
 Implement `HealthCheckInterface` to add your own checks. This one uses the `default` connection of [`marko/redis`](/docs/packages/redis/):
 
-```php
+```php title="app/ops/src/Health/RedisHealthCheck.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Ops\Health;
+
 use Marko\Health\Contracts\HealthCheckInterface;
 use Marko\Health\Value\HealthResult;
 use Marko\Health\Value\HealthStatus;
@@ -192,6 +212,11 @@ Keep `message` generic: it is served in the response. Pass the exception as `exc
 Register it in your `module.php`:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Ops\Health\RedisHealthCheck;
 use Marko\Health\Registry\HealthCheckRegistry;
 
 return [

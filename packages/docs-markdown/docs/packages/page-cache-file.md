@@ -18,6 +18,10 @@ This automatically installs `marko/page-cache`.
 ## Configuration
 
 ```php title="config/page-cache.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -52,7 +56,13 @@ The `variants/` markers enforce `page-cache.max_variants_per_path`: storing a pa
 
 Once both packages are installed the driver is active. Annotate controller actions with `#[Cacheable]` to opt them in:
 
-```php
+```php title="app/catalog/src/Controller/ProductController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Controller;
+
 use Marko\PageCache\Attributes\Cacheable;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;

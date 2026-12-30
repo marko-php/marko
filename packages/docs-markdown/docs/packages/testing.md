@@ -1229,7 +1229,13 @@ uses()
 
 PHPUnit test cases call the same methods from `setUp()` and `tearDown()`:
 
-```php
+```php title="app/shows/tests/ShowRepositoryTest.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shows\Tests;
+
 use Marko\Testing\Database\RefreshDatabase;
 use Marko\Testing\Database\TestDatabase;
 use Marko\Testing\TestCase;

@@ -19,7 +19,13 @@ This package requires `marko/page-cache` and `marko/database`, which hold the in
 
 Implement `IdentityInterface` on your entity and return the cache tags it carries:
 
-```php
+```php title="app/catalog/src/Entity/Product.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Entity;
+
 use Marko\Database\Entity\Entity;
 use Marko\PageCache\Contracts\IdentityInterface;
 
@@ -36,7 +42,13 @@ class Product extends Entity implements IdentityInterface
 
 Tag the corresponding route with one of the same cache tags so the page cache tracks the relationship:
 
-```php
+```php title="app/catalog/src/Controller/ProductController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Controller;
+
 use App\Catalog\Repository\ProductRepository;
 use Marko\PageCache\Attributes\Cacheable;
 use Marko\Routing\Attributes\Get;
@@ -59,12 +71,17 @@ class ProductController
 
 Tags in the attribute are literal. A placeholder such as `product-{id}` throws a `PageCacheException` at boot. To tag a page with `product-42`, return the tag from a [tag provider](/docs/packages/page-cache/#dynamic-tags-from-the-request):
 
-```php
+```php title="app/catalog/src/Controller/ProductController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Controller;
+
+use App\Catalog\PageCache\ProductTagProvider;
 use App\Catalog\Repository\ProductRepository;
 use Marko\PageCache\Attributes\Cacheable;
-use Marko\PageCache\Contracts\CacheTagProviderInterface;
 use Marko\Routing\Attributes\Get;
-use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 
 class ProductController
@@ -80,6 +97,18 @@ class ProductController
         return Response::json($this->productRepository->findOrFail($id));
     }
 }
+```
+
+```php title="app/catalog/src/PageCache/ProductTagProvider.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\PageCache;
+
+use Marko\PageCache\Attributes\Cacheable;
+use Marko\PageCache\Contracts\CacheTagProviderInterface;
+use Marko\Routing\Http\Request;
 
 class ProductTagProvider implements CacheTagProviderInterface
 {

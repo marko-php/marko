@@ -27,6 +27,10 @@ BROADCASTING_AMPHP_ALLOWED_ORIGINS=https://example.com
 ```
 
 ```php title="config/broadcasting-amphp.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 

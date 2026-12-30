@@ -18,6 +18,10 @@ Session guards need a session driver, such as [marko/session-file](/docs/package
 The package reads configuration from `config/authentication.php`:
 
 ```php title="config/authentication.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'default' => [
         'guard' => 'session',
@@ -122,7 +126,13 @@ After a successful `attempt()`, `SessionGuard` calls `UserProviderInterface::reh
 
 In a controller, let [`AuthMiddleware`](#authmiddleware) do the check and take the user as a parameter with [`#[CurrentUser]`](#the-current-user-in-controllers). On the class, the middleware covers every action in it:
 
-```php title="DashboardController.php"
+```php title="app/web/src/Controller/DashboardController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use App\Entity\User;
 use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\Middleware\AuthMiddleware;
@@ -146,7 +156,13 @@ A guest never reaches the action. The middleware redirects to the login page, or
 
 Inject `AuthManager` in two cases: the code changes the login itself ([logging in](#logging-in), [logging out](#logging-out), [impersonating](#impersonating-a-user)), or it is not a controller action and needs to know who is signed in, such as a service:
 
-```php title="PriceList.php"
+```php title="app/web/src/Service/PriceList.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Authentication\AuthManager;
 
 class PriceList
@@ -168,7 +184,13 @@ class PriceList
 
 To get the user into an action with its own type, put `#[CurrentUser]` on a parameter. The router passes the signed-in user of the default guard, so the action needs no `AuthManager` just to read it:
 
-```php title="ProfileController.php"
+```php title="app/web/src/Controller/ProfileController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use App\Entity\User;
 use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\Middleware\AuthMiddleware;
@@ -192,7 +214,13 @@ The parameter needs one class or interface type that exists. A parameter with no
 
 **Guests.** A required parameter has no user to receive when nobody is signed in. That is a mistake in the route, not a login failure, so it throws an `AuthException` and does not answer `401`. The suggestion tells you to add `AuthMiddleware` (or the middleware that protects the guard) to the route. To serve guests as well, make the parameter nullable, or give it a default. A guest gets the default when there is one, and `null` otherwise:
 
-```php title="HomeController.php"
+```php title="app/web/src/Controller/HomeController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use App\Entity\User;
 use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Routing\Attributes\Get;
@@ -239,7 +267,13 @@ The session guard needs `SessionMiddleware` to be running. Inside a request wher
 
 Use `attempt()` to authenticate with credentials:
 
-```php
+```php title="app/web/src/Controller/LoginController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\Routing\Attributes\FromBody;
@@ -319,6 +353,10 @@ A login challenge is a step a user must complete after their password checks out
 List a session guard's challenges in its config, in the order they run:
 
 ```php title="config/authentication.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\AuthenticationTwoFactor\TwoFactorLoginChallenge;
 
 return [
@@ -372,7 +410,13 @@ Calling `login()` or `loginById()` directly bypasses challenges by design: app c
 
 ### Logging Out
 
-```php title="LogoutController.php"
+```php title="app/web/src/Controller/LogoutController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\AuthManager;
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Response;
@@ -417,6 +461,12 @@ Outside a request (a command or queue job), there is no current device to keep, 
 **Sessions** are ended only when the user entity implements `HasSessionVersionInterface`. Session handlers have no per-user index, so the guard versions sessions instead: it copies the user's session version into the session at login (`auth_{guard}_session_version`) and logs out a session whose copy no longer matches, on that session's next request. `logoutOtherDevices()` stores a random new version on the user, saves it through the [user persister](#saving-changed-users) of the guard's provider, and moves the current session to it. This works with every session driver:
 
 ```php title="app/web/src/Entity/User.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Entity;
+
 use Marko\Authentication\HasSessionVersionInterface;
 use Marko\Database\Attributes\Column;
 
@@ -449,6 +499,12 @@ Support staff often need to see the app as a user sees it. `SessionGuard` implem
 Get the guard through `AuthManager::impersonationGuard()`, and check first that this administrator may impersonate this user:
 
 ```php title="app/support/src/Controller/ImpersonationController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support\Controller;
+
 use App\Support\Repository\UserRepository;
 use Marko\Authentication\AuthManager;
 use Marko\Authentication\Middleware\AuthMiddleware;
@@ -533,7 +589,13 @@ In tests, sign the administrator in through a real route. The test client's `act
 
 Your user model must implement `AuthenticatableInterface`:
 
-```php title="User.php"
+```php title="app/web/src/Entity/User.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Entity;
+
 use DateTimeImmutable;
 use Marko\Authentication\AuthenticatableInterface;
 
@@ -672,6 +734,12 @@ A stateless guard's `attempt()`, `login()`, `loginById()` and `logout()` must th
 Register a driver from your module's `boot` callback. The factory receives the guard name, that guard's config array and the user provider, and must return a guard whose `getName()` is the guard name (`AuthManager` throws otherwise). Resolve heavy dependencies inside the factory so booting stays cheap:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Web\Auth\JwtDecoder;
+use App\Web\Auth\JwtGuard;
 use Marko\Authentication\Contracts\GuardInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
 use Marko\Authentication\Guard\GuardDriverRegistry;
@@ -706,7 +774,13 @@ A guard whose credentials can be scoped to a subset of what the user may do (an 
 
 Implement `GuardInterface` to create custom guards, then register them as a driver. A custom guard follows the same rule as the built-in ones: outside a request, `user()` and `id()` throw an `AuthException`, while `check()` returns `false` and `guest()` returns `true`. A stateless guard implements `StatelessGuardInterface` instead and throws from the stateful methods:
 
-```php title="JwtGuard.php"
+```php title="app/web/src/Auth/JwtGuard.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Auth;
+
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Authentication\Contracts\StatelessGuardInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
@@ -783,6 +857,10 @@ A user provider (`UserProviderInterface`) loads users for a guard. Each guard ge
 A single-provider application therefore needs nothing more than the binding:
 
 ```php title="app/web/module.php"
+<?php
+
+declare(strict_types=1);
+
 use App\Web\Auth\CustomerProvider;
 use Marko\Authentication\Contracts\UserProviderInterface;
 
@@ -796,6 +874,10 @@ return [
 Give a guard its own provider with a `class`:
 
 ```php title="config/authentication.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'guards' => [
         'session' => ['driver' => 'session', 'provider' => 'users'],
@@ -822,6 +904,12 @@ Every session guard keeps its user in its own session key, `auth_{guard}_user_id
 Features that change a user, such as [password reset](#password-reset), save it through `UserPersisterInterface`. The user provider only reads users; the persister writes them:
 
 ```php title="app/web/src/Auth/UserPersister.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Auth;
+
 use App\Web\Entity\User;
 use App\Web\Repository\UserRepository;
 use Marko\Authentication\AuthenticatableInterface;
@@ -845,6 +933,10 @@ class UserPersister implements UserPersisterInterface
 Bind it once for every provider, or give one provider its own with a `persister` key, the same way `class` picks the provider:
 
 ```php title="config/authentication.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'providers' => [
         'users' => [], // the app's UserPersisterInterface binding
@@ -868,7 +960,13 @@ A feature changes the user through a small interface the entity implements, such
 
 Pass `remember: true` to `attempt()` (or `login()`) to keep the user signed in after their session expires:
 
-```php title="LoginController.php"
+```php title="app/web/src/Controller/LoginController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\Contracts\GuardInterface;
 use Marko\Authentication\Contracts\IntendedUrlInterface;
 use Marko\Routing\Attributes\FromBody;
@@ -1041,6 +1139,13 @@ Under read/write splitting, the session guard validates an existing session agai
 This needs a primary read scope. [marko/authentication-database](/docs/packages/authentication-database/) provides one, and it is used automatically when installed. If `database.driver` is `readwrite` and neither it nor your own scope is present, building `AuthManager` throws an `AuthException` that names the fix. To supply your own, bind `Marko\Authentication\Contracts\PrimaryReadScopeInterface`. A binding in your app takes precedence over marko/authentication-database's:
 
 ```php title="app/web/src/Auth/AccountsPrimaryReadScope.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Auth;
+
+use App\Web\Database\AccountsConnection;
 use Marko\Authentication\Contracts\PrimaryReadScopeInterface;
 use Marko\Database\Connection\PrimaryReadInterface;
 
@@ -1074,6 +1179,12 @@ Tokens are keyed by the user's auth identifier, not their email, so changing an 
 4. Install a persistent cache driver, such as [marko/cache-file](/docs/packages/cache-file/) or [marko/cache-redis](/docs/packages/cache-redis/). Both the default token repository, `CachePasswordResetTokenRepository`, and the throttle keep their data in the cache. To keep reset tokens in a database table instead, so they survive cache flushes, install [marko/authentication-database](/docs/packages/authentication-database/). It also switches on [per-device remember-me tokens](#per-device-tokens).
 
 ```php title="app/web/src/Entity/User.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Entity;
+
 use Marko\Authentication\CanResetPasswordInterface;
 use Marko\Notification\Contracts\NotifiableInterface;
 
@@ -1115,6 +1226,12 @@ class User implements CanResetPasswordInterface, NotifiableInterface
 The broker never sends email itself. It hands the user and the plain token to your `ResetLinkNotifierInterface`, so you own the message and the URL. This one uses [marko/notification](/docs/packages/notification/) and queues the email: an unknown email returns at once, so sending inline would let the response time reveal which emails are registered.
 
 ```php title="app/web/src/Auth/ResetPasswordNotification.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Auth;
+
 use Marko\Mail\Message;
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
@@ -1148,6 +1265,12 @@ class ResetPasswordNotification implements NotificationInterface
 ```
 
 ```php title="app/web/src/Auth/QueuedResetLinkNotifier.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Auth;
+
 use App\Web\Entity\User;
 use Marko\Authentication\CanResetPasswordInterface;
 use Marko\Authentication\Contracts\ResetLinkNotifierInterface;
@@ -1175,6 +1298,10 @@ class QueuedResetLinkNotifier implements ResetLinkNotifierInterface
 ```
 
 ```php title="app/web/module.php"
+<?php
+
+declare(strict_types=1);
+
 use App\Web\Auth\QueuedResetLinkNotifier;
 use App\Web\Auth\UserPersister;
 use Marko\Authentication\Contracts\ResetLinkNotifierInterface;
@@ -1191,6 +1318,12 @@ return [
 ### Handling the Requests
 
 ```php title="app/web/src/Controller/PasswordResetController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\Contracts\PasswordResetBrokerInterface;
 use Marko\Authentication\Middleware\GuestMiddleware;
 use Marko\Authentication\PasswordReset\ResetLinkStatus;
@@ -1350,6 +1483,12 @@ It returns `VerificationStatus::Verified`. A link that fails any check throws ro
 4. Set `routing.signing.key` (`URL_SIGNING_KEY`, at least 32 bytes), and install a cache driver for the throttle.
 
 ```php title="app/web/src/Entity/User.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Entity;
+
 use DateTimeImmutable;
 use Marko\Authentication\MustVerifyEmailInterface;
 use Marko\Notification\Contracts\NotifiableInterface;
@@ -1383,6 +1522,12 @@ class User implements MustVerifyEmailInterface, NotifiableInterface
 `EmailVerifier` hands the user and the finished signed URL to your `VerificationNotifierInterface`, so you own the message. This one queues the email through [marko/notification](/docs/packages/notification/):
 
 ```php title="app/web/src/Auth/VerifyEmailNotification.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Auth;
+
 use Marko\Mail\Message;
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
@@ -1416,6 +1561,12 @@ class VerifyEmailNotification implements NotificationInterface
 ```
 
 ```php title="app/web/src/Auth/QueuedVerificationNotifier.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Auth;
+
 use App\Web\Entity\User;
 use Marko\Authentication\Contracts\VerificationNotifierInterface;
 use Marko\Authentication\MustVerifyEmailInterface;
@@ -1438,6 +1589,10 @@ class QueuedVerificationNotifier implements VerificationNotifierInterface
 ```
 
 ```php title="app/web/module.php"
+<?php
+
+declare(strict_types=1);
+
 use App\Web\Auth\QueuedVerificationNotifier;
 use App\Web\Auth\UserPersister;
 use Marko\Authentication\Contracts\UserPersisterInterface;
@@ -1462,6 +1617,12 @@ $this->emailVerifier->sendVerificationLink($user);
 The verify route must have the name in `verification.verify_route`. Its path must not have `{id}` or `{hash}` placeholders, because `verify()` reads both from the query string. The notice page, at `verification.notice_route`, tells the user to check their inbox and offers a resend button:
 
 ```php title="app/web/src/Controller/EmailVerificationController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\Contracts\EmailVerifierInterface;
 use Marko\Authentication\EmailVerification\CurrentVerifiableUser;
 use Marko\Authentication\EmailVerification\VerificationLinkStatus;
@@ -1519,6 +1680,12 @@ class EmailVerificationController
 Add `EnsureEmailVerifiedMiddleware` after `AuthMiddleware`:
 
 ```php title="app/web/src/Controller/DashboardController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Authentication\Middleware\EnsureEmailVerifiedMiddleware;
 use Marko\Routing\Attributes\Get;
@@ -1564,6 +1731,12 @@ The stamp is removed on every `LoginEvent` and `LogoutEvent`, and when an [imper
 Add `RequirePasswordConfirmationMiddleware` after `AuthMiddleware`:
 
 ```php title="app/web/src/Controller/AccountController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Authentication\Middleware\RequirePasswordConfirmationMiddleware;
 use Marko\Routing\Attributes\Get;
@@ -1595,6 +1768,12 @@ The middleware needs a session guard. When the default guard is stateless, such 
 Your app serves `password_confirmation.route`. On a correct password, send the user back to the intended URL:
 
 ```php title="app/web/src/Controller/ConfirmPasswordController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use App\Web\Entity\User;
 use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\Contracts\IntendedUrlInterface;
@@ -1648,6 +1827,12 @@ Two [validation](/docs/packages/validation/) rules need authentication services,
 `currentPassword(?string $guard = null)` returns a `CurrentPassword` rule that passes when the value is the authenticated user's password, for example before changing an email address or password:
 
 ```php title="app/web/src/Controller/PasswordController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\Validation\AuthRules;
 use Marko\Validation\Contracts\ValidatorInterface;
 
@@ -1729,7 +1914,13 @@ The message also replaces the error for a value that is not a string. `failedRul
 
 Protects routes by requiring authentication:
 
-```php title="DashboardController.php"
+```php title="app/web/src/Controller/DashboardController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\Middleware\AuthMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
@@ -1760,6 +1951,10 @@ The routing pipeline renders the thrown `401` through [`ExceptionRenderer`](/doc
 To disable the redirect for a web guard, set the `redirectTo` constructor argument to `null` with the `arguments` key. The other parameters still autowire (see [Argument Substitution](/docs/concepts/dependency-injection/#argument-substitution)):
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Authentication\Middleware\AuthMiddleware;
 
 return [
@@ -1781,7 +1976,13 @@ To change how the `401` looks (a branded page, a different JSON shape), replace 
 
 Restricts routes to unauthenticated users (e.g., login pages):
 
-```php title="LoginController.php"
+```php title="app/web/src/Controller/LoginController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Authentication\Middleware\GuestMiddleware;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Middleware;
@@ -1818,7 +2019,13 @@ The auth package dispatches [events](/docs/concepts/events/) during the authenti
 
 Dispatched when a user successfully logs in, including a login from a remember-me cookie (with `getRemember()` returning `true`):
 
-```php title="LogLoginObserver.php"
+```php title="app/web/src/Observer/LogLoginObserver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Observer;
+
 use Marko\Authentication\Event\LoginEvent;
 use Marko\Core\Attributes\Observer;
 
@@ -1841,7 +2048,13 @@ class LogLoginObserver
 
 Dispatched when a user logs out, after the session ID has been regenerated:
 
-```php title="LogLogoutObserver.php"
+```php title="app/web/src/Observer/LogLogoutObserver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Observer;
+
 use Marko\Authentication\Event\LogoutEvent;
 use Marko\Core\Attributes\Observer;
 
@@ -1863,7 +2076,13 @@ class LogLogoutObserver
 
 Dispatched when authentication fails (credentials not found or invalid):
 
-```php title="LogFailedLoginObserver.php"
+```php title="app/web/src/Observer/LogFailedLoginObserver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Observer;
+
 use Marko\Authentication\Event\FailedLoginEvent;
 use Marko\Core\Attributes\Observer;
 
@@ -1889,7 +2108,13 @@ Before the credentials are stored on the event, every key matching `FailedLoginE
 
 Dispatched by `PasswordResetBroker::reset()` after the new password is saved (see [Password Reset](#password-reset)):
 
-```php title="NotifyPasswordResetObserver.php"
+```php title="app/web/src/Observer/NotifyPasswordResetObserver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Observer;
+
 use Marko\Authentication\Event\PasswordResetEvent;
 use Marko\Core\Attributes\Observer;
 
@@ -1910,7 +2135,13 @@ class NotifyPasswordResetObserver
 
 Dispatched by `EmailVerifier::verify()` after the verified user is saved (see [Email Verification](#email-verification)). Verifying an already verified user doesn't dispatch it again:
 
-```php title="WelcomeVerifiedUserObserver.php"
+```php title="app/web/src/Observer/WelcomeVerifiedUserObserver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Observer;
+
 use Marko\Authentication\Event\EmailVerifiedEvent;
 use Marko\Core\Attributes\Observer;
 
@@ -1931,7 +2162,13 @@ class WelcomeVerifiedUserObserver
 
 Dispatched by `SessionGuard::logoutOtherDevices()` after the user's other sessions and remember-me devices are ended (see [Logging Out Other Devices](#logging-out-other-devices)):
 
-```php title="NotifyOtherDevicesLoggedOutObserver.php"
+```php title="app/web/src/Observer/NotifyOtherDevicesLoggedOutObserver.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Observer;
+
 use Marko\Authentication\Event\OtherDevicesLoggedOutEvent;
 use Marko\Core\Attributes\Observer;
 
@@ -1953,7 +2190,13 @@ class NotifyOtherDevicesLoggedOutObserver
 
 Dispatched by `SessionGuard::impersonate()`, after the session belongs to the impersonated user (see [Impersonating a User](#impersonating-a-user)):
 
-```php title="RecordImpersonationStart.php"
+```php title="app/support/src/Observer/RecordImpersonationStart.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support\Observer;
+
 use App\Support\Audit\AuditLog;
 use Marko\Authentication\Event\ImpersonationStartedEvent;
 use Marko\Core\Attributes\Observer;
@@ -2423,6 +2666,12 @@ The last constructor parameter is `?ActiveRequest $activeRequest = null` (`Marko
 The container builds `SessionGuard` for every session guard, so a `#[Preference]` on it takes effect:
 
 ```php title="app/web/src/Auth/AuditedSessionGuard.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Auth;
+
 use Marko\Authentication\Guard\SessionGuard;
 use Marko\Core\Attributes\Preference;
 

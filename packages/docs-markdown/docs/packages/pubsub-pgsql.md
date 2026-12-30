@@ -53,7 +53,14 @@ On macOS, use `127.0.0.1` as the host, not `localhost`. When a name has two addr
 
 Inject `PublisherInterface` --- the PostgreSQL driver issues `NOTIFY` automatically:
 
-```php
+```php title="app/shop/src/Service/OrderService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
+use App\Shop\Entity\Order;
 use Marko\PubSub\Message;
 use Marko\PubSub\PublisherInterface;
 
@@ -82,7 +89,13 @@ class OrderService
 
 Inject `SubscriberInterface` and iterate the `Subscription`:
 
-```php
+```php title="app/shop/src/Service/OrderListener.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
 use Marko\PubSub\SubscriberInterface;
 
 class OrderListener
@@ -150,7 +163,13 @@ public function stream(): StreamingResponse
 
 Override the PostgreSQL connection by extending `PgSqlPubSubConnection` with a Preference, for example to set an application name:
 
-```php
+```php title="app/web/src/PubSub/NamedPgSqlPubSubConnection.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\PubSub;
+
 use Amp\Postgres\PostgresConfig;
 use Marko\Core\Attributes\Preference;
 use Marko\PubSub\PgSql\PgSqlPubSubConnection;

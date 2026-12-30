@@ -92,7 +92,13 @@ An unknown or uninstalled name in `log.handlers` throws `InvalidLogConfigExcepti
 
 Inject the logger interface and call level-specific methods:
 
-```php
+```php title="app/shop/src/Service/OrderService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
 use Marko\Log\Contracts\LoggerInterface;
 
 class OrderService
@@ -152,7 +158,13 @@ $this->logger->log(LogLevel::Warning, 'Disk space low', [
 
 The `LogConfig` class provides typed access to log configuration values:
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Log\Config\LogConfig;
 
 class MyService
@@ -255,6 +267,12 @@ Every built-in formatter (`LineFormatter` and `JsonFormatter`) turns the context
 Implement `LogFormatterInterface`:
 
 ```php title="app/logging/src/CompactFormatter.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Logging;
+
 use Marko\Log\Contracts\LogFormatterInterface;
 use Marko\Log\LogRecord;
 
@@ -271,6 +289,10 @@ class CompactFormatter implements LogFormatterInterface
 Then bind the interface to it in your app module. The binding replaces the formatter for both built-in handlers, whatever `log.formatter` says:
 
 ```php title="app/logging/module.php"
+<?php
+
+declare(strict_types=1);
+
 use App\Logging\CompactFormatter;
 use Marko\Log\Contracts\LogFormatterInterface;
 
@@ -287,7 +309,13 @@ A Preference on `LineFormatter`, `JsonFormatter` or `Logger` applies, and the re
 
 To log somewhere new (a database, a queue, an external service), implement `LogHandlerInterface` and add it to `log.handler_map`. The `Logger` has already applied the level threshold, so a handler writes every record it receives, and throws `LogWriteException` when it can't:
 
-```php
+```php title="app/logging/src/Handler/DatabaseLogHandler.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Logging\Handler;
+
 use Marko\Log\Contracts\LogFormatterInterface;
 use Marko\Log\Contracts\LogHandlerInterface;
 use Marko\Log\LogRecord;
@@ -307,6 +335,12 @@ class DatabaseLogHandler implements LogHandlerInterface
 ```
 
 ```php title="config/log.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Logging\Handler\DatabaseLogHandler;
+
 return [
     'handler_map' => [
         'database' => DatabaseLogHandler::class,
@@ -437,7 +471,12 @@ public function upperName(): string;
 ### LogRecord
 
 ```php
-use Marko\Log\LogRecord;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Log;
+
 use Marko\Log\LogLevel;
 use DateTimeImmutable;
 

@@ -52,6 +52,12 @@ DB_PASSWORD=your_password
 Set `sslmode` in `config/database.php`; it is passed to libpq unchanged. Use `verify-full` for any server reached over a network: it encrypts the connection and checks that the server certificate is valid for `host`.
 
 ```php title="config/database.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\Config\Env;
+
 return [
     'driver' => 'pgsql',
     // ...
@@ -75,7 +81,13 @@ Without `ssl_ca`, `verify-ca` and `verify-full` read the CA from `~/.postgresql/
 
 Once configured, the PostgreSQL driver is automatically used when you interact with the database. See [`marko/database`](/docs/packages/database/) for entity definition and repository usage.
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Database\Connection\ConnectionInterface;
 
 class MyService
@@ -96,7 +108,13 @@ class MyService
 
 The PostgreSQL query builder uses PDO-compatible `?` placeholders and double-quoted identifiers. It supports selects, inserts, updates, deletes, joins, ordering, limits, and raw queries:
 
-```php
+```php title="app/blog/src/Repository/PostRepository.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Repository;
+
 use Marko\Database\Query\QueryBuilderInterface;
 use SortDirection;
 

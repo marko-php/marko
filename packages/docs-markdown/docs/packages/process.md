@@ -19,7 +19,13 @@ The module binds `ProcessRunnerInterface` to `ProcOpenProcessRunner`. There is n
 
 ### Running a Command
 
-```php
+```php title="app/tools/src/RepositoryInfo.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tools;
+
 use Marko\Process\ProcessRunnerInterface;
 
 class RepositoryInfo
@@ -95,6 +101,10 @@ if ($result->timedOut) {
 When the time is up, the command **and every process it started** receive `SIGTERM`. Whatever still runs after a grace period of 2 seconds is killed, so nothing is left behind. `timedOut` is then `true` and `successful()` is `false`, whatever the exit code. Change the grace period with `arguments` in your `module.php`:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Process\ProcOpenProcessRunner;
 use Time\Duration;
 

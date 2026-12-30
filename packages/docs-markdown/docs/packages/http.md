@@ -19,7 +19,13 @@ Note: You also need an implementation package such as `marko/http-guzzle`.
 
 Inject the interface and make requests:
 
-```php
+```php title="app/billing/src/Service/PaymentGateway.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing\Service;
+
 use Marko\Http\Contracts\HttpClientInterface;
 
 class PaymentGateway

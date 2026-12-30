@@ -94,6 +94,17 @@ All of them extend `MarkoException`, with a context and a suggestion.
 ### EntityRecordLookup
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Validation\Database;
+
+use Marko\Database\Connection\ConnectionInterface;
+use Marko\Database\Entity\EntityHydrator;
+use Marko\Database\Entity\EntityMetadataFactory;
+use Marko\Validation\Contracts\RecordLookupInterface;
+
 class EntityRecordLookup implements RecordLookupInterface
 {
     public function __construct(
@@ -121,6 +132,14 @@ class EntityRecordLookup implements RecordLookupInterface
 ### RecordLookupException
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Validation\Database\Exceptions;
+
+use Marko\Core\Exceptions\MarkoException;
+
 class RecordLookupException extends MarkoException
 {
     public static function unknownEntity(string $entityClass): self;

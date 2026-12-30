@@ -19,7 +19,13 @@ Note: You also need a view driver, [`marko/view-latte`](/docs/packages/view-latt
 
 A layout component is the page root. It declares the top-level slots that other components fill:
 
-```php title="DefaultLayout.php"
+```php title="app/theme/src/Component/DefaultLayout.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Theme\Component;
+
 use Marko\Layout\Attributes\Component;
 
 #[Component(
@@ -55,7 +61,14 @@ With the Twig driver, the same layout uses the `slot()` function:
 
 ### Attach a Layout to a Controller
 
-```php title="ProductController.php"
+```php title="app/catalog/src/Controller/ProductController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Controller;
+
+use App\Theme\Component\DefaultLayout;
 use Marko\Layout\Attributes\Layout;
 use Marko\Routing\Attributes\Get;
 
@@ -74,7 +87,13 @@ class ProductController
 
 Components declare which slot they render into and which routes they appear on:
 
-```php title="ProductContent.php"
+```php title="app/catalog/src/Component/ProductContent.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Component;
+
 use Marko\Layout\Attributes\Component;
 
 #[Component(
@@ -97,7 +116,15 @@ Route parameters are injected into `data()` by name automatically.
 
 Components can define their own sub-slots for deeper composition:
 
-```php
+```php title="app/catalog/src/Component/ProductTabs.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Component;
+
+use Marko\Layout\Attributes\Component;
+
 #[Component(
     template: 'catalog::components/tabs',
     handle: 'products_product_show',
@@ -112,7 +139,15 @@ class ProductTabs {}
 
 Child components target these sub-slots using dot-notation:
 
-```php
+```php title="app/catalog/src/Component/ReviewsTab.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Component;
+
+use Marko\Layout\Attributes\Component;
+
 #[Component(
     template: 'catalog::components/reviews',
     handle: 'products_product_show',
@@ -133,7 +168,15 @@ A slot tag inside a partial that is included without the parent's variables does
 
 Any module can modify the component collection via an `#[After]` plugin on `ComponentCollectorInterface::collect()`:
 
-```php
+```php title="app/catalog/src/Plugin/CustomizeLayoutPlugin.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Plugin;
+
+use App\Catalog\Component\MyComponent;
+use App\Catalog\Component\OtherComponent;
 use Marko\Core\Attributes\After;
 use Marko\Core\Attributes\Plugin;
 use Marko\Layout\ComponentCollection;
@@ -182,6 +225,12 @@ Code that names a class which is not there is an error. A `#[Component]` whose c
 - **Headers and cookies survive.** Route middleware wraps the rendered layout response, so a `Set-Cookie`, a `Cache-Control` or any custom header it adds on the way out reaches the client. Headers and cookies the controller put on its own response are copied onto the layout response too. Where both set the same header or cookie, the layout's wins, and `Content-Type` and `Content-Length` always describe the rendered layout.
 
 ```php title="app/web/src/Http/Middleware/NoStoreMiddleware.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Http\Middleware;
+
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
 use Marko\Routing\Middleware\MiddlewareInterface;

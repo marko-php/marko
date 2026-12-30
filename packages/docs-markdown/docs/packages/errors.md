@@ -43,8 +43,15 @@ The registered error handler catches and formats these automatically.
 
 If you need to interact with the error handler directly:
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Errors\Contracts\ErrorHandlerInterface;
+use Throwable;
 
 class MyService
 {
@@ -84,6 +91,11 @@ $report = ErrorReport::fromThrowable($exception, Severity::Error, $clock->now())
 Implement `ErrorHandlerInterface` and bind it in your module's `module.php`:
 
 ```php title="app/my-app/module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Web\Errors\MyErrorHandler;
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 
 return [
@@ -93,7 +105,13 @@ return [
 ];
 ```
 
-```php
+```php title="app/web/src/Errors/MyErrorHandler.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Errors;
+
 use Marko\Errors\Contracts\ErrorHandlerInterface;
 use Marko\Errors\ErrorReport;
 
@@ -113,7 +131,13 @@ class MyErrorHandler implements ErrorHandlerInterface
 
 For external services (Sentry, Bugsnag, etc.):
 
-```php
+```php title="app/web/src/Errors/SentryReporter.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Errors;
+
 use Marko\Errors\Contracts\ErrorReporterInterface;
 use Marko\Errors\ErrorReport;
 use Marko\Errors\Severity;
@@ -137,6 +161,12 @@ class SentryReporter implements ErrorReporterInterface
 Register the reporter in `config/routing.php` under a name of your choice, so [marko/routing](/docs/packages/routing/) calls it for every unexpected exception that nothing handled during a request:
 
 ```php title="config/routing.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Web\Errors\SentryReporter;
+
 return [
     'error_reporters' => [
         'sentry' => SentryReporter::class,
@@ -152,7 +182,13 @@ The reporter gets an `ErrorReport` with `$report->request` set to a `RequestCont
 
 Format error reports for different output targets (text, HTML, JSON, etc.):
 
-```php
+```php title="app/web/src/Errors/JsonFormatter.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Errors;
+
 use Marko\Errors\Contracts\FormatterInterface;
 use Marko\Errors\ErrorReport;
 
@@ -177,6 +213,15 @@ class JsonFormatter implements FormatterInterface
 ### ErrorHandlerInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Errors\Contracts;
+
+use Marko\Errors\ErrorReport;
+use Throwable;
+
 interface ErrorHandlerInterface
 {
     public function handle(ErrorReport $report): void;
@@ -195,6 +240,14 @@ interface ErrorHandlerInterface
 ### ErrorReporterInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Errors\Contracts;
+
+use Marko\Errors\ErrorReport;
+
 interface ErrorReporterInterface
 {
     public function report(ErrorReport $report): void;
@@ -205,6 +258,14 @@ interface ErrorReporterInterface
 ### FormatterInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Errors\Contracts;
+
+use Marko\Errors\ErrorReport;
+
 interface FormatterInterface
 {
     public function format(ErrorReport $report): string;
@@ -216,6 +277,14 @@ interface FormatterInterface
 Records a deprecation, so it is noticed before the release that removes it. [marko/errors-simple](/docs/packages/errors-simple/#deprecation-log) provides the default, which writes to `storage/deprecations.log`, and shows how to replace it.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Errors\Contracts;
+
+use Marko\Errors\ErrorReport;
+
 interface DeprecationLogInterface
 {
     public function record(ErrorReport $report): void;
@@ -233,6 +302,15 @@ The shipped handlers record deprecations in their `handleError()`. A handler of 
 ### ErrorReport
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Errors;
+
+use DateTimeImmutable;
+use Throwable;
+
 readonly class ErrorReport
 {
     public string $id;
@@ -263,6 +341,12 @@ readonly class ErrorReport
 The request that was running when the error happened. It has no query string, headers or body, because they can hold tokens and passwords.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Errors;
+
 readonly class RequestContext
 {
     public function __construct(
@@ -276,6 +360,12 @@ readonly class RequestContext
 ### Severity
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Errors;
+
 enum Severity: string
 {
     case Error = 'error';

@@ -17,7 +17,13 @@ composer require marko/validation
 
 Inject `ValidatorInterface` and pass data with rules:
 
-```php
+```php title="app/account/src/Controller/UserController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Controller;
+
 use Marko\Validation\Contracts\ValidatorInterface;
 
 readonly class UserController
@@ -506,6 +512,12 @@ $errors = $this->validator->validate($input, [
 The validator checks an array, and uploaded files live apart from the form fields on the [request](/docs/packages/routing/#handling-file-uploads). Merge them into the data you validate:
 
 ```php title="app/profile/src/Controllers/AvatarController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Profile\Controllers;
+
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
@@ -602,6 +614,12 @@ A path with more `*` than its rules key (`'code' => 'same:items.*.sku'`) has no 
 An `<input type="file" name="photos[]" multiple>` arrives as a list of uploaded files under `photos`. Validate the list on `photos` and each file on `photos.*`:
 
 ```php title="app/gallery/src/Controllers/GalleryController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Gallery\Controllers;
+
 use Marko\Routing\Attributes\Post;
 use Marko\Routing\Http\Request;
 use Marko\Routing\Http\Response;
@@ -649,7 +667,13 @@ $this->validator->validate($input, [
 
 Implement `RuleInterface` for custom validation logic:
 
-```php
+```php title="app/account/src/Rule/UniqueEmail.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Rule;
+
 use Marko\Validation\Contracts\RuleInterface;
 
 class UniqueEmail implements RuleInterface
@@ -679,7 +703,13 @@ $this->validator->validate($input, [
 
 A custom rule goes by its class name in [custom messages](#custom-messages) and `failedRules()`: `[UniqueEmail::class => '...']`. Its messages can use `:field` only. To let them use the rule's own parameters too, implement `ParameterizedRuleInterface`:
 
-```php
+```php title="app/blog/src/Rule/MaxWords.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Rule;
+
 use Marko\Validation\Contracts\ParameterizedRuleInterface;
 
 readonly class MaxWords implements ParameterizedRuleInterface
@@ -726,7 +756,13 @@ $errors->all();
 
 A rule that checks several requirements, such as a password strength rule, can implement `MultiMessageRuleInterface` to report each failed requirement as its own error. When it fails, the validator adds every string from `messages()` instead of the single `message()`. A [custom message](#custom-messages) replaces all of them: the validator adds it once and does not call `messages()`:
 
-```php
+```php title="app/blog/src/Rule/Slug.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Rule;
+
 use Marko\Validation\Contracts\MultiMessageRuleInterface;
 
 class Slug implements MultiMessageRuleInterface
@@ -769,7 +805,13 @@ class Slug implements MultiMessageRuleInterface
 
 A custom rule that must run on an empty or absent value implements `ImplicitRuleInterface`. Its `requiresValue()` tells the validator whether the field must hold a value given the data. When it returns `true`, the field's other rules run on the empty value as well; when it returns `false`, only the implicit rules run.
 
-```php
+```php title="app/shop/src/Rule/RequiredForCountry.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Rule;
+
 use Marko\Validation\Contracts\ImplicitRuleInterface;
 
 class RequiredForCountry implements ImplicitRuleInterface
@@ -819,6 +861,14 @@ A rule that refers to another field which may contain `*` also implements [`Wild
 ### ValidatorInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Validation\Contracts;
+
+use Marko\Validation\Validation\ValidationErrors;
+
 interface ValidatorInterface
 {
     public function validate(
@@ -849,6 +899,12 @@ interface ValidatorInterface
 ### RuleInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Validation\Contracts;
+
 interface RuleInterface
 {
     public function passes(
@@ -868,6 +924,12 @@ Under a wildcard key, `$field` is the concrete path being checked (`items.0.name
 ### ImplicitRuleInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Validation\Contracts;
+
 interface ImplicitRuleInterface extends RuleInterface
 {
     public function requiresValue(
@@ -882,6 +944,12 @@ The validator always runs an implicit rule, even on an empty value or an absent 
 ### WildcardAwareRuleInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Validation\Contracts;
+
 interface WildcardAwareRuleInterface extends RuleInterface
 {
     public function forWildcardIndexes(
@@ -896,6 +964,12 @@ Implement it on a custom rule that refers to another field which may contain `*`
 ### NumericAwareRuleInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Validation\Contracts;
+
 interface NumericAwareRuleInterface extends RuleInterface
 {
     public function asNumeric(): RuleInterface;
@@ -907,6 +981,12 @@ Implement it on a custom size rule whose meaning for a numeric string depends on
 ### ParameterizedRuleInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Validation\Contracts;
+
 interface ParameterizedRuleInterface extends RuleInterface
 {
     public function parameters(): array; // array<string, string|int|float>
@@ -918,6 +998,12 @@ Implement it on a custom rule to let its [custom messages](#placeholders) use th
 ### RecordLookupInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Validation\Contracts;
+
 interface RecordLookupInterface
 {
     public function exists(
@@ -942,6 +1028,14 @@ The contract behind `Exists` and `Unique`; `$where` maps property names to value
 ### RecordRules
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Validation\Rules;
+
+use Marko\Validation\Contracts\RecordLookupInterface;
+
 readonly class RecordRules
 {
     public function __construct(RecordLookupInterface $lookup);
@@ -959,6 +1053,12 @@ readonly class RecordRules
 ### MultiMessageRuleInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Validation\Contracts;
+
 interface MultiMessageRuleInterface extends RuleInterface
 {
     public function messages(
@@ -973,6 +1073,16 @@ When the rule fails, the validator adds each message to the field's errors inste
 ### ValidationErrors
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Validation\Validation;
+
+use Countable;
+use IteratorAggregate;
+use JsonSerializable;
+
 class ValidationErrors implements Countable, IteratorAggregate, JsonSerializable
 {
     public function add(
@@ -999,6 +1109,17 @@ class ValidationErrors implements Countable, IteratorAggregate, JsonSerializable
 ### ValidationException
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Validation\Exceptions;
+
+use Exception;
+use Marko\Core\Exceptions\DetailedExceptionInterface;
+use Marko\Core\Exceptions\HttpExceptionInterface;
+use Marko\Validation\Validation\ValidationErrors;
+
 class ValidationException extends Exception implements DetailedExceptionInterface, HttpExceptionInterface
 {
     public static function withErrors(ValidationErrors $errors): self;

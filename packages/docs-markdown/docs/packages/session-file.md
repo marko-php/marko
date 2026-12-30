@@ -20,6 +20,10 @@ This automatically installs `marko/session`.
 Set the session file directory in your config:
 
 ```php title="config/session.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'path' => 'storage/sessions', // Relative to project root, or absolute path
 ];

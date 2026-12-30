@@ -19,7 +19,14 @@ The module binds `ClockInterface` to `SystemClock` as a singleton. There is no c
 
 Type-hint `Psr\Clock\ClockInterface` in a constructor and call `now()` wherever you would have called `time()` or `new DateTimeImmutable()`:
 
-```php
+```php title="app/account/src/Service/InvitationService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Service;
+
+use App\Account\Entity\Invitation;
 use DateTimeImmutable;
 use Psr\Clock\ClockInterface;
 
@@ -48,6 +55,10 @@ For a Unix timestamp, use `$this->clock->now()->getTimestamp()`.
 By default `SystemClock` returns times in PHP's default timezone (`date_default_timezone_get()`), read each time `now()` is called. To pin a timezone, set the `timezone` constructor argument of `SystemClock` in your module. The parameter is a union type (`DateTimeZone|string|null`), so the value must be a closure:
 
 ```php title="app/core/module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Clock\SystemClock;
 use Marko\Core\Container\ContainerInterface;
 

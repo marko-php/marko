@@ -20,6 +20,10 @@ This installs [`marko/redis`](/docs/packages/redis/) and `predis/predis`. Job pa
 The package ships `config/queue-redis.php`:
 
 ```php title="config/queue-redis.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 

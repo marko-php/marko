@@ -118,3 +118,17 @@ it('skips references under an allowlisted fictional namespace prefix', function 
 
     expect(array_column($scanner->findUnresolved([$page]), 'class'))->toBe(['Marko\Missing\Fqcn']);
 });
+
+it('prints the problems of both checks before it fails', function (): void {
+    $result = runDocsLint('--docs-root=' . __DIR__ . '/Fixtures/DocsWholeExample/packages');
+
+    expect($result['exitCode'])->toBe(1)
+        ->and($result['output'])
+        ->toContain('demo/README.md:6 references missing class Marko\\Nope\\Thing')
+        ->toContain('docs-markdown/docs/bare-class.md:3 does not start with `<?php`')
+        ->toContain('docs-markdown/docs/bare-class.md:3 has no `declare(strict_types=1);`')
+        ->toContain('docs-markdown/docs/bare-class.md:3 has no namespace')
+        ->toContain('1 missing class reference(s)')
+        ->toContain('problem(s) in whole-file examples')
+        ->not->toContain('demo/README.md:5 ');
+});

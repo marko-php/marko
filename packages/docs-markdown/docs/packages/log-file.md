@@ -47,7 +47,13 @@ To write files and stream to stderr at the same time, install [`marko/log-stream
 
 Inject `LoggerInterface` anywhere:
 
-```php
+```php title="app/import/src/Service/ImportService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Import\Service;
+
 use Marko\Log\Contracts\LoggerInterface;
 
 class ImportService
@@ -151,6 +157,10 @@ The logger moved into `marko/log`, and this package now provides only the file h
 The module binds `RotationStrategyInterface` to `DailyRotation`, resolved by the container, so the handler picks up a replacement. To rotate by size, bind the interface to `SizeRotation` in your app module. The limit comes from `LOG_MAX_FILE_SIZE`:
 
 ```php title="app/logging/module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Log\File\Rotation\RotationStrategyInterface;
 use Marko\Log\File\Rotation\SizeRotation;
 
@@ -163,7 +173,13 @@ return [
 
 To fix the size in code instead, replace the rotation strategy via Preference. A subclass that passes its own `maxSize` ignores `LOG_MAX_FILE_SIZE`:
 
-```php
+```php title="app/logging/src/Rotation/CustomRotation.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Logging\Rotation;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Log\File\Rotation\DailyRotation;
 use Marko\Log\File\Rotation\SizeRotation;
@@ -208,7 +224,11 @@ Writes use `FILE_APPEND | LOCK_EX` for safe concurrent appends. The log director
 ### RotationStrategyInterface
 
 ```php
-use Marko\Log\File\Rotation\RotationStrategyInterface;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Log\File\Rotation;
 
 interface RotationStrategyInterface
 {

@@ -148,6 +148,9 @@ return [
 
 ```php
 <?php
+
+declare(strict_types=1);
+
 // Access nested values (filename "mail" is the top-level key)
 $address = $config->get('mail.from.address'); // 'hello@example.com'
 $name = $config->get('mail.from.name'); // 'My App'
@@ -201,7 +204,13 @@ return [
 
 Inject the class where you need it. The container builds it from the config repository, once, and gives everyone the same object:
 
-```php
+```php title="app/blog/src/Service/PostList.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Service;
+
 use App\Blog\Config\BlogConfig;
 
 readonly class PostList
@@ -280,6 +289,12 @@ $cookieName = $this->sessionConfig->cookieName;
 A class that looks up a value by name can't list its values as parameters, so it injects the repository and keeps a method:
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Mail\Config;
+
 use Marko\Config\ConfigRepositoryInterface;
 
 readonly class MailConfig
@@ -305,7 +320,13 @@ An empty secret or a setting of an unused feature never stops a boot. Leave that
 
 Group keys in a class with `#[ConfigSection]` and no name. It only exists inside another section object:
 
-```php
+```php title="app/blog/src/Config/CommentLimits.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Config;
+
 use Marko\Config\Attributes\ConfigSection;
 
 #[ConfigSection]
@@ -316,6 +337,16 @@ readonly class CommentLimits
         public int $perHour,
     ) {}
 }
+```
+
+```php title="app/blog/src/Config/BlogConfig.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Config;
+
+use Marko\Config\Attributes\ConfigSection;
 
 #[ConfigSection('blog')]
 readonly class BlogConfig
@@ -368,7 +399,13 @@ A section object is built once and never changes, also in a long-running worker.
 
 To extend a section class of a package, use a [Preference](/docs/concepts/preferences/) and repeat the attribute. PHP doesn't inherit class attributes, so without it the boot stops with a `ConfigSectionException`:
 
-```php
+```php title="app/web/src/Config/AppCorsConfig.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Config;
+
 use Marko\Config\Attributes\ConfigSection;
 use Marko\Core\Attributes\Preference;
 use Marko\Cors\Config\CorsConfig;
@@ -380,7 +417,13 @@ readonly class AppCorsConfig extends CorsConfig {}
 
 To compute a value instead of reading it, give the replacement its own constructor and leave the attribute out. It's then an ordinary class that the container autowires:
 
-```php
+```php title="app/cors/src/PartnerCorsConfig.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Cors;
+
 use App\Cors\PartnerRepository;
 use Marko\Config\ConfigHydrator;
 use Marko\Core\Attributes\Preference;
@@ -470,7 +513,13 @@ Don't cast `$_ENV` values (`(int) ($_ENV['PORT'] ?? 80)`) or parse them with `fi
 
 `EnvFile` sets a generated secret in the project's `.env`. `marko encryption:key` and `marko routing:signing-key` use it, and a command of your own can too:
 
-```php
+```php title="app/api/src/Command/GenerateApiSecretCommand.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Api\Command;
+
 use Marko\Config\EnvFile;
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
@@ -611,6 +660,9 @@ class TenantService
 
 ```php title="config/blog.php"
 <?php
+
+declare(strict_types=1);
+
 return [
     'posts_per_page' => 10,
     'site_name' => 'My Blog',
@@ -645,6 +697,9 @@ Later sources override earlier ones. Within one of the first three tiers, module
 
 ```php title="vendor/acme/blog/config/blog.php"
 <?php
+
+declare(strict_types=1);
+
 return [
     'posts_per_page' => 10,
     'cache_ttl' => 3600,
@@ -653,6 +708,9 @@ return [
 
 ```php title="config/blog.php"
 <?php
+
+declare(strict_types=1);
+
 return [
     'posts_per_page' => 20, // Overrides vendor value
     // cache_ttl remains 3600 from vendor
@@ -665,6 +723,8 @@ To remove a key defined by a lower-priority config, set it to `new RemoveKey()`:
 
 ```php title="config/blog.php"
 <?php
+
+declare(strict_types=1);
 
 use Marko\Config\RemoveKey;
 
@@ -995,6 +1055,12 @@ A parameter attribute for an `array` parameter. `$type` is `string`, `int`, `flo
 ### DurationUnit
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Config;
+
 enum DurationUnit
 {
     case Seconds;

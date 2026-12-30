@@ -19,8 +19,15 @@ Note: Most applications install this via a metapackage or implementation package
 
 Override any class globally without touching its source:
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Core\Attributes\Preference;
+use Vendor\Package\OriginalService;
 
 #[Preference(replaces: OriginalService::class)]
 class MyService extends OriginalService
@@ -39,10 +46,16 @@ Anywhere `OriginalService` is injected, `MyService` is provided instead.
 
 Intercept method calls without replacing the whole class:
 
-```php
-use Marko\Core\Attributes\Plugin;
+```php title="app/billing/src/Plugin/PaymentValidationPlugin.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing\Plugin;
+
+use App\Billing\Service\PaymentService;
 use Marko\Core\Attributes\Before;
-use Marko\Core\Attributes\After;
+use Marko\Core\Attributes\Plugin;
 
 #[Plugin(target: PaymentService::class)]
 class PaymentValidationPlugin
@@ -55,6 +68,19 @@ class PaymentValidationPlugin
         return [$amount * 1.1]; // Add 10% fee
     }
 }
+```
+
+```php title="app/billing/src/Plugin/PaymentAuditPlugin.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing\Plugin;
+
+use App\Billing\Receipt;
+use App\Billing\Service\PaymentService;
+use Marko\Core\Attributes\After;
+use Marko\Core\Attributes\Plugin;
 
 #[Plugin(target: PaymentService::class)]
 class PaymentAuditPlugin
@@ -131,7 +157,14 @@ See [Listing Plugins](/docs/concepts/plugins/#listing-plugins) for the output.
 
 Decouple "something happened" from "react to it":
 
-```php
+```php title="app/account/src/Observer/SendWelcomeEmail.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Observer;
+
+use App\Account\Event\UserCreatedEvent;
 use Marko\Core\Attributes\Observer;
 use Marko\Core\Event\Event;
 
@@ -193,6 +226,13 @@ Two enabled modules with the same composer name throw a `ModuleException` that n
 Use `module.php` for bindings:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Billing\Payment\PaymentInterface;
+use App\Billing\Payment\StripePayment;
+
 return [
     'enabled' => true,
     'bindings' => [
@@ -204,6 +244,12 @@ return [
 To change one constructor argument of a class and let the rest autowire, use the `arguments` key, keyed by concrete class and parameter name (see [Argument Substitution](/docs/concepts/dependency-injection/#argument-substitution)):
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\DocsMarkdown\MarkdownRepository;
+
 return [
     'arguments' => [
         MarkdownRepository::class => [
@@ -216,6 +262,13 @@ return [
 A package that ships a backup implementation for an interface declares it under `fallbacks`, with the same values as `bindings`. The container uses it only when no module binds the interface, and any binding replaces it. See [Fallbacks](/docs/concepts/dependency-injection/#fallbacks).
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Billing\Payment\NullPayment;
+use App\Billing\Payment\PaymentInterface;
+
 return [
     'fallbacks' => [
         PaymentInterface::class => NullPayment::class,
@@ -226,6 +279,14 @@ return [
 The `boot` callback runs after all module bindings and fallbacks are registered. Parameters are auto-injected from the container — type-hint any registered dependency:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Billing\Payment\PaymentInterface;
+use App\Billing\Payment\StripePayment;
+use Marko\Errors\Contracts\ErrorHandlerInterface;
+
 return [
     'bindings' => [
         PaymentInterface::class => StripePayment::class,
@@ -240,7 +301,13 @@ return [
 
 Boot callbacks run in module load order. A callback can't see what a module that boots later sets up in its own `boot` callback. To check the finished setup, observe `Marko\Core\Event\ApplicationBooted`. `Application` dispatches it once per boot, on live and cached boots, after every `boot` callback has run:
 
-```php
+```php title="app/widgets/src/Observer/CheckWidgetSetup.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Widgets\Observer;
+
 use Marko\Core\Attributes\Observer;
 use Marko\Core\Discovery\CachedDiscovery;
 use Marko\Core\Event\ApplicationBooted;
@@ -271,6 +338,12 @@ Under PHP-FPM every request is a boot, so keep these observers cheap. `marko/aut
 A `boot` callback that changes process-wide state (pushes a global error or exception handler, opens a resource) has a matching `shutdown` callback that undoes it. `Application::shutdown()` runs every module's `shutdown` callback in reverse module load order, so handlers come off PHP's stacks in the reverse order they went on. Parameters are auto-injected like `boot`'s:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
+use Marko\Errors\Contracts\ErrorHandlerInterface;
+
 return [
     'singletons' => [
         ErrorHandlerInterface::class, // shared, so shutdown gets the instance boot registered
@@ -290,7 +363,13 @@ Call `$app->shutdown()` when the application is done but the PHP process is not.
 
 `AppEnvironment` is the single answer to "which environment is this application running in?". `Application` registers one shared instance in the container at boot, so any class or boot callback can type-hint it:
 
-```php
+```php title="app/reports/src/Service/ReportMailer.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Reports\Service;
+
 use Marko\Core\Environment\AppEnvironment;
 
 class ReportMailer
@@ -334,6 +413,13 @@ The errors module's boot callback removes the bootstrap handler before registeri
 When different environments need different implementations (e.g., a mock service in development vs the real one in production), use the `boot` callback to conditionally override bindings:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
+use App\Billing\Payment\MockPaymentGateway;
+use App\Billing\Payment\PaymentGatewayInterface;
+use App\Billing\Payment\StripePaymentGateway;
 use Marko\Core\Container\ContainerInterface;
 use Marko\Core\Environment\AppEnvironment;
 
@@ -360,6 +446,10 @@ Since boot callbacks run after all static bindings are registered, `$container->
 **Use config instead when** the difference is just values (API URLs, credentials, feature flags). Keep the same class everywhere and let [config](/docs/packages/config/) drive the behavior:
 
 ```php title="config/payments.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -374,7 +464,13 @@ PHP-FPM ends the process after every request, so any state a singleton accumulat
 
 Implement `ResettableInterface` on any singleton that holds this kind of state:
 
-```php
+```php title="app/web/src/Service/RequestScopedCache.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Core\Contracts\ResettableInterface;
 
 class RequestScopedCache implements ResettableInterface
@@ -418,6 +514,12 @@ Implementors include `Session` ([marko/session](/docs/packages/session/)), `Sess
 Mark a class implementing `CommandInterface` with `#[Command]` and it is discovered automatically. Declare every option the command reads: options that take a value in `options`, and value-less boolean options in `flags` so they never swallow the positional argument that follows them:
 
 ```php title="app/billing/src/Command/RefundCommand.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing\Command;
+
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
@@ -454,6 +556,12 @@ To report a warning without mixing it into the command's regular output, inject 
 Inject `ConfirmationPrompterInterface` to ask the person running the command a yes/no question. The prompter writes the question with a `[y/N]` or `[Y/n]` hint through the command's `Output` and reads the answer from standard input:
 
 ```php title="app/billing/src/Command/PurgeCommand.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing\Command;
+
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\ConfirmationPrompterInterface;
@@ -507,6 +615,12 @@ A command that must not go ahead without a person (a destructive action) checks 
 Code that has to wait, such as a cache lock's `block()` retries or the backoff between `transaction()` retries in `marko/database`, sleeps through `Marko\Core\Sleep\SleeperInterface` instead of calling `usleep()` itself. Inject it the same way when your own code waits:
 
 ```php title="app/billing/src/Service/GatewayPoller.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing\Service;
+
 use Marko\Core\Sleep\SleeperInterface;
 
 class GatewayPoller
@@ -529,6 +643,12 @@ class GatewayPoller
 Inject `Marko\Core\Id\UuidGeneratorInterface` when your code needs a unique id, such as an entity key or a reference number:
 
 ```php title="app/billing/src/Service/InvoiceFactory.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing\Service;
+
 use App\Billing\Entity\Invoice;
 use Marko\Core\Id\UuidGeneratorInterface;
 
@@ -625,6 +745,12 @@ A Marko attribute whose `use` line is missing is an error as well. The message g
 Take a controller that caches a page with `marko/page-cache`:
 
 ```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
 use Marko\PageCache\Attributes\Cacheable;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
@@ -771,6 +897,12 @@ With a view driver installed, run `marko view:cache` after `discovery:cache` and
 A package that runs its own discovery at boot can store the result in the cache. Implement `DiscoveryCacheContributorInterface` and declare the class under the `discovery` key of `module.php`:
 
 ```php title="src/Discovery/WidgetCacheContributor.php"
+<?php
+
+declare(strict_types=1);
+
+namespace Acme\Widgets\Discovery;
+
 use Acme\Widgets\WidgetScanner;
 use Marko\Core\Discovery\DiscoveryCacheContributorInterface;
 
@@ -793,6 +925,10 @@ class WidgetCacheContributor implements DiscoveryCacheContributorInterface
 ```
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use Acme\Widgets\Discovery\WidgetCacheContributor;
 use Acme\Widgets\WidgetRegistry;
 use Acme\Widgets\WidgetScanner;
@@ -814,6 +950,10 @@ return [
 When `marko/config` is installed, the same keys are available as a config file:
 
 ```php title="config/discovery.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Core\Discovery\DiscoveryEnvironment;
 
 $discoveryEnvironment = new DiscoveryEnvironment();
@@ -1075,7 +1215,13 @@ To fix it:
 - For a generator or iterator, use `iterator_to_array()`.
 - For your own class, implement `JsonSerializable`, make the properties public, or pass an array.
 
-```php
+```php title="app/billing/src/Money.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Billing;
+
 use JsonSerializable;
 
 readonly class Money implements JsonSerializable
@@ -1108,7 +1254,13 @@ Use plain `json_encode()` for JSON that your app stores and reads back itself, s
 
 `#[Hidden]` on a public property leaves it out wherever its object is written as JSON:
 
-```php
+```php title="app/account/src/Entity/Invitation.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Entity;
+
 use Marko\Core\Attributes\Hidden;
 
 class Invitation
@@ -1122,7 +1274,13 @@ class Invitation
 
 `JsonEncoder`, and so `Response::json()`, Inertia props, server-sent events, broadcasts and webhooks, writes an `Invitation` as `{"email":"ada@example.com"}`. Plain `json_encode()` honours the attribute only when the class implements `JsonSerializable`:
 
-```php
+```php title="app/account/src/Entity/Invitation.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Entity;
+
 use JsonSerializable;
 use Marko\Core\Attributes\Hidden;
 use Marko\Core\Support\HiddenProperties;
@@ -1198,6 +1356,15 @@ UriReader::origin('cdn.example.com');                        // null: no scheme
 ### Container
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Container;
+
+use Closure;
+use Psr\Container\ContainerInterface;
+
 interface ContainerInterface extends PsrContainerInterface
 {
     public function get(string $id): mixed;
@@ -1232,7 +1399,11 @@ The `Container` class (not `ContainerInterface`) also has `swap(string $id, obje
 ### ObjectFactoryInterface
 
 ```php
-use Marko\Core\Container\ObjectFactoryInterface;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Container;
 
 interface ObjectFactoryInterface
 {
@@ -1254,7 +1425,12 @@ interface ObjectFactoryInterface
 ### BuildsInstanceInterface
 
 ```php
-use Marko\Core\Container\BuildsInstanceInterface;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Container;
+
 use Marko\Core\Container\ContainerInterface;
 
 interface BuildsInstanceInterface
@@ -1278,6 +1454,12 @@ A `get()` shares the result, as for a singleton. The attribute never receives co
 ### Console
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Command;
+
 interface ConfirmationPrompterInterface
 {
     public function isInteractive(): bool;
@@ -1305,7 +1487,11 @@ readonly class Input
 ### AppEnvironment
 
 ```php
-use Marko\Core\Environment\AppEnvironment;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Environment;
 
 class AppEnvironment
 {
@@ -1323,7 +1509,11 @@ Registered as a shared container instance by `Application`. Pass `$variables` (f
 ### ProjectPaths
 
 ```php
-use Marko\Core\Path\ProjectPaths;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Path;
 
 readonly class ProjectPaths
 {
@@ -1346,8 +1536,11 @@ readonly class ProjectPaths
 ### DriverInspector
 
 ```php
-use Marko\Core\Module\BoundDriver;
-use Marko\Core\Module\DriverInspector;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Module;
 
 readonly class DriverInspector
 {
@@ -1370,7 +1563,11 @@ readonly class BoundDriver
 ### EnvironmentVariables
 
 ```php
-use Marko\Core\Environment\EnvironmentVariables;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Environment;
 
 class EnvironmentVariables
 {
@@ -1409,6 +1606,12 @@ Add an exception only when it is in a log. A report to another service does not 
 ### Contracts
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Contracts;
+
 interface ResettableInterface
 {
     public function reset(): void;
@@ -1418,6 +1621,12 @@ interface ResettableInterface
 Implemented by services that hold request-scoped state which must be cleared between requests in a long-running process. See [Resetting Request-Scoped State](#resetting-request-scoped-state-in-long-running-processes) above.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Contracts;
+
 interface UploadedFileInterface
 {
     public function clientFilename(): string;
@@ -1437,6 +1646,12 @@ interface UploadedFileInterface
 A file uploaded with a request. [`marko/routing`](/docs/packages/routing/#uploadedfile) implements it as `Marko\Routing\Http\UploadedFile`; packages that only inspect uploads, such as the [file rules in `marko/validation`](/docs/packages/validation/#validating-file-uploads), depend on this contract instead of on routing. Methods that read or move the file throw a `MarkoException` subclass when the upload failed or was moved.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Sleep;
+
 interface SleeperInterface
 {
     public function sleep(int $milliseconds): void;
@@ -1446,6 +1661,12 @@ interface SleeperInterface
 `Marko\Core\Sleep\SleeperInterface` pauses the current process. `Application` binds it to `Marko\Core\Sleep\UsleepSleeper`. See [Pausing the Current Process](#pausing-the-current-process) above.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Id;
+
 interface UuidGeneratorInterface
 {
     public function generate(): string;
@@ -1457,6 +1678,12 @@ interface UuidGeneratorInterface
 ### Events
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Event;
+
 interface EventDispatcherInterface
 {
     public function dispatch(Event $event): void;
@@ -1468,6 +1695,15 @@ interface EventDispatcherInterface
 ### MarkoException
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Exceptions;
+
+use Exception;
+use Throwable;
+
 class MarkoException extends Exception implements DetailedExceptionInterface
 {
     public function __construct(
@@ -1490,6 +1726,14 @@ class MarkoException extends Exception implements DetailedExceptionInterface
 ### DetailedExceptionInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Core\Exceptions;
+
+use Throwable;
+
 interface DetailedExceptionInterface extends Throwable
 {
     public function getContext(): string;

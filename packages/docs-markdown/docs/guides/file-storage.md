@@ -20,6 +20,10 @@ composer require marko/filesystem marko/filesystem-s3
 Configure your disks in the filesystem config file:
 
 ```php title="config/filesystem.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -314,6 +318,10 @@ MinIO, DigitalOcean Spaces, Cloudflare R2, and other S3-compatible services work
 Change your default disk from local to S3 by updating the config:
 
 ```php title="config/filesystem.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -377,7 +385,13 @@ The `#[FilesystemDriver('ftp')]` attribute registers the factory under the `ftp`
 
 Use a Preference to wrap or extend an existing driver:
 
-```php
+```php title="app/files/src/Filesystem/AuditedLocalFilesystem.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Files\Filesystem;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Filesystem\Local\Filesystem\LocalFilesystem;
 

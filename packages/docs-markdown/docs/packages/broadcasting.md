@@ -31,7 +31,13 @@ For a handful of viewers (admin dashboards, job progress), [`marko/sse`](/docs/p
 
 Inject `BroadcasterInterface` and broadcast to a channel. A plain string is a public channel.
 
-```php
+```php title="app/shop/src/Service/SeatService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
 use Marko\Broadcasting\BroadcasterInterface;
 use Marko\Broadcasting\PrivateChannel;
 
@@ -67,7 +73,13 @@ class SeatService
 
 Implement `BroadcastableInterface` to describe an event once and broadcast it with `dispatch()`. It is sent to every listed channel. Nothing is broadcast implicitly --- implementing the interface does not hook into the event dispatcher.
 
-```php
+```php title="app/shop/src/Event/OrderShipped.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Event;
+
 use Marko\Broadcasting\BroadcastableInterface;
 use Marko\Broadcasting\PrivateChannel;
 
@@ -102,6 +114,12 @@ $broadcaster->dispatch(new OrderShipped(7, 42));
 Subscribers to a `PrivateChannel` must be authorized. Create a class implementing `ChannelAuthorizerInterface` and mark it with `#[BroadcastChannel]`. Classes anywhere in a module's `src/` directory are discovered automatically.
 
 ```php title="app/shop/src/Broadcasting/CustomerChannelAuthorizer.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Broadcasting;
+
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Broadcasting\Attributes\BroadcastChannel;
 use Marko\Broadcasting\ChannelAuthorizerInterface;
@@ -136,6 +154,13 @@ $broadcaster->broadcast(new PresenceChannel("rooms.$roomId"), 'message.posted', 
 Authorize presence channels with a class implementing `PresenceChannelAuthorizerInterface`. Return a `PresenceMember` to admit the user, or `null` to deny:
 
 ```php title="app/chat/src/Broadcasting/RoomPresenceAuthorizer.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Chat\Broadcasting;
+
+use App\Chat\Repository\RoomMemberRepository;
 use Marko\Authentication\AuthenticatableInterface;
 use Marko\Broadcasting\Attributes\BroadcastChannel;
 use Marko\Broadcasting\PresenceChannelAuthorizerInterface;
@@ -213,9 +238,11 @@ public function dispatch(BroadcastableInterface $broadcastable): void;
 ### Channel, PrivateChannel and PresenceChannel
 
 ```php
-use Marko\Broadcasting\Channel;
-use Marko\Broadcasting\PresenceChannel;
-use Marko\Broadcasting\PrivateChannel;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Broadcasting;
 
 readonly class Channel
 {
@@ -236,7 +263,11 @@ Drivers check `isPresence()` before `isPrivate()`, because a presence channel al
 ### PresenceMember
 
 ```php
-use Marko\Broadcasting\PresenceMember;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Broadcasting;
 
 readonly class PresenceMember
 {

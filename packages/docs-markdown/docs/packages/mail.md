@@ -24,7 +24,13 @@ Note: You also need an implementation package such as `marko/mail-smtp` or `mark
 
 Inject the mailer and build messages with the fluent API:
 
-```php
+```php title="app/account/src/Mail/WelcomeMailer.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Mail;
+
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Message;
 
@@ -187,7 +193,13 @@ The driver package you install is the one that sends. There is no setting to cho
 
 The `MailConfig` class provides typed access to mail configuration values:
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Mail\Config\MailConfig;
 
 class MyService
@@ -286,7 +298,11 @@ public function with(
 ### Address
 
 ```php
-use Marko\Mail\Address;
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Mail;
 
 readonly class Address
 {

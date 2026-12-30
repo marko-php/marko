@@ -24,7 +24,13 @@ Note: You typically install a driver package (like `marko/filesystem-local`) whi
 
 Inject `FilesystemInterface` for default disk operations:
 
-```php
+```php title="app/files/src/Service/DocumentService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Files\Service;
+
 use Marko\Filesystem\Contracts\FilesystemInterface;
 
 class DocumentService
@@ -52,7 +58,13 @@ class DocumentService
 
 Inject `FilesystemManagerInterface` to access different storage backends. It is bound to `FilesystemManager`:
 
-```php
+```php title="app/files/src/Service/MediaService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Files\Service;
+
 use Marko\Filesystem\Contracts\FilesystemManagerInterface;
 
 class MediaService
@@ -112,7 +124,13 @@ Not every disk can do everything. Three contracts describe what a driver may add
 
 Ask the manager for a capability by contract name. Do not check the disk's class:
 
-```php
+```php title="app/files/src/Service/DownloadLinks.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Files\Service;
+
 use Marko\Filesystem\Contracts\FilesystemManagerInterface;
 use Marko\Filesystem\Contracts\TemporaryUrlInterface;
 use Time\Duration;
@@ -182,7 +200,13 @@ Do these checks before `beginUpload()`. The disk does not know your rules:
 - The size is one you accept.
 - The path is one you chose. Do not build it from a client file name.
 
-```php
+```php title="app/files/src/Service/VideoUploads.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Files\Service;
+
 use InvalidArgumentException;
 use Marko\Filesystem\Contracts\DirectUploadInterface;
 use Marko\Filesystem\Contracts\FilesystemManagerInterface;
@@ -294,7 +318,13 @@ A `partUrl()` is a credential. Do not log it. Its lifetime is at most 7 days.
 
 A driver factory that builds capabilities implements `DiskCapabilityFactoryInterface` next to `FilesystemDriverFactoryInterface`:
 
-```php
+```php title="app/files/src/Filesystem/FtpFilesystemFactory.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Files\Filesystem;
+
 use Marko\Filesystem\Attributes\FilesystemDriver;
 use Marko\Filesystem\Contracts\DirectUploadInterface;
 use Marko\Filesystem\Contracts\DiskCapabilityFactoryInterface;
@@ -354,6 +384,10 @@ $normalizer->normalizeForDeletion('/');       // throws PathException
 Configure disks in your config file:
 
 ```php title="config/filesystem.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -381,7 +415,13 @@ return [
 
 The `FilesystemConfig` class provides typed access to filesystem configuration values:
 
-```php
+```php title="app/files/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Files\Service;
+
 use Marko\Filesystem\Config\FilesystemConfig;
 
 class MyService

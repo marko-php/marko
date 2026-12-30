@@ -18,6 +18,10 @@ composer require marko/scheduler
 Inject `Schedule` and register tasks in a module's boot callback:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Scheduler\Schedule;
 
 return [
@@ -42,6 +46,10 @@ Give every closure task a `description()`. It labels the task in command output 
 `command()` schedules a registered console command by name, with argv-style arguments written the way you would type them after the command name:
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Scheduler\Schedule;
 
 return [
@@ -76,6 +84,12 @@ The run prints `Launched: {description}` instead of `Executed`, counts it in `Sc
 **Only commands can run in the background.** A closure cannot be handed to another process, so calling `runInBackground()` on a `call()` task throws `SchedulerException` as soon as the schedule is built. To run closure work in the background, move it into a command:
 
 ```php title="app/maintenance/src/Command/PruneCommand.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Maintenance\Command;
+
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;
@@ -247,6 +261,10 @@ Like `withoutOverlapping()`, the claim is keyed on the task's description, so a 
 To keep a `withoutOverlapping()` task from overlapping across servers too, bind `LockTaskMutex` in place of the default `FileTaskMutex` from your application module, which takes priority over the vendor binding:
 
 ```php title="app/scheduling/module.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Scheduler\Mutex\LockTaskMutex;
 use Marko\Scheduler\Mutex\TaskMutexInterface;
 

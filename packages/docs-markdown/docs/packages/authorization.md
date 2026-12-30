@@ -18,6 +18,10 @@ composer require marko/authorization
 Register abilities as closures on the Gate, from your module's `boot` callback:
 
 ```php title="app/web/module.php"
+<?php
+
+declare(strict_types=1);
+
 use App\Web\Entity\User;
 use Marko\Authorization\AuthorizableInterface;
 use Marko\Authorization\Contracts\GateInterface;
@@ -34,7 +38,13 @@ return [
 
 ### Checking Abilities
 
-```php
+```php title="app/admin/src/Controller/SettingsController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Controller;
+
 use Marko\Authorization\Contracts\GateInterface;
 
 readonly class SettingsController
@@ -67,7 +77,14 @@ You don't need to catch it in a controller. `AuthorizationException` implements 
 
 Policies group authorization logic per entity. Create a policy class with methods named after abilities:
 
-```php
+```php title="app/blog/src/Policy/PostPolicy.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Policy;
+
+use App\Blog\Entity\Post;
 use Marko\Authorization\AuthorizableInterface;
 
 class PostPolicy
@@ -121,7 +138,14 @@ A gate hook answers a check before any closure or policy runs. Use one when a ru
 
 Implement `GateHookInterface` and mark the class with `#[GateHook]`. Hooks are discovered at boot from every module's `src/` directory, like `#[Observer]` classes. They're built through the container, so they can inject dependencies:
 
-```php
+```php title="app/admin/src/Policy/AdminBypass.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Policy;
+
+use App\Web\Entity\User;
 use Marko\Authorization\Attributes\GateHook;
 use Marko\Authorization\AuthorizableInterface;
 use Marko\Authorization\Contracts\GateHookInterface;
@@ -161,7 +185,14 @@ A few rules:
 
 A policy can implement `PolicyBeforeInterface` to run a check for its own abilities only. It runs after every gate hook returned `null` and before the ability method, with the same `true`/`false`/`null` meaning:
 
-```php
+```php title="app/blog/src/Policy/SoundPolicy.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Policy;
+
+use App\Blog\Entity\Sound;
 use Marko\Authorization\AuthorizableInterface;
 use Marko\Authorization\Contracts\PolicyBeforeInterface;
 
@@ -204,7 +235,13 @@ After every decision the Gate dispatches `Marko\Authorization\Event\AbilityCheck
 
 Observe it like any other event:
 
-```php
+```php title="app/admin/src/Observer/LogAdminBypass.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Observer;
+
 use Marko\Authorization\Event\AbilityCheckedEvent;
 use Marko\Authorization\Event\AbilityDecisionSource;
 use Marko\Core\Attributes\Observer;
@@ -233,7 +270,14 @@ A check that throws `PolicyException` dispatches no event.
 
 Add `#[Can]` to a controller method to require an ability before the action runs:
 
-```php
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
+use App\Blog\Entity\Post;
 use Marko\Authorization\Attributes\Can;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Attributes\Post as PostRoute;
@@ -306,7 +350,13 @@ What remains at request time: the Gate and the middleware ask `AuthManager` for 
 
 Put `#[Can]` on the controller class to protect every action in it. A `#[Can]` on a method replaces the class-level one for that action:
 
-```php
+```php title="app/admin/src/Controller/AdminController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Controller;
+
 use Marko\Authorization\Attributes\Can;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
@@ -343,7 +393,13 @@ The guard reads the logged-in user from the session, so authorization runs after
 
 With `entityClass`, `#[Can]` passes the class name (for example `Post::class`) to the Gate, not an entity. The Gate resolves the policy from the class name, so this fits abilities that don't need a specific record, such as `create` or `viewAny`:
 
-```php
+```php title="app/blog/src/Policy/PostPolicy.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Policy;
+
 use Marko\Authorization\AuthorizableInterface;
 
 class PostPolicy
@@ -359,7 +415,15 @@ class PostPolicy
 
 Abilities that depend on a specific record, such as `update` or `delete` on one post, need the loaded entity. `#[Can]` checks the class only, so the entity check stays in the action. Let [`#[BindEntity]`](/docs/packages/database/#entities-from-route-parameters) load the post, then call `authorize()` yourself:
 
-```php
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
+use App\Blog\Entity\Post;
+use App\Blog\Repository\PostRepository;
 use Marko\Authorization\Contracts\GateInterface;
 use Marko\Database\Attributes\BindEntity;
 use Marko\Routing\Attributes\Put;
@@ -413,7 +477,13 @@ Mistakes in policy setup are a different case: registering two policies for one 
 
 Your user entity must implement `AuthorizableInterface`, which extends [`AuthenticatableInterface`](/docs/packages/authentication/):
 
-```php
+```php title="app/web/src/Entity/User.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Entity;
+
 use Marko\Authorization\AuthorizableInterface;
 
 class User implements AuthorizableInterface
@@ -444,6 +514,12 @@ class User implements AuthorizableInterface
 ### GateInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Authorization\Contracts;
+
 interface GateInterface
 {
     public function define(
@@ -472,6 +548,15 @@ interface GateInterface
 ### GateHookInterface and #[GateHook]
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Authorization\Contracts;
+
+use Marko\Authorization\Attributes\GateHook;
+use Marko\Authorization\AuthorizableInterface;
+
 #[GateHook(priority: 0)]  // Targets classes; higher priority runs first
 
 interface GateHookInterface
@@ -489,6 +574,14 @@ interface GateHookInterface
 ### PolicyBeforeInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Authorization\Contracts;
+
+use Marko\Authorization\AuthorizableInterface;
+
 interface PolicyBeforeInterface
 {
     public function before(
@@ -502,6 +595,15 @@ interface PolicyBeforeInterface
 ### AbilityCheckedEvent
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Authorization\Event;
+
+use Marko\Authorization\AuthorizableInterface;
+use Marko\Core\Event\Event;
+
 class AbilityCheckedEvent extends Event
 {
     public readonly ?AuthorizableInterface $user;
@@ -526,6 +628,14 @@ enum AbilityDecisionSource: string
 ### AuthorizableInterface
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Authorization;
+
+use Marko\Authentication\AuthenticatableInterface;
+
 interface AuthorizableInterface extends AuthenticatableInterface
 {
     public function can(
@@ -551,6 +661,18 @@ Registered as global middleware by `module.php`. It reads the matched controller
 A `#[Preference]` on `AuthorizationMiddleware` takes effect. If your replacement has its own constructor, it must keep `$gate` and `$guard`, both closures.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Authorization\Middleware;
+
+use Closure;
+use Marko\Authorization\Routing\CanAttributeReader;
+use Marko\Routing\Http\Request;
+use Marko\Routing\Http\Response;
+use Marko\Routing\Middleware\MiddlewareInterface;
+
 class AuthorizationMiddleware implements MiddlewareInterface
 {
     /**
@@ -576,6 +698,16 @@ class AuthorizationMiddleware implements MiddlewareInterface
 Rendered as `403` with `{"message": "Forbidden."}`. The ability and resource are never sent to the client.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Authorization\Exceptions;
+
+use Marko\Core\Exceptions\HttpExceptionInterface;
+use Marko\Core\Exceptions\MarkoException;
+use Throwable;
+
 class AuthorizationException extends MarkoException implements HttpExceptionInterface
 {
     public function __construct(
@@ -605,6 +737,14 @@ class AuthorizationException extends MarkoException implements HttpExceptionInte
 Thrown for policy misconfiguration. It is not an HTTP exception, so it surfaces as a `500`.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Authorization\Exceptions;
+
+use Marko\Core\Exceptions\MarkoException;
+
 class PolicyException extends MarkoException
 {
     public static function duplicatePolicy(
@@ -624,6 +764,15 @@ class PolicyException extends MarkoException
 Thrown at boot when routes use `#[Can]` but the guard can't be built (see [Cost on Routes Without `#[Can]`](#cost-on-routes-without-can)). It is not an HTTP exception.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+namespace Marko\Authorization\Exceptions;
+
+use Marko\Core\Exceptions\MarkoException;
+use Throwable;
+
 class AuthorizationConfigurationException extends MarkoException
 {
     /** @param array<int, string> $canRoutes "controller::action" keys */

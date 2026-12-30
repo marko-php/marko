@@ -32,7 +32,13 @@ For background delivery, install a queue driver such as [marko/queue-database](/
 
 A notification implements `NotificationInterface`, declaring which channels it supports and how to format the message for each:
 
-```php
+```php title="app/shop/src/Notification/OrderShippedNotification.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Notification;
+
 use Marko\Mail\Message;
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;
@@ -74,7 +80,13 @@ The `channels()` method receives the notifiable, so you can vary channels per re
 
 Any entity that receives notifications implements `NotifiableInterface`:
 
-```php
+```php title="app/shop/src/Entity/User.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Entity;
+
 use Marko\Notification\Contracts\NotifiableInterface;
 
 class User implements NotifiableInterface
@@ -111,7 +123,15 @@ The `routeNotificationFor()` method returns routing information for each channel
 
 Inject `NotificationSenderInterface` and call `send()`:
 
-```php
+```php title="app/shop/src/Service/OrderService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
+use App\Shop\Entity\User;
+use App\Shop\Notification\OrderShippedNotification;
 use Marko\Notification\Contracts\NotificationSenderInterface;
 
 class OrderService
@@ -170,7 +190,13 @@ When the `database` channel is used, notifications are persisted to a `notificat
 
 Inject `NotificationRepositoryInterface` to fetch notifications for a user. `paginate()` returns one page of an inbox with its total, and `latest()` returns the newest few for a dropdown. See [marko/notification-database](/docs/packages/notification-database/) for read state and type filters.
 
-```php
+```php title="app/shop/src/Controller/NotificationController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Controller;
+
 use App\Entity\User;
 use Marko\Authentication\Attributes\CurrentUser;
 use Marko\Authentication\Middleware\AuthMiddleware;
@@ -256,7 +282,13 @@ When the notification ID comes from a request, always use the owner-scoped `mark
 
 Create a custom channel by implementing `ChannelInterface`, then register it with `NotificationManager`:
 
-```php
+```php title="app/sms/src/SmsChannel.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Sms;
+
 use Marko\Notification\Contracts\ChannelInterface;
 use Marko\Notification\Contracts\NotifiableInterface;
 use Marko\Notification\Contracts\NotificationInterface;

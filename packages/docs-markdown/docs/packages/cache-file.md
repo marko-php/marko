@@ -16,6 +16,10 @@ composer require marko/cache-file
 This automatically installs `marko/cache` and [`marko/encryption`](/docs/packages/encryption/). Every cache file is HMAC-signed with `encryption.key`, so a non-empty key is required. Without one, reads and writes throw `Marko\Cache\Exceptions\TamperedCacheValueException`. A malformed entry in `encryption.previous_keys` does the same.
 
 ```php title="config/encryption.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -34,6 +38,10 @@ marko encryption:key --write
 Installing the package binds `CacheInterface` to the file driver; there is no driver setting. `marko cache:status` names the driver and shows its path, item count and size.
 
 ```php title="config/cache.php"
+<?php
+
+declare(strict_types=1);
+
 return [
     'default_ttl' => 3600,
     'path' => 'storage/cache',
@@ -46,7 +54,13 @@ The `path` directory is created automatically if it does not exist. A relative `
 
 Once configured, inject `CacheInterface` as usual --- the file driver is used automatically:
 
-```php
+```php title="app/web/src/Service/SettingsService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Cache\Contracts\CacheInterface;
 use Time\Duration;
 

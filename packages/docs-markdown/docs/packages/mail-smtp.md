@@ -20,6 +20,10 @@ This automatically installs `marko/mail`.
 Set the SMTP options in your config:
 
 ```php title="config/mail.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 use Marko\Config\Range;
 
@@ -71,7 +75,13 @@ Installing the package binds `MailerInterface` to `SmtpMailer` for you. The cont
 
 Inject `MailerInterface` and send emails:
 
-```php
+```php title="app/shop/src/Mail/OrderNotifier.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Mail;
+
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Message;
 
@@ -112,7 +122,13 @@ A CR, LF or NUL byte in an address or display name throws `MessageException` (he
 
 Extend `SmtpMailer` via Preference to customize message building:
 
-```php
+```php title="app/web/src/Mail/CustomSmtpMailer.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Mail;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Mail\Smtp\SmtpMailer;
 

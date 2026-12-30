@@ -20,6 +20,10 @@ This automatically installs `marko/filesystem` and `aws/aws-sdk-php`.
 Add an S3 disk to your filesystem config:
 
 ```php title="config/filesystem.php"
+<?php
+
+declare(strict_types=1);
+
 use Marko\Config\Env;
 
 return [
@@ -70,7 +74,13 @@ The factory builds an `S3Config` value object from your disk configuration. The 
 
 Use `FilesystemManagerInterface` to access the S3 disk:
 
-```php
+```php title="app/files/src/Service/MediaService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Files\Service;
+
 use Marko\Filesystem\Contracts\FilesystemManagerInterface;
 
 class MediaService
@@ -272,7 +282,13 @@ On a service without ACL support, such as Cloudflare R2, `info()->visibility` is
 
 Replace the S3 filesystem with a Preference for custom behavior:
 
-```php
+```php title="app/files/src/Filesystem/CdnS3Filesystem.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Files\Filesystem;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Filesystem\S3\Filesystem\S3Filesystem;
 
@@ -292,7 +308,13 @@ The replacement applies to every disk that uses the `s3` driver. A replacement w
 
 `readRange()` asks S3 for the range itself and does not call `readStream()`. A Preference or plugin that changes what `readStream()` returns, for example to decrypt it, must cover `readRange()` too. Otherwise an HTTP range request gets the stored bytes. This override takes ranges from `readStream()`, at the cost of fetching the whole object:
 
-```php
+```php title="app/files/src/Filesystem/DecryptingS3Filesystem.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Files\Filesystem;
+
 use Marko\Core\Attributes\Preference;
 use Marko\Filesystem\S3\Filesystem\S3Filesystem;
 use Marko\Routing\File\ResourceChunkReader;

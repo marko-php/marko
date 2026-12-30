@@ -216,6 +216,10 @@ class ApiKeyGuard implements StatelessGuardInterface
 Register it as a guard driver from your module's `boot` callback, then point a guard at it in your authentication config (`'partner' => ['driver' => 'api-key']`):
 
 ```php title="module.php"
+<?php
+
+declare(strict_types=1);
+
 use App\MyApp\Auth\ApiKeyGuard;
 use Marko\Authentication\Contracts\GuardInterface;
 use Marko\Authentication\Contracts\UserProviderInterface;
@@ -251,6 +255,12 @@ The authentication system dispatches events you can observe:
 Token guards have no login or logout. [marko/authentication-token](/docs/packages/authentication-token/#events) dispatches token lifecycle events instead (`TokenCreatedEvent`, `TokenRevokedEvent`, `AllTokensRevokedEvent`, `TokenAuthenticationFailedEvent`).
 
 ```php title="app/security/src/Observer/LockoutAfterFailures.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Security\Observer;
+
 use Marko\Authentication\Event\FailedLoginEvent;
 use Marko\Core\Attributes\Observer;
 

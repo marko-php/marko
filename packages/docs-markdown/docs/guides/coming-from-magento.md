@@ -436,6 +436,8 @@ In Magento, `app/etc/config.php` holds every module's state, and `bin/magento mo
 ```php title="app/etc/config.php"
 <?php
 
+declare(strict_types=1);
+
 return [
     'modules' => [
         'Vendor_Blog' => 0,
@@ -471,6 +473,8 @@ In Magento, every module ships a `registration.php`, and lives in `app/code/Vend
 
 ```php title="registration.php"
 <?php
+
+declare(strict_types=1);
 
 use Magento\Framework\Component\ComponentRegistrar;
 
@@ -615,6 +619,8 @@ In Magento, `env.php` holds per-environment values such as database credentials:
 
 ```php title="app/etc/env.php"
 <?php
+
+declare(strict_types=1);
 
 return [
     'db' => [
