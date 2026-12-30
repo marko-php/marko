@@ -88,7 +88,7 @@ How to confirm the task completed successfully (e.g. "ask the agent to call `val
 
 **Example** (`acme/payment/resources/ai/skills/acme-add-payment-gateway/SKILL.md`):
 
-```markdown
+````markdown
 ---
 name: acme-add-payment-gateway
 description: Scaffold a new payment gateway implementation against the marko/payment GatewayInterface. Use whenever the user asks to add a payment provider, integrate Stripe/Braintree/etc., or implement charge/refund/tokenize for a new gateway.
@@ -125,7 +125,7 @@ Ask the agent to call `validate_module` with the module's Composer name
 ## See also
 
 - [`acme/payment` README](https://github.com/acme/payment)
-```
+````
 
 ## How devai:install discovers your assets
 
