@@ -1,0 +1,28 @@
+name: Deploy Website
+
+# Asks Laravel Forge to redeploy the Marko website (markshust/marko-website) when a docs page
+# changes. The site's deploy script fetches the docs pages from develop itself, so nothing is
+# sent from here.
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths: [packages/docs-markdown/docs/**]
+
+permissions: {}
+
+jobs:
+  deploy:
+    if: github.repository == 'marko-php/marko'
+    runs-on: ubuntu-latest
+    steps:
+      # The URL holds a token, so it only ever comes from the secret, and curl prints no response.
+      - name: Ask Forge to deploy
+        env:
+          FORGE_WEBSITE_DEPLOY_URL: ${{ secrets.FORGE_WEBSITE_DEPLOY_URL }}
+        run: |
+          if [ -z "$FORGE_WEBSITE_DEPLOY_URL" ]; then
+            echo "::error::The FORGE_WEBSITE_DEPLOY_URL secret is not set."
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 30 --retry 3 --output /dev/null --request POST "$FORGE_WEBSITE_DEPLOY_URL"
