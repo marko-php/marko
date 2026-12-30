@@ -315,7 +315,7 @@ gh workflow run release-announce.yml --ref develop -f version=<version> -f targe
   -f action=reply -f preview=false -f reply_text='<reply text>'
 ```
 
-The reply goes in the thread of the announcement as The Marko Knight. The workflow refuses
+The reply goes in the thread of the announcement as Sir Marko. The workflow refuses
 Slack mentions in the text. It fails, posting nothing, when a channel has no announcement or
 more than one, or when a thread already has the same reply, so a re-run never posts twice.
 Afterwards it reads each thread back and fails unless the reply is there exactly once. If the announcement is missing, say so instead of starting a new message.
