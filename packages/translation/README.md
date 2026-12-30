@@ -12,7 +12,13 @@ Note: You also need an implementation package such as `marko/translation-file` t
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Controller/WelcomeController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controller;
+
 use Marko\Translation\Contracts\TranslatorInterface;
 
 class WelcomeController

@@ -10,7 +10,13 @@ composer require marko/authorization
 
 ## Quick Example
 
-```php
+```php title="app/admin/src/Controller/AdminController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Controller;
+
 use Marko\Authorization\Attributes\Can;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;

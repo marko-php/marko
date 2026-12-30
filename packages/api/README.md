@@ -10,7 +10,13 @@ composer require marko/api
 
 ## Quick Example
 
-```php
+```php title="app/blog/src/Resource/PostResource.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Resource;
+
 use Marko\Api\Resource\JsonResource;
 
 class PostResource extends JsonResource

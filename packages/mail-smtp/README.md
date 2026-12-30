@@ -10,7 +10,13 @@ composer require marko/mail-smtp
 
 ## Quick Example
 
-```php
+```php title="app/shop/src/Mail/OrderNotifier.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Mail;
+
 use Marko\Mail\Contracts\MailerInterface;
 use Marko\Mail\Message;
 

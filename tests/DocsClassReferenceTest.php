@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Marko\Tests\Support\DocsClassReference\DocsClassReferenceScanner;
 
 require_once __DIR__ . '/Support/DocsClassReference/DocsClassReferenceScanner.php';
+require_once __DIR__ . '/Support/DocsClassReference/runDocsLint.php';
 
 /*
  * Tests the scanner behind `composer docs:lint` against fixtures. The real
@@ -15,20 +16,6 @@ require_once __DIR__ . '/Support/DocsClassReference/DocsClassReferenceScanner.ph
 $repositoryRoot = dirname(__DIR__);
 $packagesRoot = $repositoryRoot . '/packages';
 $fixturePackagesRoot = __DIR__ . '/Fixtures/DocsClassReference/packages';
-
-/**
- * @return array{exitCode: int, output: string}
- */
-function runDocsLint(
-    string ...$arguments,
-): array {
-    $command = array_merge([PHP_BINARY, dirname(__DIR__) . '/bin/docs-lint.php'], $arguments);
-    $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
-    $output = (string) stream_get_contents($pipes[1]);
-    fclose($pipes[1]);
-
-    return ['exitCode' => proc_close($process), 'output' => $output];
-}
 
 it('fails docs:lint with file and line for every unresolved Marko class', function () use (
     $fixturePackagesRoot,
@@ -130,5 +117,5 @@ it('prints the problems of both checks before it fails', function (): void {
         ->toContain('docs-markdown/docs/bare-class.md:3 has no namespace')
         ->toContain('1 missing class reference(s)')
         ->toContain('problem(s) in whole-file examples')
-        ->not->toContain('demo/README.md:5 ');
+        ->toContain('demo/README.md:5 has no namespace');
 });

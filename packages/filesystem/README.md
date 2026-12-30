@@ -12,7 +12,13 @@ Note: You typically install a driver package (like `marko/filesystem-local`) whi
 
 ## Quick Example
 
-```php
+```php title="app/files/src/Service/DocumentService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Files\Service;
+
 use Marko\Filesystem\Contracts\FilesystemInterface;
 
 class DocumentService

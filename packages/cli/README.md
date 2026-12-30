@@ -10,7 +10,13 @@ composer global require marko/cli
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Command/GreetCommand.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Command;
+
 use Marko\Core\Attributes\Command;
 use Marko\Core\Command\CommandInterface;
 use Marko\Core\Command\Input;

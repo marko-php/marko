@@ -10,7 +10,13 @@ composer require marko/cache-array
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Service/ExpensiveService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Cache\Contracts\CacheInterface;
 
 class ExpensiveService

@@ -12,7 +12,13 @@ Requires the `ext-openssl` PHP extension. Automatically installs `marko/encrypti
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Service/SecureStorage.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Encryption\Contracts\EncryptorInterface;
 
 class SecureStorage

@@ -10,7 +10,13 @@ composer require marko/cache-file
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Service/SettingsService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Cache\Contracts\CacheInterface;
 use Time\Duration;
 

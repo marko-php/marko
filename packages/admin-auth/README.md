@@ -13,7 +13,13 @@ marko db:migrate
 
 ## Quick Example
 
-```php
+```php title="app/catalog/src/Controller/ProductController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Controller;
+
 use Marko\AdminAuth\Attributes\RequiresPermission;
 use Marko\AdminAuth\Middleware\AdminAuthMiddleware;
 use Marko\Routing\Attributes\Get;

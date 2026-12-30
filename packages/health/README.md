@@ -10,7 +10,13 @@ composer require marko/health
 
 ## Quick Example
 
-```php
+```php title="app/ops/src/Health/RedisHealthCheck.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Ops\Health;
+
 use Marko\Health\Contracts\HealthCheckInterface;
 use Marko\Health\Value\HealthResult;
 use Marko\Health\Value\HealthStatus;

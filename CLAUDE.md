@@ -43,7 +43,7 @@ composer api:check -- origin/develop
 composer phpstan
 
 # Docs lint — fails on any Marko class in a README/docs PHP example that does not exist, and on
-# a whole-file example in the docs without <?php, strict types, or a namespace
+# a whole-file example without <?php, strict types, or a namespace
 composer docs:lint
 
 # Everything the CI gate runs (tests + lint + static analysis + docs lint)

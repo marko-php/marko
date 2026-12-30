@@ -12,11 +12,16 @@ You typically install a driver package (like `marko/database-pgsql` or `marko/da
 
 ## Quick Example
 
-```php
+```php title="app/blog/src/Entity/Post.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Entity;
+
 use Marko\Database\Attributes\Column;
 use Marko\Database\Attributes\Table;
 use Marko\Database\Entity\Entity;
-use Marko\Database\Repository\Repository;
 
 #[Table('posts')]
 class Post extends Entity
@@ -30,6 +35,17 @@ class Post extends Entity
     #[Column(type: 'json')]
     public array $metadata = [];
 }
+```
+
+```php title="app/blog/src/Repository/PostRepository.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Repository;
+
+use App\Blog\Entity\Post;
+use Marko\Database\Repository\Repository;
 
 class PostRepository extends Repository
 {

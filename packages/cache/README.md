@@ -12,7 +12,15 @@ Note: You typically install a driver package (like `marko/cache-file`) which req
 
 ## Quick Example
 
-```php
+```php title="app/catalog/src/Service/ProductService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Service;
+
+use App\Catalog\Entity\Product;
+use App\Catalog\Repository\ProductRepository;
 use Marko\Cache\Contracts\CacheInterface;
 use Time\Duration;
 

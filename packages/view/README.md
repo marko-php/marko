@@ -12,7 +12,13 @@ Note: You also need a view driver. Install `marko/view-latte` for Latte template
 
 ## Quick Example
 
-```php
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
 use Marko\View\ViewInterface;

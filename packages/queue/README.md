@@ -12,7 +12,13 @@ Note: You also need a driver package. See `marko/queue-sync`, `marko/queue-datab
 
 ## Quick Example
 
-```php
+```php title="app/account/src/Job/SendWelcomeEmail.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Account\Job;
+
 use Marko\Queue\Job;
 use Marko\Queue\QueueInterface;
 

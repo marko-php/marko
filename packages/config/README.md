@@ -10,8 +10,15 @@ composer require marko/config
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Service/DatabaseConnection.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Config\ConfigRepositoryInterface;
+use PDO;
 
 class DatabaseConnection
 {

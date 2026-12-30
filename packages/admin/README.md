@@ -10,7 +10,13 @@ composer require marko/admin
 
 ## Quick Example
 
-```php
+```php title="app/catalog/src/Admin/CatalogSection.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Admin;
+
 use Marko\Admin\Attributes\AdminSection;
 use Marko\Admin\Contracts\AdminSectionInterface;
 use Marko\Admin\MenuItem;

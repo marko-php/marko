@@ -10,7 +10,13 @@ composer require marko/process
 
 ## Quick Example
 
-```php
+```php title="app/video/src/Service/ThumbnailMaker.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Video\Service;
+
 use Marko\Process\ProcessRunnerInterface;
 use Time\Duration;
 

@@ -14,7 +14,13 @@ Note: You also need a view driver, `marko/view-latte` or `marko/view-twig`.
 
 Define a layout component with named slots:
 
-```php
+```php title="app/theme/src/Component/DefaultLayout.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Theme\Component;
+
 use Marko\Layout\Attributes\Component;
 
 #[Component(
@@ -26,7 +32,14 @@ class DefaultLayout {}
 
 Point a controller action at that layout:
 
-```php
+```php title="app/blog/src/Controller/PostController.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Controller;
+
+use App\Theme\Component\DefaultLayout;
 use Marko\Layout\Attributes\Layout;
 use Marko\Routing\Attributes\Get;
 use Marko\Routing\Http\Response;
@@ -44,7 +57,15 @@ class PostController
 
 Inject a page component into a slot from any module:
 
-```php
+```php title="app/blog/src/Component/PostBodyComponent.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Component;
+
+use Marko\Layout\Attributes\Component;
+
 #[Component(
     template: 'blog::post/body',
     handle: 'posts_post_show',

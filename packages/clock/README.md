@@ -10,7 +10,14 @@ composer require marko/clock
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Service/TokenIssuer.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
+use DateTimeImmutable;
 use Psr\Clock\ClockInterface;
 
 class TokenIssuer

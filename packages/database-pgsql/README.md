@@ -50,7 +50,13 @@ This driver supports **PostgreSQL** 14+.
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Database\Connection\ConnectionInterface;
 
 class MyService

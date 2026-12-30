@@ -12,7 +12,13 @@ Note: You also need a handler package such as `marko/log-file` or `marko/log-str
 
 ## Quick Example
 
-```php
+```php title="app/shop/src/Service/OrderService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shop\Service;
+
 use Marko\Log\Contracts\LoggerInterface;
 
 class OrderService

@@ -12,7 +12,13 @@ It needs a page-cache driver (`marko/page-cache-file`) and a database driver, su
 
 ## Quick Example
 
-```php
+```php title="app/catalog/src/Entity/Product.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog\Entity;
+
 use Marko\Database\Entity\Entity;
 use Marko\PageCache\Contracts\IdentityInterface;
 

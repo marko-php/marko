@@ -50,7 +50,13 @@ This driver supports **MySQL** 8.0+ and **MariaDB** 10.11+. Both are fully suppo
 
 ## Quick Example
 
-```php
+```php title="app/web/src/Service/MyService.php"
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Service;
+
 use Marko\Database\Connection\ConnectionInterface;
 
 class MyService
