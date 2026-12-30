@@ -155,7 +155,7 @@ Next: [build your first application](https://marko.build/docs/getting-started/fi
 | | |
 |---|---|
 | **Releases** | One major version a year, starting with 1.0 |
-| **Security fixes** | Released on their own as soon as they're ready, for the current major version and the one before it |
+| **Security fixes** | Released on their own as soon as they're ready, for the current major version and the two before it |
 | **Breaking changes** | Every change is checked against the public API before it merges |
 | **Dependencies** | Checked for security advisories every night |
 | **Upgrades** | Tell your agent to upgrade. It reads the release notes, checks your code, makes the changes on a new branch, and reports what it did. [How it works](https://marko.build/docs/ai-assisted-development/upgrading/) |
