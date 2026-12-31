@@ -82,6 +82,22 @@ describe('RedisCacheDriver against a real Redis server', function (): void {
             ->and($this->driver->getMultiple(['counter']))->toBe(['counter' => 2]);
     })->skip(fn (): bool => IntegrationRedis::unavailable(), IntegrationRedis::skipReason());
 
+    it('reports an expiry until redis expires the key', function (): void {
+        $this->driver->increment('counter', Duration::fromSeconds(60));
+        $this->connection->client()->pexpire($this->prefix . 'counter', 450);
+
+        $hitsWithoutExpiry = 0;
+
+        // Redis ends the loop by expiring the key, so a slow machine only reads it fewer times.
+        while (($item = $this->driver->getItem('counter'))->isHit()) {
+            if ($item->expiresAt() === null) {
+                $hitsWithoutExpiry++;
+            }
+        }
+
+        expect($hitsWithoutExpiry)->toBe(0);
+    })->skip(fn (): bool => IntegrationRedis::unavailable(), IntegrationRedis::skipReason());
+
     it('always leaves a ttl on the key after the first increment', function (): void {
         $client = $this->connection->client();
         $prefixedKey = $this->prefix . 'counter';
