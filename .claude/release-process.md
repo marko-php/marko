@@ -219,7 +219,7 @@ When a new package is added under `packages/`:
 |--------|-------|-------------|
 | `MARKO_SPLIT_TOKEN` | `marko-php/marko` repo secrets | Fine-grained PAT. Resource owner `marko-php`, all repositories, Contents + Administration read/write. Used by `split.yml` to create split repos and push to them. |
 | `MARKO_DOCS_TOKEN` | `marko-php/marko` repo secrets | Fine-grained PAT. Resource owner `markshust`, only `markshust/marko.build`, Contents read/write. Used by `deploy-docs.yml` to push the built docs. |
-| `FORGE_WEBSITE_DEPLOY_URL` | `marko-php/marko` repo secrets | The Deploy hook URL of the website's site in Laravel Forge (site settings, Deployments). Used by `deploy-website.yml` to redeploy the website when a docs page changes. It can only start a deploy. Rotate it with the Refresh button beside the hook in Forge, then set the secret again. |
+| `FORGE_WEBSITE_DEPLOY_URL` | `marko-php/marko` repo secrets | The Deploy hook URL of the website's site in Laravel Forge (site settings, Deployments). Used by `deploy-website.yml` to redeploy the website when a docs page or `CHANGELOG.md` changes, so also after every release. It can only start a deploy. Rotate it with the Refresh button beside the hook in Forge, then set the secret again. |
 | `PACKAGIST_SAFE_TOKEN` | `marko-php/marko` repo secrets | Packagist Safe API Token (https://packagist.org/profile/ → Safe API Token), which can only call `update-package`. Used by `split.yml` to notify Packagist of new tags. The MAIN API token (`create-package`, repository edits) stays local and never goes into CI: a leaked MAIN token could repoint `marko/*` at attacker repositories. |
 
 Token setup, local checks and yearly renewal are in [CI tokens](#ci-tokens-marko_split_token-marko_docs_token).

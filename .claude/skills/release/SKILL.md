@@ -277,6 +277,22 @@ asynchronous things that finish after the tag:
 
 If the script aborted, relay its error verbatim and stop.
 
+### Update the website
+
+The website is its own repository, `markshust/marko-website`, checked out beside this one. The
+release's changelog commit on `develop` makes the Deploy Website workflow redeploy it, and the
+roadmap and about pages take the version and date from that changelog.
+
+1. When the workflow has run, read <https://marko.build/roadmap> and check that it shows the new
+   version and date. The workflow is green even when the deploy itself fails, because it only
+   starts it. If the page is still old, say so and point to the site's deployments in Laravel Forge.
+2. The packages page says which version its list matches, and a person has to check that. In the
+   website checkout run `python3 tools/facts.py ../marko`, with this repository on the new tag's
+   code. It fails when a package is missing from the site or a claim no longer holds.
+3. Fix what it reports, change the version in
+   `app/packages/resources/views/page/index.latte`, and show the user the changes. A push to that
+   repository's `main` goes live, so push only after the user approves.
+
 ### Publish the fixed advisories
 
 Skip this when the gate listed none. Otherwise wait until the split workflow for the tag has
