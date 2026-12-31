@@ -62,6 +62,7 @@ class McpServer
     {
         $this->protocol->registerMethod('initialize', $this->initialize(?));
         $this->protocol->registerMethod('initialized', fn (array $params) => null);
+        $this->protocol->registerMethod('ping', static fn (): object => (object) []);
         $this->protocol->registerMethod('tools/list', fn (array $params) => $this->toolsList());
         $this->protocol->registerMethod('tools/call', $this->toolsCall(?));
     }

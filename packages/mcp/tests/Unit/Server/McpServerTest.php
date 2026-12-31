@@ -14,6 +14,48 @@ beforeEach(function (): void {
     $this->server = new McpServer($this->protocol);
 });
 
+it('answers protocol pings over stdio with an empty object and the original request ID', function (): void {
+    $script = <<<'PHP'
+        require 'vendor/autoload.php';
+        new Marko\Mcp\Server\McpServer(new Marko\Mcp\Protocol\JsonRpcProtocol())->serve();
+        PHP;
+    $environment = array_filter(
+        getenv(),
+        fn (string $name): bool => !str_starts_with($name, 'PEST_PARALLEL')
+            && !in_array($name, ['PARATEST', 'TEST_TOKEN', 'UNIQUE_TEST_TOKEN'], true),
+        ARRAY_FILTER_USE_KEY,
+    );
+    $process = proc_open(
+        [PHP_BINARY, '-r', $script],
+        [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
+        $pipes,
+        dirname(__DIR__, 5),
+        $environment,
+    );
+
+    fwrite($pipes[0], '{"jsonrpc":"2.0","method":"ping","id":0}' . "\n");
+    fwrite($pipes[0], '{"jsonrpc":"2.0","method":"ping"}' . "\n");
+    fwrite($pipes[0], '{"jsonrpc":"2.0","method":"ping","id":"02","params":{}}' . "\n");
+    fwrite($pipes[0], '{"jsonrpc":"2.0","method":"unknown","id":3}' . "\n");
+    fclose($pipes[0]);
+
+    $output = stream_get_contents($pipes[1]);
+    $errors = stream_get_contents($pipes[2]);
+    $lines = explode("\n", trim($output));
+
+    expect(proc_close($process))->toBe(0, $errors)
+        ->and($lines)->toHaveCount(3, $output);
+
+    foreach ([0, '02'] as $index => $id) {
+        expect(str_contains($lines[$index], '"result":{}'))->toBeTrue($output)
+            ->and(json_decode($lines[$index])->id)->toBe($id, $output);
+    }
+
+    $unknown = json_decode($lines[2]);
+    expect($unknown->id)->toBe(3, $output)
+        ->and($unknown->error->code)->toBe(-32601, $output);
+});
+
 it('responds to initialize with protocol version and capabilities', function (): void {
     $this->protocol->handleMessage(
         json_encode(['jsonrpc' => '2.0', 'method' => 'initialize', 'params' => [], 'id' => 1]),
