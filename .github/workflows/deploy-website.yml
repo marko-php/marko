@@ -1,13 +1,14 @@
 name: Deploy Website
 
 # Asks Laravel Forge to redeploy the Marko website (markshust/marko-website) when a docs page
-# changes. The site's deploy script fetches the docs pages from develop itself, so nothing is
-# sent from here.
+# or the changelog changes. The site's deploy script fetches both from develop itself, so nothing
+# is sent from here. bin/release.sh pushes each release's changelog to develop, and the site takes
+# its newest version and date from it.
 on:
   workflow_dispatch:
   push:
     branches: [develop]
-    paths: [packages/docs-markdown/docs/**]
+    paths: [packages/docs-markdown/docs/**, CHANGELOG.md]
 
 permissions: {}
 
