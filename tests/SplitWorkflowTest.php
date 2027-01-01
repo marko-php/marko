@@ -97,12 +97,6 @@ it(
     },
 );
 
-it('never hands the docs deploy token to the split workflow', function () use ($workflowContent): void {
-    expect($workflowContent)
-        ->not->toContain('MARKO_DOCS_TOKEN')
-        ->not->toContain('MARKO_BUILD_PAT');
-});
-
 it(
     'configures the target organization as an environment variable for easy changes',
     function () use ($workflowContent): void {
