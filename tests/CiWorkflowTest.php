@@ -495,20 +495,17 @@ $workflowsContaining = fn (string $needle): array => array_values(array_map(
 ));
 
 it(
-    'references the retired MARKO_BUILD_PAT secret in no workflow',
+    'references the retired MARKO_BUILD_PAT and MARKO_DOCS_TOKEN secrets in no workflow',
     function () use ($workflowFiles, $workflowsContaining): void {
         expect($workflowFiles)->not->toBeEmpty()
-            ->and($workflowsContaining('MARKO_BUILD_PAT'))->toBeEmpty();
+            ->and($workflowsContaining('MARKO_BUILD_PAT'))->toBeEmpty()
+            ->and($workflowsContaining('MARKO_DOCS_TOKEN'))->toBeEmpty();
     },
 );
 
-it(
-    'uses the split token only in the split workflow and the docs token only in the docs deploy workflow',
-    function () use ($workflowsContaining): void {
-        expect($workflowsContaining('MARKO_SPLIT_TOKEN'))->toBe(['split.yml'])
-            ->and($workflowsContaining('MARKO_DOCS_TOKEN'))->toBe(['deploy-docs.yml']);
-    },
-);
+it('uses the split token only in the split workflow', function () use ($workflowsContaining): void {
+    expect($workflowsContaining('MARKO_SPLIT_TOKEN'))->toBe(['split.yml']);
+});
 
 it('runs the dependency check every night', function () use ($nightly): void {
     $job = preg_match('/^  dependencies:\n(.*)\z/ms', $nightly, $match) === 1 ? $match[1] : '';
