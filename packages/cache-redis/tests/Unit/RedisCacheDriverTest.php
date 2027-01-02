@@ -54,6 +54,9 @@ class MockRedisClient extends Client
     /** @var array<string, int> */
     public array $ttls = [];
 
+    /** @var array<string, int> Milliseconds PTTL answers for a key, in place of its whole-second TTL */
+    public array $pttls = [];
+
     public int $mgetCount = 0;
 
     public int $pipelineCount = 0;
@@ -248,14 +251,15 @@ class MockRedisClient extends Client
         ];
     }
 
-    public function ttl(
+    public function pttl(
         $key,
     ): int {
         if (!isset($this->storage[$key])) {
             return -2;
         }
 
-        return $this->ttls[$key] ?? -1;
+        return $this->pttls[$key]
+            ?? (isset($this->ttls[$key]) ? $this->ttls[$key] * 1000 : -1);
     }
 
     /**
@@ -796,14 +800,45 @@ describe('RedisCacheDriver', function (): void {
         expect($expiresAt?->format('Y-m-d H:i:s.u'))->toBe('2026-01-01 12:20:00.250000');
     });
 
-    it('reports no expiry when redis answers -1 or -2 for the remaining ttl', function (): void {
+    it('reports the item expiry to the millisecond', function (
+        int $remaining,
+        string $expiresAt,
+    ): void {
+        $driver = createDriver($this->mockClient, clock: new FakeClock('2026-01-01 12:00:00 UTC'));
+        $driver->set('key', 'value', Duration::fromSeconds(3600));
+        $this->mockClient->pttls['marko:cache:key'] = $remaining;
+
+        $item = $driver->getItem('key');
+
+        expect($item->isHit())->toBeTrue()
+            ->and($item->expiresAt()?->format('H:i:s.u'))->toBe($expiresAt);
+    })->with([
+        'over a second' => [1400, '12:00:01.400000'],
+        'one second' => [1000, '12:00:01.000000'],
+        'just under half a second' => [490, '12:00:00.490000'],
+        'a few milliseconds' => [60, '12:00:00.060000'],
+        'less than a millisecond' => [0, '12:00:00.000000'],
+    ]);
+
+    it('reports no expiry when redis answers -1 for the remaining time', function (): void {
         $this->driver->set('key', 'value', Duration::fromSeconds(3600));
+        $this->mockClient->pttls['marko:cache:key'] = -1;
 
-        foreach ([-1, -2] as $remaining) {
-            $this->mockClient->ttls['marko:cache:key'] = $remaining;
+        $item = $this->driver->getItem('key');
 
-            expect($this->driver->getItem('key')->expiresAt())->toBeNull();
-        }
+        expect($item->isHit())->toBeTrue()
+            ->and($item->expiresAt())->toBeNull();
+    });
+
+    it('returns a miss when the key expires after its value was read', function (): void {
+        $this->driver->set('key', 'value', Duration::fromSeconds(3600));
+        $this->mockClient->pttls['marko:cache:key'] = -2;
+
+        $item = $this->driver->getItem('key');
+
+        expect($item->isHit())->toBeFalse()
+            ->and($item->get())->toBeNull()
+            ->and($item->expiresAt())->toBeNull();
     });
 
     it('returns cache item without expiration for persistent key', function (): void {

@@ -173,10 +173,17 @@ readonly class RedisCacheDriver implements CacheInterface
             return CacheItem::miss($key);
         }
 
-        // Redis enforces the expiry itself; the clock only anchors the reported time.
-        $ttl = $client->ttl($prefixedKey);
-        $expiresAt = $ttl > 0
-            ? Durations::after($this->clock->now(), Duration::fromSeconds($ttl))
+        // PTTL, because TTL rounds to whole seconds and answers 0 for a key with less than half a second left.
+        $remaining = $client->pttl($prefixedKey);
+
+        // The key expired after its value was read.
+        if ($remaining === -2) {
+            return CacheItem::miss($key);
+        }
+
+        // Redis enforces the expiry itself; the clock only anchors the reported time. -1 means no expiry.
+        $expiresAt = $remaining >= 0
+            ? Durations::after($this->clock->now(), Duration::fromMilliseconds($remaining))
             : null;
 
         return CacheItem::hit($key, $this->decode($data, $prefixedKey), $expiresAt);
